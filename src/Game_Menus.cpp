@@ -1902,10 +1902,14 @@ void Game::updateMainMenu() {
                 m_menuIndex = 0;
                 m_currentScreen = SCREEN_SINGLEPLAYER;
                 break;
-            case 2: // Play Multiplayer
+            case 2: // Campaigns
+                m_currentScreen = SCREEN_CAMPAIGNS;
+                Audio::get().playSfx("click_light");
+                break;
+            case 3: // Play Multiplayer
                 openMultiplayerMenu();
                 break;
-            case 3: // Looking for a Game
+            case 4: // Looking for a Game
                 // Straight to the board rather than the multiplayer hub. This
                 // entry exists for somebody who has decided they want to play
                 // WITH someone and does not yet have a game to join -- making
@@ -1918,7 +1922,7 @@ void Game::updateMainMenu() {
                 openMultiplayerMenu();
                 lfgOpenBoard();
                 break;
-            case 4: // Map Editor
+            case 5: // Map Editor
                 if (!m_mapEditor) {
                     m_mapEditor = new MapEditor();
                     // Loads the map synchronously, right here on the main
@@ -1930,7 +1934,7 @@ void Game::updateMainMenu() {
                 }
                 m_currentScreen = SCREEN_MAP_EDITOR;
                 break;
-            case 5: // Mod Menu
+            case 6: // Mod Menu
                 m_modIndex = 0;
                 m_modScroll = 0;
                 m_modAdvancedFor = m_modDeleteFor = m_modAiWarnFor = -1;
@@ -1938,24 +1942,24 @@ void Game::updateMainMenu() {
                 m_currentScreen = SCREEN_MODS;
                 Audio::get().playSfx("click_light");
                 break;
-            case 6: // Community
+            case 7: // Community
                 m_currentScreen = SCREEN_COMMUNITY;
                 break;
-            case 11: // Reports -- only reachable with the developer badge
+            case 12: // Reports -- only reachable with the developer badge
                 openDevReports();
                 break;
-            case 7: // Account
+            case 8: // Account
                 openAccountMenu();
                 break;
-            case 8: // Credits
+            case 9: // Credits
                 if (!m_creditsLoaded) loadCredits();
                 m_creditsScroll = 0.0f;
                 m_currentScreen = SCREEN_CREDITS;
                 break;
-            case 9: // Save .odstate
+            case 10: // Save .odstate
                 openOdStateSave();
                 break;
-            case 10: // Load .odstate
+            case 11: // Load .odstate
                 openOdStateLoad();
                 break;
         }
@@ -2386,8 +2390,13 @@ void Game::updateSingleplayerMenu() {
                         wi.version = meta.version.empty() ? "unknown" : meta.version;
                         wi.lastPlayed = meta.lastPlayed.empty() ? "unknown" : meta.lastPlayed;
                         wi.turnCount = meta.turnCount;
+                        wi.campaign = !meta.campaignId.empty();
+                        wi.pinned = std::find(m_config.pinnedSaves.begin(),
+                                              m_config.pinnedSaves.end(), fn)
+                                    != m_config.pinnedSaves.end();
                         m_worldInfos.push_back(wi);
                     }
+                    sortWorldInfos();
                     m_browsingSaves = true;
                     m_fileIndex = 0;
                     m_fileScroll = 0;
@@ -2397,6 +2406,68 @@ void Game::updateSingleplayerMenu() {
                 }
                 break;
         }
+    }
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// drawCampaignsMenu / updateCampaignsMenu
+//
+// Challenging scenarios will live here. There are none yet, so the screen is an
+// honest empty state rather than a stub that pretends otherwise: it exists so
+// the entry point on the main menu is real and the save plumbing (the flame
+// badge in the Load World browser) has somewhere to point once campaigns ship.
+// ────────────────────────────────────────────────────────────────────────────
+void Game::drawCampaignsMenu() {
+    int centerX = m_screenW / 2;
+
+    drawMenuBackground();
+    DrawRectangleGradientV(0, 0, m_screenW, 200, {0, 0, 0, 200}, {0, 0, 0, 0});
+
+    // Title, with a flame to tie it to the badge saves will carry.
+    const char* title = T("Campaigns");
+    int titleSize = 50;
+    int titleW = MeasureText(title, titleSize);
+    drawFlameIcon(centerX - titleW / 2 - 28, 120 + titleSize / 2, 20.0f);
+    DrawText(title, centerX - titleW / 2, 120, titleSize, hexToColor(m_config.accent()));
+
+    // Empty state, centred.
+    const char* line1 = T("No campaigns yet");
+    const char* line2 = T("Challenging scenarios are coming soon.");
+    int l1 = MeasureText(line1, 26);
+    int l2 = MeasureText(line2, 18);
+    DrawText(line1, centerX - l1 / 2, m_screenH / 2 - 20, 26, WHITE);
+    DrawText(line2, centerX - l2 / 2, m_screenH / 2 + 16, 18, Color{160, 160, 170, 255});
+
+    // Back button (bottom-centre, matching the singleplayer submenu).
+    Vector2 mouse = getMouse();
+    int backY = m_screenH - 80;
+    const char* backLabel = T("Back");
+    int backW = MeasureText(backLabel, 22);
+    bool backHovered = CheckCollisionPointRec(mouse, { (float)(centerX - backW/2 - 15), (float)(backY - 5), (float)(backW + 30), 34 });
+    Color backColor = backHovered ? WHITE : Color{160, 160, 170, 255};
+    DrawText(backLabel, centerX - backW / 2, backY, 22, backColor);
+}
+
+void Game::updateCampaignsMenu() {
+    if (isMouseOverConsole()) return;
+    if (IsKeyPressed(KEY_ESCAPE)) { Audio::get().playSfx("back"); m_currentScreen = SCREEN_MENU; return; }
+
+    Vector2 mouse = getMouse();
+    int centerX = m_screenW / 2;
+    int backY = m_screenH - 80;
+    const char* backLabel = T("Back");
+    int backW = MeasureText(backLabel, 22);
+    bool backHovered = CheckCollisionPointRec(mouse, { (float)(centerX - backW/2 - 15), (float)(backY - 5), (float)(backW + 30), 34 });
+
+    const int hoverNow = backHovered ? 1000 : -1;
+    if (hoverNow != m_lastMenuHover) {
+        if (hoverNow >= 0) Audio::get().playSfx("hover");
+        m_lastMenuHover = hoverNow;
+    }
+
+    if (clickReleasedHere() && backHovered) {
+        Audio::get().playSfx("back");
+        m_currentScreen = SCREEN_MENU;
     }
 }
 

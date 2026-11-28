@@ -15,6 +15,7 @@
 #include <iostream>
 #include <cmath>
 #include <algorithm>
+#include <cctype>
 #include <string>
 #include <fstream>
 #include <cstdio>
@@ -369,6 +370,71 @@ void Game::loadMapEntries() {
 }
 
 // ─── World browser ───────────────────────────────────────
+// A small stylised candle flame, built from stacked circles so there is no
+// triangle winding to get wrong. Centred on (cx, cy); `size` is roughly the
+// half-height. Orange body, yellow core.
+void Game::drawFlameIcon(float cx, float cy, float size) {
+    const Color outer = {235, 110, 30, 255};
+    const Color inner = {250, 205, 70, 255};
+    DrawCircleV({cx, cy + size * 0.45f}, size * 0.70f, outer);
+    DrawCircleV({cx, cy},                size * 0.52f, outer);
+    DrawCircleV({cx, cy - size * 0.45f}, size * 0.32f, outer);
+    DrawCircleV({cx, cy - size * 0.80f}, size * 0.16f, outer);
+    DrawCircleV({cx, cy + size * 0.45f}, size * 0.38f, inner);
+    DrawCircleV({cx, cy},                size * 0.26f, inner);
+    DrawCircleV({cx, cy - size * 0.35f}, size * 0.14f, inner);
+}
+
+// The three labels the sort control cycles through. Index is m_config.saveSortMode.
+static const char* kSaveSortLabels[] = {"Last played", "Name", "Turns"};
+constexpr int kSaveSortCount = (int)(sizeof(kSaveSortLabels) / sizeof(kSaveSortLabels[0]));
+
+void Game::sortWorldInfos() {
+    // Keep the highlight on the same world across a re-sort by matching on
+    // filename rather than trusting the old index.
+    std::string selected;
+    if (m_fileIndex >= 0 && m_fileIndex < (int)m_worldInfos.size())
+        selected = m_worldInfos[m_fileIndex].filename;
+
+    const int mode = std::clamp(m_config.saveSortMode, 0, kSaveSortCount - 1);
+    std::stable_sort(m_worldInfos.begin(), m_worldInfos.end(),
+        [mode](const SaveWorldInfo& a, const SaveWorldInfo& b) {
+            // Pinned worlds float above everything else, whatever the mode.
+            if (a.pinned != b.pinned) return a.pinned;
+            switch (mode) {
+                case 1: {  // Name, A-Z, case-insensitive
+                    std::string an = a.worldName, bn = b.worldName;
+                    for (auto& ch : an) ch = (char)std::tolower((unsigned char)ch);
+                    for (auto& ch : bn) ch = (char)std::tolower((unsigned char)ch);
+                    if (an != bn) return an < bn;
+                    return a.filename < b.filename;
+                }
+                case 2:    // Turns, most first
+                    if (a.turnCount != b.turnCount) return a.turnCount > b.turnCount;
+                    return a.lastPlayed > b.lastPlayed;
+                default:   // 0: last played, most recent first (ISO 8601 sorts lexically)
+                    if (a.lastPlayed != b.lastPlayed) return a.lastPlayed > b.lastPlayed;
+                    return a.worldName < b.worldName;
+            }
+        });
+
+    if (!selected.empty())
+        for (int i = 0; i < (int)m_worldInfos.size(); ++i)
+            if (m_worldInfos[i].filename == selected) { m_fileIndex = i; break; }
+}
+
+void Game::toggleWorldPinned(int index) {
+    if (index < 0 || index >= (int)m_worldInfos.size()) return;
+    auto& wi = m_worldInfos[index];
+    wi.pinned = !wi.pinned;
+    auto& pins = m_config.pinnedSaves;
+    auto it = std::find(pins.begin(), pins.end(), wi.filename);
+    if (wi.pinned) { if (it == pins.end()) pins.push_back(wi.filename); }
+    else if (it != pins.end()) pins.erase(it);
+    m_config.save(m_configPath);
+    sortWorldInfos();
+}
+
 void Game::drawWorldBrowser() {
     int centerX = m_screenW / 2;
 
@@ -556,6 +622,20 @@ void Game::drawWorldBrowser() {
 
     Vector2 mouse = getMouse();
 
+    // Sort control, top-right above the list. Click to cycle the order; the
+    // choice persists in config (handled in updateWorldBrowser).
+    {
+        const int mode = std::clamp(m_config.saveSortMode, 0, kSaveSortCount - 1);
+        std::string label = std::string(T("Sort")) + ": " + T(kSaveSortLabels[mode]);
+        int sw = MeasureText(label.c_str(), 16) + 24;
+        Rectangle sortRect = {(float)(m_screenW - sw - 24), 48.0f, (float)sw, 30.0f};
+        bool sortHov = CheckCollisionPointRec(mouse, sortRect);
+        DrawRectangleRounded(sortRect, 0.3f, 6, sortHov ? Color{255, 255, 255, 28} : Color{0, 0, 0, 90});
+        DrawRectangleRoundedLines(sortRect, 0.3f, 6, ColorAlpha(hexToColor(m_config.accent()), 0.5f));
+        DrawText(label.c_str(), (int)sortRect.x + 12, (int)sortRect.y + 7, 16,
+                 sortHov ? WHITE : Color{200, 200, 210, 255});
+    }
+
     for (int i = 0; i < count; ++i) {
         int y = startY + (i - m_fileScroll) * itemH;
         if (y + itemH < 0 || y > m_screenH) continue;
@@ -568,17 +648,25 @@ void Game::drawWorldBrowser() {
         Color bg = isSelected ? Color{60, 70, 100, 40} : (isHovered ? Color{255, 255, 255, 10} : Color{0, 0, 0, 0});
         DrawRectangleRounded({20, (float)y, (float)(m_screenW - 40), (float)itemH}, 0.08f, 8, bg);
 
+        // Campaign flame badge, left of the name, so a campaign save reads
+        // apart from an ordinary world at a glance.
+        int nameX = 36;
+        if (wi.campaign) {
+            drawFlameIcon(46.0f, (float)(y + 17), 11.0f);
+            nameX = 64;
+        }
+
         // World name
-        DrawText(wi.worldName.c_str(), 36, y + 6, 22, WHITE);
+        DrawText(wi.worldName.c_str(), nameX, y + 6, 22, WHITE);
 
         // Date line
         std::string dates = "v" + wi.version + "  |  Played: " + wi.lastPlayed;
-        DrawText(dates.c_str(), 36, y + 34, 13, Color{160, 160, 170, 255});
+        DrawText(dates.c_str(), nameX, y + 34, 13, Color{160, 160, 170, 255});
 
         // Turn count
         std::string turns = std::to_string(wi.turnCount) + " turn" + (wi.turnCount == 1 ? "" : "s");
         int turnW = MeasureText(turns.c_str(), 13);
-        DrawText(turns.c_str(), 40 + MeasureText(dates.c_str(), 13) + 20, y + 34, 13, ColorAlpha(hexToColor(m_config.accent()), 200.0f/255.0f));
+        DrawText(turns.c_str(), nameX + MeasureText(dates.c_str(), 13) + 20, y + 34, 13, ColorAlpha(hexToColor(m_config.accent()), 200.0f/255.0f));
 
         // Gear button
         int btnSize = 32;
@@ -605,10 +693,30 @@ void Game::drawWorldBrowser() {
         DrawRectangleRounded(delRect, 0.3f, 6, delHov ? Color{180, 50, 50, 40} : Color{0, 0, 0, 0});
         DrawText("x", delX + 11, gearY + 6, 20, delHov ? Color{255, 80, 80, 255} : Color{200, 100, 100, 255});
 
+        // Pin button, left of delete. A filled accent pin when pinned; a dim
+        // outline otherwise. Pinned worlds sort to the top (see sortWorldInfos).
+        int pinX = delX - 10 - btnSize;
+        Rectangle pinRect = {(float)pinX, (float)gearY, (float)btnSize, (float)btnSize};
+        bool pinHov = CheckCollisionPointRec(mouse, pinRect);
+        DrawRectangleRounded(pinRect, 0.3f, 6, pinHov ? Color{200, 200, 200, 40} : Color{0, 0, 0, 0});
+        {
+            // A push-pin: a round head with a short stem going down-right.
+            float pcx = pinX + btnSize / 2.0f, pcy = gearY + btnSize / 2.0f - 2.0f;
+            Color pinCol = wi.pinned ? hexToColor(m_config.accent())
+                                     : (pinHov ? Color{220, 220, 230, 255} : Color{140, 140, 150, 255});
+            if (wi.pinned) {
+                DrawCircleV({pcx, pcy}, 6.0f, pinCol);
+                DrawCircleV({pcx, pcy}, 2.5f, bg);                 // bead hole
+            } else {
+                DrawCircleLinesV({pcx, pcy}, 6.0f, pinCol);
+            }
+            DrawLineEx({pcx, pcy + 5.0f}, {pcx + 5.0f, pcy + 12.0f}, 2.0f, pinCol);  // stem
+        }
+
         // Selection highlight underline
         if (isSelected) {
             int nameW = MeasureText(wi.worldName.c_str(), 22);
-            DrawRectangle(36, y + 30, nameW, 2, ColorAlpha(hexToColor(m_config.accent()), 200.0f/255.0f));
+            DrawRectangle(nameX, y + 30, nameW, 2, ColorAlpha(hexToColor(m_config.accent()), 200.0f/255.0f));
         }
     }
 
@@ -653,9 +761,14 @@ void Game::updateWorldBrowser() {
             if (deleteNow) {
                 Audio::get().playSfx("confirm");
                 // Delete the world file
-                std::string path = m_dataDir + "saves/" + m_worldInfos[m_deleteWorldIndex].filename;
+                const std::string gone = m_worldInfos[m_deleteWorldIndex].filename;
+                std::string path = m_dataDir + "saves/" + gone;
                 std::remove(path.c_str());
                 m_worldInfos.erase(m_worldInfos.begin() + m_deleteWorldIndex);
+                // Do not leave a dangling pin pointing at a file that is gone.
+                auto& pins = m_config.pinnedSaves;
+                auto pit = std::find(pins.begin(), pins.end(), gone);
+                if (pit != pins.end()) { pins.erase(pit); m_config.save(m_configPath); }
                 m_showDeleteConfirm = false;
                 m_deleteWorldIndex = -1;
                 if (m_worldInfos.empty()) {
@@ -888,9 +1001,24 @@ void Game::updateWorldBrowser() {
         return;
     }
 
+    // Sort control click: cycle the order, persist it, re-sort in place. Same
+    // rect as the one drawn in drawWorldBrowser.
+    {
+        const int mode = std::clamp(m_config.saveSortMode, 0, kSaveSortCount - 1);
+        std::string label = std::string(T("Sort")) + ": " + T(kSaveSortLabels[mode]);
+        int sw = MeasureText(label.c_str(), 16) + 24;
+        Rectangle sortRect = {(float)(m_screenW - sw - 24), 48.0f, (float)sw, 30.0f};
+        if (clickReleasedHere() && CheckCollisionPointRec(mouse, sortRect)) {
+            Audio::get().playSfx("click_light");
+            m_config.saveSortMode = (mode + 1) % kSaveSortCount;
+            m_config.save(m_configPath);
+            sortWorldInfos();
+            return;
+        }
+    }
+
     // Check per-row buttons and clicks
     int clickRow = -1;
-    bool gearClick = false, delClick = false;
     for (int i = 0; i < count; ++i) {
         int y = startY + (i - m_fileScroll) * itemH;
         if (y + itemH < 0 || y > m_screenH) continue;
@@ -901,6 +1029,9 @@ void Game::updateWorldBrowser() {
 
         int delX = gearX - 10 - btnSize;
         Rectangle delRect = {(float)delX, (float)gearY, (float)btnSize, (float)btnSize};
+
+        int pinX = delX - 10 - btnSize;
+        Rectangle pinRect = {(float)pinX, (float)gearY, (float)btnSize, (float)btnSize};
 
         if (clickReleasedHere()) {
             if (CheckCollisionPointRec(mouse, gearRect)) {
@@ -913,6 +1044,11 @@ void Game::updateWorldBrowser() {
                 Audio::get().playSfx("click_light");
                 m_deleteWorldIndex = i;
                 m_showDeleteConfirm = true;
+                return;
+            }
+            if (CheckCollisionPointRec(mouse, pinRect)) {
+                Audio::get().playSfx("click_light");
+                toggleWorldPinned(i);   // persists + re-sorts; keeps selection
                 return;
             }
             // Row click

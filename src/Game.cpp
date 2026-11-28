@@ -197,8 +197,8 @@ const int MENU_COUNT = 7;
 // developer badge, and mainMenuCount() simply stops counting before it for
 // everybody else. Last rather than somewhere sensible precisely so hiding it is
 // a subtraction and cannot renumber anything above it.
-const char* MAIN_MENU_ITEMS[] = {"Quick Start", "Play Singleplayer", "Play Multiplayer", "Looking for a Game", "Map Editor", "Mod Menu", "Community", "Account", "Credits", "Save .odstate", "Load .odstate", "Admin"};
-const int MAIN_MENU_COUNT = 12;
+const char* MAIN_MENU_ITEMS[] = {"Quick Start", "Play Singleplayer", "Campaigns", "Play Multiplayer", "Looking for a Game", "Map Editor", "Mod Menu", "Community", "Account", "Credits", "Save .odstate", "Load .odstate", "Admin"};
+const int MAIN_MENU_COUNT = 13;
 const char* SINGLEPLAYER_ITEMS[] = {"New World", "Load World"};
 const int SINGLEPLAYER_COUNT = 2;
 
@@ -3733,7 +3733,7 @@ void Game::run() {
                     initMenuBackground();
                     m_menuBgScroll = 0;
                 }
-            } else if (m_currentScreen == SCREEN_FILE_BROWSER || m_currentScreen == SCREEN_MAP_SELECT || m_currentScreen == SCREEN_COUNTRY_SELECT || m_currentScreen == SCREEN_CREDITS || m_currentScreen == SCREEN_ACHIEVEMENTS || m_currentScreen == SCREEN_COMMUNITY || m_currentScreen == SCREEN_MAP_EDITOR || m_currentScreen == SCREEN_MODS || m_currentScreen == SCREEN_ACCOUNT ||
+            } else if (m_currentScreen == SCREEN_FILE_BROWSER || m_currentScreen == SCREEN_MAP_SELECT || m_currentScreen == SCREEN_COUNTRY_SELECT || m_currentScreen == SCREEN_CREDITS || m_currentScreen == SCREEN_ACHIEVEMENTS || m_currentScreen == SCREEN_COMMUNITY || m_currentScreen == SCREEN_CAMPAIGNS || m_currentScreen == SCREEN_MAP_EDITOR || m_currentScreen == SCREEN_MODS || m_currentScreen == SCREEN_ACCOUNT ||
                        m_currentScreen == SCREEN_MULTIPLAYER) {
                 // HEIGHT ONLY. See the note on the per-frame check below.
                 if (m_screenH != m_menuBgInitScreenH) {
@@ -3746,7 +3746,7 @@ void Game::run() {
         // (covers transitions back from gameplay/country-select without a resize event)
         // Handle all menu screen types, but only init once per resize
         if ((m_currentScreen == SCREEN_MENU || m_currentScreen == SCREEN_SINGLEPLAYER ||
-             m_currentScreen == SCREEN_FILE_BROWSER || m_currentScreen == SCREEN_MAP_SELECT || m_currentScreen == SCREEN_CREDITS || m_currentScreen == SCREEN_ACHIEVEMENTS || m_currentScreen == SCREEN_COMMUNITY || m_currentScreen == SCREEN_MAP_EDITOR || m_currentScreen == SCREEN_MODS || m_currentScreen == SCREEN_ACCOUNT ||
+             m_currentScreen == SCREEN_FILE_BROWSER || m_currentScreen == SCREEN_MAP_SELECT || m_currentScreen == SCREEN_CREDITS || m_currentScreen == SCREEN_ACHIEVEMENTS || m_currentScreen == SCREEN_COMMUNITY || m_currentScreen == SCREEN_CAMPAIGNS || m_currentScreen == SCREEN_MAP_EDITOR || m_currentScreen == SCREEN_MODS || m_currentScreen == SCREEN_ACCOUNT ||
                        m_currentScreen == SCREEN_MULTIPLAYER) &&
             !IsWindowResized() &&
             // HEIGHT ONLY, and this is not a tidy-up.
@@ -3814,6 +3814,16 @@ void Game::run() {
             ClearBackground(BLACK);
             beginFrameCapture();
             drawSingleplayerMenu();
+            if (m_config.showConsole) drawConsoleWindow();
+            drawDebugOverlay();  // self-gates on debugMode; the resource panel is not gated
+            endFrame();
+        } else if (m_currentScreen == SCREEN_CAMPAIGNS) {
+            updateMenuBackground();
+            updateCampaignsMenu();
+            BeginDrawing();
+            ClearBackground(BLACK);
+            beginFrameCapture();
+            drawCampaignsMenu();
             if (m_config.showConsole) drawConsoleWindow();
             drawDebugOverlay();  // self-gates on debugMode; the resource panel is not gated
             endFrame();

@@ -202,6 +202,8 @@ static std::string metadataJson(const SaveMetadata& meta) {
     o += "  \"player_country_id\": " + std::to_string(meta.playerCountryId) + ",\n";
     o += "  \"format\": " + std::to_string(kSaveFormat) + ",\n";
     o += std::string("  \"fog_of_war\": ") + (meta.fogOfWar ? "true" : "false") + ",\n";
+    if (!meta.campaignId.empty())
+        o += "  \"campaign_id\": " + str(meta.campaignId) + ",\n";
     if (!meta.sealSalt.empty())
         o += "  \"seal\": { \"v\": 1, \"salt\": " + str(meta.sealSalt) + " },\n";
     o += "  \"compass_convention\": 2,\n  \"country_compasses\": {\n";
@@ -1782,6 +1784,7 @@ static SaveMetadata parseMetadataJson(const std::string& js) {
         meta.playerCountryId = j.value("player_country_id", 0);
         meta.format = j.value("format", 0);
         meta.fogOfWar = j.value("fog_of_war", false);
+        meta.campaignId = j.value("campaign_id", "");
         if (j.contains("seal") && j["seal"].is_object())
             meta.sealSalt = j["seal"].value("salt", "");
 

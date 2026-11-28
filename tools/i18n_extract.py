@@ -80,6 +80,8 @@ LABEL_TABLES = (
     # this table rather than literals -- so the section headers around them
     # were collected and the nineteen actions between them were not.
     "ACTION_NAMES",
+    # The Load World browser's sort-order labels, drawn via T(kSaveSortLabels[i]).
+    "kSaveSortLabels",
 )
 
 # A literal that is one of these is not prose.

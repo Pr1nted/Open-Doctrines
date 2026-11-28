@@ -590,6 +590,7 @@ private:
         SCREEN_SPLASH,         // startup "Pr1nted presents" fade, shown before the main menu
         SCREEN_MENU,
         SCREEN_SINGLEPLAYER,   // submenu: New World / Load World
+        SCREEN_CAMPAIGNS,      // challenging scenarios (empty for now)
         SCREEN_FILE_BROWSER,
         SCREEN_MAP_SELECT,
         SCREEN_COUNTRY_SELECT, // pick a country to play (after loading)
@@ -899,6 +900,11 @@ private:
     void drawCredits();
     void updateCommunityMenu();
     void drawCommunityMenu();
+
+    // Campaigns (challenging scenarios). Empty for now -- the screen exists so
+    // the entry point and the save plumbing (flame badge) are in place.
+    void drawCampaignsMenu();
+    void updateCampaignsMenu();
 
     // --- account screen (src/Game_Account.cpp) --------------------------------
     void openAccountMenu();
@@ -2247,6 +2253,15 @@ public:
     int m_worldSettingsIndex = -1;
     void drawWorldBrowser();
     void updateWorldBrowser();
+    /// Order m_worldInfos for the Load World browser: pinned first, then by
+    /// m_config.saveSortMode. Keeps m_fileIndex on the same file across a
+    /// re-sort by matching on filename.
+    void sortWorldInfos();
+    /// Flip the pinned state of a save and persist it to config.
+    void toggleWorldPinned(int index);
+    /// A small stylised flame, centred on (cx, cy), roughly `size` px tall.
+    /// Marks campaign saves in the browser and the Campaigns screen title.
+    void drawFlameIcon(float cx, float cy, float size);
 
     /**
      * Where the pointer is, whoever is holding it.

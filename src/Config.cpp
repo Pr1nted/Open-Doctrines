@@ -249,6 +249,8 @@ bool Config::load(const std::string& path) {
     mailPolicy        = (int)findFloat(json, "mailPolicy", 3.0f);
     mailLock          = (int)findFloat(json, "mailLock", 0.0f);
     mailBlacklist     = findConfigStringList(json, "mailBlacklist");
+    saveSortMode      = (int)findFloat(json, "saveSortMode", 0.0f);
+    pinnedSaves       = findConfigStringList(json, "pinnedSaves");
     agePromptOn       = findBool(json, "agePromptOn", false);
     ageAnswer         = (int)findFloat(json, "ageAnswer", 0.0f);
     lobbyChatShown    = findBool(json, "lobbyChatShown", true);
@@ -409,6 +411,17 @@ bool Config::save(const std::string& path) {
         // config file that silently fails to load on the next launch.
         file << (i ? ", \"" : "\"");
         for (char c : mailBlacklist[i]) {
+            if (c == '"' || c == '\\') file << '\\';
+            if ((unsigned char)c >= 0x20) file << c;
+        }
+        file << "\"";
+    }
+    file << "],\n";
+    file << "  \"saveSortMode\": " << saveSortMode << ",\n";
+    file << "  \"pinnedSaves\": [";
+    for (size_t i = 0; i < pinnedSaves.size(); ++i) {
+        file << (i ? ", \"" : "\"");
+        for (char c : pinnedSaves[i]) {
             if (c == '"' || c == '\\') file << '\\';
             if ((unsigned char)c >= 0x20) file << c;
         }

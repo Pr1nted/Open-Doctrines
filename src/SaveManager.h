@@ -184,6 +184,11 @@ struct SaveMetadata {
     bool fogOfWar = false;
     // Salt for the sealed entries of a fog-of-war save (empty = not sealed).
     std::string sealSalt;
+    // The campaign this save belongs to, by id; empty for an ordinary world.
+    // Set when a save is started from a Campaigns-screen scenario, so the world
+    // browser can mark it apart (the flame badge). Additive JSON: an older
+    // build ignores it, so it does not bump kSaveFormat.
+    std::string campaignId;
     // The metadata layout this file was written with. Absent in every save from
     // before 1.3.1b, which reads as 0; this build writes kSaveFormat.
     int format = 0;

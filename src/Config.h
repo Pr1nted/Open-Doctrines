@@ -386,6 +386,13 @@ struct Config {
     /// Words the host will not carry. Blunt on purpose -- see mail::blacklisted.
     std::vector<std::string> mailBlacklist;
 
+    // ── Load World browser preferences ──
+    /// How the save list is ordered: 0 = last played, 1 = name, 2 = turns.
+    /// Pinned saves always float above the rest whatever this is.
+    int saveSortMode = 0;
+    /// Filenames the player has pinned to the top of the Load World browser.
+    std::vector<std::string> pinnedSaves;
+
     // ── The age prompt ──
     //
     // WHAT THIS IS: a local, self-declared question, asked once, stored here,

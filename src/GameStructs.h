@@ -46,8 +46,10 @@ struct SaveWorldInfo {
     std::string filename;
     std::string worldName;
     std::string version;       // Game version this save was created with
-    std::string lastPlayed;
+    std::string lastPlayed;    // ISO 8601, so it sorts lexically by recency
     int turnCount = 0;
+    bool campaign = false;      // belongs to a campaign scenario -> flame badge
+    bool pinned = false;        // kept at the top of the browser (config-backed)
 };
 
 // ─── Notifications ──────────────────────────────────────────
