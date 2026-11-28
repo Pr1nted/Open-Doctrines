@@ -158,6 +158,50 @@ int main() {
         ok(odTouch::cursor().x > 0.0f, "but the cursor persists, for hover");
     }
 
+    // ── THE DEAD ZONE ──
+    //
+    // "Why in android touch a icon not get register and delay." A tap fired
+    // only if released within 0.35s (the old TAP_SECONDS), while a hold needs
+    // 0.55s -- so a still press of 0.35-0.55s was neither, and fired nothing.
+    // That is exactly how long a finger lingers aiming at a small icon, so the
+    // icon just did not respond. The fix: any still touch released before the
+    // hold trips is a tap, with no upper duration bound of its own.
+    section("a slow, still tap still registers (the 0.35-0.55s dead zone)");
+    {
+        lift(); frame();
+        oneFinger(300, 300); frame();              // contact
+        bool rDuring = false;
+        for (int i = 0; i < 24; ++i) {             // ~0.42s held, dead-zone middle
+            oneFinger(300, 300);                   // perfectly still: travel stays 0
+            frame();
+            if (odTouch::mousePressed(MOUSE_BUTTON_RIGHT)) rDuring = true;
+        }
+        ok(!rDuring, "it has not become a right click yet (still under 0.55s)");
+        lift(); frame();
+        ok(odTouch::mousePressed(MOUSE_BUTTON_LEFT), "a deliberate slow tap still clicks");
+        ok(odTouch::mouseReleased(MOUSE_BUTTON_LEFT), "press and release in the same frame");
+        ok(!odTouch::mousePressed(MOUSE_BUTTON_RIGHT), "and it is a left tap, not a right click");
+    }
+
+    section("but a genuine long hold is still a right click, not a tap");
+    {
+        // The other side of removing the cap: lifting the upper bound must not
+        // turn a real press-and-hold into a left tap. The 0.55s hold boundary
+        // is the only thing dividing them now, so prove it still divides.
+        lift(); frame();
+        oneFinger(300, 300); frame();
+        bool rPressed = false;
+        for (int i = 0; i < 40; ++i) {             // ~0.68s, well past HOLD_SECONDS
+            oneFinger(300, 300);
+            frame();
+            if (odTouch::mousePressed(MOUSE_BUTTON_RIGHT)) rPressed = true;
+        }
+        ok(rPressed, "holding past 0.55s fires a right click mid-gesture");
+        lift(); frame();
+        ok(!odTouch::mousePressed(MOUSE_BUTTON_LEFT), "and lifting does not also left-tap");
+        ok(odTouch::mouseReleased(MOUSE_BUTTON_RIGHT), "it releases the right button instead");
+    }
+
     // ── THE REPORTED BUG ──
     //
     // "The fix for android swiping did not work." It did not, and nothing here

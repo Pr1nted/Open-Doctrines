@@ -9,8 +9,7 @@ namespace {
 // TAP_SLOP is generous because a finger rolls a few pixels on release and a tap
 // that turns into a one-pixel drag should still click.
 constexpr float TAP_SLOP      = 14.0f;   // px of finger travel still counted a tap
-constexpr float TAP_SECONDS   = 0.35f;   // longer than this is not a tap
-constexpr float HOLD_SECONDS  = 0.55f;   // and past this it is a right click
+constexpr float HOLD_SECONDS  = 0.55f;   // held this long with little travel: right click
 constexpr float PINCH_PER_NOTCH = 44.0f; // px of pinch travel per wheel notch
 constexpr float PINCH_DEADZONE  = 6.0f;
 // ── ONE FINGER, ON A LIST ──
@@ -228,7 +227,20 @@ void update(float dt, int screenW, int screenH) {
         if (s_lDown) {
             s_lDown = false;
             s_lReleased = true;
-        } else if (!s_holdFired && s_travel <= TAP_SLOP && s_downTime <= TAP_SECONDS) {
+        } else if (!s_holdFired && s_travel <= TAP_SLOP) {
+            // A tap is any touch let go, with little travel, BEFORE the hold
+            // fired. s_holdFired only trips at HOLD_SECONDS, so !s_holdFired
+            // already means "released before it became a right click" -- there
+            // is deliberately no upper duration bound of its own here.
+            //
+            // There used to be one (TAP_SECONDS, 0.35s), and because the hold
+            // needs 0.55s it left a DEAD ZONE: a press of 0.35-0.55s with a
+            // still finger was too slow to count as a tap and too quick to
+            // count as a hold, so it fired nothing at all and the icon under it
+            // simply did not respond -- the "touch an icon and it doesn't
+            // register" report. Lingering that long is exactly what a finger
+            // does aiming at a small target, so the gap bit the common case.
+            //
             // A tap is a press and a release in the same frame. Every screen
             // here tests Pressed or Released rather than the level, so one
             // frame is enough and it avoids inventing a fake second frame.
