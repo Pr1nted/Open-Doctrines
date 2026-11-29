@@ -691,6 +691,10 @@ check "shipped maps preview the map they are" \
 #     megabytes per map. This fails on the way back up, not months later.
 check "shipped maps are compactly encoded" \
       $PY "$root/tools/shrink_maps.py" --check
+#   - each map's air.json was made from the provinces it ships with. It is
+#     keyed by province id, and every border tool renumbers.
+check "shipped maps' air forces are current" \
+      $PY "$root/tools/generate_air.py" --check
 
 step "the Windows manifest is valid XML"
 # One second here against ten minutes there. The manifest is embedded by the

@@ -395,6 +395,13 @@ def main():
     # is the last thing before the save is cut, because every tool above can
     # leave a key behind pointing at a province it deleted or renumbered, and
     # that failure is silent at build time.
+    # Starting air forces, derived from each map's final armies and industry,
+    # so it runs after the last step that moves either. Keyed by province id,
+    # which every step above may renumber; generate_air.py --check in
+    # tests/run_all.sh catches a map written before a renumbering.
+    step("18ja", "Write each map's starting air forces (air.json)")
+    run([sys.executable, os.path.join(TOOLS_DIR, "generate_air.py")], "air forces")
+
     step("18k", "Check the finished maps are internally consistent")
     run([sys.executable, os.path.join(TOOLS_DIR, "check_map_integrity.py"),
          "--strict"], "map integrity")
