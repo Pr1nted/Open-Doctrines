@@ -1,4 +1,5 @@
 #include "AISystem.h"
+#include "AirBrain.h"
 #include "util/OdEnv.h"
 #include "AIVersion.h"
 #include "ModelBlob.h"
@@ -1932,6 +1933,7 @@ AISystem::AISystem(Game* game, const std::string& modelPath)
     // next-feature DELTA. Linear output, because a feature delta is not bounded
     // to [-1, 1] the way a tanh'd embedding is. See m_featDynamics / journal 545.
     m_featDynamics = NeuralNet({FEATURE_COUNT + DYN_ACTION_ONEHOT, 256, FEATURE_COUNT}, 801);
+    m_air = std::make_shared<AirBrain>(TRUNK_OUT, FEATURE_COUNT);
     // An empty path is a scratch model used for merging peer files, not a
     // model anybody is training. It loads nothing, saves nothing, and should
     // say nothing.
@@ -5166,6 +5168,22 @@ void AISystem::takeTurn(int cid) {
         ps.spendNavy += cashMark - c->treasury;
     }
 
+    // ── THE AIR BRAIN ── budgets and the air force, after the four modules
+    // have spent what they spend. Not for the control cohorts (dice, league,
+    // scripted): they neither play it nor teach it. OD_AI_AIR unset: skipped
+    // whole, and nothing above or below this line sees a difference.
+    if (m_air && AirBrain::enabled() && !m_randomThisCountry && !m_leagueThisCountry &&
+        !m_scriptedThisCountry) {
+        std::vector<float> af;
+        buildFeatures(cid, af);
+        NeuralNet::Scratch ts;
+        m_trunk.initScratch(ts);
+        const std::vector<float> aemb = m_trunk.forwardInto(ts, af);
+        float temp = 1.0f, eps = 0.0f;
+        difficultyParams(temp, eps);
+        m_air->decide(g, cid, af, aemb, temp, eps, m_turn, !s_readOnlyModel && g.m_config.aiLearning);
+    }
+
     // A control-group country's choices are coin flips, so training on them
     // would be teaching the model to imitate noise. They play; they do not
     // teach. (Learning is off during evaluation anyway — this makes the
@@ -6950,6 +6968,14 @@ std::string AISystem::execEconomy(int cid, int action) {
                     fallbackCost = n.cost; fallbackIdx = i;
                 }
             }
+            // THE AIR BRAIN'S OWN CHOICE. Air research is not a branch this
+            // head can focus on; it is a decision the air brain made last turn
+            // (AirBrain.h), and when it chose a node that node takes the slot
+            // this head opened. No wish -- or OD_AI_AIR unset -- and nothing
+            // here changes.
+            if (const int w = airResearchWish(cid);
+                w >= 0 && w < (int)g.m_researchNodes.size() && g.isNodeAvailableFor(g.m_researchNodes[w], cid))
+                bestIdx = w;
             int pick = bestIdx >= 0 ? bestIdx : fallbackIdx;
             if (pick < 0) {
                 statsFor(cid).researchNothingLeft++;
@@ -12157,7 +12183,7 @@ void dumpDynDiag() {
 
 void AISystem::endTurn() {
     Game& g = *m_g;
-    if (!g.m_config.aiLearning) { m_pending.clear(); return; }
+    if (!g.m_config.aiLearning) { m_pending.clear(); if (m_air) m_air->forget(); return; }
 
 
     // Refresh post-turn stats for reward deltas: the same cheap single passes
@@ -12197,6 +12223,9 @@ void AISystem::endTurn() {
             m_outcomeBuf.push_back({exp.features, cid});
         for (int m = 0; m < MOD_COUNT; ++m) rewardSum[m] += rewards[m];
         rewardN++;
+        // The air brain is judged by the war module's outcome: an air force
+        // is a way of fighting, and that is the reward that pays for fighting.
+        if (m_air && AirBrain::enabled()) m_air->credit(cid, rewards[MOD_WAR], nextFeats, m_g);
         // OD_DYN_DIAG (stage-2 design): the target's action-dependence at three
         // horizons, in feature space, measured here where the full pick list is
         // in hand. No training change -- picks which horizon the dynamics target
@@ -13287,6 +13316,7 @@ void AISystem::endTurn() {
     m_dynamics.flushBatch(LR_VALUE * lrScale());
     m_featDynamics.flushBatch(LR_VALUE * lrScale());
     m_diplo.flushBatch(LR_DIPLO);
+    if (m_air && AirBrain::enabled()) m_air->train(LR_DIPLO);
 
     // How far that step actually moved the policy, and therefore how big the
     // next one may be. See AISystem::KLProbe.
@@ -15001,6 +15031,9 @@ void AISystem::saveModel() {
     fclose(f);
     if (written != out.size()) { remove(tmpPath.c_str()); return; }
     rename(tmpPath.c_str(), m_modelPath.c_str());
+    // Beside the model, never inside it: see AirBrain.h. Written only when the
+    // air brain is on, so a run without OD_AI_AIR creates no file at all.
+    if (m_air && AirBrain::enabled()) m_air->save(m_modelPath + ".air");
     m_lastSaveBytes = out.size();
     printf("[AI] Model saved (%zu bytes, %llu updates)\n", out.size(),
            (unsigned long long)m_policy[0].updateCount());
@@ -15068,7 +15101,8 @@ bool AISystem::mergeModelFiles(const std::string& outPath,
             fprintf(stderr, "[AI] merge: cannot read %s — skipped\n", inPaths[i].c_str());
             continue;
         }
-        const bool ok = acc.blendAllToward(peer, share);
+        bool ok = acc.blendAllToward(peer, share);
+        if (ok && AirBrain::enabled() && acc.m_air && peer.m_air) ok = acc.m_air->blendToward(*peer.m_air, share);
         if (!ok) {
             fprintf(stderr, "[AI] merge: %s has a different architecture — skipped\n",
                     inPaths[i].c_str());
@@ -15796,6 +15830,13 @@ bool AISystem::loadModel() {
             m_trunk.debugScaleAllLayers(k);
             fprintf(stderr, "[TRUNK] rescaled all trunk layers by 1/%.3f\n", k);
         }
+    }
+    // The air brain's own file. Absent is a first run and stays quiet; a file
+    // that does not fit says so and the brain starts fresh -- the main model
+    // has loaded either way.
+    if (m_air && AirBrain::enabled() && !m_modelPath.empty()) {
+        if (m_air->load(m_modelPath + ".air"))
+            printf("[AI] air brain loaded (%s.air)\n", m_modelPath.c_str());
     }
     return true;
 }
@@ -17333,4 +17374,8 @@ void AISystem::researchAusterityReflex(int cid) {
     if (alloc <= 0.0f) return;
     alloc = std::max(0.0f, alloc - 0.05f);
     ++s_austeritySteps;
+}
+
+int AISystem::airResearchWish(int cid) const {
+    return (m_air && AirBrain::enabled()) ? m_air->researchWish(cid) : -1;
 }

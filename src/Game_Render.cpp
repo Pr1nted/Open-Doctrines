@@ -2010,12 +2010,18 @@ void Game::drawCountryPanel() {
                 DrawText(TextFormat(T("Aircraft: %d based, %d on order, room for %d."), based, ordered,
                                     odair::airfieldCapacity(here->level)),
                          panelX + pad, panelY + 234, 13, dim);
-                const int half = (panelW - pad * 2 - btnGap) / 2;
-                if (drawActBtn(panelX + pad, by, half, btnH, T("Order aircraft"), false,
+                // Design, build, fly: the three things an airfield is for,
+                // in the order they are done. The designer lives in the Army
+                // panel, and this is the one place on the map that leads there.
+                const int third = (panelW - pad * 2 - btnGap * 2) / 3;
+                if (drawActBtn(panelX + pad, by, third, btnH, T("Design"), false,
+                               Color{24, 40, 60, 220}, Color{100, 150, 210, 200}, nullptr))
+                    openAirProductionFor(selPid, 1);
+                if (drawActBtn(panelX + pad + third + btnGap, by, third, btnH, T("Order"), false,
                                Color{24, 40, 60, 220}, Color{100, 150, 210, 200}, nullptr))
                     openAirProductionFor(selPid);
                 const bool canFly = based > 0 && odair::usable(*here);
-                if (drawActBtn(panelX + pad + half + btnGap, by, half, btnH, T("Plan a mission"), !canFly,
+                if (drawActBtn(panelX + pad + (third + btnGap) * 2, by, third, btnH, T("Fly mission"), !canFly,
                                Color{24, 40, 60, 220}, Color{100, 150, 210, 200},
                                canFly ? nullptr : T("No aircraft here, or the airfield is out of service.")))
                     beginAirPlanning(selPid);
@@ -3887,18 +3893,30 @@ void Game::drawInner() {
             }
             if (sp.x < -40 || sp.x > m_screenW + 40 || sp.y < -40 || sp.y > m_screenH + 40) continue;
 
-            DrawCircleV({sp.x + 1, sp.y + 1}, sz * 0.9f, Color{0, 0, 0, 90});
-            DrawCircleV(sp, sz * 0.9f, Color{20, 22, 30, 210});
-            DrawCircleLinesV(sp, sz * 0.9f, col);
+            // TWO SHAPES, TWO SYMBOLS, TWO FILLS. The first version put both
+            // on the same dark disc, and its airfield -- two crossing runways
+            // -- read at map size as an X, i.e. "cancelled". Now an airfield
+            // is a SQUARE badge with a plane on it (the Air tab's own glyph),
+            // and an AA site a ROUND, red-tinted badge with a gun on a mount.
             if (st.kind == odair::AIRFIELD) {
-                // Two crossing runways.
-                DrawRectanglePro({sp.x, sp.y, sz * 1.3f, sz * 0.28f}, {sz * 0.65f, sz * 0.14f}, 30.0f, col);
-                DrawRectanglePro({sp.x, sp.y, sz * 1.3f, sz * 0.28f}, {sz * 0.65f, sz * 0.14f}, -40.0f, col);
+                const float h = sz * 0.95f;
+                const Rectangle badge{sp.x - h, sp.y - h, h * 2.0f, h * 2.0f};
+                DrawRectangleRounded({badge.x + 1, badge.y + 1, badge.width, badge.height}, 0.25f, 4, Color{0, 0, 0, 90});
+                DrawRectangleRounded(badge, 0.25f, 4, Color{18, 26, 40, 225});
+                DrawRectangleRoundedLines(badge, 0.25f, 4, col);
+                // A plane, nose up: fuselage, wings, tailplane.
+                const float u = sz * 0.1f;
+                DrawRectangleRec({sp.x - u * 0.9f, sp.y - u * 7.0f, u * 1.8f, u * 13.0f}, col);
+                DrawTriangle({sp.x, sp.y - u * 2.5f}, {sp.x - u * 7.5f, sp.y + u * 1.8f}, {sp.x + u * 7.5f, sp.y + u * 1.8f}, col);
+                DrawTriangle({sp.x, sp.y + u * 3.2f}, {sp.x - u * 3.5f, sp.y + u * 6.0f}, {sp.x + u * 3.5f, sp.y + u * 6.0f}, col);
             } else {
-                // A gun battery: a ring and a barrel pointing up.
-                DrawCircleLinesV(sp, sz * 0.45f, col);
-                DrawCircleV(sp, sz * 0.25f, col);
-                DrawLineEx({sp.x, sp.y}, {sp.x + sz * 0.45f, sp.y - sz * 0.6f}, std::max(1.5f, sz * 0.15f), col);
+                DrawCircleV({sp.x + 1, sp.y + 1}, sz * 0.9f, Color{0, 0, 0, 90});
+                DrawCircleV(sp, sz * 0.9f, Color{70, 22, 22, 225});
+                DrawCircleLinesV(sp, sz * 0.9f, col);
+                // A gun: a mount at the bottom and a long barrel raised at the sky.
+                DrawCircleSector({sp.x, sp.y + sz * 0.35f}, sz * 0.38f, 180.0f, 360.0f, 12, col);
+                DrawLineEx({sp.x, sp.y + sz * 0.2f}, {sp.x + sz * 0.5f, sp.y - sz * 0.55f},
+                           std::max(2.0f, sz * 0.18f), col);
             }
             // Level as pips under the icon.
             for (int l = 0; l < st.level; ++l)

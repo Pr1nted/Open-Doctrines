@@ -180,6 +180,7 @@ public:
 
     friend class ScriptEngine;
     friend class AISystem;
+    friend class AirBrain;
     // sim::apply (src/sim/OrderApply.cpp): the one door an Order goes through
     // into the m_pending* queues. See src/sim/Order.h.
     friend struct OrderApplier;
@@ -6826,7 +6827,8 @@ private:
     int   m_airOrderField = 0;              ///< chosen destination airfield, 0 = first eligible
     struct { int designId = 0, qty = 0, pid = 0; } m_airLastOrder;   ///< for "same again"
     /** Choose an airfield in the production page (the Air view's shortcut). */
-    void  openAirProductionFor(int pid);
+    /** Open the Army panel on an air page (2 production, 1 designer) with this airfield chosen. */
+    void  openAirProductionFor(int pid, int page = 2);
     /** The Army panel's air pages. Each draws from y and returns where it stopped. */
     int   drawAirDesignPage(int x0, int y, int panelW, int clipTop);
     int   drawAirProductionPage(int x0, int y, int panelW, int clipTop);

@@ -482,12 +482,12 @@ void Game::processAirProduction() {
     invalidateIncomeCache();
 }
 
-void Game::openAirProductionFor(int pid) {
+void Game::openAirProductionFor(int pid, int page) {
     m_inClaims = m_inEconomy = m_inPolitics = m_inResearch = m_inMonuments = false;
     m_armyBudgetDrag = -1;
     m_inArmyPanel = true;
     m_activeSidebarTab = 6;
-    m_armyPanelTab = 2;
+    m_armyPanelTab = (page == 1) ? 1 : 2;
     m_airOrderField = pid;
     m_armyPanelScroll = 0;
     if (m_renderer) m_renderer->setPaused(true);

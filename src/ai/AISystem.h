@@ -1,4 +1,5 @@
 #pragma once
+#include <memory>
 #include <map>
 #include "util/OdEnv.h"
 #include <set>
@@ -57,6 +58,8 @@ struct Policy;
 // (country, module, chosen action, top alternatives, advantage on update),
 // per-country summaries for the in-game overlay (config.aiDebug), and [AI]
 // console logging.
+class AirBrain;
+
 class AISystem : public AIPlayer {
 public:
     enum Module { MOD_ECONOMY = 0, MOD_POLITICS, MOD_WAR, MOD_NAVY, MOD_COUNT };
@@ -4549,6 +4552,18 @@ private:
     };
 
     Game* m_g = nullptr;
+
+    /**
+     * The air force and the military budget (AirBrain.h). Beside the four
+     * modules, not among them -- see AirBrain.h for why -- with its own file
+     * at m_modelPath + ".air". Null-safe to read; does nothing unless
+     * OD_AI_AIR is set.
+     */
+    std::shared_ptr<AirBrain> m_air;
+public:
+    /** The research node the air brain wants next for `cid`, or -1. */
+    int airResearchWish(int cid) const;
+private:
 
     // ── WHERE ORDERS GO (groundwork item 2) ──
     //

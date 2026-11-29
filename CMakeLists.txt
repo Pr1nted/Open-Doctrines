@@ -1954,6 +1954,7 @@ set(GAME_SOURCES
     src/dialog/DialogBox.cpp
     src/ai/NeuralNet.cpp
     src/ai/AISystem.cpp
+    src/ai/AirBrain.cpp
     # The AIPlayer seam's trace sink (OD_AI_TRACE) and the one Order type.
     # See docs/ai/REWORK_PLAN.md, groundwork items 1, 2 and 6.
     src/ai/AITrace.cpp
