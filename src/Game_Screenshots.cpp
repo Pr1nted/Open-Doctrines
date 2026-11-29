@@ -339,6 +339,9 @@ const Shot SHOTS[] = {
     // The Army panel: the military budget at the bill, and the same screen
     // with the army underpaid and the navy overpaid, so both halves of what a
     // slider does are on the page. Last, so they leave nothing open for others.
+    // The air view first, because it is what builds the airfields and AA
+    // sites the two Army panel shots after it then account for.
+    {"air-view",          40, true},
     {"army-panel",        20, true},
     {"army-panel-funded", 20, true},
 };
@@ -1368,6 +1371,59 @@ bool Game::tickScreenshotTour() {
             m_mpFocus = 1;              // the invite code field, not the address
             m_mpCodeField = "TEST-GA";
             osk::forceForShot(true);
+        } else if (name == std::string("air-view")) {
+            // Airfields and AA sites at every level, one damaged and one out
+            // of service, because those are the three states the map has to
+            // tell apart -- and the province panel on the damaged one, which
+            // is the only shot of the repair button.
+            osk::forceForShot(false);
+            m_findOpen = false;
+            m_inMonuments = m_inEconomy = m_inPolitics = m_inResearch = m_inClaims = false;
+            m_inArmyPanel = false;
+            m_activeSidebarTab = 0;
+            for (const char* n : {"air1", "air2", "air3", "aa1", "aa2", "aa3"})
+                m_countryResearched[m_playerCountryId].insert(n);
+            const std::vector<int> mine = provincesOf(m_playerCountryId);
+            m_provinceAir.clear();
+            const odair::Structure seeds[] = {
+                {odair::AIRFIELD, 3, 0.0f}, {odair::AIRFIELD, 2, 0.3f}, {odair::AIRFIELD, 1, 0.0f},
+                {odair::AA, 3, 0.0f},       {odair::AA, 2, 0.6f},       {odair::AA, 1, 0.0f},
+            };
+            // CLUSTERED, around one province with enough of its own ground near
+            // it: six structures spread over a whole empire are six specks at
+            // any zoom that shows more than one of them.
+            int base = mine.empty() ? 0 : mine.front();
+            std::vector<int> near;
+            for (int p : mine) {
+                std::vector<int> own;
+                for (int q : provincesWithin(p, 3)) {
+                    const Province* pq = m_provinces.getProvinceById(q);
+                    if (pq && pq->countryId == m_playerCountryId) own.push_back(q);
+                }
+                if (own.size() >= 12) { base = p; near = own; break; }
+            }
+            if (near.empty()) near = mine;
+            std::sort(near.begin(), near.end());
+            const size_t stride = std::max<size_t>(1, near.size() / 6);
+            int damagedAirfield = base;
+            for (size_t i = 0; i < sizeof(seeds) / sizeof(seeds[0]); ++i) {
+                if (i * stride >= near.size()) break;
+                m_provinceAir[near[i * stride]] = seeds[i];
+                if (i == 1) damagedAirfield = near[i * stride];
+            }
+            m_activeViewTab = 10;
+            if (base > 0) {
+                const int pid = damagedAirfield;
+                if (m_renderer) m_renderer->setSelectedProvince(pid);
+                m_lastSelectedProvince = pid;
+                buildCountryProvinceList(pid);
+                auto cit = m_provinceCenters.find(base);
+                if (m_renderer && cit != m_provinceCenters.end()) {
+                    m_renderer->setViewMode(MapRenderer::ViewMode::Flat);
+                    m_renderer->flyTo(cit->second.x, cit->second.y,
+                                      m_renderer->getMinZoom() * 6.0f, 1000.0f);
+                }
+            }
         } else if (std::string(name).rfind("army-panel", 0) == 0) {
             // find-country-keyboard leaves the keyboard forced up and the
             // finder open; neither belongs on this screen.

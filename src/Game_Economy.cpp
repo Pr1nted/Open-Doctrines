@@ -287,6 +287,7 @@ std::vector<Game::ExpenseSlice> Game::expenseSlices(const CountryIncomeSnapshot&
         {s.industryUpkeep,   Color{230, 170, 110, 255}, T("Industry upkeep")},
         {s.armyExpenses,     Color{200,  80,  80, 255}, T("Army")},
         {s.navyExpenses,     Color{120,  80, 180, 255}, T("Navy")},
+        {s.airExpenses,      Color{120, 170, 230, 255}, T("Air force")},
         {s.policyCosts,      Color{ 80, 120, 200, 255}, T("Doctrines")},
         {s.minorityCosts,    Color{200, 140,  80, 255}, T("Minority")},
         {s.researchCost,     Color{ 80, 200,  80, 255}, T("Research")},
@@ -1500,6 +1501,12 @@ CountryIncomeSnapshot Game::computeCountryIncome(int countryId) const {
     cs.navyRequired = cs.navyExpenses;
     cs.armyExpenses *= militaryFunding(countryId, odmil::BRANCH_ARMY);
     cs.navyExpenses *= militaryFunding(countryId, odmil::BRANCH_NAVY);
+    // Airfields and AA sites. Only looked at when any exist, so a world with
+    // none adds nothing, not even a +0.0f to the expense sum below.
+    if (!m_provinceAir.empty()) {
+        cs.airRequired = airUpkeepRequired(countryId);
+        cs.airExpenses = cs.airRequired * militaryFunding(countryId, odmil::BRANCH_AIR);
+    }
     auto it = m_countryActivePolicyIndices.find(countryId);
     if (it != m_countryActivePolicyIndices.end()) {
         for (int apIdx : it->second) {
@@ -1545,6 +1552,10 @@ CountryIncomeSnapshot Game::computeCountryIncome(int countryId) const {
     float baseExpenses = cs.armyExpenses + cs.navyExpenses + cs.policyCosts +
                          cs.minorityCosts + cs.industryUpkeep + cs.specSubsidy +
                          cs.monumentUpkeep;
+    // Added on its own and only when there is one: an unconditional `+ 0.0f`
+    // is harmless in exact arithmetic but this sum is read by the AI, and a
+    // world with no air structure must be the old world to the bit.
+    if (cs.airExpenses != 0.0f) baseExpenses += cs.airExpenses;
     float affordable = std::max(0.0f, cs.total - baseExpenses);
     // Allocations are per-country: only the player pays the research slider
     // Each country pays for ITS OWN allocations: the player's come from the
@@ -1621,6 +1632,14 @@ void Game::refreshIncomeCache() {
                                       navyCostMod(getTotalEffect("navyCostPct", ship.countryId));
     }
 
+    // Air structures in one pass too, for the same reason.
+    std::unordered_map<int, float> airUpkeep;
+    for (const auto& [pid, s] : m_provinceAir) {
+        if (s.kind == odair::NONE) continue;
+        const Province* p = m_provinces.getProvinceById(pid);
+        if (p && p->countryId > 0) airUpkeep[p->countryId] += odair::upkeep(s);
+    }
+
     const auto& allProvs = m_provinces.getAllProvinces();
     for (auto& [cid, c] : m_countries.getAll()) {
         if (cid == UNC_CID || cid == BLC_CID) continue;
@@ -1675,6 +1694,13 @@ void Game::refreshIncomeCache() {
         cs.navyRequired = cs.navyExpenses;
         cs.armyExpenses *= militaryFunding(cid, odmil::BRANCH_ARMY);
         cs.navyExpenses *= militaryFunding(cid, odmil::BRANCH_NAVY);
+        {
+            auto ai = airUpkeep.find(cid);
+            if (ai != airUpkeep.end()) {
+                cs.airRequired = ai->second;
+                cs.airExpenses = ai->second * militaryFunding(cid, odmil::BRANCH_AIR);
+            }
+        }
         auto pIt = m_countryActivePolicyIndices.find(cid);
         if (pIt != m_countryActivePolicyIndices.end()) {
             for (int apIdx : pIt->second) {
@@ -1713,6 +1739,7 @@ void Game::refreshIncomeCache() {
         float baseExpenses = cs.armyExpenses + cs.navyExpenses + cs.policyCosts +
                              cs.minorityCosts + cs.industryUpkeep + cs.specSubsidy +
                              cs.monumentUpkeep;
+        if (cs.airExpenses != 0.0f) baseExpenses += cs.airExpenses;   // as in projectIncome
         float affordable = std::max(0.0f, cs.total - baseExpenses);
         float rAlloc = m_researchAllocation;
         float pAlloc = m_pacificationAllocation;
@@ -2544,6 +2571,9 @@ void Game::drawEconomyLocal(int centerX, int startY) {
     }
     if (cs.navyExpenses > 0) {
         startY = drawBreakdownRow(lx, startY, valX, "Navy Cost", TextFormat("-%.1f", cs.navyExpenses), Color{255, 180, 255, 255}, false);
+    }
+    if (cs.airExpenses > 0) {
+        startY = drawBreakdownRow(lx, startY, valX, "Air Force Cost", TextFormat("-%.1f", cs.airExpenses), Color{170, 210, 255, 255}, false);
     }
     if (cs.policyCosts > 0) {
         startY = drawBreakdownRow(lx, startY, valX, "Doctrine Costs", TextFormat("-%.1f", cs.policyCosts), Color{180, 200, 255, 255}, false);

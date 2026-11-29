@@ -23,7 +23,7 @@
 
 namespace odmil {
 
-enum Branch { BRANCH_ARMY = 0, BRANCH_NAVY = 1, BRANCH_COUNT = 2 };
+enum Branch { BRANCH_ARMY = 0, BRANCH_NAVY = 1, BRANCH_AIR = 2, BRANCH_COUNT = 3 };
 
 inline constexpr float kFundingMin  = 0.50f;
 inline constexpr float kFundingMax  = 1.50f;
@@ -33,9 +33,14 @@ inline constexpr float kFundingStep = 0.05f;
 struct Budget {
     float army = 1.0f;
     float navy = 1.0f;
-    float of(int branch) const { return branch == BRANCH_NAVY ? navy : army; }
-    float& of(int branch) { return branch == BRANCH_NAVY ? navy : army; }
-    bool isDefault() const { return army == 1.0f && navy == 1.0f; }
+    float air  = 1.0f;   // airfields and AA sites; see src/AirStructures.h
+    float of(int branch) const {
+        return branch == BRANCH_NAVY ? navy : branch == BRANCH_AIR ? air : army;
+    }
+    float& of(int branch) {
+        return branch == BRANCH_NAVY ? navy : branch == BRANCH_AIR ? air : army;
+    }
+    bool isDefault() const { return army == 1.0f && navy == 1.0f && air == 1.0f; }
 };
 
 /**

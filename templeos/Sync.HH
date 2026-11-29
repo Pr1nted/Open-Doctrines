@@ -25,4 +25,5 @@
 #define SY_VIEW_RESOURCES    6
 #define SY_VIEW_NAMES        7
 #define SY_VIEW_MONUMENTS    8
-#define SY_VIEW_COUNT        9
+#define SY_VIEW_AIR          9
+#define SY_VIEW_COUNT        10

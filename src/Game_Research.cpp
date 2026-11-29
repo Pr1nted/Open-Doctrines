@@ -272,6 +272,7 @@ void Game::progressCountryResearch(int countryId) {
             const ResearchNode& n = m_researchNodes[i];
             if (m_countryResearched[countryId].count(n.id)) continue;
             if (!isNodeAvailableFor(n, countryId)) continue;
+            if (n.aiHidden && !humanHolds(countryId)) continue;   // see ResearchNode::aiHidden
             if ((int)i == active) continue;
             bool taken = false;
             for (int k = 1; k < unlocked; ++k)
@@ -765,6 +766,36 @@ void buildResearchNodes(std::vector<ResearchNode>& out) {
           "espionage", {"intel_service"}, 20, 660, 190).counterIntelPct = 15;
     intel("intel_counter2", "Security Apparatus", "And more often still",
           "espionage", {"intel_counter1"}, 40, 660, 300).counterIntelPct = 20;
+
+    // ─── Buildings > Airfields and Anti-aircraft ────────────────────────────
+    //
+    // APPENDED AFTER THE INTELLIGENCE NODES, for the reason given above them:
+    // everything that walks this list by position must keep its positions.
+    // Drawn in the Buildings tab, in two columns right of Ports.
+    //
+    // aiHidden: an airfield or a gun battery is upkeep and nothing else to a
+    // country with no air force to fly from one and no air budget to tune --
+    // which is every AI country until the plan's Phase 5 gives it an air
+    // module. See ResearchNode::aiHidden.
+    auto air = [&](const std::string& id, const std::string& name, const std::string& desc,
+                   const std::string& subcat, std::vector<std::string> reqs, int cost,
+                   float x, float y) -> ResearchNode& {
+        ResearchNode& n = add(id, name, desc, "buildings", subcat, std::move(reqs), cost, x, y);
+        n.aiHidden = true;
+        return n;
+    };
+    air("air1", "Airfield I",   "Unlocks level 1 airfields: transport and trainer aircraft",
+        "airfields", {}, 12, 1000, 80);
+    air("air2", "Airfield II",  "Unlocks level 2 airfields: fighters",
+        "airfields", {"air1"}, 25, 1000, 180);
+    air("air3", "Airfield III", "Unlocks level 3 airfields: bombers",
+        "airfields", {"air2"}, 45, 1000, 280);
+    air("aa1",  "Anti-Aircraft I",   "Unlocks level 1 AA sites, covering their own province",
+        "airfields", {}, 10, 1200, 80);
+    air("aa2",  "Anti-Aircraft II",  "Unlocks level 2 AA sites, covering one province around",
+        "airfields", {"aa1"}, 22, 1200, 180);
+    air("aa3",  "Anti-Aircraft III", "Unlocks level 3 AA sites, covering two provinces around",
+        "airfields", {"aa2"}, 40, 1200, 280);
 
     LoadLog() << "  Loaded " << m_researchNodes.size() << " research nodes" << std::endl;
 }

@@ -2571,7 +2571,7 @@ void Game::shutdown() {
         if (tex.id > 0) UnloadTexture(tex);
     }
     m_thumbCache.clear();
-    m_iconPopulation = m_iconIndustry = m_iconDefence = m_iconRelations = m_iconArmyNav = m_iconNavy = m_iconResources = m_iconCountryNames = m_iconPolicies = m_iconEconomy = m_iconClaims = m_iconResearch = m_iconMonuments = m_iconArmyBudget = {};
+    m_iconPopulation = m_iconIndustry = m_iconDefence = m_iconRelations = m_iconArmyNav = m_iconNavy = m_iconResources = m_iconCountryNames = m_iconPolicies = m_iconEconomy = m_iconClaims = m_iconResearch = m_iconMonuments = m_iconArmyBudget = m_iconAir = {};
     if (m_renderer) { delete m_renderer; m_renderer = nullptr; }
     if (m_gameFont.texture.id > 0) UnloadFont(m_gameFont);
     m_gameFont = {};

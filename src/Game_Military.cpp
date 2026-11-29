@@ -38,6 +38,49 @@ bool Game::shipInFriendlyYard(const NavyShip& s, int& portLevel, int& portOwner)
     return portLevel > 0;
 }
 
+int Game::researchedAirLevel(int countryId, odair::Kind k) const {
+    const char* pre = (k == odair::AIRFIELD) ? "air" : (k == odair::AA) ? "aa" : nullptr;
+    if (!pre) return 0;
+    int lvl = 0;
+    for (int l = 1; l <= odair::kMaxLevel; ++l)
+        if (hasResearched(std::string(pre) + std::to_string(l), countryId)) lvl = l;
+    return lvl;
+}
+
+float Game::aaShieldAt(int countryId, int pid) const {
+    if (m_provinceAir.empty() || countryId <= 0) return 0.0f;
+    float shield = 0.0f;
+    for (const auto& [site, s] : m_provinceAir) {
+        if (s.kind != odair::AA) continue;
+        const float p = odair::aaInterceptChance(s);
+        if (!(p > 0.0f)) continue;
+        const Province* sp = m_provinces.getProvinceById(site);
+        // The guns belong to whoever holds the ground they stand on, and they
+        // shoot over their own country's provinces -- an ally's battery does
+        // not cover you, the same as an ally's monument does not.
+        if (!sp || sp->countryId != countryId) continue;
+        bool covers = (site == pid);
+        if (!covers) {
+            const int steps = odair::aaReachSteps(s.level);
+            if (steps > 0)
+                for (int q : provincesWithin(site, steps))
+                    if (q == pid) { covers = true; break; }
+        }
+        if (covers) shield = odair::combineShield(shield, p);
+    }
+    return shield;
+}
+
+float Game::airUpkeepRequired(int countryId) const {
+    float sum = 0.0f;
+    for (const auto& [pid, s] : m_provinceAir) {
+        if (s.kind == odair::NONE) continue;
+        const Province* p = m_provinces.getProvinceById(pid);
+        if (p && p->countryId == countryId) sum += odair::upkeep(s);
+    }
+    return sum;
+}
+
 void Game::processMilitaryBudgets() {
     // ── UNREST LEFT BY DESERTERS FADES ──
     for (auto it = m_provinceDesertionUnrest.begin(); it != m_provinceDesertionUnrest.end();) {
@@ -83,6 +126,22 @@ void Game::processMilitaryBudgets() {
                 units.erase(std::remove_if(units.begin(), units.end(),
                                            [](const ArmyUnit& u) { return u.count <= 0; }),
                             units.end());
+        }
+    }
+
+    // ── AIRFIELDS AND AA SITES ──
+    //
+    // The air budget wears them when it is short and mends them when it is
+    // long. Only structures whose owner's budget is off 100% are touched, so a
+    // world where nobody moves the air slider never changes a damage value.
+    if (!m_provinceAir.empty() && !m_countryMilitaryBudget.empty()) {
+        for (auto& [pid, s] : m_provinceAir) {
+            if (s.kind == odair::NONE) continue;
+            const Province* p = m_provinces.getProvinceById(pid);
+            if (!p || p->countryId <= 0) continue;
+            const float f = militaryFunding(p->countryId, odmil::BRANCH_AIR);
+            if (f < 1.0f)      s.damage = odair::clampDamage(s.damage + odair::budgetWear(f));
+            else if (f > 1.0f) s.damage = odair::clampDamage(s.damage - odair::budgetHeal(f));
         }
     }
 

@@ -6872,6 +6872,10 @@ std::string AISystem::execEconomy(int cid, int action) {
                 const ResearchNode& n = g.m_researchNodes[i];
                 if (n.infinite) continue;
                 if (!g.isNodeAvailableFor(n, cid)) continue;
+                // Nodes whose whole value is a lever this policy cannot pull
+                // (the airfields and AA sites). Never a candidate, so adding
+                // them to the tree did not move a single research pick.
+                if (n.aiHidden) continue;
                 // ── THE SKIP THAT LOCKED THE AI OUT OF ITS OWN TECH TREE ──
                 //
                 // This used to also refuse any node whose granted build level

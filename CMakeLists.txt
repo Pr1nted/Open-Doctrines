@@ -4347,6 +4347,9 @@ add_executable(TroopTypesTest EXCLUDE_FROM_ALL tests/troop_types_test.cpp)
 # The military budget's arithmetic: at 100% every rule is exactly nothing.
 add_executable(MilitaryBudgetTest EXCLUDE_FROM_ALL tests/military_budget_test.cpp)
 target_include_directories(MilitaryBudgetTest PRIVATE src)
+# Airfields and AA sites (src/AirStructures.h).
+add_executable(AirStructuresTest EXCLUDE_FROM_ALL tests/air_structures_test.cpp)
+target_include_directories(AirStructuresTest PRIVATE src)
 target_include_directories(TroopTypesTest PRIVATE src)
 
 add_executable(SupplyRulesTest EXCLUDE_FROM_ALL tests/supply_rules_test.cpp)

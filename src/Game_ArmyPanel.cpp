@@ -78,6 +78,21 @@ void Game::drawArmyPanel() {
              x0, y, 15, Color{200, 190, 150, 255});
     y += 30;
 
+    // ── THE BODY SCROLLS; THE HEADER DOES NOT ──
+    //
+    // Three branches do not fit a 900-point window. The wheel moves the body,
+    // clipped under the header, and the range is last frame's content height
+    // -- this is immediate mode, so the height is only known once drawn.
+    const int clipTop = y;
+    {
+        const float wheel = m_armyBudgetDrag < 0 ? odMouseWheel() : 0.0f;
+        if (wheel != 0.0f) m_armyPanelScroll -= (int)(wheel * 40.0f);
+        const int maxScroll = std::max(0, m_armyPanelContentH - (m_screenH - clipTop - 20));
+        m_armyPanelScroll = std::clamp(m_armyPanelScroll, 0, maxScroll);
+    }
+    y -= m_armyPanelScroll;
+    BeginScissorMode(0, clipTop, m_screenW, m_screenH - clipTop);
+
     // ── ONE SLIDER, SHARED BY BOTH BRANCHES ──
     //
     // Returns the funding shown, which while dragging is the live value. The
@@ -89,8 +104,9 @@ void Game::drawArmyPanel() {
         const int tx = x0 + 210, tw = panelW - 360;
         const Rectangle track{(float)tx, (float)(sy + 8), (float)tw, (float)kTrackH};
         const Rectangle hit{track.x - 10, track.y - 12, track.width + 20, track.height + 24};
+        // Not through the header: a track scrolled up under it is hidden there.
         if (m_armyBudgetDrag < 0 && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
-            CheckCollisionPointRec(mouse, hit))
+            mouse.y >= clipTop && CheckCollisionPointRec(mouse, hit))
             m_armyBudgetDrag = branch;
         if (m_armyBudgetDrag == branch) {
             if (IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
@@ -125,7 +141,7 @@ void Game::drawArmyPanel() {
         if (f != 1.0f) {
             const bool rh = CheckCollisionPointRec(mouse, reset);
             DrawText(T("reset"), (int)reset.x + 10, (int)reset.y + 2, 13, rh ? WHITE : dim);
-            if (click && rh && m_armyBudgetDrag < 0) setMilitaryFunding(cid, branch, 1.0f);
+            if (click && rh && mouse.y >= clipTop && m_armyBudgetDrag < 0) setMilitaryFunding(cid, branch, 1.0f);
         }
         return f;
     };
@@ -284,5 +300,68 @@ void Game::drawArmyPanel() {
             y += 20;
         }
     }
-    (void)y;
+    y += 20;
+
+    // ═══ AIR ════════════════════════════════════════════════════════════════
+    //
+    // Airfields and AA sites (src/AirStructures.h). The slider is shown even
+    // with nothing built, because "what would this cost me" is asked before
+    // the first one goes up -- but it says plainly that it does nothing yet.
+    DrawText(T("Air force"), x0, y, 20, RAYWHITE);
+    y += 28;
+    {
+        int n[3][odair::kMaxLevel + 1] = {};
+        int damaged = 0, broken = 0;
+        for (const auto& [pid, st] : m_provinceAir) {
+            if (st.kind == odair::NONE) continue;
+            const Province* p = m_provinces.getProvinceById(pid);
+            if (!p || p->countryId != cid) continue;
+            n[st.kind][std::clamp(st.level, 0, odair::kMaxLevel)]++;
+            if (st.damage > 0.0f) ++damaged;
+            if (!odair::usable(st)) ++broken;
+        }
+        const int airfields = n[odair::AIRFIELD][1] + n[odair::AIRFIELD][2] + n[odair::AIRFIELD][3];
+        const int aaSites = n[odair::AA][1] + n[odair::AA][2] + n[odair::AA][3];
+        if (airfields + aaSites == 0) {
+            DrawText(T("No airfields or AA sites. Build them from the Air view (bottom bar) once researched."),
+                     x0 + 12, y, 15, dim);
+            y += 22;
+        } else {
+            DrawText(TextFormat(T("Airfields: %d (I: %d, II: %d, III: %d)"), airfields,
+                                n[odair::AIRFIELD][1], n[odair::AIRFIELD][2], n[odair::AIRFIELD][3]),
+                     x0 + 12, y, 16, body);
+            y += 20;
+            DrawText(TextFormat(T("AA sites: %d (I: %d, II: %d, III: %d)"), aaSites,
+                                n[odair::AA][1], n[odair::AA][2], n[odair::AA][3]),
+                     x0 + 12, y, 16, body);
+            y += 20;
+            if (damaged > 0) {
+                DrawText(TextFormat(T("%d damaged, %d out of service"), damaged, broken),
+                         x0 + 12, y, 15, broken ? Color{230, 130, 110, 255} : Color{230, 190, 120, 255});
+                y += 20;
+            }
+            DrawText(TextFormat(T("Required %.2f a turn, paying %.2f"), cs.airRequired, cs.airExpenses),
+                     x0 + 12, y + 2, 16, RAYWHITE);
+            y += 28;
+        }
+
+        DrawText(T("Air budget"), x0 + 12, y + 2, 16, body);
+        const float f = slider(odmil::BRANCH_AIR, y);
+        y += 50;
+        if (f < 1.0f) {
+            DrawText(TextFormat(T("Underfunded: airfields and AA sites take %.0f%% damage a turn. "
+                                  "At 50%% damage they stop working."),
+                                odair::budgetWear(f) * 100.0f),
+                     x0 + 12, y, 15, Color{230, 140, 120, 255});
+        } else if (f > 1.0f) {
+            DrawText(TextFormat(T("Overfunded: damaged airfields and AA sites repair %.0f%% a turn."),
+                                odair::budgetHeal(f) * 100.0f),
+                     x0 + 12, y, 15, Color{140, 220, 160, 255});
+        } else {
+            DrawText(T("Paid exactly what it needs: no wear, no repairs."), x0 + 12, y, 15, dim);
+        }
+        y += 20;
+    }
+    EndScissorMode();
+    m_armyPanelContentH = (y + m_armyPanelScroll) - clipTop;
 }

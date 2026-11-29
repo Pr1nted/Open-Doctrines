@@ -236,12 +236,13 @@ std::string Game::fogStateJsonFor(int cid) {
                           "countryResearchInvested", "countryResearchPoints", "warWeariness",
                           "stockpiles", "pacification", "politicalCapital", "alignmentDriftByCountry",
                           "ethnicPolicies", "districts", "countryResearchPlan",
-                          "countryResearchExtra"})
+                          "countryResearchExtra", "militaryBudget"})
         cidKeyed(k, allowed);
     cidKeyed("treasuryLastTurn", [&](int c) { return allowed(c) || discloses(c, DISCLOSE_TREASURY); });
     // Province-keyed facts: only where the seat can see.
     for (const char* k : {"provinceSpecializations", "rebellionCooldown", "provinceConquestTurn",
-                          "conqueredProvincePrevOwner", "provinceOccupationAnger"})
+                          "conqueredProvincePrevOwner", "provinceOccupationAnger",
+                          "desertionUnrest", "provinceAir"})
         cidKeyed(k, [&](int pid) { return provinceVisibleTo(cid, pid); });
 
     // Arrays of per-country entries.
@@ -255,6 +256,12 @@ std::string Game::fogStateJsonFor(int cid) {
         return (e.is_object() && e.contains(k) && e[k].is_number_integer()) ? e[k].get<int>() : 0;
     };
     filterArray("researched", [&](const nlohmann::json& e) { return allowed(field(e, "countryId")); });
+    // A ship's maintenance counters say how long its navy has been starved:
+    // only its own seat (or one sharing intel) hears that.
+    filterArray("shipMaintenance", [&](const nlohmann::json& e) {
+        const int i = field(e, "i");
+        return i >= 0 && (size_t)i < m_ships.size() && allowed(m_ships[(size_t)i].countryId);
+    });
     filterArray("activePolicies", [&](const nlohmann::json& e) {
         const int c = field(e, "countryId");
         return allowed(c) || discloses(c, DISCLOSE_DOCTRINES);

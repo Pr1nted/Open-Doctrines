@@ -1121,6 +1121,10 @@ struct CountryIncomeSnapshot {
     // default 100% budget these equal the two lines above exactly.
     float armyRequired = 0;
     float navyRequired = 0;
+    // Airfields and AA sites (src/AirStructures.h), paid and required. Zero in
+    // any world with no air structure, which is every world before Phase 2.
+    float airExpenses = 0;
+    float airRequired = 0;
     float policyCosts = 0;// doctrine cost per turn
     float minorityCosts = 0;// ethnic policy cost per turn
     float researchCost = 0;// research allocation cost per turn
@@ -1214,6 +1218,11 @@ struct ResearchNode {
     float counterIntelPct = 0;   // taken off a foreign operation's chance, in points
     /// Offered only in a fog-of-war world; without fog there is nothing to see.
     bool fogOnly = false;
+    // Never picked by an AI-played country. For nodes whose whole value is a
+    // lever the AI cannot pull yet -- the airfields and AA sites, until it has
+    // an air module (plan, Phase 5). Researching one would be pure cost to it,
+    // and an extra candidate in its research pick moves every decision after.
+    bool aiHidden = false;
     /**
      * The troop kind this node unlocks, if any.
      *

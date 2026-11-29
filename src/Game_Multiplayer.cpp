@@ -4397,7 +4397,8 @@ void Game::mpApplyOrders(int countryId, const std::vector<uint8_t>& payload) {
         if (rejected || !ownsProvince((int)pid)) return;
         std::string type = e.contains("type") && e["type"].is_string()
                                ? e["type"].get<std::string>() : std::string();
-        if (type != "industry" && type != "fortification" && type != "port") return;
+        if (type != "industry" && type != "fortification" && type != "port" &&
+            type != "airfield" && type != "aa" && type != "air_repair") return;
         // Quotes, checks the caps and the research gate, charges the treasury,
         // and pushes with ITS OWN level and turn count.
         queueUpgrade((int)pid, type.c_str(), countryId);

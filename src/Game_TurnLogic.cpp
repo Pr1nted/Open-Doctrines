@@ -321,8 +321,17 @@ void Game::processArtilleryOrders(int countryId) {
         //
         // Against the TARGET's owner, because that is whose air defence it is.
         const int shieldCid = tgtP->countryId;
-        const float shielded = monumentEffectAt(shieldCid, ao.targetProvince,
-                                                (int)odmon::Kind::AirDefence);
+        float shielded = monumentEffectAt(shieldCid, ao.targetProvince,
+                                          (int)odmon::Kind::AirDefence);
+        // AND THE GUNS ON THE GROUND (src/AirStructures.h): AA sites stop what
+        // is dropped from aircraft, and only that. One more independent shield
+        // in the same roll, so the dice drawn are exactly the dice drawn
+        // before whenever no AA site is in play -- the roll below only
+        // happens when there is a shield at all.
+        if (!m_provinceAir.empty() && odair::airDelivered(ao.ammoType)) {
+            const float aa = aaShieldAt(shieldCid, ao.targetProvince);
+            if (aa > 0.0f) shielded = odair::combineShield(shielded, aa);
+        }
         // simRand, not rand(): this runs on the turn thread and a bare rand()
         // here is what the note at the top of this file exists about.
         if (shielded > 0.0f && (float)(simRand() % 1000) / 1000.0f <
@@ -8627,6 +8636,19 @@ void Game::processUpgrades() {
                 m_provinceIndustry[it->provinceId].fortification = it->targetLevel;
             } else if (it->type == "port") {
                 m_provincePorts[it->provinceId].level = it->targetLevel;
+            } else if (it->type == "airfield" || it->type == "aa") {
+                // The province may have changed hands while it was building;
+                // what stands is whoever's province it now is, which is the
+                // same rule every other building here follows.
+                odair::Structure& s = m_provinceAir[it->provinceId];
+                const odair::Kind k = odair::kindFromKey(it->type);
+                if (s.kind == odair::NONE || s.kind == k) {
+                    s.kind = k;
+                    s.level = std::clamp(it->targetLevel, 1, odair::kMaxLevel);
+                }
+            } else if (it->type == "air_repair") {
+                auto a = m_provinceAir.find(it->provinceId);
+                if (a != m_provinceAir.end()) a->second.damage = 0.0f;
             }
             it = m_pendingUpgrades.erase(it);
         } else ++it;

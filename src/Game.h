@@ -13,6 +13,7 @@
 #include "Parties.h"
 #include "GameStructs.h"
 #include "MilitaryBudget.h"
+#include "AirStructures.h"
 #include "Splash.h"
 #include "ReleaseRules.h"
 #include "net/Announcements.h"
@@ -2943,7 +2944,7 @@ public:
     /// four. Both came from the geometry being computed twice. It is computed
     /// once now, here and in viewTabRect(), and a tab added to the labels in
     /// drawBottomPanel() has to change this number or it will not be drawn.
-    static constexpr int kViewTabCount = 9;
+    static constexpr int kViewTabCount = 10;
 
     /// The sidebar column's own geometry, named once.
     ///
@@ -3149,6 +3150,7 @@ public:
     Texture2D m_iconResearch{};
     Texture2D m_iconMonuments{};
     Texture2D m_iconArmyBudget{};
+    Texture2D m_iconAir{};
     int m_activeSidebarTab = 0; // 0=none, 1=Policies, 2=Economy, 3=Claims, 4=Research, 5=Monuments, 6=Army
     bool m_inResearch = false;
     // Sidebar "needs attention" markers: set when something finishes for the
@@ -6670,6 +6672,8 @@ private:
     void  drawArmyPanel();
     /** Which slider is being dragged: -1 none, else an odmil::Branch. */
     int   m_armyBudgetDrag = -1;
+    int   m_armyPanelScroll = 0;      ///< the panel body's scroll, in points
+    int   m_armyPanelContentH = 0;    ///< last frame's body height, which bounds it
     /** cid -> budget. Absent is 100% on every branch, which is the old game. */
     std::unordered_map<int, odmil::Budget> m_countryMilitaryBudget;
     /** One country's funding for one branch, 0.5..1.5; 1.0 when never set. */
@@ -6685,6 +6689,23 @@ private:
     void  processMilitaryBudgets();
     /** Is this ship within reach of a port's yard? Fills the yard's level and owner. */
     bool  shipInFriendlyYard(const NavyShip& s, int& portLevel, int& portOwner) const;
+
+    // ── AIRFIELDS AND AA SITES (src/AirStructures.h) ──
+    //
+    // pid -> the one air structure standing there. Belongs to whoever owns the
+    // province, so a conquest takes it whole. Empty in every world nobody has
+    // built in, and every rule that reads it is then a no-op.
+    std::unordered_map<int, odair::Structure> m_provinceAir;
+    const odair::Structure* airStructureAt(int pid) const {
+        auto it = m_provinceAir.find(pid);
+        return it == m_provinceAir.end() || it->second.kind == odair::NONE ? nullptr : &it->second;
+    }
+    /** The highest airfield / AA level this country has researched, 0..3. */
+    int   researchedAirLevel(int countryId, odair::Kind k) const;
+    /** What AA sites (only) give `countryId` over `pid`, 0..0.95. */
+    float aaShieldAt(int countryId, int pid) const;
+    /** Running cost of a country's air structures, before the air budget. */
+    float airUpkeepRequired(int countryId) const;
     /** `pid` and everything within `steps` of it, over the province graph. */
     std::vector<int> provincesWithin(int pid, int steps) const;
     int   monumentOwnerOf(int pid) const;

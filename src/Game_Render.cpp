@@ -203,10 +203,10 @@ void Game::drawBottomPanel() {
 
     Texture2D icons[] = {m_iconPopulation, m_iconIndustry, m_iconDefence, m_iconRelations,
                           m_iconArmyNav, m_iconNavy, m_iconResources, m_iconCountryNames,
-                          m_iconMonuments};
+                          m_iconMonuments, m_iconAir};
     const char* labels[] = {"Population", "Industry", "Defence", "Relations",
                              "Army Navigation", "Navy", "Resources", "Country Names",
-                             "Monuments"};
+                             "Monuments", "Air"};
     // Adding a tab here without changing kViewTabCount is a compile error
     // rather than a bar whose tenth icon is drawn and cannot be clicked.
     static_assert(sizeof(labels) / sizeof(labels[0]) == kViewTabCount,
@@ -238,7 +238,7 @@ void Game::drawBottomPanel() {
                                           "view.defence", "view.relations",
                                           "view.army", "view.navy",
                                           "view.resources", "view.names",
-                                          "view.monuments"};
+                                          "view.monuments", "view.air"};
         offerUiTarget(kViewName[i], btnRect);
         bool hovered = !m_paused && CheckCollisionPointRec(mouse, btnRect);
 
@@ -1915,6 +1915,100 @@ void Game::drawCountryPanel() {
                 DrawText(T("Research one in the Monuments tree first."),
                          panelX + pad, listY, 14, Color{200, 160, 130, 255});
             }
+        }
+    }
+
+    // ─── Airfields and AA (own province, air view only) ─────────────────
+    //
+    // One structure per province, so the panel offers EITHER an airfield or
+    // an AA site until one is built, and from then on only that one's next
+    // level and its repair. Every button goes through upgradeQuote, which is
+    // also what the multiplayer host checks a client's order against, so the
+    // price and the gate here cannot differ from the price and the gate there.
+    if (cid == m_playerCountryId && m_activeViewTab == 10 && selPid > 0) {
+        const Province* pInfo = m_provinces.getProvinceById(selPid);
+        const bool isOwnProv = (pInfo && pInfo->countryId == m_playerCountryId);
+        const double treasury = m_countries.getAll()[m_playerCountryId].treasury;
+        const int btnH = 28, btnGap = 4;
+        int by = panelY + panelH - pad - btnH * 3 - btnGap * 2;
+        const odair::Structure* here = airStructureAt(selPid);
+        const Color dim{150, 158, 175, 255};
+
+        auto pendingOf = [&](const char* type) -> const PendingUpgrade* {
+            for (const PendingUpgrade& pu : m_pendingUpgrades)
+                if (pu.provinceId == selPid && pu.type == type) return &pu;
+            return nullptr;
+        };
+        // One button per order type: the quote decides whether it is live and
+        // what it costs; a refusal is explained rather than silently greyed.
+        auto offer = [&](const char* type, const char* label, int y, int w, int x) {
+            if (const PendingUpgrade* pu = pendingOf(type)) {
+                drawActBtn(x, y, w, btnH,
+                           TextFormat(T("Under way: %d turns left"), pu->turnsRemaining),
+                           true, Color{30, 30, 40, 220}, Color{90, 90, 110, 200}, nullptr);
+                return;
+            }
+            float cost = 0.0f; int next = 0, turns = 0;
+            const bool quoted = upgradeQuote(selPid, type, cost, next, turns, m_playerCountryId);
+            const bool poor = quoted && treasury < cost;
+            const char* why = !quoted ? T("Not available: research it, or something else stands here.")
+                            : poor    ? T("You cannot afford it.") : nullptr;
+            const std::string text = quoted
+                ? std::string(TextFormat("%s ($%.0f, %d turns)", label, cost, turns))
+                : std::string(label);
+            if (drawActBtn(x, y, w, btnH, text.c_str(), !quoted || poor,
+                           Color{24, 40, 60, 220}, Color{100, 150, 210, 200}, why)
+                && quoted && !poor) {
+                queueUpgrade(selPid, type, m_playerCountryId);
+            }
+        };
+
+        if (!isOwnProv) {
+            if (here) {
+                DrawText(TextFormat(T("%s, level %d"),
+                                    here->kind == odair::AIRFIELD ? T("Airfield") : T("AA site"),
+                                    here->level),
+                         panelX + pad, by + 8, 16, RAYWHITE);
+            } else {
+                DrawText(T("Not your province."), panelX + pad, by + 8, 15, Color{170, 140, 140, 255});
+            }
+        } else if (here) {
+            const bool af = here->kind == odair::AIRFIELD;
+            DrawText(TextFormat(T("%s, level %d"), af ? T("Airfield") : T("AA site"), here->level),
+                     panelX + pad, panelY + 155, 18, RAYWHITE);
+            const int dmg = (int)std::lround(here->damage * 100.0f);
+            const bool ok = odair::usable(*here);
+            DrawText(ok ? TextFormat(T("Damage %d%%. In service."), dmg)
+                        : TextFormat(T("Damage %d%%. Out of service until repaired."), dmg),
+                     panelX + pad, panelY + 178, 14,
+                     ok ? (dmg > 0 ? Color{230, 190, 120, 255} : dim) : Color{230, 120, 110, 255});
+            DrawText(af ? T("Level 1 flies transports, level 2 fighters, level 3 bombers.")
+                        : TextFormat(T("Stops %.0f%% of air strikes on provinces in its cover."),
+                                     odair::aaInterceptChance(*here) * 100.0f),
+                     panelX + pad, panelY + 198, 13, dim);
+            DrawText(TextFormat(T("Upkeep %.1f a turn, before the air budget."), odair::upkeep(*here)),
+                     panelX + pad, panelY + 216, 13, dim);
+            const char* kind = odair::kindKey(here->kind);
+            // The two refusals that are not about research say so: the quote
+            // would refuse both, and its generic reason would be wrong.
+            if (here->level >= odair::kMaxLevel) {
+                drawActBtn(panelX + pad, by, panelW - pad * 2, btnH, T("Highest level"), true,
+                           Color{30, 30, 40, 220}, Color{90, 90, 110, 200}, nullptr);
+            } else if (here->damage > 0.0f && !pendingOf(kind)) {
+                drawActBtn(panelX + pad, by, panelW - pad * 2, btnH, T("Repair it before upgrading"), true,
+                           Color{30, 30, 40, 220}, Color{90, 90, 110, 200}, nullptr);
+            } else {
+                offer(kind, T("Upgrade"), by, panelW - pad * 2, panelX + pad);
+            }
+            by += btnH + btnGap;
+            if (here->damage > 0.0f) offer("air_repair", T("Repair"), by, panelW - pad * 2, panelX + pad);
+        } else {
+            DrawText(T("No airfield or AA site here."), panelX + pad, panelY + 155, 18, RAYWHITE);
+            DrawText(T("A province holds one: an airfield to fly from, or guns to shoot down what flies over."),
+                     panelX + pad, panelY + 178, 13, dim);
+            const int half = (panelW - pad * 2 - btnGap) / 2;
+            offer("airfield", T("Build airfield"), by, half, panelX + pad);
+            offer("aa", T("Build AA site"), by, half, panelX + pad + half + btnGap);
         }
     }
 
@@ -3730,6 +3824,76 @@ void Game::drawInner() {
                 const int fs = (r > 14.0f) ? 12 : 10;
                 DrawText(n.c_str(), (int)(sp.x - MeasureText(n.c_str(), fs) / 2.0f),
                          (int)(sp.y - fs / 2.0f), fs, Color{18, 18, 24, 255});
+            }
+        }
+    }
+
+    // ─── Airfields and AA sites (air view) ───────────────────────────────
+    //
+    // A runway for an airfield, a ring of guns for an AA site, in the owner's
+    // colour. Out of service (half damage or worse) is drawn greyed with a red
+    // bar, because a broken airfield on the map should look broken. An AA
+    // site's cover is drawn as a faint disc over the provinces it reaches,
+    // which is the thing a player planning a strike needs to see.
+    if (m_activeViewTab == 10 && !m_provinceAir.empty() && !m_renderer->inTransition()) {
+        const float zoom = m_renderer->getZoom();
+        const float sz = std::clamp(12.0f * zoom, 10.0f, 22.0f);
+        for (const auto& [pid, st] : m_provinceAir) {
+            if (st.kind == odair::NONE || fogHides(pid)) continue;
+            auto cit = m_provinceCenters.find(pid);
+            if (cit == m_provinceCenters.end()) continue;
+            const Vector2 sp = worldToScreen(cit->second);
+            const Province* pr = m_provinces.getProvinceById(pid);
+            const Country* oc = pr ? m_countries.getCountry(pr->countryId) : nullptr;
+            Color col = oc ? oc->color : Color{200, 200, 210, 255};
+            const bool ok = odair::usable(st);
+            if (!ok) col = Color{(unsigned char)(col.r / 2), (unsigned char)(col.g / 2),
+                                 (unsigned char)(col.b / 2), 200};
+
+            if (st.kind == odair::AA && ok) {
+                // Cover: the farthest centre in reach sets the disc.
+                float reach = sz * 1.2f;
+                const int steps = odair::aaReachSteps(st.level);
+                if (steps > 0)
+                    for (int q : provincesWithin(pid, steps)) {
+                        auto qc = m_provinceCenters.find(q);
+                        if (qc == m_provinceCenters.end()) continue;
+                        const Vector2 qs = worldToScreen(qc->second);
+                        reach = std::max(reach, std::hypot(qs.x - sp.x, qs.y - sp.y));
+                    }
+                if (sp.x + reach > 0 && sp.x - reach < m_screenW &&
+                    sp.y + reach > 0 && sp.y - reach < m_screenH) {
+                    DrawCircleV(sp, reach, Color{230, 90, 80, 22});
+                    DrawCircleLinesV(sp, reach, Color{230, 110, 100, 120});
+                }
+            }
+            if (sp.x < -40 || sp.x > m_screenW + 40 || sp.y < -40 || sp.y > m_screenH + 40) continue;
+
+            DrawCircleV({sp.x + 1, sp.y + 1}, sz * 0.9f, Color{0, 0, 0, 90});
+            DrawCircleV(sp, sz * 0.9f, Color{20, 22, 30, 210});
+            DrawCircleLinesV(sp, sz * 0.9f, col);
+            if (st.kind == odair::AIRFIELD) {
+                // Two crossing runways.
+                DrawRectanglePro({sp.x, sp.y, sz * 1.3f, sz * 0.28f}, {sz * 0.65f, sz * 0.14f}, 30.0f, col);
+                DrawRectanglePro({sp.x, sp.y, sz * 1.3f, sz * 0.28f}, {sz * 0.65f, sz * 0.14f}, -40.0f, col);
+            } else {
+                // A gun battery: a ring and a barrel pointing up.
+                DrawCircleLinesV(sp, sz * 0.45f, col);
+                DrawCircleV(sp, sz * 0.25f, col);
+                DrawLineEx({sp.x, sp.y}, {sp.x + sz * 0.45f, sp.y - sz * 0.6f}, std::max(1.5f, sz * 0.15f), col);
+            }
+            // Level as pips under the icon.
+            for (int l = 0; l < st.level; ++l)
+                DrawCircleV({sp.x - (st.level - 1) * sz * 0.22f + l * sz * 0.44f, sp.y + sz * 1.15f},
+                            std::max(1.5f, sz * 0.13f), ok ? RAYWHITE : Color{150, 150, 150, 220});
+            if (st.damage > 0.0f) {
+                // Damage bar: green intact, red at the unusable line.
+                const float w = sz * 1.8f, h = std::max(2.0f, sz * 0.16f);
+                const float x0 = sp.x - w / 2, y0 = sp.y - sz * 1.35f;
+                DrawRectangleRec({x0, y0, w, h}, Color{30, 30, 30, 200});
+                const float left = 1.0f - st.damage;
+                DrawRectangleRec({x0, y0, w * left, h},
+                                 ok ? Color{120, 200, 120, 230} : Color{220, 80, 70, 230});
             }
         }
     }
@@ -6537,6 +6701,39 @@ bool Game::upgradeQuote(int provinceId, const char* type,
         cost = 60.0f * (float)next;
         nextLevel = next;
         turns = 3;
+        return true;
+    }
+
+    // ── AIRFIELDS AND AA SITES (src/AirStructures.h) ──
+    //
+    // One structure per province: an airfield where an AA site stands is
+    // refused, and so is either while the other is being built. Levels climb
+    // one at a time and are capped by research, like a port.
+    if (strcmp(type, "airfield") == 0 || strcmp(type, "aa") == 0) {
+        const odair::Kind want = odair::kindFromKey(type);
+        const odair::Kind other = (want == odair::AIRFIELD) ? odair::AA : odair::AIRFIELD;
+        for (const PendingUpgrade& pu : m_pendingUpgrades)
+            if (pu.provinceId == provinceId && pu.type == odair::kindKey(other)) return false;
+        const odair::Structure* s = airStructureAt(provinceId);
+        if (s && s->kind != want) return false;
+        // A damaged structure is repaired before it is extended: an upgrade
+        // would otherwise carry the damage up a level at the new level's price.
+        if (s && s->damage > 0.0f) return false;
+        const int level = s ? s->level : 0;
+        const int next = level + 1;
+        if (next > odair::kMaxLevel) return false;
+        if (next > researchedAirLevel(cid, want)) return false;
+        cost = odair::buildCost(want, next);
+        nextLevel = next;
+        turns = odair::buildTurns(want, next);
+        return true;
+    }
+    if (strcmp(type, "air_repair") == 0) {
+        const odair::Structure* s = airStructureAt(provinceId);
+        if (!s || !(s->damage > 0.0f)) return false;
+        cost = odair::repairCost(*s);
+        nextLevel = s->level;
+        turns = 1;
         return true;
     }
 

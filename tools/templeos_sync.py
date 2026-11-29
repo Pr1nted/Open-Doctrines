@@ -69,6 +69,10 @@ SKIPPED = {
     # absent is a map view whose content would be a duplicate.
     "view.monuments": "no globe, and a flat 16-colour map has nothing to add "
                       "to what the province panel already says",
+    # Airfields and AA sites (src/AirStructures.h) are not in the port at all:
+    # nothing there builds one and no rule there reads one, so the view would
+    # draw an empty map. When the port gains the structures it gains the view.
+    "view.air": "the port has no airfields or AA sites to draw",
 }
 
 # ── THE 39 ACTIONS ──

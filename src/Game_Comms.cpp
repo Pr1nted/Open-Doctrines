@@ -717,8 +717,9 @@ bool Game::tutorialConditionMet(const std::string& cond) {
         // orders while the player is looking at the population map is a
         // lesson about a screen they cannot see.
         static const char* kViews[] = {"population", "industry", "defence", "relations",
-                                       "army", "navy", "resources", "names"};
-        for (int i = 0; i < 8; ++i)
+                                       "army", "navy", "resources", "names",
+                                       "monuments", "air"};
+        for (int i = 0; i < (int)(sizeof(kViews) / sizeof(kViews[0])); ++i)
             if (arg == kViews[i]) return m_activeViewTab == i + 1;
     } else if (what == "province") {
         // The player holds that particular ground.

@@ -1872,7 +1872,13 @@ std::string Game::saveStateJson() {
     // map, so a save in which nobody moved a slider has no key at all and an
     // older build reading this one loses nothing it understood.
     for (auto& [cid, b] : m_countryMilitaryBudget) {
-        j["militaryBudget"][std::to_string(cid)] = {{"army", b.army}, {"navy", b.navy}};
+        j["militaryBudget"][std::to_string(cid)] = {{"army", b.army}, {"navy", b.navy}, {"air", b.air}};
+    }
+    // Airfields and AA sites, by province. Absent when there are none.
+    for (auto& [pid, st] : m_provinceAir) {
+        if (st.kind == odair::NONE) continue;
+        j["provinceAir"][std::to_string(pid)] = {{"k", odair::kindKey(st.kind)},
+                                                 {"l", st.level}, {"d", st.damage}};
     }
     for (auto& [pid, u] : m_provinceDesertionUnrest) {
         j["desertionUnrest"][std::to_string(pid)] = u;
@@ -2527,6 +2533,19 @@ void Game::loadStateJsonBody(const std::string& json) {
             const int cid = std::stoi(key);
             setMilitaryFunding(cid, odmil::BRANCH_ARMY, val.value("army", 1.0f));
             setMilitaryFunding(cid, odmil::BRANCH_NAVY, val.value("navy", 1.0f));
+            setMilitaryFunding(cid, odmil::BRANCH_AIR, val.value("air", 1.0f));
+        }
+    }
+    m_provinceAir.clear();
+    if (j.contains("provinceAir") && j["provinceAir"].is_object()) {
+        for (auto& [key, val] : j["provinceAir"].items()) {
+            if (!val.is_object()) continue;
+            odair::Structure st;
+            st.kind = odair::kindFromKey(val.value("k", std::string()));
+            st.level = std::clamp(val.value("l", 0), 0, odair::kMaxLevel);
+            st.damage = odair::clampDamage(val.value("d", 0.0f));
+            if (st.kind == odair::NONE || st.level < 1) continue;
+            m_provinceAir[std::stoi(key)] = st;
         }
     }
     m_provinceDesertionUnrest.clear();

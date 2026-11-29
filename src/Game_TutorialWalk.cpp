@@ -242,8 +242,9 @@ void Game::walkSatisfy(const std::string& cond) {
     }
     if (what == "view") {
         static const char* kViews[] = {"population", "industry", "defence", "relations",
-                                       "army", "navy", "resources", "names"};
-        for (int i = 0; i < 8; ++i)
+                                       "army", "navy", "resources", "names",
+                                       "monuments", "air"};
+        for (int i = 0; i < (int)(sizeof(kViews) / sizeof(kViews[0])); ++i)
             if (arg == kViews[i]) { m_activeViewTab = i + 1; return; }
         return;
     }

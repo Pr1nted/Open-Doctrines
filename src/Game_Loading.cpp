@@ -2210,6 +2210,15 @@ void Game::generateIcons() {
         ImageDrawCircle(&img, 32, 48, 6, BLANK);
         ImageDrawRectangle(&img, 31, 43, 2, 10, WHITE);
     });
+    m_iconAir = makeIcon(64, 64, [](Image& img) {
+        // A plane seen from above: fuselage, swept wings, tailplane. Pointing
+        // up the icon, so it reads as flight and not as a cross.
+        ImageDrawRectangle(&img, 29, 6, 6, 50, WHITE);                        // fuselage
+        ImageDrawTriangle(&img, {32, 22}, {4, 38}, {60, 38}, WHITE);          // wings
+        ImageDrawRectangle(&img, 4, 38, 56, 4, WHITE);
+        ImageDrawTriangle(&img, {32, 46}, {18, 56}, {46, 56}, WHITE);         // tailplane
+        ImageDrawCircle(&img, 32, 8, 3, WHITE);                               // nose
+    });
 }
 
 // The raster half of computeCountryLabels' adjacency phase: every directed
@@ -3369,6 +3378,7 @@ void Game::unloadGameData() {
     m_countryResearchAllocation.clear();
     // The military budget is about countries of THIS world.
     m_countryMilitaryBudget.clear();
+    m_provinceAir.clear();
     m_provinceDesertionUnrest.clear();
     m_countryDesertersLastTurn.clear();
     m_countryResearchPoints.clear();

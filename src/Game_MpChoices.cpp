@@ -244,7 +244,8 @@ void Game::mpSerializeChoices(int countryId, nlohmann::json& j) const {
                     // The military budget: 0.5..1.5, NOT 0..1 like the two
                     // above, so the host reads these two with their own range.
                     {"army", militaryFunding(countryId, odmil::BRANCH_ARMY)},
-                    {"navy", militaryFunding(countryId, odmil::BRANCH_NAVY)}};
+                    {"navy", militaryFunding(countryId, odmil::BRANCH_NAVY)},
+                    {"air", militaryFunding(countryId, odmil::BRANCH_AIR)}};
 
     // By node ID, never by index: the index is a position in this build's
     // tree, and a host on a build that added one node in the middle would
@@ -496,7 +497,8 @@ void Game::mpApplyChoices(int countryId, const nlohmann::json& j, size_t maxEntr
         // The military budget first, and on its own range. A host on a build
         // that predates it simply never reads these keys.
         for (int br = 0; br < odmil::BRANCH_COUNT; ++br) {
-            const char* k = br == odmil::BRANCH_NAVY ? "navy" : "army";
+            const char* k = br == odmil::BRANCH_NAVY ? "navy"
+                          : br == odmil::BRANCH_AIR  ? "air" : "army";
             if (!b.contains(k)) continue;
             if (!b[k].is_number()) { refused("a budget", std::string(k) + " is not a number"); continue; }
             const double d = b[k].get<double>();
