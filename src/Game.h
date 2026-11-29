@@ -2336,7 +2336,16 @@ public:
         // a scale of 1.00 -- so it is reasoned from raylib's source and written
         // down rather than left to be discovered on somebody's monitor.
         if (IsWindowState(FLAG_WINDOW_HIGHDPI)) return 1.0f;
-#if defined(OD_DESKTOP_SDL)
+#if defined(PLATFORM_WEB) || defined(__EMSCRIPTEN__)
+        // On web the canvas backing store IS device pixels (patch_raylib_web_dpi
+        // / odFitCanvasJS) and GLFW-emscripten already scales the cursor into
+        // it, so there is nothing left to undo. This branch must not depend on
+        // the HIGHDPI flag: cddb83e2 stopped setting it on web (scissor fix),
+        // which made this fall through to GetWindowScaleDPI() = devicePixelRatio
+        // and put every click at 1/dpr of where the cursor was (Windows 125%/150%
+        // displays, browser zoom: dead menu, wrong country under the cursor).
+        return 1.0f;
+#elif defined(OD_DESKTOP_SDL)
         // On the SDL backend the pointer, the window and the framebuffer are
         // all physical pixels (see Game::init), so there is nothing to undo.
         // GetWindowScaleDPI() would be wrong here, not just redundant: under
