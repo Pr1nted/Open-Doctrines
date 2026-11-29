@@ -1135,6 +1135,22 @@ jobs:
           test -d build-web/data/audio/music || { echo "streamed music was not copied"; exit 1; }
           ls -lh build-web/OpenDoctrines.* build-web/data/audio/music | head -20
 
+      # A CLICK LANDS UNDER THE CURSOR, AT EVERY devicePixelRatio.
+      #
+      # Headless Chrome at dpr 1, 1.25, 1.5 and 2 clicks known spots and reads
+      # the game's own [POINTER] line (?od_pointer_probe). When web stopped
+      # setting HIGHDPI, pointerScale() silently became the dpr and every click
+      # on a 125%/150% Windows display landed at 1/dpr of the cursor: dead
+      # menus, the wrong country. dpr 1 -- every Mac in a browser pane -- never
+      # showed it, so the non-integer ratios are the point. See 9b05bd28.
+      - uses: actions/setup-node@v5
+        with: { node-version: "22" }
+      - name: Clicks land under the cursor at every DPR
+        working-directory: tests/web_pointer
+        run: |
+          npm ci --no-audit --no-fund
+          node probe.mjs ../../build-web
+
       # THE SHELL IS STAMPED, NOT COPIED.
       #
       # The Discord Activity prologue needs the account service host and the

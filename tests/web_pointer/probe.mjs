@@ -1,0 +1,99 @@
+// Does a click land where the pointer is, in the web build, at every DPR?
+//
+//   node tests/web_pointer/probe.mjs [build-web dir]
+//
+// Serves the built page, opens it in headless Chrome at devicePixelRatio 1,
+// 1.25, 1.5 and 2, clicks at known CSS positions with real (CDP) mouse input,
+// and reads the game's [POINTER] line (OD_POINTER_PROBE, enabled on web by
+// ?od_pointer_probe). The click in screen pixels is css * canvas.width /
+// cssWidth; the game's interpretation in screen pixels is getMouse() * ui.
+// They must agree to within a pixel.
+//
+// Why: 9b05bd28. Dropping FLAG_WINDOW_HIGHDPI on web made pointerScale() fall
+// through to devicePixelRatio, and on a 125%/150% Windows display every click
+// landed at 1/dpr of the cursor -- dead menus, wrong country. A Mac at dpr 1
+// in the browser pane never showed it. Non-integer DPRs are the point here.
+
+import { createServer } from "node:http";
+import { readFile, stat } from "node:fs/promises";
+import { join, extname, resolve } from "node:path";
+import puppeteer from "puppeteer";
+
+const root = resolve(process.argv[2] || "build-web");
+const DPRS = [1, 1.25, 1.5, 2];
+const VIEW = { width: 1280, height: 720 };
+// Away from the centre menu column and the corner icons; a click that hits
+// nothing still produces a [POINTER] line, which is all this needs.
+const POINTS = [[80, 300], [300, 600], [1000, 400], [200, 150], [900, 650]];
+const TOL = 1.5;
+
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm",
+                ".data": "application/octet-stream", ".png": "image/png", ".json": "application/json" };
+const server = createServer(async (req, res) => {
+    try {
+        let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
+        if (p.endsWith("/")) p += "index.html";
+        const f = join(root, p);
+        if (!f.startsWith(root) || !(await stat(f)).isFile()) throw 0;
+        res.writeHead(200, { "Content-Type": TYPES[extname(f)] || "application/octet-stream" });
+        res.end(await readFile(f));
+    } catch { res.writeHead(404); res.end(); }
+});
+await new Promise(r => server.listen(0, "127.0.0.1", r));
+const url = `http://127.0.0.1:${server.address().port}/index.html?od_pointer_probe=1`;
+
+const browser = await puppeteer.launch({
+    headless: true,
+    args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--no-sandbox", "--mute-audio"],
+});
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let failures = 0, checks = 0;
+
+for (const dpr of DPRS) {
+    const page = await browser.newPage();
+    await page.setViewport({ ...VIEW, deviceScaleFactor: dpr });
+    const lines = [];
+    page.on("console", m => { const t = m.text(); if (t.startsWith("[POINTER]")) lines.push(t); });
+    page.on("pageerror", e => console.log(`  page error: ${e.message}`));
+    await page.goto(url, { waitUntil: "load" });
+
+    const click = async (x, y) => {
+        await page.mouse.move(x, y);
+        await sleep(150);
+        await page.mouse.down();
+        await sleep(200);          // span a frame or two: raylib polls once per frame
+        await page.mouse.up();
+        await sleep(250);
+    };
+    // Wait for the main loop: keep clicking a harmless spot until it answers.
+    const t0 = Date.now();
+    while (!lines.length && Date.now() - t0 < 180000) await click(POINTS[0][0], POINTS[0][1]);
+    if (!lines.length) {
+        console.log(`  FAIL dpr ${dpr}: the game never logged a [POINTER] line (did it load?)`);
+        failures++; await page.close(); continue;
+    }
+    const geo = await page.evaluate(() => {
+        const c = document.getElementById("canvas"), r = c.getBoundingClientRect();
+        return { w: c.width, h: c.height, cssW: r.width, cssH: r.height, left: r.left, top: r.top };
+    });
+    for (const [x, y] of POINTS) {
+        lines.length = 0;
+        for (let i = 0; i < 3 && !lines.length; i++) await click(x, y);
+        checks++;
+        if (!lines.length) { console.log(`  FAIL dpr ${dpr} (${x},${y}): no [POINTER] line`); failures++; continue; }
+        const m = lines[lines.length - 1].match(/got=([-\d.]+),([-\d.]+) dpi=([\d.]+) ui=([\d.]+)/);
+        const ex = (x - geo.left) * geo.w / geo.cssW, ey = (y - geo.top) * geo.h / geo.cssH;
+        const gx = +m[1] * +m[4], gy = +m[2] * +m[4];
+        const ok = Math.abs(gx - ex) <= TOL && Math.abs(gy - ey) <= TOL;
+        if (!ok) failures++;
+        console.log(`  ${ok ? "ok  " : "FAIL"} dpr ${dpr} css (${x},${y}) -> expected screen ` +
+                    `(${ex.toFixed(1)},${ey.toFixed(1)}), game (${gx.toFixed(1)},${gy.toFixed(1)})` +
+                    `  canvas ${geo.w}x${geo.h}  ${lines[lines.length - 1]}`);
+    }
+    await page.close();
+}
+
+await browser.close();
+server.close();
+console.log(`${checks} click(s) checked, ${failures} failure(s)`);
+process.exit(failures || !checks ? 1 : 0);

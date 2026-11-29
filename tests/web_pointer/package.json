@@ -1,0 +1,7 @@
+{
+  "name": "od-web-pointer-probe",
+  "private": true,
+  "type": "module",
+  "description": "Headless-Chrome check that web clicks land under the cursor at every devicePixelRatio. See probe.mjs.",
+  "dependencies": { "puppeteer": "25.19.0" }
+}
