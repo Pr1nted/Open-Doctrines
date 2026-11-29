@@ -486,6 +486,9 @@ void Game::resolveTurnCore(const std::function<void(float, const char*)>& progre
     // in the numbers this turn's decisions are made against, or every country
     // spends a turn acting on last turn's economy. See stepNationalisation.
     stepNationalisation();
+    // What last turn's military budget did: deserters, worn and repaired hulls.
+    // Before the income pass, so this turn's bill is for the men still there.
+    processMilitaryBudgets();
     // Pre-compute all country incomes in a single province pass (avoids 356 redundant scans)
     refreshIncomeCache();
     m_rebellionsThisTurnByCid.clear();

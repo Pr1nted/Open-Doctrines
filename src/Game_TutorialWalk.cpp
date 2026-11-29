@@ -235,7 +235,8 @@ void Game::walkSatisfy(const std::string& cond) {
         if (arg == "politics") { m_inPolitics = want; if (want) m_activeSidebarTab = 1; }
         if (arg == "claims")   { m_inClaims   = want; if (want) m_activeSidebarTab = 3; }
         if (arg == "monuments"){ m_inMonuments = want; if (want) m_activeSidebarTab = 5; }
-        if (arg == "any" && !want) m_inEconomy = m_inResearch = m_inPolitics = m_inClaims = false;
+        if (arg == "army")     { m_inArmyPanel = want; if (want) m_activeSidebarTab = 6; }
+        if (arg == "any" && !want) m_inEconomy = m_inResearch = m_inPolitics = m_inClaims = m_inArmyPanel = false;
         if (!want) m_activeSidebarTab = 0;
         return;
     }

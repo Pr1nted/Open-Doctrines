@@ -72,6 +72,14 @@ const char* kTradeoffForms[] = {
     "War declarations %s/turn",
     "Sector tax ceiling %s pts",
     "Sector subsidy ceiling %s pts",
+    // The military budget's levers. See tools/gen_policies.py.
+    "Army surplus weight on attack %s",
+    "Army surplus weight on defence %s",
+    "Army surplus weight on manpower %s",
+    "Port repairs %s",
+    "Overfunded ship attack %s pts",
+    "Desertion %s",
+    "Hull wear %s",
 };
 
 /// What a doctrine's compass position is CALLED, as opposed to what the JSON
@@ -87,6 +95,7 @@ const char* categoryLabel(const std::string& id) {
     if (id == "authoritarian") return T("Authoritarian");
     if (id == "libertarian")   return T("Libertarian");
     if (id == "miscellaneous") return T("Miscellaneous");
+    if (id == "military")      return T("Military");
     return T(id);
 }
 
@@ -159,6 +168,12 @@ void Game::parsePolicyJson(const nlohmann::json& p, Policy& policy) {
         if (p.contains("levers") && p["levers"].is_object())
             for (auto& [k, v] : p["levers"].items())
                 if (v.is_number()) policy.levers[k] = v.get<float>();
+        // Built-in doctrines are AI-visible unless they say otherwise. The
+        // Military folder says otherwise: its levers act only through the
+        // military budget, which the AI does not move yet, so to the AI they
+        // would be pure cost -- and a doctrine it could enact would change its
+        // decisions in every world, budget or no budget.
+        policy.aiVisible = p.value("ai_visible", true);
 
         if (p.contains("incompatible_with")) {
             for (auto& inc : p["incompatible_with"]) {
@@ -1342,6 +1357,15 @@ float Game::getProvinceRebellionChance(int provinceId, int countryId) const {
     // turns. See BANKRUPT_UNREST_FULL_STREAK for the case that settled that.
     total += bankruptcyUnrestFor(countryId);
 
+    // Men who walked away from an unpaid army, and went home with their rifles.
+    // A LOCAL grievance, unlike the two national ones above: it is where they
+    // deserted from. Decays by half a turn (processMilitaryBudgets), and the
+    // map is empty in any world where nobody underfunds an army.
+    if (!m_provinceDesertionUnrest.empty()) {
+        auto du = m_provinceDesertionUnrest.find(provinceId);
+        if (du != m_provinceDesertionUnrest.end()) total += du->second;
+    }
+
     // ── AND SO IS AN EMPTY SHELF ──
     //
     // The consumer good is the one the population actually eats, and how much
@@ -1876,7 +1900,7 @@ int xw = MeasureText("X", 20);
         auto matches = [&](const Policy& pol) { return policyMatchesSearch(pol); };
 
         // Collect unique folders in display order
-        std::vector<std::string> folderOrder = {"Left", "Right", "Authoritarian", "Libertarian", "Miscellaneous"};
+        std::vector<std::string> folderOrder = {"Left", "Right", "Authoritarian", "Libertarian", "Military", "Miscellaneous"};
         std::unordered_map<std::string, std::vector<int>> folderPolicies;
         for (size_t i = 0; i < m_allPolicies.size(); ++i) {
             if (!matches(m_allPolicies[i])) continue;
@@ -2247,7 +2271,7 @@ void Game::updatePoliciesTab() {
             int listH = m_screenH - startY - 30;
             int scrollStep = 150;
             // Compute approx total height: folder headers + all policy rows
-            std::vector<std::string> folderOrder = {"Left", "Right", "Authoritarian", "Libertarian", "Miscellaneous"};
+            std::vector<std::string> folderOrder = {"Left", "Right", "Authoritarian", "Libertarian", "Military", "Miscellaneous"};
             int totalH = 0;
             for (auto& fname : folderOrder) {
                 bool hasPolicy = false;

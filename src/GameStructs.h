@@ -922,6 +922,17 @@ struct NavyShip {
     double lat = 0, lon = 0;
     int health = 30;
     int crew = 0;
+    // ── MAINTENANCE (see src/MilitaryBudget.h) ──
+    // Turns since the hull was last fully paid for. Reset every turn its navy
+    // is funded at 100% or more; counts up while it is not, and wear begins
+    // only after odmil::graceTurns(type) of them.
+    int turnsUnmaintained = 0;
+    // Consecutive turns spent within a friendly yard's reach. Repairs start at
+    // odmil::kDockTurnsBeforeRepair.
+    int dockedTurns = 0;
+    // The fractional part of wear not yet taken off `health`, which is an int.
+    // Without it a navy at 95% would never wear at all: 0.3 a turn rounds to 0.
+    float wearCarry = 0.0f;
 };
 
 // ─── Political Compass ──────────────────────────────────────
@@ -1103,8 +1114,13 @@ struct CountryIncomeSnapshot {
     float resource = 0;   // resourceIncome
     float pop = 0;        // popIncome
     float expenses = 0;   // total expenses (army + navy + policies + minorities + research + pacification)
-    float armyExpenses = 0;// army payroll (0.01/10k men)
-    float navyExpenses = 0;// navy maintenance (carrier=25, destroyer=10, crew=0.2/10k)
+    float armyExpenses = 0;// army payroll (0.01/10k men) x the army budget
+    float navyExpenses = 0;// navy maintenance (see shipUpkeep) x the navy budget
+    // What the forces strictly NEED, before the military budget scales it. The
+    // Army panel shows both: what is required and what is being paid. At the
+    // default 100% budget these equal the two lines above exactly.
+    float armyRequired = 0;
+    float navyRequired = 0;
     float policyCosts = 0;// doctrine cost per turn
     float minorityCosts = 0;// ethnic policy cost per turn
     float researchCost = 0;// research allocation cost per turn

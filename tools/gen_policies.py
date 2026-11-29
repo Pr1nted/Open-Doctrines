@@ -57,6 +57,22 @@ LEVER_TEXT = {
     # held within 0..60. See Game::specTaxRoom.
     "specTaxRoomPct":      ("Sector tax ceiling {sign}{v:.0f} pts", True),
     "specSubsidyRoomPct":  ("Sector subsidy ceiling {sign}{v:.0f} pts", True),
+    # ── The military budget (src/MilitaryBudget.h). These act ONLY through the
+    # Army panel's sliders, which is why every doctrine using them is in the
+    # Military folder and hidden from the AI (ai_visible) until it can move one.
+    #
+    # Weights, not percentages: how an overpaid army's surplus is shared out
+    # between attack, defence and manpower. Each starts at 1.
+    "overfundAtkWeight":      ("Army surplus weight on attack {sign}{v:.0f}", True),
+    "overfundDefWeight":      ("Army surplus weight on defence {sign}{v:.0f}", True),
+    "overfundManpowerWeight": ("Army surplus weight on manpower {sign}{v:.0f}", True),
+    "navyOverfundRepairPct":  ("Port repairs {sign}{v:.0f}%", True),
+    "navyOverfundDamagePct":  ("Overfunded ship attack {sign}{v:.0f} pts", True),
+    # LOWER IS BETTER, but not the cost convention: stored as the change itself
+    # (-60 is sixty percent less desertion), so the sign prints as stored and
+    # only which column the line goes in is flipped.
+    "desertionPct":           ("Desertion {sign}{v:.0f}%", "lower"),
+    "navyDecayPct":           ("Hull wear {sign}{v:.0f}%", "lower"),
 }
 
 
@@ -66,12 +82,20 @@ def lever_line(name, v):
     return tmpl.format(sign="+" if up else "-", v=abs(v))
 
 
+def lever_is_gain(name, v):
+    """Which column a lever's line belongs in. A positive value is a gain for
+    every kind except "lower", where less of the thing is the point."""
+    kind = LEVER_TEXT[name][1]
+    return (v < 0) if kind == "lower" else (v > 0)
+
+
 def build(p):
     """Fill in derived fields: effects block, tradeoff text, folder."""
     cat = p["category"]
     p.setdefault("folder", {"left": "Left", "right": "Right",
                             "authoritarian": "Authoritarian",
-                            "libertarian": "Libertarian"}.get(cat, "Miscellaneous"))
+                            "libertarian": "Libertarian",
+                            "military": "Military"}.get(cat, "Miscellaneous"))
     eff = {
         "minority_growth_rate": p.pop("minority_growth", 0.0),
         "immigration_boost":    p.pop("immigration", 0.0),
@@ -87,7 +111,7 @@ def build(p):
     for name, v in levers.items():
         if v == 0:
             continue
-        (gains if v > 0 else costs).append(lever_line(name, v))
+        (gains if lever_is_gain(name, v) else costs).append(lever_line(name, v))
     if eff["unrest_reduction"] > 0:
         gains.append("Unrest -{:.1f}%".format(eff["unrest_reduction"] * 100))
     elif eff["unrest_reduction"] < 0:
@@ -578,6 +602,42 @@ P = [
          levers={"conscriptionPct": -22, "conscriptionCostPct": -10, "popGrowthPct": 0.5,
                  "migrationRate": 8},
          incompatible_with=["conscription", "mass_mobilisation", "war_economy_total"]),
+
+    # ── Military ──────────────────────────────────────────────────────────
+    # What an army or navy paid MORE than it needs is for, and how well one
+    # paid LESS holds together. Every lever here acts only through the Army
+    # panel's budget sliders, so to a country that never moves them these are
+    # cost and compass shift for nothing -- which is why the AI cannot see them
+    # (ai_visible) until it has a budget lever of its own. Plan, Phase 5.
+    dict(id="elite_professionals", name="Elite Professionals", category="military",
+         description="A small army of long-service soldiers. Pay them well and they hit harder than anyone.",
+         cost_per_turn=6, implementation_turns=3,
+         compass_shift={"economic": 5, "social": 0}, requirements=R(),
+         levers={"overfundAtkWeight": 3, "desertionPct": -25},
+         incompatible_with=["peoples_levy"], ai_visible=False),
+    dict(id="fortress_army", name="Fortress Army", category="military",
+         description="Train for the defence of the homeland. A well-paid army digs in and does not move.",
+         cost_per_turn=5, implementation_turns=3,
+         compass_shift={"economic": 0, "social": 0}, requirements=R(),
+         levers={"overfundDefWeight": 3}, ai_visible=False),
+    dict(id="peoples_levy", name="People's Levy", category="military",
+         description="Every citizen a soldier. A surplus buys more men, not better ones, and fewer of them walk away.",
+         cost_per_turn=4, implementation_turns=3,
+         compass_shift={"economic": -5, "social": -5}, requirements=R(),
+         unrest=-0.02,
+         levers={"overfundManpowerWeight": 3, "desertionPct": -40}, ai_visible=False),
+    dict(id="iron_discipline", name="Iron Discipline", category="military",
+         description="Deserters are shot. An unpaid army holds together, and the country remembers why.",
+         cost_per_turn=3, implementation_turns=2,
+         compass_shift={"economic": 0, "social": -10}, requirements=R(maxs=20),
+         unrest=-0.03,
+         levers={"desertionPct": -60}, ai_visible=False),
+    dict(id="naval_tradition", name="Naval Tradition", category="military",
+         description="The dockyards are a national institution. A funded fleet is repaired faster and fights better.",
+         cost_per_turn=6, implementation_turns=3,
+         compass_shift={"economic": 0, "social": 0}, requirements=R(),
+         levers={"navyOverfundRepairPct": 50, "navyOverfundDamagePct": 5, "navyDecayPct": -30},
+         ai_visible=False),
 
     # ── Miscellaneous ─────────────────────────────────────────────────────
     dict(id="strategic_stockpile", name="Strategic Stockpile", category="miscellaneous",

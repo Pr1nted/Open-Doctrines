@@ -2197,6 +2197,19 @@ void Game::generateIcons() {
         ImageDrawRectangle(&img, 26, 20, 12, 9, WHITE);   // top step
         ImageDrawRectangle(&img, 30, 10, 4, 9, WHITE);    // the spire on top
     });
+    m_iconArmyBudget = makeIcon(64, 64, [](Image& img) {
+        // A helmet over a coin: the army as a thing that is paid for. The dome
+        // and brim read as a helmet at the 48px the column draws it, and are
+        // nothing like the army VIEW tab's soldier, which sits in the bottom
+        // bar and means "show me where the troops are".
+        ImageDrawCircle(&img, 32, 30, 18, WHITE);                // dome
+        ImageDrawRectangle(&img, 8, 30, 48, 20, BLANK);          // cut it to a half
+        ImageDrawRectangle(&img, 6, 28, 52, 5, WHITE);           // brim
+        ImageDrawRectangle(&img, 29, 13, 6, 4, WHITE);           // crest
+        ImageDrawCircle(&img, 32, 48, 10, WHITE);                // the coin
+        ImageDrawCircle(&img, 32, 48, 6, BLANK);
+        ImageDrawRectangle(&img, 31, 43, 2, 10, WHITE);
+    });
 }
 
 // The raster half of computeCountryLabels' adjacency phase: every directed
@@ -3354,6 +3367,10 @@ void Game::unloadGameData() {
     m_pendingCeasefireTerms.clear();
     m_acceptedCeasefireTerms.clear();
     m_countryResearchAllocation.clear();
+    // The military budget is about countries of THIS world.
+    m_countryMilitaryBudget.clear();
+    m_provinceDesertionUnrest.clear();
+    m_countryDesertersLastTurn.clear();
     m_countryResearchPoints.clear();
     m_countryResearchActive.clear();
     m_countryResearchInvested.clear();

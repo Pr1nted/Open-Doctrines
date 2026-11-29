@@ -1479,11 +1479,27 @@ CountryIncomeSnapshot Game::computeCountryIncome(int countryId) const {
     // which is what these three lines were: the same prices already live in
     // BuildCosts.h and a fleet valued from one table and billed from another
     // is a plan for divergence.
-    const float navyMod = navyCostMod(getTotalEffect("navyCostPct", countryId));
+    // AND maintenanceCostMod, as refreshIncomeCache applies it. This copy had
+    // only the navy discount, so whenever a caller missed the cache -- a budget
+    // slider being dragged, a multiplayer budget arriving -- the fleet's bill
+    // dropped by the maintenance modifier and jumped back next turn.
+    const float navyMod = navyCostMod(getTotalEffect("navyCostPct", countryId)) *
+                          maintenanceCostMod(getTotalEffect("maintenanceCostPct", countryId));
     for (auto& ship : m_ships) {
         if (ship.countryId != countryId) continue;
         cs.navyExpenses += shipUpkeep(ship.type, ship.crew) * navyMod;
     }
+    // ── AND THEN WHAT THE COUNTRY CHOOSES TO PAY OF IT ──
+    //
+    // The bill above is what the forces NEED; the military budget is the share
+    // of it actually paid (Army panel, src/MilitaryBudget.h). Applied to the
+    // totals, once, in BOTH copies of this bill -- refreshIncomeCache has the
+    // same two lines -- and a multiply by exactly 1.0f when nobody has moved
+    // the slider, so a world that never does is the same world to the bit.
+    cs.armyRequired = cs.armyExpenses;
+    cs.navyRequired = cs.navyExpenses;
+    cs.armyExpenses *= militaryFunding(countryId, odmil::BRANCH_ARMY);
+    cs.navyExpenses *= militaryFunding(countryId, odmil::BRANCH_NAVY);
     auto it = m_countryActivePolicyIndices.find(countryId);
     if (it != m_countryActivePolicyIndices.end()) {
         for (int apIdx : it->second) {
@@ -1654,6 +1670,11 @@ void Game::refreshIncomeCache() {
                 cs.navyExpenses = it->second *
                     maintenanceCostMod(getTotalEffect("maintenanceCostPct", cid));
         }
+        // The military budget, exactly as computeCountryIncome applies it.
+        cs.armyRequired = cs.armyExpenses;
+        cs.navyRequired = cs.navyExpenses;
+        cs.armyExpenses *= militaryFunding(cid, odmil::BRANCH_ARMY);
+        cs.navyExpenses *= militaryFunding(cid, odmil::BRANCH_NAVY);
         auto pIt = m_countryActivePolicyIndices.find(cid);
         if (pIt != m_countryActivePolicyIndices.end()) {
             for (int apIdx : pIt->second) {

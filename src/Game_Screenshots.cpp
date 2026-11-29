@@ -336,6 +336,11 @@ const Shot SHOTS[] = {
     // before it became one: the shot came out with no monuments on it at all,
     // and looked exactly like a working globe with nothing built.
     {"monuments-globe",   90, true},
+    // The Army panel: the military budget at the bill, and the same screen
+    // with the army underpaid and the navy overpaid, so both halves of what a
+    // slider does are on the page. Last, so they leave nothing open for others.
+    {"army-panel",        20, true},
+    {"army-panel-funded", 20, true},
 };
 const int SHOT_COUNT = (int)(sizeof(SHOTS) / sizeof(SHOTS[0]));
 
@@ -1363,7 +1368,23 @@ bool Game::tickScreenshotTour() {
             m_mpFocus = 1;              // the invite code field, not the address
             m_mpCodeField = "TEST-GA";
             osk::forceForShot(true);
+        } else if (std::string(name).rfind("army-panel", 0) == 0) {
+            // find-country-keyboard leaves the keyboard forced up and the
+            // finder open; neither belongs on this screen.
+            osk::forceForShot(false);
+            m_findOpen = false;
+            m_inMonuments = m_inEconomy = m_inPolitics = m_inResearch = m_inClaims = false;
+            m_activeViewTab = 0;
+            m_inArmyPanel = true;
+            m_activeSidebarTab = 6;
+            const bool funded = (name == std::string("army-panel-funded"));
+            setMilitaryFunding(m_playerCountryId, odmil::BRANCH_ARMY, funded ? 0.6f : 1.0f);
+            setMilitaryFunding(m_playerCountryId, odmil::BRANCH_NAVY, funded ? 1.3f : 1.0f);
         } else if (std::string(name).rfind("monuments", 0) == 0) {
+            // The keyboard shot before these leaves the keyboard forced up and
+            // the country finder open over every monument shot.
+            osk::forceForShot(false);
+            m_findOpen = false;
             // A world with monuments in it, built here rather than played to:
             // the tour has no turns to spend reaching a country that has three.
             // Different kinds, different levels, and ONE SWITCHED OFF, because

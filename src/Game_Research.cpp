@@ -1354,7 +1354,55 @@ float Game::getTotalEffect(const std::string& effectField, int countryId) const 
             break;
         }
     }
+    // ...AND WHAT AN OVERFUNDED MILITARY BUYS. Here rather than at the four
+    // call sites so the combat resolver, the recruitment cap, the AI's
+    // estimates and every tooltip read the same number. Exactly zero unless
+    // this country pays its forces more than they need, and only ever checked
+    // for the four fields it can touch.
+    if (!m_countryMilitaryBudget.empty()) total += militaryFundingEffect(effectField, cid);
     return total;
+}
+
+float Game::militaryFunding(int countryId, int branch) const {
+    auto it = m_countryMilitaryBudget.find(countryId);
+    return it == m_countryMilitaryBudget.end() ? 1.0f : it->second.of(branch);
+}
+
+void Game::setMilitaryFunding(int countryId, int branch, float f) {
+    if (countryId <= 0 || branch < 0 || branch >= odmil::BRANCH_COUNT) return;
+    f = odmil::clampFunding(f);
+    odmil::Budget& b = m_countryMilitaryBudget[countryId];
+    if (b.of(branch) == f) return;
+    b.of(branch) = f;
+    // An entry at 100% everywhere is the same as no entry; dropping it keeps
+    // the map empty in a world where every slider went back, which is what
+    // lets getTotalEffect skip the lookup altogether.
+    if (b.isDefault()) m_countryMilitaryBudget.erase(countryId);
+    m_countryIncomeCache.erase(countryId);
+    invalidateIncomeCache();
+}
+
+float Game::militaryFundingEffect(const std::string& f, int cid) const {
+    const bool army = (f == "armyAtkPct" || f == "armyDefPct" || f == "conscriptionPct");
+    const bool navy = !army && f == "navyAtkPct";
+    if (!army && !navy) return 0.0f;
+    auto it = m_countryMilitaryBudget.find(cid);
+    if (it == m_countryMilitaryBudget.end()) return 0.0f;
+    if (navy) {
+        const float nf = it->second.navy;
+        if (!(nf > 1.0f)) return 0.0f;
+        return odmil::navyOverfundAtkPct(nf, getTotalEffect("navyOverfundDamagePct", cid));
+    }
+    const float af = it->second.army;
+    if (!(af > 1.0f)) return 0.0f;
+    // Equal thirds with no military doctrine; the doctrines move weight.
+    const odmil::OverfundBonus b = odmil::overfundBonus(
+        af, 1.0f + getTotalEffect("overfundAtkWeight", cid),
+            1.0f + getTotalEffect("overfundDefWeight", cid),
+            1.0f + getTotalEffect("overfundManpowerWeight", cid));
+    if (f == "armyAtkPct") return b.atkPct;
+    if (f == "armyDefPct") return b.defPct;
+    return b.manpowerPct;
 }
 
 // Why this country cannot enact this doctrine, in words a player can act on.

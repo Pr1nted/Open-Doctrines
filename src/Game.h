@@ -12,6 +12,7 @@
 #include "CountryFields.h"
 #include "Parties.h"
 #include "GameStructs.h"
+#include "MilitaryBudget.h"
 #include "Splash.h"
 #include "ReleaseRules.h"
 #include "net/Announcements.h"
@@ -2957,7 +2958,9 @@ public:
     /// Same lesson as viewTabBarRect above: two copies of one piece of
     /// arithmetic disagree, and the disagreement shows up as a drawing bug in
     /// the one language nobody reads.
-    static constexpr int kSidebarBtnSize = 100;
+    // 84, not 100: six tabs since the Army panel, and a 100 px column of six
+    // did not fit a 900-point window above the bottom bar.
+    static constexpr int kSidebarBtnSize = 84;
     /// How many tabs the column holds. drawSidebarButtons has drawn FIVE since
     /// Monuments was added, and three separate pieces of arithmetic went on
     /// sizing the column for four: the vertical centring, the clearance that
@@ -2968,7 +2971,7 @@ public:
     /// clicks on that button and that row fell through to the map, because the
     /// rect that suppresses them was the short one. A static_assert in
     /// drawSidebarButtons ties this to the table it is counting.
-    static constexpr int kSidebarTabCount = 5;
+    static constexpr int kSidebarTabCount = 6;
     /// The Settings/globe row under the tabs: its own height plus the gap.
     static constexpr int kSidebarFooterH = 10 + 46;
     int sidebarLeftX() const { return m_screenW - kSidebarBtnSize - 12; }
@@ -3145,7 +3148,8 @@ public:
     Texture2D m_iconClaims{};
     Texture2D m_iconResearch{};
     Texture2D m_iconMonuments{};
-    int m_activeSidebarTab = 0; // 0=none, 1=Policies, 2=Economy, 3=Claims, 4=Research
+    Texture2D m_iconArmyBudget{};
+    int m_activeSidebarTab = 0; // 0=none, 1=Policies, 2=Economy, 3=Claims, 4=Research, 5=Monuments, 6=Army
     bool m_inResearch = false;
     // Sidebar "needs attention" markers: set when something finishes for the
     // player (research completed / a policy finished implementing), cleared
@@ -6656,6 +6660,31 @@ private:
     /** The Monuments screen: which of them are switched on this turn. */
     bool  m_inMonuments = false;
     void  drawMonumentsPanel();
+
+    // ── THE ARMY PANEL AND THE MILITARY BUDGET ──
+    //
+    // Sidebar tab 6. What each branch strictly needs, what is being paid, and
+    // the slider between them. See src/MilitaryBudget.h for every rule and
+    // docs/design/military-budget-and-air-plan.md for why.
+    bool  m_inArmyPanel = false;
+    void  drawArmyPanel();
+    /** Which slider is being dragged: -1 none, else an odmil::Branch. */
+    int   m_armyBudgetDrag = -1;
+    /** cid -> budget. Absent is 100% on every branch, which is the old game. */
+    std::unordered_map<int, odmil::Budget> m_countryMilitaryBudget;
+    /** One country's funding for one branch, 0.5..1.5; 1.0 when never set. */
+    float militaryFunding(int countryId, int branch) const;
+    void  setMilitaryFunding(int countryId, int branch, float f);
+    /** pid -> unrest left by deserters. Decays every turn; empty in a world nobody underfunds. */
+    std::unordered_map<int, float> m_provinceDesertionUnrest;
+    /** Men who deserted from each country last turn, for the panel. */
+    std::unordered_map<int, long long> m_countryDesertersLastTurn;
+    /** The overfunding bonus that applies to `effectField` for `cid`, or 0. */
+    float militaryFundingEffect(const std::string& effectField, int cid) const;
+    /** Once per turn, every country: desertion, hull wear, port repair. */
+    void  processMilitaryBudgets();
+    /** Is this ship within reach of a port's yard? Fills the yard's level and owner. */
+    bool  shipInFriendlyYard(const NavyShip& s, int& portLevel, int& portOwner) const;
     /** `pid` and everything within `steps` of it, over the province graph. */
     std::vector<int> provincesWithin(int pid, int steps) const;
     int   monumentOwnerOf(int pid) const;

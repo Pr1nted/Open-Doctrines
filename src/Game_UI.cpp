@@ -29,7 +29,7 @@ void Game::addNotification(const std::string& msg, Color color, float duration) 
 }
 
 bool Game::fullScreenViewOpen() const {
-    return m_inPolitics || m_inEconomy || m_inClaims || m_inResearch || m_inMonuments;
+    return m_inPolitics || m_inEconomy || m_inClaims || m_inResearch || m_inMonuments || m_inArmyPanel;
 }
 
 void Game::updateNotifications() {
@@ -1868,6 +1868,23 @@ std::string Game::saveStateJson() {
     for (auto& [cid, val] : m_countryPacification) {
         j["pacification"][std::to_string(cid)] = val;
     }
+    // The military budget (Army panel). Only countries off 100% are in the
+    // map, so a save in which nobody moved a slider has no key at all and an
+    // older build reading this one loses nothing it understood.
+    for (auto& [cid, b] : m_countryMilitaryBudget) {
+        j["militaryBudget"][std::to_string(cid)] = {{"army", b.army}, {"navy", b.navy}};
+    }
+    for (auto& [pid, u] : m_provinceDesertionUnrest) {
+        j["desertionUnrest"][std::to_string(pid)] = u;
+    }
+    // Per-hull maintenance, by index like pendingScrapShips. Only ships with
+    // something to remember are written.
+    for (size_t i = 0; i < m_ships.size(); ++i) {
+        const NavyShip& sh = m_ships[i];
+        if (sh.turnsUnmaintained == 0 && sh.dockedTurns == 0 && sh.wearCarry == 0.0f) continue;
+        j["shipMaintenance"].push_back({{"i", (int)i}, {"t", sh.turnsUnmaintained},
+                                        {"d", sh.dockedTurns}, {"w", sh.wearCarry}});
+    }
     // Political room banked but not spent. Written whatever the rule's state,
     // so switching it on mid-campaign does not silently discard a bank, and
     // absent on load means zero -- see Game::updatePoliticalCapital.
@@ -2501,6 +2518,32 @@ void Game::loadStateJsonBody(const std::string& json) {
     if (j.contains("pacification")) {
         for (auto& [key, val] : j["pacification"].items()) {
             m_countryPacification[std::stoi(key)] = val.get<float>();
+        }
+    }
+    m_countryMilitaryBudget.clear();
+    if (j.contains("militaryBudget") && j["militaryBudget"].is_object()) {
+        for (auto& [key, val] : j["militaryBudget"].items()) {
+            if (!val.is_object()) continue;
+            const int cid = std::stoi(key);
+            setMilitaryFunding(cid, odmil::BRANCH_ARMY, val.value("army", 1.0f));
+            setMilitaryFunding(cid, odmil::BRANCH_NAVY, val.value("navy", 1.0f));
+        }
+    }
+    m_provinceDesertionUnrest.clear();
+    if (j.contains("desertionUnrest") && j["desertionUnrest"].is_object()) {
+        for (auto& [key, val] : j["desertionUnrest"].items())
+            if (val.is_number())
+                m_provinceDesertionUnrest[std::stoi(key)] =
+                    std::clamp(val.get<float>(), 0.0f, odmil::kDesertionUnrestCap);
+    }
+    if (j.contains("shipMaintenance") && j["shipMaintenance"].is_array()) {
+        for (auto& e : j["shipMaintenance"]) {
+            const int i = e.value("i", -1);
+            if (i < 0 || i >= (int)m_ships.size()) continue;
+            m_ships[i].turnsUnmaintained = std::max(0, e.value("t", 0));
+            m_ships[i].dockedTurns = std::max(0, e.value("d", 0));
+            const float w = e.value("w", 0.0f);
+            m_ships[i].wearCarry = (w == w) ? std::clamp(w, 0.0f, 1.0f) : 0.0f;
         }
     }
 

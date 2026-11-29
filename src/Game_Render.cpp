@@ -3188,8 +3188,11 @@ void Game::drawSidebarButtons() {
         // on an empty list teaches nothing about how to fill it. The research
         // node's own description is where that is explained.
         {{}, T("Monuments"), 5, isSpectator || !hasResearched("mon_basics", m_playerCountryId)},
+        // ARMY: the military budget. Greyed for a spectator for the same reason
+        // as the others: it spends a country's money.
+        {{}, T("Army"), 6, isSpectator},
     };
-    static constexpr int BTN_COUNT = 5;
+    static constexpr int BTN_COUNT = 6;
     // The column's height is computed from kSidebarTabCount in three places
     // that cannot see this table. Adding a sixth tab here without changing it
     // is a compile error rather than a column that runs off the bottom of its
@@ -3239,7 +3242,8 @@ void Game::drawSidebarButtons() {
         // player reads and may be translated; the id is what the script
         // writes, so the name is built from the id and never from the words.
         static const char* kTabName[] = {"tab.map", "tab.politics", "tab.economy",
-                                         "tab.claims", "tab.research", "tab.monuments"};
+                                         "tab.claims", "tab.research", "tab.monuments",
+                                         "tab.army"};
         if (btns[i].id >= 0 && btns[i].id < (int)(sizeof(kTabName) / sizeof(*kTabName)))
             offerUiTarget(kTabName[btns[i].id], r);
         Vector2 mouse = getMouse();
@@ -3280,7 +3284,8 @@ void Game::drawSidebarButtons() {
         int iconX = startX + (btnSize - iconDrawSize) / 2;
         int iconY2 = y + 4;
         Texture2D iconTex = (i == 3) ? m_iconResearch
-                  : (btns[i].id == 5) ? m_iconMonuments : btns[i].tex;
+                  : (btns[i].id == 5) ? m_iconMonuments
+                  : (btns[i].id == 6) ? m_iconArmyBudget : btns[i].tex;
         DrawTextureEx(iconTex, {(float)iconX, (float)iconY2}, 0.0f, (float)iconDrawSize / 64.0f, iconCol);
 
         // FITTED, like Find country, Mail, Settings and the globe toggle below
@@ -4676,6 +4681,27 @@ void Game::drawInner() {
             if (!filterCheck(prov ? prov->countryId : 0)) continue;
             // The province's coast, not its middle. See Game::portAnchor.
             Vector2 sp = worldToScreen(portAnchor(pid));
+            // THE YARD'S REACH: where one of YOUR ships has to sit to be
+            // repaired here (src/MilitaryBudget.h). Only on yards that would
+            // take your ships -- your own and your allies' -- because a ring
+            // round an enemy harbour would be a promise the turn will not keep.
+            if (prov && m_playerCountryId > 0 && m_playerCountryId != SPC_CID && port.level > 0 &&
+                (prov->countryId == m_playerCountryId || alliedCids(prov->countryId, m_playerCountryId))) {
+                const Vector2 a = portAnchor(pid);
+                float lon = 0, lat = 0;
+                m_landSea.pixelToLonLat((int)a.x, (int)a.y, lon, lat);
+                int ex = 0, ey = 0;
+                m_landSea.lonLatToPixel(lon + odmil::kPortRepairRadiusDeg, lat, ex, ey);
+                const Vector2 edge = worldToScreen({(float)ex, a.y});
+                const float rr = std::fabs(edge.x - sp.x);
+                if (rr > 4.0f && rr < 4000.0f) {
+                    const Color rc = port.level >= 3 ? Color{120, 220, 160, 60}
+                                   : port.level == 2 ? Color{120, 190, 230, 55}
+                                                     : Color{200, 200, 200, 45};
+                    DrawCircleV(sp, rr, Color{rc.r, rc.g, rc.b, 26});
+                    DrawCircleLinesV(sp, rr, Color{rc.r, rc.g, rc.b, 150});
+                }
+            }
             float aSize = std::max(14.0f * cam.zoom, 6.0f);
             float ax = sp.x;
             float ay = sp.y;
@@ -6324,8 +6350,14 @@ void Game::drawInner() {
         drawMpRejoinBanner();
     }
     // ─── (TURN_PROCESSED removed — not used) ───
-    if (m_inPolitics || m_inEconomy || m_inClaims || m_inResearch || m_inMonuments) {
-        if (m_activeSidebarTab == 1) {
+    // Anything that switched the sidebar elsewhere -- a hotkey, the tutorial --
+    // has closed the Army panel too. Without this a stale flag kept the
+    // overlay block alive with tab 0, and tab 0 draws the Economy screen.
+    if (m_inArmyPanel && m_activeSidebarTab != 6) m_inArmyPanel = false;
+    if (m_inPolitics || m_inEconomy || m_inClaims || m_inResearch || m_inMonuments || m_inArmyPanel) {
+        if (m_activeSidebarTab == 6) {
+            drawArmyPanel();
+        } else if (m_activeSidebarTab == 1) {
             drawPoliciesTab();
         } else if (m_activeSidebarTab == 3) {
             drawClaimsTab();
@@ -6363,7 +6395,7 @@ void Game::drawInner() {
     // rectangle. Offered whenever one of them is up, because a tutorial that
     // says "close it again" while ringing the TAB is pointing at the wrong
     // control: the tab opened it, the X shuts it.
-    if (m_inEconomy || m_inPolitics || m_inResearch || m_inClaims || m_inMonuments)
+    if (m_inEconomy || m_inPolitics || m_inResearch || m_inClaims || m_inMonuments || m_inArmyPanel)
         offerUiTarget("panel.close", {(float)(m_screenW - 44), 8, 36, 36});
 
     // The pointer goes UNDER the textbox and over everything else: it rings a

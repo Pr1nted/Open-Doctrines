@@ -649,8 +649,9 @@ bool Game::tutorialConditionMet(const std::string& cond) {
         if (arg == "politics") return m_inPolitics == want;
         if (arg == "claims")   return m_inClaims   == want;
         if (arg == "monuments") return m_inMonuments == want;
+        if (arg == "army")     return m_inArmyPanel == want;
         if (arg == "any")
-            return (m_inEconomy || m_inResearch || m_inPolitics || m_inClaims) == want;
+            return (m_inEconomy || m_inResearch || m_inPolitics || m_inClaims || m_inArmyPanel) == want;
     } else if (what == "war") {
         // At war with that country, looked up both ways round: the table
         // records the relation once, under whichever side entered it, and a

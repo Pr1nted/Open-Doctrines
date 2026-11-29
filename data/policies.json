@@ -2977,6 +2977,229 @@
       "propaganda_duration": 0
     },
     {
+      "id": "elite_professionals",
+      "name": "Elite Professionals",
+      "category": "military",
+      "description": "A small army of long-service soldiers. Pay them well and they hit harder than anyone.",
+      "cost_per_turn": 6,
+      "implementation_turns": 3,
+      "compass_shift": {
+        "economic": 5,
+        "social": 0
+      },
+      "requirements": {
+        "min_economic": -100,
+        "max_economic": 100,
+        "min_social": -100,
+        "max_social": 100
+      },
+      "levers": {
+        "overfundAtkWeight": 3,
+        "desertionPct": -25
+      },
+      "incompatible_with": [
+        "peoples_levy"
+      ],
+      "ai_visible": false,
+      "folder": "Military",
+      "effects": {
+        "minority_growth_rate": 0.0,
+        "immigration_boost": 0.0,
+        "pacification_cost": 0.0,
+        "unrest_reduction": 0.0,
+        "public_opinion_shift": 0.0,
+        "target_minority": ""
+      },
+      "tradeoffs": {
+        "gains": [
+          "Army surplus weight on attack +3",
+          "Desertion -25%"
+        ],
+        "costs": [
+          "-6/turn income",
+          "Economic +5"
+        ]
+      },
+      "propaganda_duration": 0
+    },
+    {
+      "id": "fortress_army",
+      "name": "Fortress Army",
+      "category": "military",
+      "description": "Train for the defence of the homeland. A well-paid army digs in and does not move.",
+      "cost_per_turn": 5,
+      "implementation_turns": 3,
+      "compass_shift": {
+        "economic": 0,
+        "social": 0
+      },
+      "requirements": {
+        "min_economic": -100,
+        "max_economic": 100,
+        "min_social": -100,
+        "max_social": 100
+      },
+      "levers": {
+        "overfundDefWeight": 3
+      },
+      "ai_visible": false,
+      "folder": "Military",
+      "effects": {
+        "minority_growth_rate": 0.0,
+        "immigration_boost": 0.0,
+        "pacification_cost": 0.0,
+        "unrest_reduction": 0.0,
+        "public_opinion_shift": 0.0,
+        "target_minority": ""
+      },
+      "tradeoffs": {
+        "gains": [
+          "Army surplus weight on defence +3"
+        ],
+        "costs": [
+          "-5/turn income"
+        ]
+      },
+      "incompatible_with": [],
+      "propaganda_duration": 0
+    },
+    {
+      "id": "peoples_levy",
+      "name": "People's Levy",
+      "category": "military",
+      "description": "Every citizen a soldier. A surplus buys more men, not better ones, and fewer of them walk away.",
+      "cost_per_turn": 4,
+      "implementation_turns": 3,
+      "compass_shift": {
+        "economic": -5,
+        "social": -5
+      },
+      "requirements": {
+        "min_economic": -100,
+        "max_economic": 100,
+        "min_social": -100,
+        "max_social": 100
+      },
+      "levers": {
+        "overfundManpowerWeight": 3,
+        "desertionPct": -40
+      },
+      "ai_visible": false,
+      "folder": "Military",
+      "effects": {
+        "minority_growth_rate": 0.0,
+        "immigration_boost": 0.0,
+        "pacification_cost": 0.0,
+        "unrest_reduction": -0.02,
+        "public_opinion_shift": 0.0,
+        "target_minority": ""
+      },
+      "tradeoffs": {
+        "gains": [
+          "Army surplus weight on manpower +3",
+          "Desertion -40%"
+        ],
+        "costs": [
+          "Unrest +2.0%",
+          "-4/turn income",
+          "Economic -5",
+          "Social -5"
+        ]
+      },
+      "incompatible_with": [
+        "elite_professionals"
+      ],
+      "propaganda_duration": 0
+    },
+    {
+      "id": "iron_discipline",
+      "name": "Iron Discipline",
+      "category": "military",
+      "description": "Deserters are shot. An unpaid army holds together, and the country remembers why.",
+      "cost_per_turn": 3,
+      "implementation_turns": 2,
+      "compass_shift": {
+        "economic": 0,
+        "social": -10
+      },
+      "requirements": {
+        "min_economic": -100,
+        "max_economic": 100,
+        "min_social": -100,
+        "max_social": 20
+      },
+      "levers": {
+        "desertionPct": -60
+      },
+      "ai_visible": false,
+      "folder": "Military",
+      "effects": {
+        "minority_growth_rate": 0.0,
+        "immigration_boost": 0.0,
+        "pacification_cost": 0.0,
+        "unrest_reduction": -0.03,
+        "public_opinion_shift": 0.0,
+        "target_minority": ""
+      },
+      "tradeoffs": {
+        "gains": [
+          "Desertion -60%"
+        ],
+        "costs": [
+          "Unrest +3.0%",
+          "-3/turn income",
+          "Social -10"
+        ]
+      },
+      "incompatible_with": [],
+      "propaganda_duration": 0
+    },
+    {
+      "id": "naval_tradition",
+      "name": "Naval Tradition",
+      "category": "military",
+      "description": "The dockyards are a national institution. A funded fleet is repaired faster and fights better.",
+      "cost_per_turn": 6,
+      "implementation_turns": 3,
+      "compass_shift": {
+        "economic": 0,
+        "social": 0
+      },
+      "requirements": {
+        "min_economic": -100,
+        "max_economic": 100,
+        "min_social": -100,
+        "max_social": 100
+      },
+      "levers": {
+        "navyOverfundRepairPct": 50,
+        "navyOverfundDamagePct": 5,
+        "navyDecayPct": -30
+      },
+      "ai_visible": false,
+      "folder": "Military",
+      "effects": {
+        "minority_growth_rate": 0.0,
+        "immigration_boost": 0.0,
+        "pacification_cost": 0.0,
+        "unrest_reduction": 0.0,
+        "public_opinion_shift": 0.0,
+        "target_minority": ""
+      },
+      "tradeoffs": {
+        "gains": [
+          "Port repairs +50%",
+          "Overfunded ship attack +5 pts",
+          "Hull wear -30%"
+        ],
+        "costs": [
+          "-6/turn income"
+        ]
+      },
+      "incompatible_with": [],
+      "propaganda_duration": 0
+    },
+    {
       "id": "strategic_stockpile",
       "name": "Strategic Stockpile",
       "category": "miscellaneous",

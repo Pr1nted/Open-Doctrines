@@ -94,6 +94,16 @@ LEVERS_SKIPPED = {
     "specSubsidyRoomPct":  "no industry specialisation",
     "specTaxRoomPct":      "no industry specialisation",
     "warDeclarations":     "one war at a time, by construction",
+    # The military budget (src/MilitaryBudget.h). The port has no Army panel
+    # and every country pays exactly its bill, which is the point at which all
+    # of these act on nothing.
+    "desertionPct":           "no military budget: every army is paid in full",
+    "navyDecayPct":           "no military budget: every navy is paid in full",
+    "navyOverfundDamagePct":  "no military budget: every navy is paid in full",
+    "navyOverfundRepairPct":  "no military budget: every navy is paid in full",
+    "overfundAtkWeight":      "no military budget: every army is paid in full",
+    "overfundDefWeight":      "no military budget: every army is paid in full",
+    "overfundManpowerWeight": "no military budget: every army is paid in full",
 }
 
 

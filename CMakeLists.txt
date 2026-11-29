@@ -1861,6 +1861,9 @@ set(GAME_SOURCES
     # world in it and is linked by its own test as well as here.
     src/Game_Monuments.cpp
     src/Game_MonumentPanel.cpp
+    # The military budget and the Army panel. Rules: src/MilitaryBudget.h.
+    src/Game_Military.cpp
+    src/Game_ArmyPanel.cpp
     src/Monuments.cpp
     src/Nationalisation.cpp
     src/WorldProvenance.cpp
@@ -4341,6 +4344,9 @@ add_executable(LlmInfluenceTest EXCLUDE_FROM_ALL tests/llm_influence_test.cpp
 target_include_directories(LlmInfluenceTest PRIVATE src src/llm)
 add_executable(ResearchGroupsTest EXCLUDE_FROM_ALL tests/research_groups_test.cpp)
 add_executable(TroopTypesTest EXCLUDE_FROM_ALL tests/troop_types_test.cpp)
+# The military budget's arithmetic: at 100% every rule is exactly nothing.
+add_executable(MilitaryBudgetTest EXCLUDE_FROM_ALL tests/military_budget_test.cpp)
+target_include_directories(MilitaryBudgetTest PRIVATE src)
 target_include_directories(TroopTypesTest PRIVATE src)
 
 add_executable(SupplyRulesTest EXCLUDE_FROM_ALL tests/supply_rules_test.cpp)

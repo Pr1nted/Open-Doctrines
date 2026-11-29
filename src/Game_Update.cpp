@@ -369,6 +369,13 @@ void Game::update(float dt) {
         if (m_renderer) m_renderer->setPaused(false);
         return;
     }
+    if (m_inArmyPanel && IsKeyPressed(KEY_ESCAPE)) {
+        m_inArmyPanel = false;
+        m_armyBudgetDrag = -1;
+        m_activeSidebarTab = 0;
+        if (m_renderer) m_renderer->setPaused(false);
+        return;
+    }
 
     // Handle ESC in claims panel overlay (before main ESC handler)
     if (m_inClaims && IsKeyPressed(KEY_ESCAPE)) {
@@ -520,7 +527,7 @@ void Game::update(float dt) {
     }
 
     // Research panel: block map interaction
-    if (m_inResearch || m_inMonuments) {
+    if (m_inResearch || m_inMonuments || m_inArmyPanel) {
         if (m_renderer) {
             m_renderer->setPaused(true);
             m_renderer->update(dt);
@@ -808,12 +815,13 @@ void Game::update(float dt) {
             // in the game, which is the screenshot tour.
             struct { int id; bool disabled; } sbtns[] = {
                 {1, isSpectator}, {2, false}, {3, isSpectator}, {4, isSpectator},
-                {5, isSpectator || !hasResearched("mon_basics", m_playerCountryId)}};
+                {5, isSpectator || !hasResearched("mon_basics", m_playerCountryId)},
+                {6, isSpectator}};
             // The same packing drawSidebarButtons uses: the middle state shows
             // Claims alone, and the survivors close up from the top.
             const bool readingOrders = (m_turnState == TURN_VIEWING_ORDERS);
             int slot = -1;
-            for (int i = 0; i < 5; ++i) {
+            for (int i = 0; i < (int)(sizeof(sbtns) / sizeof(sbtns[0])); ++i) {
                 if (readingOrders && sbtns[i].id != 3) continue;
                 ++slot;
                 if (sbtns[i].disabled) continue;
@@ -824,7 +832,22 @@ void Game::update(float dt) {
                 if (tutorialBlocksInput(mp)) break;
                 if (CheckCollisionPointRec(mp, r)) {
                     int tid = sbtns[i].id;
-                    if (tid == 3) {
+                    // Any OTHER tab closes the Army panel, the way each of the
+                    // others closes its siblings below.
+                    if (tid != 6) m_inArmyPanel = false;
+                    if (tid == 6) {
+                        // Army -- the military budget. Pauses the map like
+                        // Monuments: a full-screen panel over a scrolling map.
+                        m_inClaims = false;
+                        m_inEconomy = false;
+                        m_inPolitics = false;
+                        m_inResearch = false;
+                        m_inMonuments = false;
+                        m_inArmyPanel = !m_inArmyPanel;
+                        m_armyBudgetDrag = -1;
+                        m_activeSidebarTab = m_inArmyPanel ? 6 : 0;
+                        if (m_renderer) m_renderer->setPaused(m_inArmyPanel);
+                    } else if (tid == 3) {
                         // Claims — open/close claims panel
                         if (m_inClaims) {
                             // Close — keep pending claims alive until next turn
