@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+A Hadsereg képernyő -- a kard. Nyisd meg. Itt döntöd el, mennyit kapnak a haderőid, és a fizetésük nem formalitás.
+---
+@Signals Officer
+Minden haderőnem előbb a számláját mutatja: katonák fajta szerint, hajótestek típus szerint, repülőterek és repülőgépek -- amire körönként §**feltétlenül szükségük**§ van. Alatta egy csúszka a számla felétől a másfélszereséig. Pontosan 100%-on egyáltalán semmi sem történik.
+---
+@Signals Officer
+Fizesd a hadsereget §**kevésbé**§, és a katonák hazamennek. Körönként néhány százalék, annál több, minél mélyebb a vágás -- és a tartományok, amelyeket elhagynak, nyugtalanná válnak. Ebben a körben olcsó, a következőben lázadás, ha nem figyelsz.
+---
+@Signals Officer
+Fizesd §**jobban**§, és jobban harcol: egy kis támadás, egy kis védelem, egy kis plusz emberanyag. Hogy a többleted a háromból melyikre megy leginkább, az doktrína kérdése -- a Politika §**Katonaság**§ mappája.
+---
+@Signals Officer
+A haditengerészet ugyanez az alku a tengeren. Ha kiéhezteted, néhány kör türelmi idő után minden hajótest kopni kezd -- a költségvetés sosem süllyeszti el, de egy életerőn, használhatatlanul hagyja. Ha túlfizeted, a baráti kikötő közelében álló hajók kijavulnak.
+---
+@Signals Officer
+Hogy egy kikötő mennyit javít, a méretétől függ: egy kis kikötő a csónakokat foltozza, egy nagyobb mindent a hordozók kivételével, egy haditengerészeti bázis bármit. A Haditengerészet nézet megrajzolja, meddig ér el az egyes kikötők köre.
+---
+@Signals Officer
+A harmadik csúszka a légierőt fizeti: a repülőtereket, a légvédelmi állásokat és a rajtuk lévő gépeket. Kevés, és kopnak; bőven, és javulnak. A többiért kérdezz a légierőről.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+Ez az egész trükk: egy számla, egy csúszka, és amit a különbség tesz. Zárd be.
+---
+@Signals Officer
+Még valami?

@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+Het scherm §**Leger**§ -- het zwaard. Open het. Hier bepaal je wat je strijdkrachten betaald krijgen, en dat betalen is geen formaliteit.
+---
+@Signals Officer
+Elk onderdeel toont eerst zijn rekening: mannen per soort, rompen per type, vliegvelden en vliegtuigen -- wat ze per beurt strikt §**nodig**§ hebben. Daaronder een schuif van de helft tot anderhalf keer die rekening. Op precies 100% gebeurt er helemaal niets.
+---
+@Signals Officer
+Betaal het leger §**minder**§ en de mannen lopen naar huis. Een paar procent per beurt, meer naarmate je dieper snijdt -- en de provincies waar ze uit weglopen worden onrustig. Goedkoop deze beurt, een opstand de beurt erna als je niet oplet.
+---
+@Signals Officer
+Betaal het §**meer**§ en het vecht beter: wat meer aanval, wat meer verdediging, wat meer mankracht. Waarvan je overschot het meest koopt, is een doctrine -- de map §**Militair**§ onder Politiek.
+---
+@Signals Officer
+De marine is dezelfde koop op zee. Laat haar verhongeren en na een paar beurten uitstel slijt elke romp -- nooit door het budget tot zinken gebracht, maar achtergelaten op één gezondheid en nutteloos. Betaal haar te veel en schepen bij een bevriende haven worden gerepareerd.
+---
+@Signals Officer
+Hoeveel een haven repareert, hangt af van zijn grootte: een kleine haven lapt boten op, een grotere alles behalve vliegdekschepen, een marinebasis alles. De weergave Marine tekent de ring die elke haven bereikt.
+---
+@Signals Officer
+De derde schuif betaalt de luchtmacht: vliegvelden, afweerstellingen en de vliegtuigen daarop. Te weinig en ze slijten; te veel en ze herstellen. Vraag me naar de luchtmacht voor de rest.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+Dat is de hele truc: een rekening, een schuif en wat het verschil doet. Sluit dit.
+---
+@Signals Officer
+Nog iets anders?

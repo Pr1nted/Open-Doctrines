@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+Obrazovka Armáda -- meč. Otevři ji. Tady rozhoduješ, kolik tvým silám platíš, a placení není žádná formalita.
+---
+@Signals Officer
+Každá složka ukazuje nejdřív svůj účet: muže podle druhu, trupy podle typu, letiště a letadla -- co za tah nezbytně §**potřebují**§. Pod ním je posuvník od poloviny do jedenapůlnásobku toho účtu. Při přesně 100 % se neděje vůbec nic.
+---
+@Signals Officer
+Plať armádě §**méně**§ a muži odejdou domů. Pár procent za tah, víc, čím hlubší škrt -- a provincie, ze kterých odcházejí, se začnou bouřit. Tento tah levné, příští tah povstání, pokud si nedáš pozor.
+---
+@Signals Officer
+Plať jí §**víc**§ a bojuje lépe: trochu útoku, trochu obrany, trochu víc lidských zdrojů. Co z těch tří tvůj přebytek koupí nejvíc, určuje doktrína -- složka §**Vojenské**§ v Politice.
+---
+@Signals Officer
+Loďstvo je tentýž obchod na moři. Vyhladov ho a po několika tazích odkladu se každý trup začne opotřebovávat -- rozpočet ho nikdy nepotopí, ale nechá ho na jednom bodu zdraví a k ničemu. Přeplať ho a lodě poblíž přátelského přístavu se opraví.
+---
+@Signals Officer
+Kolik přístav opraví, záleží na jeho velikosti: malý přístav zalepí čluny, větší cokoli kromě letadlových lodí, námořní základna cokoli. Pohled Loďstvo kreslí kruh, kam každý přístav dosáhne.
+---
+@Signals Officer
+Třetí posuvník platí letectvo: letiště, stanoviště PVO a letadla na nich. Málo, a opotřebovávají se; hodně, a opravují se. Na zbytek se mě zeptej u letectva.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+To je celý trik: účet, posuvník a to, co dělá rozdíl. Zavři to.
+---
+@Signals Officer
+Ještě něco?

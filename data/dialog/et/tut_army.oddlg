@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+Armee ekraan -- mõõk. Ava see. Siin otsustad, kui palju su vägedele makstakse, ja nende palk pole mingi formaalsus.
+---
+@Signals Officer
+Iga väeliik näitab kõigepealt oma arvet: mehed liigi kaupa, laevad tüübi kaupa, lennuväljad ja lennukid -- mida nad käigus rangelt §**vajavad**§. Selle all on liugur poolest kuni poolteise kordse arveni. Täpselt 100% juures ei juhtu mitte midagi.
+---
+@Signals Officer
+Maksa armeele §**vähem**§ ja mehed lähevad koju. Mõni protsent käigus, seda rohkem, mida sügavam kärbe -- ja provintsid, kust nad lahkuvad, muutuvad rahutuks. Sel käigul odav, järgmisel ülestõus, kui oled hooletu.
+---
+@Signals Officer
+Maksa §**rohkem**§ ja see võitleb paremini: veidi rünnakut, veidi kaitset, veidi rohkem inimressurssi. See, millist neist kolmest su ülejääk kõige rohkem ostab, on doktriin -- §**Sõjandus**§-kaust Poliitikas.
+---
+@Signals Officer
+Merevägi on sama tehing merel. Näljuta seda ja pärast mõnda armukäiku kulub iga laev -- eelarve ei uputa kunagi ühtegi, aga jätab ühe elupunktiga ja kasutuks. Maksa üle ja sõbraliku sadama lähedal seisvad laevad parandatakse.
+---
+@Signals Officer
+Kui palju sadam parandab, sõltub selle suurusest: väike sadam lapib paate, suurem kõike peale lennukikandjate, merebaas kõike. Mereväe vaade joonistab rõnga, kuhu iga sadam ulatub.
+---
+@Signals Officer
+Kolmas liugur maksab õhuväele: lennuväljad, õhutõrjepunktid ja nendel olevad lennukid. Liiga vähe ja need kuluvad; liiga palju ja need paranevad. Küsi minult õhuväe kohta, siis räägin ülejäänu.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+See ongi kogu trikk: arve, liugur ja see, mida vahe teeb. Sulge see.
+---
+@Signals Officer
+Midagi veel?

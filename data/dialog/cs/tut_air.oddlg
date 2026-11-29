@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+Pohled Letectvo -- letadlo na konci spodní lišty. Otevři ho.
+---
+@Signals Officer
+Čtvercové odznaky s letadlem jsou letiště; kulaté červené s dělem jsou stanoviště PVO a slabý červený kotouč kolem každého je území, které jeho děla kryjí. Provincie pojme §**jedno**§ z obou, nikdy obojí.
+---
+@Signals Officer
+Nic tu není zadarmo. §**Letiště I**§ je ve Výzkumu, v Budovách, a všechno, co létá, z něj vyrůstá: karta výzkumu §**Letectvo**§ jsou draky, motory, palivo, pancéřování, kanóny a pumovnice.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Vyber některou naši provincii. Když je výzkum hotový, její panel nabídne letiště nebo stanoviště PVO. Úroveň jedna létá s transportními letadly, úroveň dvě se stíhačkami, úroveň tři s bombardéry. Napůl zničené přestane kterékoli z nich fungovat, dokud se neopraví.
+---
+@Signals Officer
+Pak potřebuješ letadla a ta si navrhuješ sám. Na některém svém letišti stiskni §**Návrh**§ -- nebo otevři stránku §**Letadla**§ na obrazovce Armáda. Vyber draka, motor, nádrž, pancéřování a co přijde do každého slotu.
+---
+@Signals Officer
+Sleduj přitom pruhy §**vhodnosti pro role**§. Všechno něco váží, takže pumovnice, která dělá bombardér, z něj zároveň dělá špatného stíhače. Žádný návrh není dobrý ve všem -- a "Navrhnout nejlepší návrh pro" ti ukáže ten nejlepší, který tvůj výzkum pro každý úkol dovolí.
+---
+@Signals Officer
+§**Objednat**§ postaví návrh na letišti, tolik kusů, kolik se tam vejde. Pak §**Vyslat misi**§: bránit kruh našeho nebe, bombardovat provincii, vysadit výsadkáře, nebo udeřit na loď či monument.
+---
+@Signals Officer
+Když plánuješ úder, každý cíl v dosahu dostane tečku: zelená je bezpečný nálet, červená je tam, kde PVO a nepřátelské stíhačky seberou velkou část svazu dřív, než doletí. Počítá se to z toho, co vidíš -- v mlze války tam není, co nevidíš.
+---
+@Signals Officer
+Údery letí, když se tah vyhodnotí, a vracejí se domů; hlídky zůstávají ve vzduchu, dokud je neodvoláš. Ztratíš letiště a ztratíš i to, co na něm stálo.
+---
+@Signals Officer
+To je letectvo. Ještě něco?

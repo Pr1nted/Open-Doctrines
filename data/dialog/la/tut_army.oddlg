@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+Pagina Exercitus -- gladius. Eam aperi. Hic statuis quid copiis tuis solvatur, et eas solvere non est res levis.
+---
+@Signals Officer
+Quisque ordo primum rationem suam ostendit: viros per species, alveos per genera, aerodroma et aeroplana -- quod per vicem stricte §**egent**§. Sub ea, regula a dimidio ad sesquiplum eius rationis. Ad centesimam ipsam nihil omnino fit.
+---
+@Signals Officer
+Exercitui §**minus**§ solve et viri domum abeunt. Pauca per centum singulis vicibus, plura quo altius secas -- et provinciae quas relinquunt tumultuantur. Hac vice vile, proxima seditio, si neglegens es.
+---
+@Signals Officer
+§**Plus**§ solve et melius pugnat: paulum impetus, paulum defensionis, paulo plus virium humanarum. In quod trium superfluum tuum maxime impendatur doctrina est -- capsa §**Res militaris**§ in Re publica.
+---
+@Signals Officer
+Classis idem pactum in mari est. Eam fame preme et, post paucas vices veniae, quisque alveus deteritur -- numquam aerario mersus, sed ad unum vitae relictus et inutilis. Plus solve et naves prope portum amicum stantes reficiuntur.
+---
+@Signals Officer
+Quantum portus reficiat ex magnitudine eius pendet: parvus portus naviculas sarcit, maior omnia praeter naves aeriferas, statio navalis quidvis. Conspectus Classis orbem quem quisque portus attingit pingit.
+---
+@Signals Officer
+Tertia regula vim aeriam solvit: aerodroma, stationes antiaeriae et aeroplana in eis. Parum, et deteruntur; abunde, et reficiuntur. De vi aeria me interroga de reliquis.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+Haec tota ars est: ratio, regula, et quid discrimen efficiat. Hoc claude.
+---
+@Signals Officer
+Quid aliud?

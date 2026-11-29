@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+A vista Aviação -- o avião no fim da barra inferior. Abre-a.
+---
+@Signals Officer
+Os emblemas quadrados com um avião são aeródromos; os redondos vermelhos com um canhão são postos antiaéreos, e o ténue disco vermelho à volta de cada um é o terreno que os seus canhões cobrem. Uma província tem §**um só**§ dos dois, nunca ambos.
+---
+@Signals Officer
+Aqui nada é grátis de início. §**Aeródromo I**§ está em Investigação, em Edifícios, e tudo o que voa nasce daí: o separador de investigação §**Aviação**§ são células, motores, combustível, blindagem, canhões e porões de bombas.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Escolhe uma província nossa. Com a investigação feita, o seu painel oferece um aeródromo ou um posto antiaéreo. O nível um opera transportes, o nível dois caças, o nível três bombardeiros. Meio destruído, qualquer um deles deixa de funcionar até ser reparado.
+---
+@Signals Officer
+Depois precisas de aviões, e és tu que os projetas. Num dos teus aeródromos carrega em §**Projetar**§ -- ou abre a página §**Aviões**§ do ecrã Exército. Escolhe uma célula, um motor, um depósito, a blindagem e o que vai em cada encaixe.
+---
+@Signals Officer
+Enquanto o fazes, observa as barras de §**adequação à função**§. Tudo pesa alguma coisa, por isso o porão de bombas que faz um bombardeiro é o que o torna um mau intercetor. Nenhum projeto é bom em tudo -- e "Sugerir o melhor projeto" mostra-te o melhor que a tua investigação permite para cada tarefa.
+---
+@Signals Officer
+§**Encomendar**§ constrói um projeto num aeródromo, tantos quantos couberem. Depois §**Missão**§: defender um anel do nosso céu, bombardear uma província, largar paraquedistas, ou atacar um navio ou um monumento.
+---
+@Signals Officer
+Enquanto planeias um ataque, cada alvo ao alcance recebe um ponto: verde é uma passagem segura, vermelho é onde a antiaérea e os caças inimigos vão levar uma grande fatia da formação antes de ela chegar. É calculado a partir do que consegues ver -- no nevoeiro, o que não vês não está lá.
+---
+@Signals Officer
+Os ataques voam quando o turno é resolvido e regressam; as patrulhas ficam no ar até as recolheres. Perde o aeródromo e perdes o que lá estava estacionado.
+---
+@Signals Officer
+É a força aérea. Mais alguma coisa?

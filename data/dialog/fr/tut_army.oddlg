@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+L'écran Armée -- l'épée. Ouvre-le. C'est là que tu décides de ce que touchent tes forces, et les payer n'a rien d'une formalité.
+---
+@Signals Officer
+Chaque branche montre d'abord sa facture : les hommes par type, les coques par catégorie, les aérodromes et les avions -- ce dont ils ont strictement §**besoin**§ par tour. En dessous, un curseur qui va de la moitié à une fois et demie cette facture. À exactement 100 %, il ne se passe rien du tout.
+---
+@Signals Officer
+Paie l'armée §**moins**§ et les hommes rentrent chez eux. Quelques pour cent par tour, davantage à mesure que tu coupes -- et les provinces qu'ils quittent s'agitent. Bon marché ce tour-ci, une révolte le tour suivant si tu n'y prends pas garde.
+---
+@Signals Officer
+Paie-la §**plus**§ et elle se bat mieux : un peu d'attaque, un peu de défense, un peu plus de réserve humaine. Lequel des trois ton surplus achète le plus, c'est une doctrine -- le dossier §**Militaire**§ dans Politique.
+---
+@Signals Officer
+La marine, c'est le même marché en mer. Affame-la et, après quelques tours de grâce, chaque coque s'use -- jamais coulée par le budget, mais laissée à un point de vie et inutile. Surpaie-la et les navires qui mouillent près d'un port ami sont réparés.
+---
+@Signals Officer
+Ce qu'un port répare dépend de sa taille : un petit havre rafistole les bateaux, un plus grand tout sauf les porte-avions, une base navale tout. La vue Marine trace l'anneau que chaque port atteint.
+---
+@Signals Officer
+Le troisième curseur paie l'armée de l'air : aérodromes, sites de DCA et les avions qui y sont basés. Trop peu, et ils s'usent ; trop, et ils se réparent. Interroge-moi sur l'armée de l'air pour le reste.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+Voilà tout le secret : une facture, un curseur, et ce que fait la différence. Ferme ceci.
+---
+@Signals Officer
+Autre chose ?

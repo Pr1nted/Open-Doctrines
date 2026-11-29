@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+Die §**Leër**§-skerm -- die swaard. Maak dit oop. Hier besluit jy wat jou magte betaal word, en betaling is nie 'n formaliteit nie.
+---
+@Signals Officer
+Elke tak wys eers sy rekening: manne volgens soort, rompe volgens tipe, vliegvelde en vliegtuie -- wat hulle per beurt streng §**nodig**§ het. Daaronder 'n skuifbalk van die helfte tot een en 'n half keer daardie rekening. Op presies 100% gebeur glad niks nie.
+---
+@Signals Officer
+Betaal die leër §**minder**§ en die manne loop huis toe. 'n Paar persent per beurt, meer hoe dieper die snit -- en die provinsies waaruit hulle loop, raak onrustig. Goedkoop hierdie beurt, 'n opstand die volgende as jy nie oppas nie.
+---
+@Signals Officer
+Betaal dit §**meer**§ en dit veg beter: 'n bietjie aanval, 'n bietjie verdediging, 'n bietjie meer mannekrag. Waarvan jou oorskot die meeste koop, is 'n doktrine -- die §**Militêr**§-vouer in Politiek.
+---
+@Signals Officer
+Die vloot is dieselfde winskoop ter see. Laat dit honger ly en ná 'n paar beurte se grasie slyt elke romp -- nooit deur die begroting gesink nie, maar op een gesondheid gelaat en nutteloos. Oorbetaal dit en skepe naby 'n vriendelike hawe word herstel.
+---
+@Signals Officer
+Hoeveel 'n hawe herstel, hang af van sy grootte: 'n klein hawe lap bote, 'n groter een alles behalwe vliegdekskepe, 'n vlootbasis enigiets. Die Vloot-aansig teken die ring wat elke hawe bereik.
+---
+@Signals Officer
+Die derde skuifbalk betaal die lugmag: vliegvelde, lugafweerposte en die vliegtuie daarop. Te min en hulle slyt; te veel en hulle word herstel. Vra my oor die lugmag vir die res.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+Dis die hele truuk: 'n rekening, 'n skuifbalk, en wat die verskil doen. Maak dit toe.
+---
+@Signals Officer
+Nog iets?

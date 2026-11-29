@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+La vido Aero -- la aviadilo ĉe la fino de la malsupra breto. Malfermu ĝin.
+---
+@Signals Officer
+Kvadrataj insignoj kun aviadilo estas aerodromoj; rondaj ruĝaj kun kanono estas kontraŭaviadilaj postenoj, kaj la pala ruĝa disko ĉirkaŭ ĉiu estas la tereno, kiun ĝiaj kanonoj kovras. Provinco havas §**nur unu**§ el la du, neniam ambaŭ.
+---
+@Signals Officer
+Nenio ĉi tie estas senpaga komence. §**Aerodromo I**§ estas en Esplorado, sub Konstruaĵoj, kaj ĉio, kio flugas, kreskas el ĝi: la esplora langeto §**Aero**§ estas aviadilkorpoj, motoroj, brulaĵo, kiraso, kanonoj kaj bombujoj.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Elektu provincon nian. Kun la esploro farita, ĝia panelo proponas aerodromon aŭ kontraŭaviadilan postenon. Nivelo unu flugigas transportilojn, nivelo du ĉasaviadilojn, nivelo tri bombaviadilojn. Duone detruita, ĉiu el ili ĉesas funkcii ĝis riparo.
+---
+@Signals Officer
+Poste vi bezonas aviadilojn, kaj vi mem projektas ilin. Sur unu el viaj aerodromoj premu §**Projekti**§ -- aŭ malfermu la paĝon §**Aviadiloj**§ de la ekrano Armeo. Elektu aviadilkorpon, motoron, ujon, kirason kaj kio iras en ĉiun ingon.
+---
+@Signals Officer
+Dume rigardu la strekojn de §**taŭgeco por rolo**§. Ĉio pezas ion, do la bombujo, kiu faras bombaviadilon, estas ĝuste tio, kio faras ĝin malbona interkaptanto. Neniu projekto bonas pri ĉio -- kaj "Proponi la plej bonan projekton" montros al vi la plej bonan, kiun via esplorado permesas por ĉiu tasko.
+---
+@Signals Officer
+§**Mendi**§ konstruas projekton ĉe aerodromo, tiom, kiom ĝi havas lokon. Poste §**Misio**§: defendi ringon de nia ĉielo, bombi provincon, faligi paraŝutistojn, aŭ ataki ŝipon aŭ monumenton.
+---
+@Signals Officer
+Dum vi planas atakon, ĉiu atingebla celo ricevas punkton: verda estas sekura flugo, ruĝa estas kie kontraŭaviadiloj kaj malamikaj ĉasaviadiloj prenos grandan parton de la grupo antaŭ ol ĝi alvenos. Tio estas kalkulita laŭ tio, kion vi povas vidi -- en nebulo, kion vi ne vidas, tio ne aperas.
+---
+@Signals Officer
+Atakoj flugas kiam la vico solviĝas kaj revenas hejmen; patroloj restas en la aero ĝis vi revokos ilin. Perdu la aerodromon kaj vi perdas tion, kio estis parkita sur ĝi.
+---
+@Signals Officer
+Jen la aerarmeo. Ĉu io alia?

@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+Vyn §**Flyg**§ -- flygplanet längst ut på den nedre raden. Öppna den.
+---
+@Signals Officer
+Fyrkantiga märken med ett flygplan är flygfält; runda röda med en kanon är luftvärnsställningar, och den svaga röda skivan runt var och en är marken som deras kanoner täcker. En provins har §**en**§ av de två, aldrig båda.
+---
+@Signals Officer
+Ingenting här är gratis från början. §**Airfield I**§ finns i Forskning, under Byggnader, och allt som flyger växer ur den: forskningsfliken §**Flyg**§ är flygkroppar, motorer, bränsle, pansar, vapen och bombrum.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Välj en av våra provinser. När forskningen är klar erbjuder dess panel ett flygfält eller en luftvärnsställning. Nivå ett flyger transportplan, nivå två jaktplan, nivå tre bombplan. Halvt förstört slutar båda fungera tills det reparerats.
+---
+@Signals Officer
+Sedan behöver du flygplan, och dem konstruerar du själv. Tryck §**Konstruera**§ på ett av dina flygfält -- eller öppna sidan §**Flygplan**§ på skärmen Armé. Välj en flygkropp, en motor, en tank, pansar och vad som ska sitta i varje plats.
+---
+@Signals Officer
+Håll ögonen på staplarna för §**rollämplighet**§ medan du gör det. Allt väger något, så bombrummet som gör ett bombplan är just det som gör det till ett dåligt jaktplan. Ingen konstruktion är bra på allt -- och "Föreslå bästa konstruktion" visar dig den bästa din forskning tillåter för varje uppgift.
+---
+@Signals Officer
+§**Beställ**§ bygger en konstruktion på ett flygfält, så många som det finns plats för. Sedan §**Flyg uppdrag**§: försvara en ring av vårt luftrum, bomba en provins, släpp fallskärmsjägare, eller anfall ett fartyg eller ett monument.
+---
+@Signals Officer
+Medan du planerar ett anfall får varje mål inom räckhåll en prick: grön är en säker tur, röd är där luftvärn och fientliga jaktplan tar en stor del av förbandet innan det kommer fram. Det räknas fram ur vad du kan se -- i dimman finns det du inte ser inte med.
+---
+@Signals Officer
+Anfall flyger när draget avgörs och kommer hem; patruller stannar uppe tills du kallar hem dem. Förlorar du flygfältet förlorar du det som stod parkerat där.
+---
+@Signals Officer
+Det är flygvapnet. Något mer?

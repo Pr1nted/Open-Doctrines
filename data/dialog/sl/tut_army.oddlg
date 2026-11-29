@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+Zaslon Vojska -- meč. Odpri ga. Tu se odločaš, koliko plačuješ svojim silam, in plačevanje ni formalnost.
+---
+@Signals Officer
+Vsaka veja najprej pokaže svoj račun: može po vrsti, trupe po tipu, letališča in letala -- kar na potezo nujno §**potrebujejo**§. Pod njim je drsnik od polovice do enkrat in pol tega računa. Pri natanko 100 % se ne zgodi čisto nič.
+---
+@Signals Officer
+Plačaj vojski §**manj**§ in možje gredo domov. Nekaj odstotkov na potezo, več, čim globlji je rez -- in province, iz katerih odhajajo, postanejo nemirne. To potezo poceni, naslednjo upor, če nisi previden.
+---
+@Signals Officer
+Plačaj ji §**več**§ in se bolje bojuje: malo napada, malo obrambe, malo več človeških virov. Katero od treh tvoj presežek kupi največ, določa doktrina -- mapa §**Vojaško**§ v Politiki.
+---
+@Signals Officer
+Mornarica je ista kupčija na morju. Izstradaj jo in po nekaj potezah odloga se vsak trup začne obrabljati -- proračun ga nikoli ne potopi, pusti pa ga pri eni točki zdravja in neuporabnega. Preplačaj jo in ladje blizu prijateljskega pristanišča se popravijo.
+---
+@Signals Officer
+Koliko pristanišče popravi, je odvisno od njegove velikosti: majhno zakrpa čolne, večje vse razen letalonosilk, pomorska baza karkoli. Pogled Mornarica nariše krog, ki ga doseže vsako pristanišče.
+---
+@Signals Officer
+Tretji drsnik plačuje letalstvo: letališča, položaje PZO in letala na njih. Premalo, in se obrabljajo; veliko, in se popravljajo. Za ostalo me vprašaj o letalstvu.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+To je ves trik: račun, drsnik in kaj naredi razlika. Zapri to.
+---
+@Signals Officer
+Še kaj?

@@ -11,6 +11,8 @@ sind.
 > Forschung, und warum nichts Begonnenes fertig wird -> script:tut_research
 > Wirtschaft, Industrie und woher das Geld kommt -> script:tut_economy
 > Monumente, und das Raketensilo, das über den Horizont feuert -> script:tut_monuments
+> Heer, Marine und Luftwaffe bezahlen: der Heer-Bildschirm -> script:tut_army
+> Die Luftwaffe: Flugplätze, Flak, Flugzeuge entwerfen, Einsätze -> script:tut_air
 > Die Güterwirtschaft: das Volk ernähren und den Krieg betanken -> script:tut_goods
 > Ansprüche, Unruhe und der Verlust von Provinzen an das eigene Volk -> script:tut_unrest
 > Bündnisse, Waffenstillstände und der Rest der Diplomatie -> script:tut_diplomacy

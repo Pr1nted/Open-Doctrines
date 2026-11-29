@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+Die §**Lug**§-aansig -- die vliegtuig aan die einde van die onderste balk. Maak dit oop.
+---
+@Signals Officer
+Vierkantige kentekens met 'n vliegtuig is vliegvelde; ronde rooi kentekens met 'n kanon is lugafweerposte, en die dowwe rooi skyf om elkeen is die grond wat sy kanonne dek. 'n Provinsie hou §**een**§ van die twee, nooit albei nie.
+---
+@Signals Officer
+Niks hier is van die begin af gratis nie. §**Airfield I**§ is in Navorsing, onder Geboue, en alles wat vlieg, groei daaruit: die §**Lug**§-navorsingsoortjie is lugrame, enjins, brandstof, pantser, boordwapens en bomruime.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Kies een van ons provinsies. As die navorsing klaar is, bied sy paneel 'n vliegveld of 'n lugafweerpos aan. Vlak een vlieg vervoervliegtuie, vlak twee vegvliegtuie, vlak drie bomwerpers. Half verwoes hou albei op werk totdat dit herstel is.
+---
+@Signals Officer
+Dan het jy vliegtuie nodig, en dié ontwerp jy self. Druk §**Ontwerp**§ op een van jou vliegvelde -- of maak die Leër-skerm se §**Vliegtuie**§-bladsy oop. Kies 'n lugraam, 'n enjin, 'n tenk, pantser en wat in elke gleuf kom.
+---
+@Signals Officer
+Hou intussen die §**rolpassing**§-balke dop. Alles weeg iets, so die bomruim wat 'n bomwerper maak, is wat dit 'n swak onderskepper maak. Geen ontwerp is goed in alles nie -- en "Stel die beste ontwerp voor" wys jou die beste een wat jou navorsing vir elke taak toelaat.
+---
+@Signals Officer
+§**Bestel**§ bou 'n ontwerp by 'n vliegveld, soveel as waarvoor daar plek is. Dan §**Vlieg sending**§: verdedig 'n ring van ons lugruim, bombardeer 'n provinsie, laat valskermsoldate val, of tref 'n skip of 'n monument.
+---
+@Signals Officer
+Terwyl jy 'n aanval beplan, kry elke teiken binne bereik 'n kolletjie: groen is 'n veilige vlug, rooi is waar lugafweer en vyandelike vegvliegtuie 'n groot deel van die formasie sal neem voordat dit aankom. Dit word bereken uit wat jy kan sien -- in die mis is wat jy nie kan sien nie, nie daarop nie.
+---
+@Signals Officer
+Aanvalle vlieg wanneer die beurt afgehandel word en kom terug; patrollies bly in die lug totdat jy hulle terugroep. Verloor die vliegveld en jy verloor wat daarop geparkeer was.
+---
+@Signals Officer
+Dis die lugmag. Nog iets?

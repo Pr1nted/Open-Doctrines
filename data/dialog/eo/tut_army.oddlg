@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+La ekrano Armeo -- la glavo. Malfermu ĝin. Ĉi tie vi decidas, kiom viaj fortoj ricevas, kaj pagi ilin ne estas formalaĵo.
+---
+@Signals Officer
+Ĉiu branĉo unue montras sian fakturon: homojn laŭ speco, karenojn laŭ tipo, aerodromojn kaj aviadilojn -- kion ili strikte §**bezonas**§ po vico. Sub ĝi, ŝovilo de duono ĝis unu kaj duono de tiu fakturo. Je ĝuste 100% okazas absolute nenio.
+---
+@Signals Officer
+Pagu al la armeo §**malpli**§ kaj la homoj iras hejmen. Kelkaj procentoj po vico, pli ju pli profunda la tranĉo -- kaj la provincoj, kiujn ili forlasas, maltrankviliĝas. Malmultekoste ĉi-vice, ribelo la sekvan vicon, se vi estas senatenta.
+---
+@Signals Officer
+Pagu al ĝi §**pli**§ kaj ĝi batalas pli bone: iom da atako, iom da defendo, iom pli da homforto. Kiun el la tri via pluso aĉetas plej multe, tion decidas doktrino -- la dosierujo §**Milita**§ en Politiko.
+---
+@Signals Officer
+La mararmeo estas la sama interkonsento surmare. Malsatigu ĝin kaj, post kelkaj vicoj da indulgo, ĉiu kareno eluziĝas -- neniam mallevita de la buĝeto, sed lasita je unu sano kaj senutila. Tropagu ĝin kaj ŝipoj restantaj apud amika haveno estas riparataj.
+---
+@Signals Officer
+Kiom haveno riparas dependas de ĝia grandeco: malgranda haveno flikas boatojn, pli granda ĉion krom aviadilŝipoj, mararmea bazo ĉion ajn. La vido Mararmeo desegnas la ringon, kiun ĉiu haveno atingas.
+---
+@Signals Officer
+La tria ŝovilo pagas la aerarmeon: aerodromojn, kontraŭaviadilajn postenojn kaj la aviadilojn sur ili. Tro malmulte, kaj ili eluziĝas; tro multe, kaj ili riparatas. Demandu min pri la aerarmeo por la cetero.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+Jen la tuta lertaĵo: fakturo, ŝovilo, kaj kion faras la diferenco. Fermu ĉi tion.
+---
+@Signals Officer
+Ĉu io alia?

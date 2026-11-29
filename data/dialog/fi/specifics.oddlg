@@ -10,6 +10,8 @@ Valitse yksi, niin käyn sen kunnolla läpi. Kysy uudelleen, kun olet valmis.
 > Tutkimus, ja miksi mikään aloittamasi ei valmistu -> script:tut_research
 > Talous, teollisuus ja mistä raha tulee -> script:tut_economy
 > Monumentit ja ohjussiilo, joka ampuu horisontin taakse -> script:tut_monuments
+> Armeijan, laivaston ja ilmavoimien maksaminen: Armeija-näkymä -> script:tut_army
+> Ilmavoimat: lentokentät, ilmatorjunta, koneiden suunnittelu, tehtävät -> script:tut_air
 > Tavaratalous: kansan ruokkiminen ja sodan polttoaine -> script:tut_goods
 > Vaateet, levottomuus ja maakuntien menettäminen omalle kansalle -> script:tut_unrest
 > Liitot, tulitauot ja muu diplomatia -> script:tut_diplomacy

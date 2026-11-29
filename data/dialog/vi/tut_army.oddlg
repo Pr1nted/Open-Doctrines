@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+Màn hình Lục quân -- thanh gươm. Mở nó ra. Đây là nơi bạn quyết định trả cho lực lượng của mình bao nhiêu, và trả lương cho họ không phải chuyện hình thức.
+---
+@Signals Officer
+Mỗi binh chủng hiện hóa đơn của mình trước: quân theo loại, tàu theo kiểu, sân bay và máy bay -- những gì họ thực sự §**cần**§ mỗi lượt. Bên dưới là một thanh trượt từ một nửa đến gấp rưỡi hóa đơn đó. Ở đúng 100% thì chẳng có gì xảy ra cả.
+---
+@Signals Officer
+Trả lục quân §**ít hơn**§ thì lính bỏ về nhà. Vài phần trăm mỗi lượt, cắt càng sâu càng nhiều -- và những tỉnh họ bỏ đi trở nên bất ổn. Lượt này rẻ, lượt sau là nổi loạn nếu bạn bất cẩn.
+---
+@Signals Officer
+Trả §**nhiều hơn**§ thì họ đánh tốt hơn: thêm chút tấn công, chút phòng thủ, chút nhân lực. Tiền dư của bạn mua nhiều nhất thứ nào trong ba thứ đó là do một học thuyết quyết định -- thư mục §**Quân sự**§ trong Chính trị.
+---
+@Signals Officer
+Hải quân là cùng một cuộc mặc cả trên biển. Bỏ đói nó thì sau vài lượt ân hạn, mọi thân tàu đều hao mòn -- ngân sách không bao giờ đánh chìm tàu, nhưng để nó còn một máu và vô dụng. Trả dư thì các tàu đậu gần cảng thân thiện sẽ được sửa.
+---
+@Signals Officer
+Cảng sửa được bao nhiêu tùy vào cỡ của nó: bến nhỏ vá được thuyền, bến lớn hơn sửa mọi thứ trừ tàu sân bay, căn cứ hải quân sửa tất cả. Khung nhìn Hải quân vẽ vòng tầm với của từng cảng.
+---
+@Signals Officer
+Thanh trượt thứ ba trả cho không quân: sân bay, trận địa phòng không và máy bay đóng trên đó. Thiếu thì chúng hao mòn; dư thì chúng được sửa. Hãy hỏi tôi về không quân để biết phần còn lại.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+Toàn bộ mánh chỉ có vậy: một hóa đơn, một thanh trượt, và phần chênh lệch làm được gì. Đóng cái này lại.
+---
+@Signals Officer
+Còn gì nữa không?

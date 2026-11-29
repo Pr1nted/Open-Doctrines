@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+Ordu ekranı -- qılınc. Aç onu. Qüvvələrinə nə qədər ödəyəcəyinə burada qərar verirsən, və onlara ödəmək formallıq deyil.
+---
+@Signals Officer
+Hər qol əvvəlcə öz hesabını göstərir: növə görə əsgərlər, tipə görə gövdələr, aerodromlar və təyyarələr -- bir gedişdə mütləq §**ehtiyac duyduqları**§. Altında bu hesabın yarısından bir yarım mislinədək gedən sürüngəc. Düz 100%-də heç nə baş vermir.
+---
+@Signals Officer
+Orduya §**az**§ ödə, əsgərlər evə gedir. Hər gediş bir neçə faiz, kəsinti dərinləşdikcə daha çox -- və tərk etdikləri vilayətlər narahatlaşır. Bu gediş ucuz, ehtiyatsız olsan, növbəti gediş üsyan.
+---
+@Signals Officer
+§**Çox**§ ödə, daha yaxşı döyüşür: bir az hücum, bir az müdafiə, bir az daha insan gücü. Artığın ən çox hansına gedəcəyi doktrina məsələsidir -- Siyasətdəki §**Hərbi**§ qovluğu.
+---
+@Signals Officer
+Donanma dənizdə eyni sövdələşmədir. Ac qoysan, bir neçə gedişlik möhlətdən sonra hər gövdə aşınır -- büdcə üzündən heç vaxt batmır, amma bir sağlamlıqla və yararsız qalır. Artıq ödə, dost limana yaxın gəmilər təmir olunur.
+---
+@Signals Officer
+Limanın nə qədər təmir etdiyi ölçüsündən asılıdır: kiçik liman qayıqları yamayır, böyüyü aviadaşıyıcılardan başqa hər şeyi, hərbi dəniz bazası isə hər şeyi. Donanma görünüşü hər limanın çatdığı halqanı çəkir.
+---
+@Signals Officer
+Üçüncü sürüngəc hava qüvvələrini ödəyir: aerodromlar, zenit mövqeləri və onlardakı təyyarələr. Az versən aşınırlar, çox versən təmir olunurlar. Qalanı üçün məndən hava qüvvələrini soruş.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+Bütün fənd budur: hesab, sürüngəc və fərqin nə etdiyi. Bağla bunu.
+---
+@Signals Officer
+Başqa nəsə?

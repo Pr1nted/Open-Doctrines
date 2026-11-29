@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+Der Bildschirm §**Heer**§ -- das Schwert. Öffne ihn. Hier entscheidest du, was deine Streitkräfte bezahlt bekommen, und das Bezahlen ist keine Formsache.
+---
+@Signals Officer
+Jede Teilstreitkraft zeigt zuerst ihre Rechnung: Männer nach Art, Rümpfe nach Typ, Flugplätze und Flugzeuge -- was sie pro Zug unbedingt §**brauchen**§. Darunter ein Schieberegler von der Hälfte bis zum Anderthalbfachen dieser Rechnung. Bei genau 100% passiert überhaupt nichts.
+---
+@Signals Officer
+Bezahle das Heer §**weniger**§, und die Männer gehen nach Hause. Ein paar Prozent pro Zug, mehr, je tiefer der Schnitt -- und die Provinzen, aus denen sie abziehen, werden unruhig. Billig in diesem Zug, ein Aufstand im nächsten, wenn du nicht aufpasst.
+---
+@Signals Officer
+Bezahle es §**mehr**§, und es kämpft besser: etwas mehr Angriff, etwas mehr Verteidigung, etwas mehr Menschenreserve. Wovon dein Überschuss am meisten kauft, ist eine Doktrin -- der Ordner §**Militär**§ unter Politik.
+---
+@Signals Officer
+Die Marine ist dasselbe Geschäft auf See. Lass sie hungern, und nach ein paar Zügen Schonfrist verschleißt jeder Rumpf -- nie vom Budget versenkt, aber mit einem Lebenspunkt zurückgelassen und nutzlos. Bezahle sie zu viel, und Schiffe in der Nähe eines befreundeten Hafens werden repariert.
+---
+@Signals Officer
+Wie viel ein Hafen repariert, hängt von seiner Größe ab: ein kleiner Hafen flickt Boote, ein größerer alles außer Flugzeugträgern, ein Marinestützpunkt alles. Die Ansicht Marine zeigt den Ring, den jeder Hafen erreicht.
+---
+@Signals Officer
+Der dritte Regler bezahlt die Luftwaffe: Flugplätze, Flakstellungen und die Flugzeuge darauf. Zu wenig, und sie verschleißen; zu viel, und sie werden instand gesetzt. Frag mich nach der Luftwaffe für den Rest.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+Das ist der ganze Trick: eine Rechnung, ein Regler und was der Unterschied bewirkt. Schließe das.
+---
+@Signals Officer
+Sonst noch etwas?

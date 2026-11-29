@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+Ekrani §**Ushtria**§ -- shpata. Hape. Këtu vendos sa paguhen forcat e tua, dhe pagesa e tyre nuk është formalitet.
+---
+@Signals Officer
+Çdo degë tregon së pari faturën e vet: burrat sipas llojit, anijet sipas tipit, aerodromet dhe avionët -- çfarë u §**duhet**§ rreptësisht në radhë. Poshtë saj, një rrëshqitës nga gjysma deri në një herë e gjysmë të asaj fature. Në saktësisht 100% nuk ndodh asgjë fare.
+---
+@Signals Officer
+Paguaje ushtrinë §**më pak**§ dhe burrat ikin në shtëpi. Disa për qind në radhë, më shumë sa më thellë të jetë prerja -- dhe provincat nga të cilat ikin trazohen. Lirë këtë radhë, një kryengritje radhën pas saj nëse je i pakujdesshëm.
+---
+@Signals Officer
+Paguaje §**më shumë**§ dhe lufton më mirë: pak më shumë sulm, pak më shumë mbrojtje, pak më shumë fuqi njerëzore. Cilën nga të trija blen më shumë teprica jote është çështje doktrine -- dosja §**Ushtarake**§ te Politika.
+---
+@Signals Officer
+Marina është e njëjta pazare në det. Lëre pa para dhe, pas disa radhësh mëshire, çdo anije konsumohet -- buxheti nuk e fundos kurrë, por e lë me një shëndet dhe të padobishme. Paguaje tepër dhe anijet që qëndrojnë pranë një porti miqësor riparohen.
+---
+@Signals Officer
+Sa riparon një port varet nga madhësia e tij: një skelë e vogël arnon varka, një më e madhe gjithçka përveç aeroplanmbajtëseve, një bazë detare çdo gjë. Pamja Marina vizaton rrethin që arrin çdo port.
+---
+@Signals Officer
+Rrëshqitësi i tretë paguan aviacionin: aerodromet, pikat kundërajrore dhe avionët mbi to. Pak, dhe konsumohen; shumë, dhe ndreqen. Më pyet për aviacionin për pjesën tjetër.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+I gjithë truku është ky: një faturë, një rrëshqitës, dhe çfarë bën diferenca. Mbylle këtë.
+---
+@Signals Officer
+Diçka tjetër?

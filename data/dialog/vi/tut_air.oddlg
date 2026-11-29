@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+Khung nhìn Không quân -- chiếc máy bay ở cuối thanh dưới. Mở nó ra.
+---
+@Signals Officer
+Huy hiệu vuông có hình máy bay là sân bay; huy hiệu tròn màu đỏ có khẩu pháo là trận địa phòng không, và đĩa đỏ mờ quanh mỗi cái là vùng đất pháo của nó bao phủ. Một tỉnh chỉ có §**một**§ trong hai thứ, không bao giờ cả hai.
+---
+@Signals Officer
+Ở đây chẳng có gì miễn phí lúc đầu. §**Sân bay I**§ nằm trong Nghiên cứu, mục Công trình, và mọi thứ biết bay đều mọc ra từ đó: thẻ nghiên cứu §**Không quân**§ là khung máy bay, động cơ, nhiên liệu, giáp, súng và khoang bom.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Chọn một tỉnh của ta. Khi đã nghiên cứu xong, bảng của nó sẽ cho xây sân bay hoặc trận địa phòng không. Cấp một cho máy bay vận tải, cấp hai tiêm kích, cấp ba oanh tạc cơ. Hư hại một nửa thì cái nào cũng ngừng hoạt động cho đến khi được sửa.
+---
+@Signals Officer
+Sau đó bạn cần máy bay, và bạn tự thiết kế chúng. Ở một sân bay của bạn, nhấn §**Thiết kế**§ -- hoặc mở trang §**Máy bay**§ của màn hình Lục quân. Chọn khung, động cơ, thùng nhiên liệu, giáp và thứ gắn vào từng ô.
+---
+@Signals Officer
+Vừa làm vừa nhìn các thanh §**độ phù hợp vai trò**§. Thứ gì cũng có trọng lượng, nên chính khoang bom làm nên một oanh tạc cơ cũng khiến nó thành một tiêm kích đánh chặn tồi. Không thiết kế nào giỏi mọi việc -- và "Gợi ý" sẽ cho bạn thấy thiết kế tốt nhất mà nghiên cứu của bạn cho phép cho từng việc.
+---
+@Signals Officer
+§**Đặt hàng**§ chế tạo một thiết kế tại sân bay, bao nhiêu chiếc tùy chỗ trống. Rồi §**Xuất kích**§: bảo vệ một vòng trời của ta, ném bom một tỉnh, thả lính dù, hoặc tấn công một con tàu hay một tượng đài.
+---
+@Signals Officer
+Khi bạn lên kế hoạch một đòn đánh, mọi mục tiêu trong tầm đều có một chấm: xanh là chuyến bay an toàn, đỏ là nơi phòng không và tiêm kích địch sẽ hạ một phần lớn đội bay trước khi tới nơi. Điều đó được tính từ những gì bạn thấy được -- trong sương mù, thứ bạn không thấy thì không có trên đó.
+---
+@Signals Officer
+Các đòn đánh bay khi lượt được giải quyết rồi quay về; tuần tra thì bay trực cho đến khi bạn gọi về. Mất sân bay là mất luôn những gì đậu trên đó.
+---
+@Signals Officer
+Không quân là vậy đó. Còn gì nữa không?

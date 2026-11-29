@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+Hava görünümü -- alt çubuğun sonundaki uçak. Aç onu.
+---
+@Signals Officer
+Uçaklı kare rozetler havaalanlarıdır; silahlı yuvarlak kırmızılar uçaksavar mevzileridir, ve her birinin etrafındaki soluk kırmızı disk toplarının koruduğu alandır. Bir eyalette bu ikisinden yalnızca §**biri**§ olur, asla ikisi birden.
+---
+@Signals Officer
+Burada hiçbir şey baştan bedava değil. §**Havaalanı I**§ Araştırma'da, Yapılar altındadır ve uçan her şey ondan doğar: §**Hava**§ araştırma sekmesi uçak gövdeleri, motorlar, yakıt, zırh, silahlar ve bomba bölmeleridir.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Bizim bir eyaletimizi seç. Araştırma bittiyse paneli bir havaalanı ya da uçaksavar mevzisi sunar. Birinci seviyeden nakliye uçakları, ikinciden avcılar, üçüncüden bombardıman uçakları kalkar. Yarı yarıya harap olursa ikisi de onarılana kadar çalışmaz.
+---
+@Signals Officer
+Sonra uçaklar gerekir ve onları kendin tasarlarsın. Havaalanlarından birinde §**Tasarla**§'ya bas -- ya da Ordu ekranının §**Uçaklar**§ sayfasını aç. Bir uçak gövdesi, bir motor, bir depo, zırh ve her yuvaya ne gireceğini seç.
+---
+@Signals Officer
+Bunu yaparken §**role uygunluk**§ çubuklarını izle. Her şeyin bir ağırlığı var, bu yüzden bir uçağı bombardıman uçağı yapan bomba bölmesi, onu kötü bir önleme uçağı yapan şeydir. Hiçbir tasarım her işte iyi değildir -- ve "en iyi tasarımı öner" sana her iş için araştırmanın izin verdiği en iyisini gösterir.
+---
+@Signals Officer
+§**Sipariş ver**§ bir tasarımı bir havaalanında, yeri olduğu kadar üretir. Sonra §**Göreve çık**§: göğümüzün bir halkasını savun, bir eyaleti bombala, paraşütçü indir ya da bir gemiyi veya anıtı vur.
+---
+@Signals Officer
+Bir saldırı planlarken menzildeki her hedefe bir nokta konur: yeşil güvenli bir uçuştur, kırmızı ise uçaksavarın ve düşman avcılarının paket varmadan büyük bir kısmını düşüreceği yerdir. Bu, görebildiklerinden hesaplanır -- siste göremediğin şey hesapta yoktur.
+---
+@Signals Officer
+Saldırılar tur çözümlendiğinde uçar ve eve döner; devriyeler sen geri çağırana kadar havada kalır. Havaalanını kaybedersen üzerinde park edileni de kaybedersin.
+---
+@Signals Officer
+Hava kuvvetleri bu kadar. Başka bir şey?

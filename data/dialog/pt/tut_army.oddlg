@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+O ecrã Exército -- a espada. Abre-o. É aqui que decides quanto recebem as tuas forças, e pagar-lhes não é uma formalidade.
+---
+@Signals Officer
+Cada ramo mostra primeiro a sua conta: homens por tipo, cascos por classe, aeródromos e aviões -- aquilo de que estritamente §**precisam**§ por turno. Por baixo, um cursor que vai de metade a uma vez e meia essa conta. Exatamente a 100% não acontece rigorosamente nada.
+---
+@Signals Officer
+Paga §**menos**§ ao exército e os homens vão para casa. Alguns por cento por turno, mais quanto mais fundo for o corte -- e as províncias de onde saem ficam agitadas. Barato neste turno, uma revolta no seguinte se te descuidares.
+---
+@Signals Officer
+Paga-lhe §**mais**§ e combate melhor: um pouco de ataque, um pouco de defesa, um pouco mais de efetivos. Em qual dos três o teu excedente mais investe é uma doutrina -- a pasta §**Militar**§ em Política.
+---
+@Signals Officer
+A marinha é o mesmo negócio no mar. Deixa-a à míngua e, depois de alguns turnos de tolerância, cada casco desgasta-se -- nunca afundado pelo orçamento, mas deixado com um ponto de saúde e inútil. Paga-lhe a mais e os navios parados perto de um porto amigo são reparados.
+---
+@Signals Officer
+Quanto um porto repara depende do seu tamanho: um pequeno porto remenda barcos, um maior tudo menos porta-aviões, uma base naval qualquer coisa. A vista Marinha desenha o anel que cada porto alcança.
+---
+@Signals Officer
+O terceiro cursor paga a força aérea: aeródromos, postos antiaéreos e os aviões neles. Pouco, e desgastam-se; muito, e reparam-se. Pergunta-me pela força aérea para o resto.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+É todo o truque: uma conta, um cursor, e o que a diferença faz. Fecha isto.
+---
+@Signals Officer
+Mais alguma coisa?

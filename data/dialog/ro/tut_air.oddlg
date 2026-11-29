@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+Vizualizarea Aviație -- avionul de la capătul barei de jos. Deschide-o.
+---
+@Signals Officer
+Insignele pătrate cu un avion sunt aerodromuri; cele rotunde roșii cu un tun sunt poziții antiaeriene, iar discul roșu palid din jurul fiecăreia e terenul acoperit de tunurile ei. O provincie găzduiește §**doar unul**§ din cele două, niciodată pe amândouă.
+---
+@Signals Officer
+Nimic de aici nu e gratuit la început. §**Aerodrom I**§ e în Cercetare, la Clădiri, și tot ce zboară pornește de acolo: fila de cercetare §**Aviație**§ înseamnă celule, motoare, combustibil, blindaj, tunuri și compartimente de bombe.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Alege o provincie de-a noastră. Cu cercetarea făcută, panoul ei oferă un aerodrom sau o poziție antiaeriană. Nivelul unu operează transporturi, nivelul doi vânătoare, nivelul trei bombardiere. Pe jumătate distrus, oricare dintre ele nu mai funcționează până nu e reparat.
+---
+@Signals Officer
+Apoi îți trebuie avioane, și le proiectezi singur. Pe unul dintre aerodromurile tale apasă §**Proiectează**§ -- sau deschide pagina §**Avioane**§ din ecranul Armată. Alege o celulă, un motor, un rezervor, blindajul și ce intră în fiecare slot.
+---
+@Signals Officer
+Urmărește între timp barele de §**potrivire pe rol**§. Totul cântărește ceva, așa că locașul de bombe care face un bombardier e tocmai ce îl face un interceptor slab. Niciun proiect nu e bun la toate -- iar „Sugerează cel mai bun proiect” îți arată cel mai bun pe care îl permite cercetarea ta pentru fiecare sarcină.
+---
+@Signals Officer
+§**Comandă**§ construiește un proiect pe un aerodrom, câte încap. Apoi §**Misiune**§: aperi un inel din cerul nostru, bombardezi o provincie, lansezi parașutiști sau lovești o navă ori un monument.
+---
+@Signals Officer
+Cât timp plănuiești un atac, fiecare țintă la îndemână primește un punct: verde înseamnă un zbor sigur, roșu e acolo unde antiaeriana și vânătorii inamici vor lua o bună parte din formație înainte să ajungă. Totul e socotit după ce poți vedea -- în ceață, ce nu vezi nu apare.
+---
+@Signals Officer
+Atacurile zboară când se rezolvă tura și se întorc; patrulele rămân în aer până le rechemi. Pierzi aerodromul și pierzi ce era parcat pe el.
+---
+@Signals Officer
+Asta e aviația militară. Altceva?

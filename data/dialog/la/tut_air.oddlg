@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+Conspectus Aer -- aeroplanum in extrema fasciola ima. Eum aperi.
+---
+@Signals Officer
+Insignia quadrata cum aeroplano aerodroma sunt; rotunda rubra cum tormento stationes antiaeriae, et discus ruber pallidus circa quamque solum est quod tormenta eius tegunt. Provincia §**unum**§ e duobus habet, numquam utrumque.
+---
+@Signals Officer
+Nihil hic initio gratis est. §**Aerodromum I**§ in Investigatione est, sub Aedificiis, et omne quod volat inde crescit: tabula investigationis §**Aer**§ compages, machinae, nafta, lorica, tormenta et alvei bombarum sunt.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Elige provinciam nostram. Investigatione facta, tabella eius aerodromum vel stationem antiaeriam offert. Gradus primus onerarias volare sinit, secundus venatorias, tertius bombarias. Semirutum, utrumvis operari desinit donec reficiatur.
+---
+@Signals Officer
+Deinde aeroplanis eges, quae ipse fingis. In aerodromo tuo preme §**Fingere**§ -- vel paginam §**Aeroplana**§ paginae Exercitus aperi. Elige compagem, machinam, receptaculum, loricam et quid in quoque loco eat.
+---
+@Signals Officer
+Dum id facis, virgas §**aptitudinis ad munus**§ observa. Omnia aliquid pendent, itaque alveus bombarum qui bombariam facit idem eam malam interceptricem reddit. Nulla forma ad omnia bona est -- et "Optimam formam suade" tibi ostendet optimam quam investigatio tua ad quodque munus sinit.
+---
+@Signals Officer
+§**Mandare**§ formam in aerodromo aedificat, quot locus capit. Deinde §**Volare**§: orbem caeli nostri defendere, provinciam bombis ferire, desultores aerios demittere, aut navem vel monumentum ferire.
+---
+@Signals Officer
+Dum ictum paras, quisque scopus intra ambitum punctum accipit: viride cursus tutus est, rubrum ubi tormenta antiaeria et venatoriae hostiles magnam agminis partem auferent priusquam adveniat. Id ex eis quae videre potes aestimatur -- in nebula, quod non vides non adest.
+---
+@Signals Officer
+Ictus volant cum vix resolvitur et domum redeunt; custodiae in aere manent donec eas revoces. Aerodromum amitte et amittis quod in eo stabat.
+---
+@Signals Officer
+Haec est vis aeria. Quid aliud?

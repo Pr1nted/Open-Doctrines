@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+La vista Aviazione -- l'aereo in fondo alla barra in basso. Aprila.
+---
+@Signals Officer
+I distintivi quadrati con un aereo sono basi aeree; quelli rotondi rossi con un cannone sono postazioni contraeree, e il tenue disco rosso intorno a ciascuna è il terreno coperto dai suoi cannoni. Una provincia ospita §**una sola**§ delle due, mai entrambe.
+---
+@Signals Officer
+Qui niente è gratis all'inizio. §**Base aerea I**§ è in Ricerca, sotto Edifici, e tutto ciò che vola nasce da lì: la scheda di ricerca §**Aviazione**§ sono cellule, motori, carburante, corazza, cannoni e vani bombe.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Scegli una nostra provincia. Con la ricerca fatta, il suo pannello offre una base aerea o una postazione contraerea. Il livello uno fa volare i trasporti, il livello due i caccia, il livello tre i bombardieri. Mezza distrutta, l'una o l'altra smette di funzionare finché non viene riparata.
+---
+@Signals Officer
+Poi ti servono aerei, e li progetti tu. Su una delle tue basi aeree premi §**Progetta**§ -- oppure apri la pagina §**Aerei**§ della schermata Esercito. Scegli una cellula, un motore, un serbatoio, la corazza e cosa va in ogni slot.
+---
+@Signals Officer
+Intanto tieni d'occhio le barre di §**idoneità al ruolo**§. Tutto pesa qualcosa, quindi il vano bombe che fa un bombardiere è proprio ciò che lo rende un pessimo intercettore. Nessun progetto è bravo in tutto -- e "Suggerisci il miglior progetto" ti mostrerà il migliore che la tua ricerca permette per ogni compito.
+---
+@Signals Officer
+§**Ordina**§ costruisce un progetto in una base aerea, quanti ce ne stanno. Poi §**In missione**§: difendere un anello del nostro cielo, bombardare una provincia, lanciare paracadutisti, o colpire una nave o un monumento.
+---
+@Signals Officer
+Mentre pianifichi un attacco, ogni bersaglio a portata riceve un punto: verde è un passaggio sicuro, rosso è dove contraerea e caccia nemici si prenderanno una bella fetta della formazione prima che arrivi. È calcolato su ciò che vedi -- nella nebbia, ciò che non vedi non c'è.
+---
+@Signals Officer
+Gli attacchi volano quando il turno si risolve e tornano a casa; le pattuglie restano in volo finché non le richiami. Perdi la base aerea e perdi ciò che vi era parcheggiato.
+---
+@Signals Officer
+Questa è l'aeronautica. Altro?

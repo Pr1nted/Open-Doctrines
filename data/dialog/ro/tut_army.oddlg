@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+Ecranul Armată -- sabia. Deschide-l. Aici hotărăști cât primesc forțele tale, iar plata lor nu e o formalitate.
+---
+@Signals Officer
+Fiecare ramură își arată mai întâi nota de plată: oameni pe tipuri, coci pe clase, aerodromuri și avioane -- strictul §**necesar**§ pe tură. Dedesubt, un glisor de la jumătate până la o dată și jumătate din acea notă. La exact 100% nu se întâmplă absolut nimic.
+---
+@Signals Officer
+Plătește armata §**mai puțin**§ și oamenii pleacă acasă. Câteva procente pe tură, mai mult cu cât tai mai adânc -- iar provinciile din care pleacă devin agitate. Ieftin tura asta, o revoltă tura următoare dacă nu ești atent.
+---
+@Signals Officer
+Plătește-o §**mai mult**§ și luptă mai bine: puțin atac, puțină apărare, ceva mai multe efective. Pe care dintre cele trei cumpără cel mai mult surplusul tău e o doctrină -- dosarul §**Militar**§ din Politică.
+---
+@Signals Officer
+Marina e același târg pe mare. Las-o flămândă și, după câteva ture de grație, fiecare cocă se uzează -- bugetul nu o scufundă niciodată, dar o lasă la un punct de viață și inutilă. Plătește-o peste și navele aflate lângă un port prieten sunt reparate.
+---
+@Signals Officer
+Cât repară un port depinde de mărimea lui: un port mic cârpește bărci, unul mai mare orice în afară de portavioane, o bază navală orice. Vizualizarea Marină desenează inelul pe care îl atinge fiecare port.
+---
+@Signals Officer
+Al treilea glisor plătește aviația militară: aerodromuri, poziții antiaeriene și avioanele de pe ele. Prea puțin, și se uzează; mai mult, și se repară. Întreabă-mă despre aviația militară pentru restul.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+Ăsta e tot trucul: o notă de plată, un glisor și ce face diferența. Închide asta.
+---
+@Signals Officer
+Altceva?

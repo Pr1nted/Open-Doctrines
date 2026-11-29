@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+Armeija-näkymä -- miekka. Avaa se. Täällä päätät, mitä joukoillesi maksetaan, eikä maksaminen ole muodollisuus.
+---
+@Signals Officer
+Jokainen haara näyttää ensin laskunsa: miehet lajeittain, rungot tyypeittäin, lentokentät ja koneet -- mitä ne ehdottomasti §**tarvitsevat**§ vuorossa. Sen alla liukusäädin puolikkaasta puolitoistakertaiseen laskuun. Tasan 100 %:ssa ei tapahdu yhtään mitään.
+---
+@Signals Officer
+Maksa armeijalle §**vähemmän**§, niin miehet kävelevät kotiin. Muutama prosentti vuorossa, enemmän mitä syvempi leikkaus -- ja maakunnat, joista he lähtevät, muuttuvat levottomiksi. Halpaa tällä vuorolla, kapina seuraavalla, jos olet huolimaton.
+---
+@Signals Officer
+Maksa sille §**enemmän**§, niin se taistelee paremmin: vähän hyökkäystä, vähän puolustusta, vähän lisää miehistöä. Se, mitä näistä kolmesta ylijäämäsi ostaa eniten, on oppi -- Politiikan §**Sotilaalliset**§-kansio.
+---
+@Signals Officer
+Laivasto on sama kauppa merellä. Näännytä se, niin muutaman vuoron armonajan jälkeen jokainen runko kuluu -- budjetti ei koskaan upota sitä, mutta jättää sen yhteen kestopisteeseen ja hyödyttömäksi. Maksa yli, niin ystävällisen sataman lähellä olevat alukset korjataan.
+---
+@Signals Officer
+Se, mitä satama korjaa, riippuu sen koosta: pieni satama paikkaa veneitä, isompi kaiken paitsi lentotukialukset, laivastotukikohta mitä tahansa. Laivasto-näkymä piirtää renkaan, johon kukin satama ylettyy.
+---
+@Signals Officer
+Kolmas säädin maksaa ilmavoimille: lentokentät, ilmatorjunta-asemat ja niiden koneet. Liian vähän, ja ne kuluvat; liikaa, ja ne korjautuvat. Kysy minulta ilmavoimista loput.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+Siinä koko temppu: lasku, säädin ja se, mitä erotus tekee. Sulje tämä.
+---
+@Signals Officer
+Vielä jotain?

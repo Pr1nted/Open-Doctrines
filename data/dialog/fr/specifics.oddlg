@@ -11,6 +11,8 @@ fini.
 > La recherche, et pourquoi rien de commencé n'aboutit -> script:tut_research
 > L'économie, l'industrie et d'où vient l'argent -> script:tut_economy
 > Les monuments, et le silo à missiles qui tire par-delà l'horizon -> script:tut_monuments
+> Payer l'armée, la marine et l'armée de l'air : l'écran Armée -> script:tut_army
+> L'armée de l'air : aérodromes, DCA, conception d'avions, missions -> script:tut_air
 > L'économie des biens : nourrir votre peuple et alimenter la guerre -> script:tut_goods
 > Revendications, troubles et perdre des provinces au profit des siens -> script:tut_unrest
 > Alliances, cessez-le-feu et le reste de la diplomatie -> script:tut_diplomacy

@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+Skærmen §**Hær**§ -- sværdet. Åbn den. Her bestemmer du, hvad dine styrker får i løn, og lønnen er ikke en formalitet.
+---
+@Signals Officer
+Hver værnsgren viser først sin regning: mænd efter art, skrog efter type, flyvepladser og fly -- det, de strengt taget §**behøver**§ pr. tur. Under den en skyder fra det halve til halvanden gang den regning. På præcis 100% sker der slet ingenting.
+---
+@Signals Officer
+Betal hæren §**mindre**§, og mændene går hjem. Et par procent pr. tur, mere jo dybere snittet -- og de provinser, de går fra, bliver urolige. Billigt denne tur, et oprør turen efter, hvis du er skødesløs.
+---
+@Signals Officer
+Betal den §**mere**§, og den kæmper bedre: lidt mere angreb, lidt mere forsvar, lidt mere mandskab. Hvad dit overskud køber mest af, er en doktrin -- mappen §**Militær**§ under Politik.
+---
+@Signals Officer
+Flåden er den samme handel til søs. Sult den, og efter et par tures henstand slides hvert skrog -- aldrig sænket af budgettet, men efterladt med ét i helbred og ubrugeligt. Overbetal den, og skibe nær en venlig havn bliver repareret.
+---
+@Signals Officer
+Hvor meget en havn reparerer, afhænger af dens størrelse: en lille havn lapper både, en større alt undtagen hangarskibe, en flådebase hvad som helst. Visningen Flåde tegner den ring, hver havn når.
+---
+@Signals Officer
+Den tredje skyder betaler flyvevåbnet: flyvepladser, luftværnsstillinger og flyene på dem. For lidt, og de slides; for meget, og de bliver udbedret. Spørg mig om flyvevåbnet for resten.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+Det er hele tricket: en regning, en skyder og hvad forskellen gør. Luk det her.
+---
+@Signals Officer
+Andet?

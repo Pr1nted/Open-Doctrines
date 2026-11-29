@@ -10,6 +10,8 @@ Vyberte si jedno a preberiem to poriadne. Spýtajte sa znova, keď skončíme.
 > Výskum a prečo sa nič začaté nedokončí -> script:tut_research
 > Ekonomika, priemysel a odkiaľ sa berú peniaze -> script:tut_economy
 > Monumenty a raketové silo, ktoré strieľa za obzor -> script:tut_monuments
+> Platenie armády, loďstva a letectva: obrazovka Armáda -> script:tut_army
+> Letectvo: letiská, PVO, navrhovanie lietadiel, misie -> script:tut_air
 > Ekonomika tovarov: ako nakŕmiť ľudí a poháňať vojnu -> script:tut_goods
 > Nároky, nepokoje a strata provincií vlastným ľuďom -> script:tut_unrest
 > Spojenectvá, prímeria a zvyšok diplomacie -> script:tut_diplomacy

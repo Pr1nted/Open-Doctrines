@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+A Légierő nézet -- a repülőgép az alsó sáv végén. Nyisd meg.
+---
+@Signals Officer
+A repülős négyzet alakú jelvények a repülőterek; a kerek piros, ágyús jelvények a légvédelmi állások, és a halvány piros korong körülöttük az a terület, amelyet a lövegeik fednek. Egy tartományban a kettő közül §**egy**§ lehet, sosem mindkettő.
+---
+@Signals Officer
+Itt semmi sem ingyenes az elején. Az §**Airfield I**§ a Kutatásban van, az Épületek alatt, és minden, ami repül, belőle nő ki: a §**Légierő**§ kutatási fül a sárkányok, hajtóművek, üzemanyag, páncél, fegyverek és bombaterek.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Válassz egy saját tartományt. Ha a kutatás megvan, a panelja repülőteret vagy légvédelmi állást kínál. Az első szinten szállítógépek repülnek, a másodikon vadászok, a harmadikon bombázók. Félig romosan bármelyik leáll, amíg meg nem javítod.
+---
+@Signals Officer
+Aztán repülőgépek kellenek, és azokat magad tervezed. Az egyik repülőtereden nyomd meg a §**Tervezés**§ gombot -- vagy nyisd meg a Hadsereg képernyő §**Repülőgépek**§ oldalát. Válassz sárkányt, hajtóművet, tartályt, páncélt, és hogy mi kerüljön az egyes helyekre.
+---
+@Signals Officer
+Közben figyeld a §**szerepalkalmasság**§ sávjait. Mindennek súlya van, így a bombatér, amitől bombázó lesz, egyben rossz elfogóvadásszá is teszi. Egyetlen terv sem jó mindenben -- és a „Javasold” megmutatja, mi a legjobb, amit a kutatásod minden feladatra megenged.
+---
+@Signals Officer
+A §**Rendelés**§ egy tervet épít egy repülőtéren, annyit, amennyi elfér. Aztán §**Bevetés**§: védd az égboltunk egy körét, bombázz egy tartományt, dobj le ejtőernyősöket, vagy csapj le egy hajóra vagy egy emlékműre.
+---
+@Signals Officer
+Amíg egy csapást tervezel, minden elérhető célpont kap egy pontot: a zöld biztonságos út, a piros ott van, ahol a légvédelem és az ellenséges vadászok a kötelék jókora részét leszedik, mielőtt odaér. Ezt abból számoljuk, amit látsz -- ködben, amit nem látsz, az nincs rajta.
+---
+@Signals Officer
+A csapások a kör végrehajtásakor repülnek, és hazatérnek; a járőrök fent maradnak, amíg vissza nem hívod őket. Ha elveszted a repülőteret, elveszted azt is, ami rajta parkolt.
+---
+@Signals Officer
+Ez a légierő. Még valami?

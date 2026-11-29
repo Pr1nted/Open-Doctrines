@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+La schermata Esercito -- la spada. Aprila. Qui decidi quanto vengono pagate le tue forze, e pagarle non è una formalità.
+---
+@Signals Officer
+Ogni ramo mostra prima il suo conto: uomini per tipo, scafi per classe, basi aeree e aerei -- ciò di cui hanno strettamente §**bisogno**§ a turno. Sotto, un cursore che va da metà a una volta e mezza quel conto. Esattamente al 100% non succede proprio nulla.
+---
+@Signals Officer
+Paga l'esercito §**meno**§ e gli uomini se ne tornano a casa. Qualche punto percentuale a turno, di più quanto più tagli -- e le province da cui se ne vanno diventano irrequiete. Economico questo turno, una rivolta il turno dopo se sei distratto.
+---
+@Signals Officer
+Pagalo §**di più**§ e combatte meglio: un po' di attacco, un po' di difesa, un po' più di riserve umane. Su quale dei tre punti di più la tua eccedenza è una dottrina -- la cartella §**Militare**§ in Politica.
+---
+@Signals Officer
+La marina è lo stesso patto in mare. Affamala e, dopo qualche turno di tolleranza, ogni scafo si logora -- mai affondato dal bilancio, ma lasciato a un punto di salute e inutile. Pagala di più e le navi ferme vicino a un porto amico vengono riparate.
+---
+@Signals Officer
+Quanto ripara un porto dipende dalla sua grandezza: un piccolo approdo rattoppa le barche, uno più grande tutto tranne le portaerei, una base navale qualsiasi cosa. La vista Marina disegna l'anello che ogni porto raggiunge.
+---
+@Signals Officer
+Il terzo cursore paga l'aeronautica: basi aeree, postazioni contraeree e gli aerei che ci stanno. Poco, e si logorano; tanto, e si riparano. Chiedimi dell'aeronautica per il resto.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+Ecco tutto il trucco: un conto, un cursore, e quello che fa la differenza. Chiudi qui.
+---
+@Signals Officer
+Altro?

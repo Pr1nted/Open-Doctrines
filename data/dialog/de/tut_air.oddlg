@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+Die Ansicht §**Luft**§ -- das Flugzeug am Ende der unteren Leiste. Öffne sie.
+---
+@Signals Officer
+Quadratische Abzeichen mit einem Flugzeug sind Flugplätze; runde rote mit einem Geschütz sind Flakstellungen, und die blasse rote Scheibe um jede ist der Boden, den ihre Geschütze abdecken. Eine Provinz hat §**eines**§ von beiden, nie beides.
+---
+@Signals Officer
+Nichts davon ist von Anfang an frei. §**Airfield I**§ steht in der Forschung unter Gebäude, und alles, was fliegt, wächst daraus: Der Forschungsreiter §**Luft**§ enthält Flugwerke, Triebwerke, Treibstoff, Panzerung, Bordwaffen und Bombenschächte.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Wähle eine unserer Provinzen. Ist die Forschung erledigt, bietet ihr Panel einen Flugplatz oder eine Flakstellung an. Stufe eins fliegt Transporter, Stufe zwei Jäger, Stufe drei Bomber. Halb zerstört hört beides auf zu arbeiten, bis es repariert ist.
+---
+@Signals Officer
+Dann brauchst du Flugzeuge, und die entwirfst du selbst. Drücke auf einem deiner Flugplätze §**Entwerfen**§ -- oder öffne im Bildschirm Heer die Seite §**Flugzeuge**§. Wähle ein Flugwerk, ein Triebwerk, einen Tank, Panzerung und was in jeden Platz kommt.
+---
+@Signals Officer
+Achte dabei auf die Balken der §**Rolleneignung**§. Alles wiegt etwas, also ist der Bombenschacht, der einen Bomber ausmacht, genau das, was ihn zu einem schlechten Abfangjäger macht. Kein Entwurf ist in allem gut -- und "Besten Entwurf vorschlagen" zeigt dir für jede Aufgabe den besten, den deine Forschung erlaubt.
+---
+@Signals Officer
+§**Bestellen**§ baut einen Entwurf auf einem Flugplatz, so viele, wie dort Platz haben. Dann §**Einsatz fliegen**§: einen Ring unseres Himmels verteidigen, eine Provinz bombardieren, Fallschirmjäger absetzen oder ein Schiff oder ein Monument angreifen.
+---
+@Signals Officer
+Während du einen Angriff planst, bekommt jedes erreichbare Ziel einen Punkt: Grün ist ein sicherer Flug, Rot ist, wo Flak und feindliche Jäger einen großen Teil des Verbands holen, bevor er ankommt. Das wird nach dem berechnet, was du sehen kannst -- im Nebel fehlt darauf, was du nicht siehst.
+---
+@Signals Officer
+Angriffe fliegen, wenn der Zug abgewickelt wird, und kehren heim; Patrouillen bleiben oben, bis du sie zurückrufst. Verlierst du den Flugplatz, verlierst du, was darauf stand.
+---
+@Signals Officer
+Das ist die Luftwaffe. Sonst noch etwas?

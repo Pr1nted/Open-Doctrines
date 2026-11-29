@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+Widok Lotnictwo -- samolot na końcu dolnego paska. Otwórz go.
+---
+@Signals Officer
+Kwadratowe odznaki z samolotem to lotniska; okrągłe czerwone z działem to stanowiska OPL, a blada czerwona tarcza wokół każdego to teren, który osłaniają jego działa. Prowincja mieści §**jedno**§ z dwojga, nigdy oba.
+---
+@Signals Officer
+Nic tu nie jest za darmo. §**Lotnisko I**§ jest w Badaniach, w Budynkach, i wszystko, co lata, z niego wyrasta: zakładka badań §**Lotnictwo**§ to płatowce, silniki, paliwo, opancerzenie, działka i komory bombowe.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Wybierz jedną z naszych prowincji. Gdy badania są gotowe, jej panel zaoferuje lotnisko albo stanowisko OPL. Poziom pierwszy obsługuje samoloty transportowe, drugi myśliwce, trzeci bombowce. W połowie zniszczone, każde z nich przestaje działać, dopóki go nie naprawisz.
+---
+@Signals Officer
+Potem potrzebujesz samolotów, a te projektujesz sam. Na jednym ze swoich lotnisk naciśnij §**Projekt**§ -- albo otwórz stronę §**Samoloty**§ na ekranie Armia. Wybierz płatowiec, silnik, zbiornik, opancerzenie i to, co trafi do każdego gniazda.
+---
+@Signals Officer
+Obserwuj przy tym paski §**przydatności do ról**§. Wszystko coś waży, więc komora bombowa, która robi z niego bombowiec, robi z niego też kiepski myśliwiec przechwytujący. Żaden projekt nie jest dobry we wszystkim -- a "Zaproponuj najlepszy projekt do" pokaże ci najlepszy, na jaki twoje badania pozwalają przy każdym zadaniu.
+---
+@Signals Officer
+§**Zamów**§ buduje projekt na lotnisku, tyle sztuk, ile się zmieści. Potem §**Wyślij na misję**§: broń kręgu naszego nieba, bombarduj prowincję, zrzuć spadochroniarzy albo uderz w okręt lub pomnik.
+---
+@Signals Officer
+Gdy planujesz uderzenie, każdy cel w zasięgu dostaje kropkę: zielona to bezpieczny nalot, czerwona to miejsce, gdzie OPL i wrogie myśliwce zabiorą sporą część formacji, zanim doleci. Liczy się to z tego, co widzisz -- we mgle wojny nie ma tam tego, czego nie widzisz.
+---
+@Signals Officer
+Uderzenia lecą, gdy tura zostanie rozstrzygnięta, i wracają do domu; patrole zostają w powietrzu, dopóki ich nie odwołasz. Stracisz lotnisko, a stracisz to, co na nim stało.
+---
+@Signals Officer
+To jest lotnictwo. Coś jeszcze?

@@ -10,6 +10,8 @@ Izvēlieties vienu, un es to izstāstīšu pamatīgi. Kad būsiet galā, jautāj
 > Pētniecība, un kāpēc nekas iesāktais nebeidzas -> script:tut_research
 > Ekonomika, rūpniecība un no kurienes nāk nauda -> script:tut_economy
 > Pieminekļi un raķešu šahta, kas šauj aiz apvāršņa -> script:tut_monuments
+> Armijas, flotes un gaisa spēku apmaksa: Armija -> script:tut_army
+> Gaisa spēki: lidlauki, PGA, lidmašīnu projektēšana, misijas -> script:tut_air
 > Preču ekonomika: tautas pabarošana un kara degviela -> script:tut_goods
 > Pretenzijas, nemieri un provinču zaudēšana pašu tautai -> script:tut_unrest
 > Savienības, pamieri un pārējā diplomātija -> script:tut_diplomacy

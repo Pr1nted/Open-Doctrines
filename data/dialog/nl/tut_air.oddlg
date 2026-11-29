@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+De weergave §**Lucht**§ -- het vliegtuig aan het eind van de onderste balk. Open hem.
+---
+@Signals Officer
+Vierkante insignes met een vliegtuig zijn vliegvelden; ronde rode met een kanon zijn afweerstellingen, en de vage rode schijf om elk is de grond die hun kanonnen dekken. Een provincie heeft §**één**§ van de twee, nooit allebei.
+---
+@Signals Officer
+Niets hiervan is vanaf het begin gratis. §**Airfield I**§ staat in Onderzoek, onder Gebouwen, en alles wat vliegt groeit eruit: het onderzoekstabblad §**Lucht**§ bevat casco's, motoren, brandstof, pantser, boordwapens en bommenruimen.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Kies een provincie van ons. Is het onderzoek klaar, dan biedt haar paneel een vliegveld of een afweerstelling aan. Niveau één vliegt transportvliegtuigen, niveau twee jagers, niveau drie bommenwerpers. Half vernield werkt geen van beide meer tot het is gerepareerd.
+---
+@Signals Officer
+Dan heb je vliegtuigen nodig, en die ontwerp je zelf. Druk op een van je vliegvelden op §**Ontwerp**§ -- of open in het scherm Leger de pagina §**Vliegtuigen**§. Kies een casco, een motor, een tank, pantser en wat er in elk vak komt.
+---
+@Signals Officer
+Let ondertussen op de balken voor §**rolgeschiktheid**§. Alles weegt iets, dus het bommenruim dat een bommenwerper maakt, is precies wat er een slechte onderschepper van maakt. Geen ontwerp is overal goed in -- en "Stel het beste ontwerp voor" laat je per taak het beste zien dat je onderzoek toestaat.
+---
+@Signals Officer
+§**Bestellen**§ bouwt een ontwerp op een vliegveld, zoveel als er plaats voor is. Dan §**Missie vliegen**§: een ring van ons luchtruim verdedigen, een provincie bombarderen, parachutisten droppen, of een schip of een monument aanvallen.
+---
+@Signals Officer
+Terwijl je een aanval plant, krijgt elk doel binnen bereik een stip: groen is een veilige vlucht, rood is waar luchtafweer en vijandelijke jagers een groot deel van de formatie neerhalen voordat die aankomt. Dat is berekend op wat je kunt zien -- in de mist staat wat je niet ziet er niet op.
+---
+@Signals Officer
+Aanvallen vliegen wanneer de beurt wordt afgehandeld en komen terug; patrouilles blijven in de lucht tot je ze terugroept. Verlies je het vliegveld, dan verlies je wat erop stond.
+---
+@Signals Officer
+Dat is de luchtmacht. Nog iets anders?

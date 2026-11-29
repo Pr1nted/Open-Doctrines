@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+Prikaz Avijacija -- avion na kraju donje trake. Otvori ga.
+---
+@Signals Officer
+Četvrtaste značke s avionom su aerodromi; okrugle crvene s topom su položaji PVO, a blijedi crveni krug oko svakog je teren koji pokrivaju njegovi topovi. Pokrajina drži §**jedno**§ od dvoga, nikad oboje.
+---
+@Signals Officer
+Ovdje ništa nije besplatno. §**Aerodrom I**§ je u Istraživanju, pod Građevinama, i sve što leti izrasta iz njega: kartica istraživanja §**Avijacija**§ su zmajevi, motori, gorivo, oklop, topovi i bombni odjeljci.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Izaberi jednu našu pokrajinu. Kad je istraživanje gotovo, njena ploča nudi aerodrom ili položaj PVO. Razina jedan prima transportne avione, razina dva lovce, razina tri bombardere. Napola uništeno, bilo koje od njih prestaje raditi dok se ne popravi.
+---
+@Signals Officer
+Onda trebaš avione, a njih sam projektuješ. Na jednom od svojih aerodroma pritisni §**Nacrt**§ -- ili otvori stranicu §**Avioni**§ na ekranu Vojska. Izaberi zmaj, motor, rezervoar, oklop i šta ide u svako mjesto.
+---
+@Signals Officer
+Pritom prati trake §**prikladnosti za uloge**§. Sve nešto teži, pa bombni odjeljak koji čini bombarder upravo je ono što od njega čini lošeg presretača. Nijedan nacrt nije dobar u svemu -- a "Predloži najbolji nacrt za" pokazat će ti najbolji koji tvoje istraživanje dopušta za svaki zadatak.
+---
+@Signals Officer
+§**Naruči**§ gradi nacrt na aerodromu, onoliko komada koliko ima mjesta. Zatim §**Pošalji misiju**§: brani krug našeg neba, bombarduj pokrajinu, spusti padobrance ili udari na brod ili spomenik.
+---
+@Signals Officer
+Dok planiraš udar, svaka meta u dometu dobije tačku: zelena je siguran nalet, crvena je tamo gdje će PVO i neprijateljski lovci uzeti velik dio skupine prije nego što stigne. To se računa iz onoga što vidiš -- u magli ono što ne vidiš nije na njoj.
+---
+@Signals Officer
+Udari lete kad se potez razriješi i vraćaju se kući; patrole ostaju u vazduhu dok ih ne opozoveš. Izgubiš li aerodrom, gubiš i ono što je bilo parkirano na njemu.
+---
+@Signals Officer
+To je avijacija. Još nešto?

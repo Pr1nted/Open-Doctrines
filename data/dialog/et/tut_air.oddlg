@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+Lennunduse vaade -- lennuk alumise riba lõpus. Ava see.
+---
+@Signals Officer
+Ruudukujulised lennukiga märgid on lennuväljad; ümmargused punased kahuriga märgid on õhutõrjepunktid ja kahvatu punane ketas iga ümber on maa, mida selle kahurid katavad. Provintsis on neist kahest §**üks**§, mitte kunagi mõlemad.
+---
+@Signals Officer
+Siin pole midagi algusest tasuta. §**Airfield I**§ on Uuringutes, Hoonete all, ja kõik, mis lendab, kasvab sellest välja: §**Lennundus**§-uuringute vahekaart sisaldab kerasid, mootoreid, kütust, soomust, kahureid ja pommiruume.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Vali üks meie provints. Kui uuringud on tehtud, pakub selle paneel lennuvälja või õhutõrjepunkti. Esimene tase lennutab transpordilennukeid, teine hävitajaid, kolmas pommitajaid. Pooleldi purustatuna lakkab kumbki töötamast, kuni see parandatakse.
+---
+@Signals Officer
+Siis on sul vaja lennukeid ja need konstrueerid sa ise. Vajuta oma lennuväljal §**Konstrueeri**§ -- või ava Armee ekraanil §**Lennukid**§-leht. Vali kere, mootor, paak, soomus ja see, mis igasse pessa läheb.
+---
+@Signals Officer
+Jälgi seejuures §**rolli sobivuse**§ ribasid. Kõigel on kaal, nii et pommiruum, mis teeb pommitaja, teeb sellest ka kehva pealtkuulaja. Ükski konstruktsioon pole kõiges hea -- ja "Soovita" näitab sulle iga ülesande jaoks parimat, mida su uuringud lubavad.
+---
+@Signals Officer
+§**Telli**§ ehitab konstruktsiooni lennuväljal, nii palju kui sinna mahub. Siis §**Lenda missioonile**§: kaitse rõngast meie taevas, pommita provintsi, heida alla langevarjureid või ründa laeva või monumenti.
+---
+@Signals Officer
+Kui sa lööki planeerid, saab iga ulatuses olev sihtmärk täpi: roheline on ohutu lend, punane on koht, kus õhutõrje ja vaenlase hävitajad võtavad enne kohalejõudmist suure osa salgast. See on arvutatud selle põhjal, mida sa näed -- udus pole seal seda, mida sa ei näe.
+---
+@Signals Officer
+Löögid lendavad, kui käik laheneb, ja tulevad koju; patrullid püsivad õhus, kuni sa need tagasi kutsud. Kaota lennuväli ja kaotad selle, mis sinna pargiti.
+---
+@Signals Officer
+See on õhuvägi. Midagi veel?

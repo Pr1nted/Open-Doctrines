@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+“陆军”界面——国家之剑。打开它。你在这里决定给部队发多少钱，而发钱绝不是走个形式。
+---
+@Signals Officer
+每个军种先列出账单：按种类分的兵员、按类型分的舰体、机场和飞机——每回合§**必需**§的开销。下面是一根滑块，从账单的一半到一倍半。恰好 100% 时，什么都不会发生。
+---
+@Signals Officer
+给陆军§**少**§发，人就会走回家。每回合几个百分点，砍得越狠走得越多——他们离开的省份也会动荡起来。这回合省了钱，一不小心，下回合就是叛乱。
+---
+@Signals Officer
+给它§**多**§发，它就打得更好：攻击高一点，防御高一点，人力多一点。盈余主要买三者中的哪一样，由学说决定——在政治里的§**军事**§文件夹中。
+---
+@Signals Officer
+海军在海上是同一笔买卖。饿着它，几回合的宽限期过后，每艘舰体都会磨损——预算永远不会让船沉没，但会让它只剩一点生命值、毫无用处。多给它钱，停在友方港口附近的舰船就会得到修复。
+---
+@Signals Officer
+港口能修多少取决于它的规模：小港补小艇，大一些的修除航母外的一切，海军基地什么都修。“海军”视图会画出每个港口覆盖的范围圈。
+---
+@Signals Officer
+第三根滑块供养空军：机场、防空阵地以及上面的飞机。给少了就磨损，给多了就修复。其余的，问我空军的事就行。
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+整个诀窍就这些：一份账单，一根滑块，以及差额带来的后果。关掉它吧。
+---
+@Signals Officer
+还有别的吗？

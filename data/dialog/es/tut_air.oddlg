@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+La vista Aviación -- el avión al final de la barra inferior. Ábrela.
+---
+@Signals Officer
+Las insignias cuadradas con un avión son aeródromos; las redondas rojas con un cañón son puestos antiaéreos, y el tenue disco rojo alrededor de cada una es el terreno que cubren sus cañones. Una provincia alberga §**uno solo**§ de los dos, nunca ambos.
+---
+@Signals Officer
+Aquí nada es gratis al principio. §**Aeródromo I**§ está en Investigación, en Edificios, y todo lo que vuela sale de ahí: la pestaña de investigación §**Aviación**§ son fuselajes, motores, combustible, blindaje, cañones y bodegas de bombas.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Elige una provincia nuestra. Con la investigación hecha, su panel ofrece un aeródromo o un puesto antiaéreo. El nivel uno opera transportes, el nivel dos cazas, el nivel tres bombarderos. Medio destrozado, cualquiera de los dos deja de funcionar hasta que se repare.
+---
+@Signals Officer
+Luego necesitas aviones, y los diseñas tú mismo. En uno de tus aeródromos pulsa §**Diseñar**§ -- o abre la página §**Aviones**§ de la pantalla Ejército. Elige un fuselaje, un motor, un depósito, un blindaje y qué va en cada ranura.
+---
+@Signals Officer
+Mientras lo haces, vigila las barras de §**aptitud para el papel**§. Todo pesa algo, así que la bodega de bombas que hace a un bombardero es lo que lo convierte en un mal interceptor. Ningún diseño es bueno en todo -- y "Sugerir el mejor diseño" te mostrará el mejor que tu investigación permite para cada tarea.
+---
+@Signals Officer
+§**Encargar**§ construye un diseño en un aeródromo, tantos como quepan. Después §**Misión**§: defender un anillo de nuestro cielo, bombardear una provincia, lanzar paracaidistas, o atacar un barco o un monumento.
+---
+@Signals Officer
+Mientras planeas un ataque, cada objetivo a tu alcance recibe un punto: verde es una pasada segura, rojo es donde la antiaérea y los cazas enemigos se llevarán buena parte de la formación antes de que llegue. Se calcula con lo que puedes ver -- en la niebla, lo que no ves no cuenta.
+---
+@Signals Officer
+Los ataques vuelan cuando se resuelve el turno y regresan; las patrullas siguen en el aire hasta que las retires. Pierde el aeródromo y pierdes lo que estaba aparcado en él.
+---
+@Signals Officer
+Esa es la fuerza aérea. ¿Algo más?

@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+Skats §**Gaiss**§ -- lidmašīna apakšējās joslas galā. Atver to.
+---
+@Signals Officer
+Kvadrātveida žetoni ar lidmašīnu ir lidlauki; apaļie sarkanie ar lielgabalu ir PGA pozīcijas, un blāvais sarkanais disks ap katru ir zeme, ko sedz tās lielgabali. Provincē ir §**viens**§ no abiem, nekad abi.
+---
+@Signals Officer
+Sākumā nekas nav par brīvu. §**Airfield I**§ atrodas sadaļā Pētniecība, cilnē Ēkas, un viss, kas lido, izaug no tā: pētniecības cilne §**Gaiss**§ ir planieri, dzinēji, degviela, bruņas, ieroči un bumbu nodalījumi.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Izvēlies kādu mūsu provinci. Kad izpēte paveikta, tās panelis piedāvā lidlauku vai PGA pozīciju. Pirmajā līmenī lido transportlidmašīnas, otrajā iznīcinātāji, trešajā bumbvedēji. Pa pusei sagrauts, jebkurš no tiem pārstāj darboties, līdz to salabo.
+---
+@Signals Officer
+Tad tev vajag lidmašīnas, un tās tu projektē pats. Uz kāda sava lidlauka nospied §**Projekts**§ -- vai atver lapu §**Lidmašīnas**§ sadaļā Armija. Izvēlies planieri, dzinēju, tvertni, bruņas un to, kas nāk katrā ligzdā.
+---
+@Signals Officer
+Kamēr to dari, vēro joslas §**Atbilstība lomai**§. Viss kaut ko sver, tāpēc bumbu nodalījums, kas padara to par bumbvedēju, padara to par sliktu pārtvērēju. Neviens projekts nav labs visā -- un «Ieteikt» parādīs labāko, ko tava pētniecība atļauj katram darbam.
+---
+@Signals Officer
+§**Pasūtīt**§ būvē projektu lidlaukā, tik daudz, cik tajā ir vietas. Tad §**Lidot misijā**§: aizsargāt mūsu debesu loku, bombardēt provinci, nomest desantniekus vai triekt kuģim vai piemineklim.
+---
+@Signals Officer
+Kamēr plāno triecienu, katrs sasniedzamais mērķis saņem punktu: zaļš ir drošs lidojums, sarkans -- kur PGA un ienaidnieka iznīcinātāji paņems lielu daļu grupas, pirms tā nonāks galā. Tas tiek rēķināts no tā, ko tu redzi -- miglā tas, ko neredzi, tajā nav iekļauts.
+---
+@Signals Officer
+Triecieni lido, kad gājiens tiek atrisināts, un atgriežas mājās; patruļas paliek gaisā, līdz tu tās atsauc. Zaudē lidlauku, un zaudē arī to, kas uz tā stāvēja.
+---
+@Signals Officer
+Tādi ir gaisa spēki. Vēl kaut kas?

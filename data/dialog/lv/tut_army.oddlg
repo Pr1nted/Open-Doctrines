@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+§**Armija**§ -- zobens. Atver to. Šeit tu izlem, cik tavi spēki saņem, un maksāšana tiem nav formalitāte.
+---
+@Signals Officer
+Katrs atzars vispirms rāda savu rēķinu: vīri pēc veida, korpusi pēc tipa, lidlauki un lidmašīnas -- tas, kas tiem stingri §**vajadzīgs**§ gājienā. Zem tā ir slīdnis no puses līdz pusotram šī rēķina. Pie tieši 100% nenotiek vispār nekas.
+---
+@Signals Officer
+Maksā armijai §**mazāk**§, un vīri dodas mājās. Daži procenti gājienā, jo vairāk, jo dziļāk griez -- un provincēs, no kurām viņi aiziet, rodas nemieri. Lēti šajā gājienā, sacelšanās nākamajā, ja esi neuzmanīgs.
+---
+@Signals Officer
+Maksā tai §**vairāk**§, un tā cīnās labāk: mazliet uzbrukuma, mazliet aizsardzības, mazliet vairāk cilvēkspēka. Ko no šiem trim tavs pārpalikums nopērk visvairāk, nosaka doktrīna -- mape §**Militārās**§ sadaļā Politika.
+---
+@Signals Officer
+Flote ir tas pats darījums jūrā. Badini to, un pēc dažu gājienu atelpas katrs korpuss nolietojas -- budžets to nekad nenogremdē, bet atstāj ar vienu veselības punktu un nederīgu. Pārmaksā tai, un kuģi, kas stāv pie draudzīgas ostas, tiek salaboti.
+---
+@Signals Officer
+Cik osta salabo, ir atkarīgs no tās lieluma: maza ostiņa lāpa laivas, lielāka visu, izņemot bāzeskuģus, jūras bāze jebko. Skats §**Flote**§ uzzīmē loku, ko sniedz katra osta.
+---
+@Signals Officer
+Trešais slīdnis maksā gaisa spēkiem: lidlaukiem, PGA pozīcijām un lidmašīnām uz tiem. Par maz -- un tie nolietojas; par daudz -- un tie atjaunojas. Pārējo pajautā man par gaisa spēkiem.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+Tas ir viss triks: rēķins, slīdnis un tas, ko dara starpība. Aizver šo.
+---
+@Signals Officer
+Vēl kaut kas?

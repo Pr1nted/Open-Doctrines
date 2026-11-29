@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+Rodinys „Aviacija“ -- lėktuvas apatinės juostos gale. Atverk jį.
+---
+@Signals Officer
+Kvadratiniai ženkleliai su lėktuvu -- aerodromai; apvalūs raudoni su pabūklu -- PLG pozicijos, o blankus raudonas diskas aplink kiekvieną -- žemė, kurią dengia jos pabūklai. Provincijoje gali būti §**vienas**§ iš dviejų, niekada abu.
+---
+@Signals Officer
+Niekas čia neduodama veltui. §**Airfield I**§ yra skiltyje Tyrimai, kortelėje Pastatai, ir iš jo išauga viskas, kas skraido: tyrimų kortelė §**Aviacija**§ -- tai planeriai, varikliai, kuras, šarvai, pabūklai ir bombų skyriai.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Pasirink mūsų provinciją. Atlikus tyrimus, jos skydelis siūlo aerodromą arba PLG poziciją. Pirmas lygis skraidina transporto lėktuvus, antras -- naikintuvus, trečias -- bombonešius. Pusiau sugriautas bet kuris iš jų nustoja veikti, kol nebus suremontuotas.
+---
+@Signals Officer
+Tada reikia orlaivių, ir juos projektuoji pats. Viename iš savo aerodromų spausk §**Projektas**§ -- arba atverk ekrano „Armija“ puslapį §**Orlaiviai**§. Pasirink planerį, variklį, baką, šarvus ir tai, kas eina į kiekvieną lizdą.
+---
+@Signals Officer
+Kol tai darai, stebėk §**tinkamumo vaidmeniui**§ juostas. Viskas ką nors sveria, tad bombų skyrius, kuris daro iš lėktuvo bombonešį, kartu daro jį prastu perėmėju. Nė vienas projektas nėra geras viskam -- o „Pasiūlyti“ parodys geriausią, kokį tavo tyrimai leidžia kiekvienai užduočiai.
+---
+@Signals Officer
+§**Užsakyti**§ stato projektą aerodrome -- tiek, kiek jame telpa. Tada §**Į misiją**§: ginti mūsų dangaus ratą, bombarduoti provinciją, išmesti desantininkus arba smogti laivui ar monumentui.
+---
+@Signals Officer
+Kol planuoji smūgį, kiekvienas pasiekiamas taikinys gauna tašką: žalias -- saugus skrydis, raudonas -- ten, kur PLG ir priešo naikintuvai paims didelę grupės dalį dar prieš jai atskrendant. Tai skaičiuojama pagal tai, ką matai -- rūke to, ko nematai, ten nėra.
+---
+@Signals Officer
+Smūgiai skrenda, kai vykdomas ėjimas, ir grįžta namo; patruliai lieka ore, kol juos grąžini. Praradęs aerodromą, prarandi ir tai, kas jame stovėjo.
+---
+@Signals Officer
+Štai ir oro pajėgos. Dar kas nors?

@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+Hava görünüşü -- aşağı panelin sonundakı təyyarə. Aç onu.
+---
+@Signals Officer
+Təyyarəli kvadrat nişanlar aerodromlardır; toplu dəyirmi qırmızılar zenit mövqeləridir, və hər birinin ətrafındakı solğun qırmızı disk toplarının qoruduğu ərazidir. Vilayətdə bu ikisindən yalnız §**biri**§ olur, heç vaxt ikisi birdən.
+---
+@Signals Officer
+Burada heç nə əvvəldən pulsuz deyil. §**Aerodrom I**§ Tədqiqatda, Binalar bölməsindədir və uçan hər şey ondan böyüyür: §**Hava**§ tədqiqat vərəqi planerlər, mühərriklər, yanacaq, zireh, silahlar və bomba bölmələridir.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Bizim vilayətlərdən birini seç. Tədqiqat bitibsə, onun paneli aerodrom və ya zenit mövqeyi təklif edir. Birinci səviyyədən nəqliyyat təyyarələri, ikincidən qırıcılar, üçüncüdən bombardmançılar uçur. Yarıya qədər dağılsa, hər ikisi təmir olunana qədər işləmir.
+---
+@Signals Officer
+Sonra sənə təyyarələr lazımdır və onları özün layihələndirirsən. Aerodromlarından birində §**Layihə**§ düyməsini bas -- ya da Ordu ekranının §**Təyyarələr**§ səhifəsini aç. Planer, mühərrik, çən, zireh və hər yuvaya nə qoyulacağını seç.
+---
+@Signals Officer
+Bunu edərkən §**rola uyğunluq**§ zolaqlarına bax. Hər şeyin çəkisi var, ona görə də təyyarəni bombardmançı edən bomba bölməsi onu pis tutucu edən şeydir. Heç bir layihə hər işdə yaxşı deyil -- və "ən yaxşı layihəni təklif et" hər iş üçün tədqiqatının icazə verdiyi ən yaxşısını göstərəcək.
+---
+@Signals Officer
+§**Sifariş et**§ layihəni aerodromda, yeri olduğu qədər istehsal edir. Sonra §**Missiyaya uç**§: səmamızın bir halqasını qoru, vilayəti bombala, paraşütçü endir, ya da gəmiyə və ya abidəyə zərbə vur.
+---
+@Signals Officer
+Zərbə planlayanda menzildəki hər hədəfə nöqtə qoyulur: yaşıl təhlükəsiz uçuşdur, qırmızı isə zenitlərin və düşmən qırıcılarının dəstənin böyük hissəsini çatmamış vuracağı yerdir. Bu, gördüklərindən hesablanır -- dumanda görmədiyin şey hesabda yoxdur.
+---
+@Signals Officer
+Zərbələr gediş həll olunanda uçur və evə qayıdır; patrullar sən geri çağırana qədər havada qalır. Aerodromu itirsən, orada dayananı da itirirsən.
+---
+@Signals Officer
+Hava qüvvələri budur. Başqa nəsə?

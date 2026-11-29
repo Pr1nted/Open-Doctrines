@@ -10,6 +10,8 @@ Valige üks ja ma räägin sellest põhjalikult. Kui olete valmis, küsige uuest
 > Uuringud ja miks miski alustatu ei valmi -> script:tut_research
 > Majandus, tööstus ja kust raha tuleb -> script:tut_economy
 > Monumendid ja raketisilo, mis tulistab üle silmapiiri -> script:tut_monuments
+> Armee, mereväe ja õhuväe palk: Armee ekraan -> script:tut_army
+> Õhuvägi: lennuväljad, õhutõrje, lennukite konstrueerimine, missioonid -> script:tut_air
 > Kaupade majandus: rahva toitmine ja sõja kütus -> script:tut_goods
 > Nõuded, rahutus ja provintside kaotamine oma rahvale -> script:tut_unrest
 > Liidud, relvarahud ja muu diplomaatia -> script:tut_diplomacy

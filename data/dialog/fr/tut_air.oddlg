@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+La vue Air -- l'avion au bout de la barre du bas. Ouvre-la.
+---
+@Signals Officer
+Les insignes carrés avec un avion sont des aérodromes ; les ronds rouges avec un canon sont des sites de DCA, et le pâle disque rouge autour de chacun est le terrain que couvrent ses canons. Une province accueille §**un seul**§ des deux, jamais les deux.
+---
+@Signals Officer
+Rien ici n'est gratuit au départ. §**Aérodrome I**§ est dans Recherche, sous Bâtiments, et tout ce qui vole en découle : l'onglet de recherche §**Air**§, ce sont les cellules, les moteurs, le carburant, le blindage, les canons et les soutes à bombes.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Choisis une de nos provinces. Une fois la recherche faite, son panneau propose un aérodrome ou un site de DCA. Le niveau un fait voler les transports, le niveau deux les chasseurs, le niveau trois les bombardiers. À moitié détruit, l'un comme l'autre cesse de fonctionner jusqu'à sa réparation.
+---
+@Signals Officer
+Ensuite il te faut des avions, et tu les conçois toi-même. Sur un de tes aérodromes, appuie sur §**Concevoir**§ -- ou ouvre la page §**Avions**§ de l'écran Armée. Choisis une cellule, un moteur, un réservoir, un blindage et ce qui va dans chaque emplacement.
+---
+@Signals Officer
+Surveille les barres d'§**adéquation au rôle**§ pendant ce temps. Tout pèse quelque chose, si bien que la soute qui fait un bombardier est ce qui en fait un piètre intercepteur. Aucun modèle n'est bon en tout -- et « Suggérer le meilleur modèle » te montre le meilleur que ta recherche permet pour chaque tâche.
+---
+@Signals Officer
+§**Commander**§ construit un modèle sur un aérodrome, autant qu'il a de place. Puis §**Mission**§ : défendre un anneau de notre ciel, bombarder une province, larguer des parachutistes, ou frapper un navire ou un monument.
+---
+@Signals Officer
+Pendant que tu prépares une frappe, chaque cible à portée reçoit un point : vert, c'est un passage sûr ; rouge, c'est là où la DCA et les chasseurs ennemis prendront une large part du groupe avant qu'il n'arrive. C'est calculé d'après ce que tu vois -- dans le brouillard, ce que tu ne vois pas n'y figure pas.
+---
+@Signals Officer
+Les frappes partent quand le tour se résout et rentrent ; les patrouilles restent en l'air jusqu'à ce que tu les rappelles. Perds l'aérodrome et tu perds ce qui y était garé.
+---
+@Signals Officer
+Voilà l'armée de l'air. Autre chose ?

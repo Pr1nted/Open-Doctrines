@@ -10,6 +10,8 @@ Chọn một mục và tôi sẽ đi sâu vào nó. Xong thì hỏi lại.
 > Nghiên cứu, và vì sao chẳng thứ gì bạn bắt đầu chịu xong -> script:tut_research
 > Kinh tế, công nghiệp và tiền từ đâu ra -> script:tut_economy
 > Công trình, và hầm phóng tên lửa bắn ra ngoài chân trời -> script:tut_monuments
+> Trả lương cho lục quân, hải quân và không quân: màn hình Lục quân -> script:tut_army
+> Không quân: sân bay, phòng không, thiết kế máy bay, phi vụ -> script:tut_air
 > Kinh tế hàng hóa: nuôi dân và cấp nhiên liệu cho chiến tranh -> script:tut_goods
 > Tuyên bố chủ quyền, bất ổn và mất tỉnh vào tay chính dân mình -> script:tut_unrest
 > Liên minh, ngừng bắn và phần còn lại của ngoại giao -> script:tut_diplomacy

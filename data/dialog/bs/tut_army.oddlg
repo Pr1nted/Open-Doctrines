@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+Ekran Vojska -- mač. Otvori ga. Ovdje odlučuješ koliko plaćaš svoje snage, a plaćanje nije formalnost.
+---
+@Signals Officer
+Svaki rod najprije pokazuje svoj račun: ljude po vrsti, trupove po tipu, aerodrome i avione -- ono što po potezu nužno §**trebaju**§. Ispod njega je klizač od pola do jedan i pol puta tog računa. Na tačno 100 % ne događa se baš ništa.
+---
+@Signals Officer
+Plaćaj vojsku §**manje**§ i ljudi odlaze kući. Nekoliko posto po potezu, više što je rez dublji -- a pokrajine iz kojih odlaze postaju nemirne. Jeftino ovaj potez, pobuna sljedeći ako nisi pažljiv.
+---
+@Signals Officer
+Plaćaj je §**više**§ i bolje se bori: malo napada, malo odbrane, malo više ljudstva. Šta od toga troje tvoj višak najviše kupuje, određuje doktrina -- mapa §**Vojno**§ u Politici.
+---
+@Signals Officer
+Mornarica je ista nagodba na moru. Izgladni je i nakon nekoliko poteza predaha svaki se trup počne habati -- budžet ga nikad ne potopi, ali ga ostavi na jednom bodu zdravlja i beskorisnog. Preplati je i brodovi blizu prijateljske luke bit će popravljeni.
+---
+@Signals Officer
+Koliko luka popravlja zavisi od njene veličine: mala lučica krpa čamce, veća sve osim nosača aviona, pomorska baza bilo šta. Prikaz Mornarica crta krug dokle svaka luka doseže.
+---
+@Signals Officer
+Treći klizač plaća avijaciju: aerodrome, položaje PVO i avione na njima. Premalo, i habaju se; mnogo, i popravljaju se. Za ostalo me pitaj o avijaciji.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+To je cijeli trik: račun, klizač i ono što razlika čini. Zatvori ovo.
+---
+@Signals Officer
+Još nešto?

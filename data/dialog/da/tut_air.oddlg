@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+Visningen §**Luft**§ -- flyet for enden af den nederste bjælke. Åbn den.
+---
+@Signals Officer
+Firkantede mærker med et fly er flyvepladser; runde røde med en kanon er luftværnsstillinger, og den svage røde skive om hver er det område, kanonerne dækker. En provins har §**én**§ af de to, aldrig begge.
+---
+@Signals Officer
+Intet her er gratis fra start. §**Airfield I**§ ligger i Forskning, under Bygninger, og alt, der flyver, vokser ud af den: forskningsfanen §**Luft**§ rummer flyskrog, motorer, brændstof, panser, våben og bombelastrum.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Vælg en af vores provinser. Når forskningen er på plads, tilbyder dens panel en flyveplads eller en luftværnsstilling. Niveau ét flyver transportfly, niveau to jagere, niveau tre bombefly. Halvt ødelagt holder begge op med at virke, til de er repareret.
+---
+@Signals Officer
+Så skal du bruge fly, og dem designer du selv. Tryk §**Design**§ på en af dine flyvepladser -- eller åbn siden §**Fly**§ på skærmen Hær. Vælg et flyskrog, en motor, en tank, panser og hvad der skal i hver plads.
+---
+@Signals Officer
+Hold øje med bjælkerne for §**rolleegnethed**§ imens. Alt vejer noget, så det bombelastrum, der gør et fly til bombefly, er netop det, der gør det til en dårlig interceptor. Intet design er godt til alt -- og "Foreslå det bedste design" viser dig det bedste, din forskning tillader til hver opgave.
+---
+@Signals Officer
+§**Bestil**§ bygger et design på en flyveplads, så mange som der er plads til. Derefter §**Flyv mission**§: forsvar en ring af vores luftrum, bomb en provins, kast faldskærmstropper, eller angrib et skib eller et monument.
+---
+@Signals Officer
+Mens du planlægger et angreb, får hvert mål inden for rækkevidde en prik: grøn er en sikker tur, rød er der, hvor luftværn og fjendtlige jagere tager en stor del af formationen, før den når frem. Det er beregnet ud fra det, du kan se -- i tågen er det, du ikke kan se, ikke med.
+---
+@Signals Officer
+Angreb flyver, når turen afvikles, og vender hjem; patruljer bliver oppe, til du kalder dem tilbage. Mister du flyvepladsen, mister du det, der stod på den.
+---
+@Signals Officer
+Det var flyvevåbnet. Andet?

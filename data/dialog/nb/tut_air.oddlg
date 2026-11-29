@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+Visningen §**Luft**§ -- flyet ytterst på den nederste linjen. Åpne den.
+---
+@Signals Officer
+Firkantede merker med et fly er flyplasser; runde røde med en kanon er luftvernstillinger, og den svake røde skiven rundt hver er bakken kanonene dekker. En provins har §**én**§ av de to, aldri begge.
+---
+@Signals Officer
+Ingenting her er gratis fra start. §**Airfield I**§ ligger i Forskning, under Bygninger, og alt som flyr vokser ut av den: forskningsfanen §**Luft**§ er flyskrog, motorer, drivstoff, panser, våpen og bomberom.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Velg en av provinsene våre. Når forskningen er gjort, tilbyr panelet en flyplass eller en luftvernstilling. Nivå én flyr transportfly, nivå to jagerfly, nivå tre bombefly. Halvt ødelagt slutter begge å virke til de er reparert.
+---
+@Signals Officer
+Så trenger du fly, og dem designer du selv. Trykk §**Design**§ på en av flyplassene dine -- eller åpne siden §**Fly**§ på skjermen Hær. Velg et flyskrog, en motor, en tank, panser og hva som skal i hver plass.
+---
+@Signals Officer
+Følg med på stolpene for §**rolleegnethet**§ mens du gjør det. Alt veier noe, så bomberommet som gjør et fly til bombefly, er nettopp det som gjør det til et dårlig avskjæringsfly. Ingen design er gode til alt -- og "Foreslå beste design" viser deg det beste forskningen din tillater for hver oppgave.
+---
+@Signals Officer
+§**Bestill**§ bygger et design på en flyplass, så mange som det er plass til. Deretter §**Fly oppdrag**§: forsvar en ring av luftrommet vårt, bomb en provins, slipp fallskjermsoldater, eller angrip et skip eller et monument.
+---
+@Signals Officer
+Mens du planlegger et angrep, får hvert mål innen rekkevidde en prikk: grønn er en trygg tur, rød er der luftvern og fiendtlige jagerfly tar en stor del av formasjonen før den kommer fram. Det er regnet ut fra det du kan se -- i tåken er det du ikke ser, ikke med.
+---
+@Signals Officer
+Angrep flyr når trekket avgjøres, og kommer hjem; patruljer blir oppe til du kaller dem tilbake. Mister du flyplassen, mister du det som sto parkert på den.
+---
+@Signals Officer
+Det var luftforsvaret. Noe annet?

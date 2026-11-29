@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+La pantalla Ejército -- la espada. Ábrela. Aquí decides lo que cobran tus fuerzas, y pagarles no es un trámite.
+---
+@Signals Officer
+Cada rama muestra primero su factura: hombres por tipo, cascos por clase, aeródromos y aviones -- lo que estrictamente §**necesitan**§ por turno. Debajo, un deslizador que va de la mitad a una vez y media esa factura. Justo al 100% no pasa absolutamente nada.
+---
+@Signals Officer
+Paga al ejército §**menos**§ y los hombres se vuelven a casa. Unos pocos por ciento por turno, más cuanto más hondo sea el recorte -- y las provincias de las que se marchan se agitan. Barato este turno, una revuelta el siguiente si te descuidas.
+---
+@Signals Officer
+Págale §**más**§ y lucha mejor: algo de ataque, algo de defensa, algo más de reserva humana. En cuál de los tres invierte más tu excedente lo decide una doctrina -- la carpeta §**Militar**§ en Política.
+---
+@Signals Officer
+La armada es el mismo trato en el mar. Mátala de hambre y, tras unos turnos de gracia, cada casco se desgasta -- el presupuesto nunca lo hunde, pero lo deja a un punto de salud e inútil. Págale de más y los barcos que estén cerca de un puerto amigo se reparan.
+---
+@Signals Officer
+Cuánto repara un puerto depende de su tamaño: un puerto pequeño remienda botes, uno mayor todo salvo portaaviones, una base naval cualquier cosa. La vista Armada dibuja el anillo que alcanza cada puerto.
+---
+@Signals Officer
+El tercer deslizador paga a la fuerza aérea: aeródromos, puestos antiaéreos y los aviones que hay en ellos. Poco, y se desgastan; mucho, y se reparan. Pregúntame por la fuerza aérea para el resto.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+Ese es todo el truco: una factura, un deslizador, y lo que hace la diferencia. Cierra esto.
+---
+@Signals Officer
+¿Algo más?

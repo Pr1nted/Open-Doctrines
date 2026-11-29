@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+Ekranas „Armija“ -- kalavijas. Atverk jį. Čia sprendi, kiek mokama tavo pajėgoms, o mokėjimas nėra formalumas.
+---
+@Signals Officer
+Kiekviena rūšis pirmiausia rodo savo sąskaitą: vyrus pagal rūšį, korpusus pagal tipą, aerodromus ir orlaivius -- ko jiems per ėjimą §**būtinai reikia**§. Po ja -- slankiklis nuo pusės iki pusantro karto tos sąskaitos. Lygiai ties 100% nieko nevyksta.
+---
+@Signals Officer
+Mokėk armijai §**mažiau**§, ir vyrai išeina namo. Keli procentai per ėjimą, daugiau, kuo giliau karpai -- o provincijos, iš kurių jie išeina, ima neramuoti. Pigu šį ėjimą, sukilimas kitą, jei neatsargus.
+---
+@Signals Officer
+Mokėk jai §**daugiau**§, ir ji kovoja geriau: truputį atakos, truputį gynybos, truputį daugiau žmogiškųjų išteklių. Kurio iš trijų tavo perteklius nuperka daugiausia, lemia doktrina -- aplankas §**Karinė politika**§ skiltyje Politika.
+---
+@Signals Officer
+Laivynas -- tas pats sandėris jūroje. Badauk jį, ir po kelių ėjimų malonės kiekvienas korpusas dėvisi -- biudžetas niekada nenuskandina, bet palieka su vienu gyvybės tašku ir nenaudingą. Permokėk, ir laivai, stovintys prie draugiško uosto, suremontuojami.
+---
+@Signals Officer
+Kiek uostas sutaiso, priklauso nuo jo dydžio: mažas uostelis lopo valtis, didesnis -- viską, išskyrus lėktuvnešius, karinė jūrų bazė -- bet ką. Rodinys „Laivynas“ nubrėžia ratą, kurį pasiekia kiekvienas uostas.
+---
+@Signals Officer
+Trečias slankiklis moka oro pajėgoms: aerodromams, PLG pozicijoms ir orlaiviams juose. Per mažai -- ir jie dėvisi; per daug -- ir jie taisosi. Paklausk manęs apie oro pajėgas, jei nori viso likusio.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+Štai ir visa gudrybė: sąskaita, slankiklis ir tai, ką daro skirtumas. Užverk tai.
+---
+@Signals Officer
+Dar kas nors?

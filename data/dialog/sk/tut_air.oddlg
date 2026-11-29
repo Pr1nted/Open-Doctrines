@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+Pohľad Letectvo -- lietadlo na konci spodnej lišty. Otvor ho.
+---
+@Signals Officer
+Štvorcové odznaky s lietadlom sú letiská; okrúhle červené s delom sú stanovištia PVO a slabý červený kotúč okolo každého je územie, ktoré jeho delá kryjú. Provincia pojme §**jedno**§ z oboch, nikdy oboje.
+---
+@Signals Officer
+Nič tu nie je zadarmo. §**Letisko I**§ je vo Výskume, v Budovách, a všetko, čo lieta, z neho vyrastá: karta výskumu §**Letectvo**§ sú draky, motory, palivo, pancierovanie, kanóny a pumovnice.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Vyber niektorú našu provinciu. Keď je výskum hotový, jej panel ponúkne letisko alebo stanovište PVO. Úroveň jedna lieta s transportnými lietadlami, úroveň dva so stíhačkami, úroveň tri s bombardérmi. Napoly zničené prestane ktorékoľvek z nich fungovať, kým sa neopraví.
+---
+@Signals Officer
+Potom potrebuješ lietadlá a tie si navrhuješ sám. Na niektorom svojom letisku stlač §**Návrh**§ -- alebo otvor stránku §**Lietadlá**§ na obrazovke Armáda. Vyber draka, motor, nádrž, pancierovanie a čo príde do každého slotu.
+---
+@Signals Officer
+Sleduj pritom pruhy §**vhodnosti pre role**§. Všetko niečo váži, takže pumovnica, ktorá robí bombardér, z neho zároveň robí zlého stíhača. Žiadny návrh nie je dobrý vo všetkom -- a "Navrhnúť najlepší návrh pre" ti ukáže ten najlepší, ktorý tvoj výskum pre každú úlohu dovolí.
+---
+@Signals Officer
+§**Objednať**§ postaví návrh na letisku, toľko kusov, koľko sa tam zmestí. Potom §**Vyslať misiu**§: brániť kruh nášho neba, bombardovať provinciu, vysadiť výsadkárov, alebo udrieť na loď či pamätník.
+---
+@Signals Officer
+Keď plánuješ úder, každý cieľ v dosahu dostane bodku: zelená je bezpečný nálet, červená je tam, kde PVO a nepriateľské stíhačky zoberú veľkú časť zväzu skôr, než doletí. Počíta sa to z toho, čo vidíš -- v hmle vojny tam nie je, čo nevidíš.
+---
+@Signals Officer
+Údery letia, keď sa ťah vyhodnotí, a vracajú sa domov; hliadky zostávajú vo vzduchu, kým ich neodvoláš. Stratíš letisko a stratíš aj to, čo na ňom stálo.
+---
+@Signals Officer
+To je letectvo. Ešte niečo?

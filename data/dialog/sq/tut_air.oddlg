@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+Pamja §**Ajri**§ -- avioni në fund të shiritit të poshtëm. Hape.
+---
+@Signals Officer
+Shenjat katrore me avion janë aerodrome; ato të rrumbullakëtat të kuqe me top janë pika kundërajrore, dhe disku i zbehtë i kuq rreth secilës është toka që mbulojnë topat e saj. Një provincë mban §**njërën**§ nga të dyja, kurrë të dyja.
+---
+@Signals Officer
+Asgjë këtu nuk fillon falas. §**Airfield I**§ është te Kërkimi, nën Ndërtesat, dhe gjithçka që fluturon rritet prej tij: skeda e kërkimit §**Ajri**§ ka trupat e avionëve, motorët, karburantin, blindimin, armët dhe hapësirat e bombave.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Zgjidh një provincë tonën. Me kërkimin të kryer, paneli i saj ofron një aerodrom ose një pikë kundërajrore. Niveli një fluturon transportues, niveli dy gjuajtës, niveli tre bombardues. Gjysmë e shkatërruar, secila ndalon së punuari derisa të riparohet.
+---
+@Signals Officer
+Pastaj të duhen avionë, dhe i projekton vetë. Në një nga aerodromet e tua shtyp §**Projekto**§ -- ose hap faqen §**Avionët**§ te ekrani Ushtria. Zgjidh një trup avioni, një motor, një serbator, blindimin dhe çfarë shkon në çdo fole.
+---
+@Signals Officer
+Ndërkohë shiko shiritat e §**përshtatjes me rolin**§. Çdo gjë peshon diçka, ndaj hapësira e bombave që e bën bombardues është ajo që e bën gjuajtës të dobët. Asnjë projekt nuk është i mirë në gjithçka -- dhe "Sugjero" do të të tregojë më të mirin që lejon kërkimi yt për çdo detyrë.
+---
+@Signals Officer
+§**Porosit**§ ndërton një projekt në një aerodrom, aq sa ka vend. Pastaj §**Mision**§: mbro një rreth të qiellit tonë, bombardo një provincë, hidh parashutistë, ose godit një anije apo një monument.
+---
+@Signals Officer
+Ndërsa planifikon një goditje, çdo objektiv brenda rrezes merr një pikë: jeshile do të thotë fluturim i sigurt, e kuqe aty ku kundërajrorja dhe gjuajtësit armikë do të marrin një pjesë të madhe të grupit para se të arrijë. Kjo llogaritet nga ajo që sheh -- në mjegull, çfarë nuk sheh nuk është aty.
+---
+@Signals Officer
+Goditjet fluturojnë kur zgjidhet radha dhe kthehen në bazë; patrullat qëndrojnë lart derisa t'i thërrasësh mbrapsht. Humb aerodromin dhe humb çfarë ishte parkuar aty.
+---
+@Signals Officer
+Ky është aviacioni. Diçka tjetër?

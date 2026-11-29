@@ -10,6 +10,8 @@
 > 연구, 그리고 시작한 것이 왜 하나도 끝나지 않는지 -> script:tut_research
 > 경제, 공업, 그리고 돈이 어디서 나오는지 -> script:tut_economy
 > 기념물, 그리고 지평선 너머로 쏘는 미사일 사일로 -> script:tut_monuments
+> 육군, 해군, 공군에 급여 주기: 육군 화면 -> script:tut_army
+> 공군: 비행장, 방공, 항공기 설계, 임무 -> script:tut_air
 > 재화 경제: 국민을 먹이고 전쟁에 연료를 대는 법 -> script:tut_goods
 > 청구권, 불안, 그리고 자국민에게 주를 잃는 일 -> script:tut_unrest
 > 동맹, 휴전, 그 밖의 외교 -> script:tut_diplomacy

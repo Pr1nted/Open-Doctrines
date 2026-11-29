@@ -284,7 +284,7 @@ GROUPS = [
         "province_geo.py", "analyze_provinces.py", "build_iso_map.py",
         "generate_province_populations.py", "generate_minorities.py",
         "generate_minority_policies.py", "generate_political_compass.py",
-        "generate_relations.py", "generate_resources.py", "generate_claims.py",
+        "generate_relations.py", "generate_resources.py", "generate_claims.py", "generate_air.py",
         "generate_navy.py", "generate_ships_fast.py", "boost_economies.py",
         "fix_1939_history.py", "fix_map_history.py", "fix_map_colors.py",
         "carve_states.py", "carve_borders.py",

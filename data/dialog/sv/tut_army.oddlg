@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+Skärmen §**Armé**§ -- svärdet. Öppna den. Här bestämmer du vad dina styrkor får betalt, och betalningen är ingen formalitet.
+---
+@Signals Officer
+Varje försvarsgren visar sin räkning först: män efter typ, skrov efter sort, flygfält och flygplan -- vad de strikt §**behöver**§ per drag. Under den ett reglage från hälften till en och en halv gånger den räkningen. På exakt 100% händer ingenting alls.
+---
+@Signals Officer
+Betala armén §**mindre**§ så går männen hem. Några procent per drag, mer ju djupare snittet -- och provinserna de går ifrån blir oroliga. Billigt det här draget, ett uppror draget efter om du är slarvig.
+---
+@Signals Officer
+Betala den §**mer**§ så strider den bättre: lite mer anfall, lite mer försvar, lite mer manskap. Vad ditt överskott köper mest av är en doktrin -- mappen §**Militärt**§ under Politik.
+---
+@Signals Officer
+Flottan är samma affär till sjöss. Svält den, och efter några drags nåd slits varje skrov -- aldrig sänkt av budgeten, men lämnad med ett i hälsa och oanvändbar. Överbetala den så repareras fartyg nära en vänlig hamn.
+---
+@Signals Officer
+Hur mycket en hamn reparerar beror på dess storlek: en liten hamn lappar båtar, en större allt utom hangarfartyg, en örlogsbas vad som helst. Vyn Flotta ritar ringen varje hamn når.
+---
+@Signals Officer
+Det tredje reglaget betalar flygvapnet: flygfält, luftvärnsställningar och flygplanen på dem. För lite och de slits; för mycket och de lagas. Fråga mig om flygvapnet för resten.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+Det är hela tricket: en räkning, ett reglage och vad skillnaden gör. Stäng det här.
+---
+@Signals Officer
+Något mer?

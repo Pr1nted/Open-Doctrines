@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+Ekran Armia -- miecz. Otwórz go. Tu decydujesz, ile płacisz swoim siłom, a płacenie to nie formalność.
+---
+@Signals Officer
+Każdy rodzaj sił pokazuje najpierw swój rachunek: ludzi według rodzaju, kadłuby według typu, lotniska i samoloty -- ile na turę ściśle §**potrzebują**§. Pod nim suwak od połowy do półtora raza tego rachunku. Przy dokładnie 100% nie dzieje się zupełnie nic.
+---
+@Signals Officer
+Płać armii §**mniej**§, a ludzie wracają do domu. Kilka procent na turę, więcej, im głębsze cięcie -- a prowincje, z których odchodzą, zaczynają się burzyć. Tanio w tej turze, bunt w następnej, jeśli nie uważasz.
+---
+@Signals Officer
+Płać jej §**więcej**§, a walczy lepiej: trochę ataku, trochę obrony, trochę więcej rezerw ludzkich. Na co z tych trzech nadwyżka idzie najbardziej, decyduje doktryna -- folder §**Wojskowe**§ w Polityce.
+---
+@Signals Officer
+Flota to ten sam układ na morzu. Zagłodź ją, a po kilku turach ulgi każdy kadłub zaczyna się zużywać -- budżet nigdy go nie zatopi, ale zostawi z jednym punktem zdrowia i bezużyteczny. Przepłać ją, a okręty stojące blisko przyjaznego portu zostaną naprawione.
+---
+@Signals Officer
+Ile port naprawi, zależy od jego wielkości: mały port łata łodzie, większy wszystko oprócz lotniskowców, baza morska wszystko. Widok Flota rysuje krąg, do którego sięga każdy port.
+---
+@Signals Officer
+Trzeci suwak opłaca lotnictwo: lotniska, stanowiska OPL i samoloty na nich. Za mało, a się zużywają; dużo, a się naprawiają. O resztę zapytaj mnie przy lotnictwie.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+To cały trik: rachunek, suwak i to, co robi różnica. Zamknij to.
+---
+@Signals Officer
+Coś jeszcze?

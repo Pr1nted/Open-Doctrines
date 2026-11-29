@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+Ordu ekranı -- kılıç. Aç onu. Kuvvetlerine ne ödeyeceğine burada karar verirsin, ve onlara ödeme yapmak bir formalite değildir.
+---
+@Signals Officer
+Her kol önce faturasını gösterir: türe göre askerler, tipe göre tekneler, havaalanları ve uçaklar -- bir turda kesinlikle §**ihtiyaç duydukları**§. Altında, bu faturanın yarısından bir buçuk katına kadar giden bir kaydırıcı. Tam %100'de hiçbir şey olmaz.
+---
+@Signals Officer
+Orduya §**az**§ öde, askerler evin yolunu tutar. Turda yüzde birkaç, kesinti derinleştikçe daha fazla -- ve terk ettikleri eyaletler huzursuzlaşır. Bu tur ucuz, dikkatsizsen bir sonraki tur isyan.
+---
+@Signals Officer
+§**Fazla**§ öde, daha iyi savaşır: biraz saldırı, biraz savunma, biraz daha insan gücü. Fazlanın en çok hangisine gideceği bir doktrin meselesidir -- Siyaset'teki §**Askerî**§ klasörü.
+---
+@Signals Officer
+Donanma denizdeki aynı pazarlıktır. Aç bırakırsan, birkaç turluk mühletten sonra her tekne aşınır -- bütçe yüzünden asla batmaz, ama tek canla ve işe yaramaz hâlde kalır. Fazla öde, dost bir limanın yakınındaki gemiler onarılır.
+---
+@Signals Officer
+Bir limanın ne kadar onardığı büyüklüğüne bağlıdır: küçük bir liman botları yamar, daha büyüğü uçak gemileri dışında her şeyi, bir deniz üssü her şeyi. Donanma görünümü her limanın ulaştığı halkayı çizer.
+---
+@Signals Officer
+Üçüncü kaydırıcı hava kuvvetlerini öder: havaalanları, uçaksavar mevzileri ve üzerlerindeki uçaklar. Az verirsen aşınırlar; fazla verirsen onarılırlar. Gerisi için bana hava kuvvetlerini sor.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+Bütün numara bu: bir fatura, bir kaydırıcı ve farkın ne yaptığı. Kapat bunu.
+---
+@Signals Officer
+Başka bir şey?

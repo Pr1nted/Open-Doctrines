@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+Pogled Letalstvo -- letalo na koncu spodnje vrstice. Odpri ga.
+---
+@Signals Officer
+Kvadratne značke z letalom so letališča; okrogle rdeče s topom so položaji PZO, bledi rdeči krog okoli vsakega pa je ozemlje, ki ga pokrivajo njegovi topovi. Provinca ima §**eno**§ od obojega, nikoli obojega.
+---
+@Signals Officer
+Nič tu ni zastonj. §**Letališče I**§ je v Raziskavah, pod Zgradbami, in vse, kar leti, zraste iz njega: zavihek raziskav §**Letalstvo**§ so ogrodja, motorji, gorivo, oklep, topovi in bombni prostori.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Izberi eno od naših provinc. Ko so raziskave končane, ti njena plošča ponudi letališče ali položaj PZO. Stopnja ena sprejme transportna letala, stopnja dve lovce, stopnja tri bombnike. Napol uničeno katerokoli od njiju preneha delovati, dokler ga ne popraviš.
+---
+@Signals Officer
+Potem potrebuješ letala in ta načrtuješ sam. Na enem od svojih letališč pritisni §**Zasnova**§ -- ali pa odpri stran §**Letala**§ na zaslonu Vojska. Izberi ogrodje, motor, rezervoar, oklep in kaj gre v vsako režo.
+---
+@Signals Officer
+Medtem opazuj stolpce §**primernosti za vloge**§. Vse nekaj tehta, zato je bombni prostor, ki naredi bombnik, prav tisto, kar ga naredi za slabega prestreznika. Nobena zasnova ni dobra v vsem -- in "Predlagaj najboljšo zasnovo za" ti pokaže najboljšo, ki jo tvoje raziskave dovolijo za vsako nalogo.
+---
+@Signals Officer
+§**Naroči**§ zgradi zasnovo na letališču, toliko, kolikor je prostora. Nato §**Pošlji na misijo**§: brani krog našega neba, bombardiraj provinco, odvrzi padalce ali napadi ladjo ali spomenik.
+---
+@Signals Officer
+Ko načrtuješ napad, vsak cilj v dosegu dobi piko: zelena je varen nalet, rdeča je tam, kjer bodo PZO in sovražni lovci vzeli velik del skupine, preden prispe. To se računa iz tega, kar vidiš -- v megli tega, česar ne vidiš, ni na njej.
+---
+@Signals Officer
+Napadi poletijo, ko se poteza razreši, in se vrnejo domov; patrulje ostanejo v zraku, dokler jih ne odpokličeš. Izgubiš letališče in izgubiš, kar je bilo parkirano na njem.
+---
+@Signals Officer
+To je letalstvo. Še kaj?

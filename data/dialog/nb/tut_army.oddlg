@@ -1,0 +1,32 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+Skjermen §**Hær**§ -- sverdet. Åpne den. Her bestemmer du hva styrkene dine får betalt, og betalingen er ingen formalitet.
+---
+@Signals Officer
+Hver forsvarsgren viser regningen sin først: menn etter slag, skrog etter type, flyplasser og fly -- det de strengt tatt §**trenger**§ per trekk. Under den en glidebryter fra halvparten til halvannen gang den regningen. På nøyaktig 100% skjer det ingenting i det hele tatt.
+---
+@Signals Officer
+Betal hæren §**mindre**§, og mennene går hjem. Noen prosent per trekk, mer jo dypere kuttet -- og provinsene de går fra, blir urolige. Billig dette trekket, et opprør trekket etter hvis du er uforsiktig.
+---
+@Signals Officer
+Betal den §**mer**§, og den kjemper bedre: litt mer angrep, litt mer forsvar, litt mer mannskap. Hva overskuddet ditt kjøper mest av, er en doktrine -- mappen §**Militært**§ under Politikk.
+---
+@Signals Officer
+Marinen er den samme handelen til sjøs. Sult den, og etter noen trekks frist slites hvert skrog -- aldri senket av budsjettet, men etterlatt med én i helse og ubrukelig. Overbetal den, og skip nær en vennlig havn blir reparert.
+---
+@Signals Officer
+Hvor mye en havn reparerer, avhenger av størrelsen: en liten havn lapper båter, en større alt unntatt hangarskip, en marinebase hva som helst. Visningen Marine tegner ringen hver havn når.
+---
+@Signals Officer
+Den tredje glidebryteren betaler luftforsvaret: flyplasser, luftvernstillinger og flyene på dem. For lite, og de slites; for mye, og de blir utbedret. Spør meg om luftforsvaret for resten.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+Det er hele trikset: en regning, en glidebryter og hva forskjellen gjør. Lukk dette.
+---
+@Signals Officer
+Noe annet?

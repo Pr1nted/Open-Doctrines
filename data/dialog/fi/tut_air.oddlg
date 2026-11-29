@@ -1,0 +1,35 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+Ilma-näkymä -- lentokone alapalkin päässä. Avaa se.
+---
+@Signals Officer
+Neliönmuotoiset merkit, joissa on lentokone, ovat lentokenttiä; pyöreät punaiset, joissa on tykki, ovat ilmatorjunta-asemia, ja kunkin ympärillä oleva haalea punainen kiekko on alue, jonka sen tykit kattavat. Maakuntaan mahtuu §**yksi**§ näistä kahdesta, ei koskaan molempia.
+---
+@Signals Officer
+Mikään täällä ei ole alussa ilmaista. §**Airfield I**§ löytyy Tutkimuksesta, Rakennusten alta, ja kaikki lentävä kasvaa siitä: §**Ilma**§-tutkimusvälilehdellä ovat lentorungot, moottorit, polttoaine, panssari, aseet ja pommikuilut.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Valitse yksi meikäläisistä maakunnista. Kun tutkimus on tehty, sen paneeli tarjoaa lentokenttää tai ilmatorjunta-asemaa. Tasolta yksi lentävät kuljetuskoneet, tasolta kaksi hävittäjät, tasolta kolme pommikoneet. Puoliksi romuna kumpikin lakkaa toimimasta, kunnes se korjataan.
+---
+@Signals Officer
+Sitten tarvitset koneita, ja suunnittelet ne itse. Paina jollakin lentokentistäsi §**Suunnittele**§ -- tai avaa Armeija-näkymän §**Lentokoneet**§-sivu. Valitse lentorunko, moottori, säiliö, panssari ja se, mitä kuhunkin paikkaan tulee.
+---
+@Signals Officer
+Seuraa samalla §**soveltuvuus**§palkkeja. Kaikki painaa jotain, joten pommikuilu, joka tekee koneesta pommikoneen, tekee siitä myös huonon torjuntahävittäjän. Mikään malli ei ole hyvä kaikessa -- ja "Ehdota" näyttää sinulle parhaan mallin, jonka tutkimuksesi kuhunkin tehtävään sallii.
+---
+@Signals Officer
+§**Tilaa**§ rakentaa mallia lentokentällä, niin monta kuin sinne mahtuu. Sitten §**Lennä tehtävä**§: puolusta taivaamme rengasta, pommita maakuntaa, pudota laskuvarjojääkäreitä tai iske alukseen tai monumenttiin.
+---
+@Signals Officer
+Kun suunnittelet iskua, jokainen kantaman sisällä oleva kohde saa pisteen: vihreä on turvallinen lento, punainen tarkoittaa, että ilmatorjunta ja vihollisen hävittäjät vievät suuren osan muodostelmasta ennen kuin se pääsee perille. Se lasketaan siitä, mitä näet -- sumussa se, mitä et näe, ei ole mukana.
+---
+@Signals Officer
+Iskut lentävät, kun vuoro ratkeaa, ja palaavat kotiin; partiot pysyvät ilmassa, kunnes kutsut ne takaisin. Menetä lentokenttä, niin menetät myös sille pysäköidyt koneet.
+---
+@Signals Officer
+Siinä ilmavoimat. Vielä jotain?
