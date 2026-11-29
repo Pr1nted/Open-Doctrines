@@ -2,11 +2,11 @@
 <html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Objective Judge Horizon</title>
-<meta name="description" content="How fast six open-source strategy games resolve a turn, measured the same way on the same machine: Open Doctrines, Unciv, FreeCol, Freeciv, Greater Diplomacy 5 and FreeOrion.">
+<meta name="description" content="How fast six open-source strategy games resolve a turn, measured the same way on one machine: Open Doctrines, Unciv, FreeCol, Freeciv, Greater Diplomacy 5 and FreeOrion.">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="OpenDoctrines">
 <meta property="og:title" content="Objective Judge Horizon — a strategy game benchmark">
-<meta property="og:description" content="Six strategy games, one machine, one map, the same measurement. Turns per minute, frames per second and network bytes.">
+<meta property="og:description" content="Six strategy games, one machine, the same measurement. Turns per minute, frames per second and network bytes, each run stating its map and turn count.">
 <meta property="og:url" content="https://opendoctrines.pages.dev/benchmark">
 <meta property="og:image" content="https://opendoctrines.pages.dev/card.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -54,12 +54,12 @@
     <p class="label">Objective Judge Horizon</p>
     <h1>How long does a turn take?</h1>
     <p class="lede">
-      Six open-source strategy games, measured the same way, on one machine, on
-      the same map, for the same number of turns. Not a review and not a score —
-      a stopwatch. <strong>Open Doctrines is one of the six and wrote the
-      harness</strong>, which is a conflict of interest worth stating; the
-      method and the raw runs are published so the number can be checked rather
-      than believed.
+      Six open-source strategy games, measured the same way on one machine.
+      Not a review and not a score — a stopwatch. <strong>Open Doctrines is one
+      of the six and wrote the harness</strong>, which is a conflict of interest
+      worth stating; the method and the raw runs are published so the number can
+      be checked rather than believed. Each run says which map and how many
+      turns, because a converted map can cost a game far more than its own.
     </p>
 
     <div class="mtabs" id="tabs"></div>
@@ -159,8 +159,24 @@ function draw() {
   });
 }
 
+function turnsPhrase(games) {
+  var ns = (games || []).map(function (g) { return g.turns; })
+                        .filter(function (n) { return typeof n === "number"; });
+  if (!ns.length) return "turn count not recorded";
+  var lo = Math.min.apply(null, ns), hi = Math.max.apply(null, ns);
+  return lo === hi ? lo + " turns" : lo + "\u2013" + hi + " turns";
+}
+
 fetch("/ojh.json").then(function (r) { return r.json(); }).then(function (d) {
   data = d;
+  if (d.withdrawn) {
+    document.getElementById("tabs").innerHTML = "";
+    document.getElementById("chart").innerHTML =
+      '<p class="missing">No run is published at the moment.</p>';
+    document.getElementById("meta").textContent = d.run ? "Withdrawn: " + d.run : "";
+    document.getElementById("missing").textContent = d.withdrawn;
+    return;
+  }
   document.getElementById("tabs").innerHTML = METRICS.map(function (m) {
     return '<button data-m="' + m.key + '">' + m.label + "</button>";
   }).join("");
@@ -172,7 +188,7 @@ fetch("/ojh.json").then(function (r) { return r.json(); }).then(function (d) {
   });
   document.getElementById("meta").textContent =
     "Run " + d.run + " · map " + d.scenario +
-    (d.machine ? " · " + d.machine : "") + " · 250 turns, 8 players";
+    (d.machine ? " · " + d.machine : "") + " · " + turnsPhrase(d.games);
   draw();
 }).catch(function () {
   document.getElementById("chart").innerHTML =
