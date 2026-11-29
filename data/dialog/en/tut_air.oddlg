@@ -1,0 +1,52 @@
+// Specialised: the air force -- airfields, AA, designing aircraft, missions.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=view.air gate=1 until=view:air
+The Air view -- the plane at the end of the bottom bar. Open it.
+---
+@Signals Officer
+Square badges with a plane are airfields; round red ones with a gun are AA
+sites, and the faint red disc around each is the ground its guns cover. A
+province holds §**one**§ of the two, never both.
+---
+@Signals Officer
+Nothing here is free to start. §**Airfield I**§ is in Research, under
+Buildings, and everything that flies grows out of it: the §**Air**§ research
+tab is airframes, engines, fuel, armour, guns and bomb bays.
+---
+@Signals Officer
+:: point=panel.province until=selected:own
+Pick a province of ours. With the research done, its panel offers an airfield
+or an AA site. Level one flies transports, level two fighters, level three
+bombers. Half-wrecked, either one stops working until it is repaired.
+---
+@Signals Officer
+Then you need aircraft, and you design them yourself. On one of your airfields
+press §**Design**§ -- or open the Army screen's §**Aircraft**§ page. Pick an
+airframe, an engine, a tank, armour and what goes in each slot.
+---
+@Signals Officer
+Watch the §**role fit**§ bars while you do. Everything weighs something, so the
+bomb bay that makes a bomber is what makes it a poor interceptor. No design is
+good at everything -- and "Suggest" will show you the best one your research
+allows for each job.
+---
+@Signals Officer
+§**Order**§ builds a design at an airfield, as many as it has room for. Then
+§**Fly mission**§: defend a ring of our sky, bomb a province, drop
+paratroopers, or strike a ship or a monument.
+---
+@Signals Officer
+While you plan a strike, every target in reach gets a dot: green is a safe
+run, red is where AA and enemy fighters will take a large share of the
+package before it arrives. That is reckoned from what you can see -- in fog,
+what you cannot see is not on it.
+---
+@Signals Officer
+Strikes fly when the turn resolves and come home; patrols stay up until you
+recall them. Lose the airfield and you lose what was parked on it.
+---
+@Signals Officer
+That is the air force. Anything else?

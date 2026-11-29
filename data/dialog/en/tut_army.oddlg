@@ -1,0 +1,46 @@
+// Specialised: the Army screen -- paying the army, the navy and the air force.
+
+:: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
+
+@Signals Officer
+:: point=tab.army gate=1 until=open:army
+The Army screen -- the sword. Open it. This is where you decide what your
+forces are paid, and paying them is not a formality.
+---
+@Signals Officer
+Each branch shows its bill first: men by kind, hulls by type, airfields and
+aircraft -- what they strictly §**need**§ a turn. Under it, a slider from half
+to one and a half times that bill. At exactly 100% nothing happens at all.
+---
+@Signals Officer
+Pay the army §**less**§ and men walk home. A few percent a turn, more the
+deeper the cut -- and the provinces they walk out of grow restless. Cheap this
+turn, a revolt the turn after if you are careless.
+---
+@Signals Officer
+Pay it §**more**§ and it fights better: a little attack, a little defence, a
+little more manpower. Which of the three your surplus buys most of is a
+doctrine -- the §**Military**§ folder in Politics.
+---
+@Signals Officer
+The navy is the same bargain at sea. Starve it and, after a few turns' grace,
+every hull wears down -- never sunk by the budget, but left at one health and
+useless. Overpay it and ships sitting near a friendly port get repaired.
+---
+@Signals Officer
+How much a port fixes depends on its size: a small harbour patches boats, a
+bigger one anything but carriers, a naval base anything. The Navy view draws
+the ring each port reaches.
+---
+@Signals Officer
+The third slider pays the air force: airfields, AA sites and the aircraft on
+them. Short, and they wear; long, and they mend. Ask me about the air force
+for the rest of it.
+---
+@Signals Officer
+:: point=panel.close gate=1 until=closed:army
+That is the whole trick: a bill, a slider, and what the difference does. Close
+this.
+---
+@Signals Officer
+Anything else?

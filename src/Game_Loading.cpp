@@ -1,4 +1,5 @@
 #include "Game.h"
+#include "ai/AirBrain.h"
 #include "map/RasterScale.h"
 #include "map/SkyFile.h"
 #include "map/BorderDistance.h"
@@ -2824,7 +2825,7 @@ bool Game::loadFromODM(const std::string& odmPath) {
                             // written, zipped and loaded correctly and still did
                             // nothing, because nothing ever took it out of the
                             // archive.
-                            "history.json"};
+                            "history.json", "air.json"};
     int found = 0;
     int neededCount = sizeof(needed) / sizeof(needed[0]);
 
@@ -3772,6 +3773,96 @@ bool Game::loadGameDataStep2() {
         }
         for (auto& ship : m_ships)
             if (ship.countryId == cid) { m_countryResearched[cid].insert("navy1"); break; }
+    }
+
+    // ── THE MAP'S AIR FORCES (air.json, optional) ──
+    //
+    // Declarative, and deliberately so: research per country, structures per
+    // province, and aircraft by ROLE and count -- never part lists. The designs
+    // are made here, from the research just granted, by the same odair::
+    // autoDesign the designer's "Suggest" buttons use, so a map cannot ship an
+    // aircraft the catalogue would refuse and there is no second copy of the
+    // design rules in the pipeline. tools/generate_air.py writes it.
+    //
+    //   {"version": 1,
+    //    "research":   {"<cid>": ["air2", "ap_fighter1", ...]},
+    //    "structures": {"<pid>": {"k": "airfield"|"aa", "l": 1..3}},
+    //    "aircraft":   {"<pid>": [{"role": "intercept", "n": 12}, ...]}}
+    //
+    // Aircraft belong to whoever owns the airfield they are listed at, and are
+    // dropped if it is not an airfield or the role has no buildable design.
+    //
+    // GATED, for now: a map's air force costs upkeep, and the shipped model
+    // has no air brain to fly it -- every AI country would carry it as dead
+    // weight. So it loads only when the air brain is on (OD_AI_AIR) or when
+    // asked for outright (OD_MAP_AIR=1, to look at it). Becomes the default
+    // with the retrained model that uses it.
+    static const bool mapAir = AirBrain::enabled() || OD_ENV("OD_MAP_AIR");
+    if (mapAir) {
+        const std::string json = loadJson("air.json");
+        if (!json.empty()) {
+            try {
+                const auto j = nlohmann::json::parse(json);
+                int granted = 0, built = 0, planes = 0;
+                if (j.contains("research") && j["research"].is_object())
+                    for (auto& [key, arr] : j["research"].items()) {
+                        const int cid = std::atoi(key.c_str());
+                        if (!m_countries.getCountry(cid) || !arr.is_array()) continue;
+                        for (const auto& id : arr)
+                            if (id.is_string()) { grantResearch(cid, id.get<std::string>()); ++granted; }
+                    }
+                if (j.contains("structures") && j["structures"].is_object())
+                    for (auto& [key, v] : j["structures"].items()) {
+                        const int pid = std::atoi(key.c_str());
+                        if (!m_provinces.getProvinceById(pid) || !v.is_object()) continue;
+                        odair::Structure st;
+                        st.kind = odair::kindFromKey(v.value("k", std::string()));
+                        st.level = std::clamp(v.value("l", 0), 0, odair::kMaxLevel);
+                        if (st.kind == odair::NONE || st.level < 1) continue;
+                        m_provinceAir[pid] = st;
+                        ++built;
+                    }
+                if (j.contains("aircraft") && j["aircraft"].is_object())
+                    for (auto& [key, arr] : j["aircraft"].items()) {
+                        const int pid = std::atoi(key.c_str());
+                        const Province* p = m_provinces.getProvinceById(pid);
+                        const odair::Structure* st = airStructureAt(pid);
+                        if (!p || p->countryId <= 0 || !st || st->kind != odair::AIRFIELD || !arr.is_array()) continue;
+                        const int cid = p->countryId;
+                        auto has = [&](const std::string& r) { return airResearchHas(cid, r); };
+                        for (const auto& e : arr) {
+                            if (!e.is_object()) continue;
+                            const std::string role = e.value("role", std::string());
+                            const int n = std::clamp(e.value("n", 0), 0, odair::airfieldCapacity(st->level));
+                            int r = -1;
+                            for (int k = 0; k < odair::R_COUNT; ++k) if (role == odair::roleKey((odair::Role)k)) r = k;
+                            if (r < 0 || n <= 0) continue;
+                            // One design per role per country, made once and
+                            // reused by every airfield that lists the role.
+                            int designId = 0;
+                            const std::string name = std::string(odair::roleNoun((odair::Role)r)) + " Mk 1";
+                            if (auto dit = m_countryAirDesigns.find(cid); dit != m_countryAirDesigns.end())
+                                for (const odair::Design& d : dit->second) if (d.name == name) designId = d.id;
+                            if (designId == 0) {
+                                odair::Design d;
+                                if (!odair::autoDesign((odair::Role)r, has, d)) continue;
+                                d.name = name;
+                                if (!saveAirDesign(cid, d, &designId).empty()) continue;
+                            }
+                            // Never past what the field holds.
+                            const int room = odair::airfieldCapacity(st->level) - aircraftBasedAt(pid);
+                            const int k = std::min(n, room);
+                            if (k <= 0) continue;
+                            m_provinceAircraft[pid].push_back({cid, designId, k});
+                            planes += k;
+                        }
+                    }
+                LoadLog() << "  Air: " << built << " structures, " << planes << " aircraft, "
+                          << granted << " research grants" << std::endl;
+            } catch (...) {
+                LoadLog() << "  Failed to parse air.json" << std::endl;
+            }
+        }
     }
 
     return true;
