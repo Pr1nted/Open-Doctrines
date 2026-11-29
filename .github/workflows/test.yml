@@ -420,6 +420,20 @@ jobs:
           echo "$gs" | grep -q '^\[WINDOW\] 1280x800 .*fullscreen=1 gamescope=1' \
             || { echo "::error::under gamescope the game is not fullscreen at 1280x800: $gs"; exit 1; }
 
+      # A CLICK LANDS UNDER THE CURSOR, ON X11.
+      #
+      # The desktop twin of the web job's DPR check: xdotool clicks known
+      # spots in the real window under Xvfb and the game's own [POINTER] line
+      # (OD_POINTER_PROBE) must put each one where it was. It also runs at
+      # Xft.dpi 144, but under Xvfb the game still came up at scale 1, so that
+      # leg does not yet test HIGHDPI scaling. See tests/x11_pointer_probe.sh.
+      - name: Clicks land under the cursor on X11
+        if: matrix.name == 'linux-x64'
+        shell: bash
+        run: |
+          sudo apt-get install -y xdotool x11-xserver-utils
+          tests/x11_pointer_probe.sh build/OpenDoctrines
+
       # ── A REAL HTTPS REQUEST, ON THIS PLATFORM ──
       #
       # The only networking the suite does is plaintext to localhost, so the
