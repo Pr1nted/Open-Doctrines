@@ -1864,6 +1864,7 @@ set(GAME_SOURCES
     # The military budget and the Army panel. Rules: src/MilitaryBudget.h.
     src/Game_Military.cpp
     src/Game_ArmyPanel.cpp
+    src/Game_AirPanel.cpp
     src/Monuments.cpp
     src/Nationalisation.cpp
     src/WorldProvenance.cpp
@@ -4350,6 +4351,8 @@ target_include_directories(MilitaryBudgetTest PRIVATE src)
 # Airfields and AA sites (src/AirStructures.h).
 add_executable(AirStructuresTest EXCLUDE_FROM_ALL tests/air_structures_test.cpp)
 target_include_directories(AirStructuresTest PRIVATE src)
+add_executable(AirPartsTest EXCLUDE_FROM_ALL tests/air_parts_test.cpp)
+target_include_directories(AirPartsTest PRIVATE src)
 target_include_directories(TroopTypesTest PRIVATE src)
 
 add_executable(SupplyRulesTest EXCLUDE_FROM_ALL tests/supply_rules_test.cpp)

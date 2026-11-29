@@ -344,6 +344,8 @@ const Shot SHOTS[] = {
     {"air-view",          40, true},
     {"army-panel",        20, true},
     {"army-panel-funded", 20, true},
+    {"air-designer",      20, true},
+    {"air-production",    20, true},
 };
 const int SHOT_COUNT = (int)(sizeof(SHOTS) / sizeof(SHOTS[0]));
 
@@ -980,7 +982,7 @@ bool Game::tickScreenshotTour() {
             m_activeSidebarTab = 4;
             m_inResearch = true;
             m_researchTab = 2;              // Army; see catKeys[] in Game_Research.cpp
-            // OD_SHOT_RESEARCH_TAB=<n> photographs another tree (7 = intelligence,
+            // OD_SHOT_RESEARCH_TAB=<n> photographs another tree (8 = intelligence, 7 = air;
             // fog worlds only).
             if (const char* rt = std::getenv("OD_SHOT_RESEARCH_TAB")) m_researchTab = std::atoi(rt);
             m_researchZoom = 0.75f;
@@ -1433,9 +1435,74 @@ bool Game::tickScreenshotTour() {
             m_activeViewTab = 0;
             m_inArmyPanel = true;
             m_activeSidebarTab = 6;
+            m_armyPanelTab = 0;
             const bool funded = (name == std::string("army-panel-funded"));
             setMilitaryFunding(m_playerCountryId, odmil::BRANCH_ARMY, funded ? 0.6f : 1.0f);
             setMilitaryFunding(m_playerCountryId, odmil::BRANCH_NAVY, funded ? 1.3f : 1.0f);
+        } else if (std::string(name).rfind("air-", 0) == 0 && name != std::string("air-view")) {
+            // The designer and the production page. Every part researched,
+            // one saved design per role (from the auto-designer, so the shot
+            // also shows what it suggests), and for production a stocked
+            // airfield and two orders -- one of them waiting on the airfield
+            // the air-view shot left damaged.
+            osk::forceForShot(false);
+            m_findOpen = false;
+            m_inMonuments = m_inEconomy = m_inPolitics = m_inResearch = m_inClaims = false;
+            m_activeViewTab = 0;
+            m_inArmyPanel = true;
+            m_activeSidebarTab = 6;
+            m_armyPanelScroll = 0;
+            auto& res = m_countryResearched[m_playerCountryId];
+            for (const ResearchNode& n : m_researchNodes)
+                if (n.category == "air" || n.subcategory == "airfields") res.insert(n.id);
+            if (!m_countryAirDesigns.count(m_playerCountryId)) {
+                auto has = [&](const std::string& r) { return airResearchHas(m_playerCountryId, r); };
+                for (int r = 0; r < odair::R_COUNT; ++r) {
+                    odair::Design d;
+                    if (!odair::autoDesign((odair::Role)r, has, d)) continue;
+                    d.name = std::string(odair::roleNoun((odair::Role)r)) + " " + std::to_string(r + 1);
+                    saveAirDesign(m_playerCountryId, d);
+                }
+            }
+            const auto& designs = m_countryAirDesigns[m_playerCountryId];
+            if (name == std::string("air-designer")) {
+                m_armyPanelTab = 1;
+                // The bomber, so the role-fit bars show a trade-off rather
+                // than the interceptor's single tall bar.
+                for (const odair::Design& d : designs)
+                    if (odair::designStats(d).cls == odair::C_BOMBER) { m_airDraft = d; m_airDraftFrom = d.id; break; }
+                m_airDesignMsg.clear();
+            } else {
+                m_armyPanelTab = 2;
+                int big = 0, hurt = 0;
+                for (const auto& [pid, st] : m_provinceAir) {
+                    const Province* p = m_provinces.getProvinceById(pid);
+                    if (st.kind != odair::AIRFIELD || !p || p->countryId != m_playerCountryId) continue;
+                    if (st.level == 3 && odair::usable(st)) big = pid;
+                    if (!odair::usable(st) || st.damage > 0.0f) hurt = pid;
+                }
+                if (big > 0 && designs.size() >= 2 && m_airOrders.empty()) {
+                    m_countries.getAll()[m_playerCountryId].treasury += 2000.0;
+                    m_provinceAircraft[big] = {{m_playerCountryId, designs[0].id, 8},
+                                               {m_playerCountryId, designs[2 % designs.size()].id, 4}};
+                    queueAirOrder(m_playerCountryId, designs[1].id, 6, big);
+                    if (hurt > 0) {
+                        m_provinceAir[hurt].damage = 0.6f;   // out of service: the order waits
+                        m_provinceAir[hurt].level = 2;
+                        odair::Order o;
+                        o.id = m_nextAirOrderId++;
+                        o.countryId = m_playerCountryId;
+                        o.designId = designs[0].id;
+                        o.quantity = 4;
+                        o.pid = hurt;
+                        o.turnsLeft = 2;
+                        o.paid = odair::designStats(designs[0]).cost * 4;
+                        m_airOrders.push_back(o);
+                    }
+                    m_airLastOrder = {designs[1].id, 6, big};
+                    m_airOrderField = big;
+                }
+            }
         } else if (std::string(name).rfind("monuments", 0) == 0) {
             // The keyboard shot before these leaves the keyboard forced up and
             // the country finder open over every monument shot.

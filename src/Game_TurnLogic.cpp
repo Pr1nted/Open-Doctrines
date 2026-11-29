@@ -498,6 +498,7 @@ void Game::resolveTurnCore(const std::function<void(float, const char*)>& progre
     // What last turn's military budget did: deserters, worn and repaired hulls.
     // Before the income pass, so this turn's bill is for the men still there.
     processMilitaryBudgets();
+    processAirProduction();
     // Pre-compute all country incomes in a single province pass (avoids 356 redundant scans)
     refreshIncomeCache();
     m_rebellionsThisTurnByCid.clear();

@@ -14,6 +14,7 @@
 #include "GameStructs.h"
 #include "MilitaryBudget.h"
 #include "AirStructures.h"
+#include "AirParts.h"
 #include "Splash.h"
 #include "ReleaseRules.h"
 #include "net/Announcements.h"
@@ -1207,6 +1208,15 @@ private:
      */
     struct MpPolicyOp { bool enact = true; std::string id; int province = -1; std::string minority; };
     std::vector<MpPolicyOp> m_mpPolicyOps;
+    /** Designer and production actions taken on a client this turn, for the host. */
+    struct MpAirOp {
+        std::string op;            // "design" | "delete_design" | "order" | "cancel"
+        odair::Design design;      // "design"
+        int id = 0;                // design id ("delete_design", "order") or order id ("cancel")
+        int qty = 0, pid = 0;      // "order"
+        int order = 0;             // "order": the id it got HERE, so a same-turn cancel can drop it
+    };
+    std::vector<MpAirOp> m_mpAirOps;
 
     /**
      * A diplomatic request aimed at a REMOTE human, waiting for their answer.
@@ -6717,6 +6727,58 @@ private:
     float airUpkeepRequired(int countryId) const;
     /** `pid` and everything within `steps` of it, over the province graph. */
     std::vector<int> provincesWithin(int pid, int steps) const;
+
+    // ── AIRCRAFT: DESIGNS, PRODUCTION, BASING (src/AirParts.h) ──
+    //
+    // A country's designs are lists of part ids; every number is derived by
+    // odair::designStats. Aircraft exist only as Squadrons parked at an
+    // airfield the country owns, and arrive there only through an Order. All
+    // three are empty in every world nobody has designed in, and every rule
+    // below is then a no-op -- including the upkeep sums.
+    std::unordered_map<int, std::vector<odair::Design>> m_countryAirDesigns;   ///< cid -> designs
+    std::unordered_map<int, std::vector<odair::Squadron>> m_provinceAircraft;  ///< airfield pid -> based
+    std::vector<odair::Order> m_airOrders;
+    int   m_nextAirOrderId = 1;
+    const odair::Design* airDesign(int countryId, int designId) const;
+    /** A design as the save and the wire carry it, and back. False for anything malformed. */
+    static nlohmann::json airDesignJson(const odair::Design& d);
+    static bool airDesignFromJson(const nlohmann::json& e, odair::Design& d);
+    /** Has this country researched what part research id `r` names? */
+    bool  airResearchHas(int countryId, const std::string& r) const { return r.empty() || hasResearched(r, countryId); }
+    /** A design nobody has built and nobody is building can be changed or deleted. */
+    bool  airDesignInUse(int countryId, int designId) const;
+    /** Save `d` as a new design (id 0) or over an unused one. "" on success. */
+    std::string saveAirDesign(int countryId, odair::Design d, int* idOut = nullptr);
+    bool  deleteAirDesign(int countryId, int designId);
+    /** On a client, write a saved design down for the host. */
+    void  recordMpAirDesign(int countryId, const odair::Design& d);
+    /** Aircraft based at `pid`, and on order for it. */
+    int   aircraftBasedAt(int pid) const;
+    int   aircraftOrderedFor(int pid) const;
+    /** Why this order cannot be placed, or "". Fills the price. */
+    std::string airOrderProblem(int countryId, int designId, int qty, int pid, float* costOut = nullptr) const;
+    bool  queueAirOrder(int countryId, int designId, int qty, int pid);
+    /** Cancel one of this country's orders; refunds what it paid. */
+    bool  cancelAirOrder(int countryId, int orderId);
+    /** Once per turn: deliver orders, and lose aircraft whose airfield was lost. */
+    void  processAirProduction();
+    /** cid -> running cost of its aircraft, before the air budget. */
+    void  addAircraftUpkeep(std::unordered_map<int, float>& into) const;
+    float aircraftUpkeepRequired(int countryId) const;
+
+    // The Army panel's pages and the designer's working copy.
+    int   m_armyPanelTab = 0;               ///< 0 budgets, 1 aircraft designs, 2 production
+    odair::Design m_airDraft;               ///< what the designer is editing
+    int   m_airDraftFrom = 0;               ///< the saved design it was loaded from, or 0
+    std::string m_airDesignMsg;             ///< the last save/delete verdict, shown under the buttons
+    int   m_airOrderQty = 4;
+    int   m_airOrderField = 0;              ///< chosen destination airfield, 0 = first eligible
+    struct { int designId = 0, qty = 0, pid = 0; } m_airLastOrder;   ///< for "same again"
+    /** Choose an airfield in the production page (the Air view's shortcut). */
+    void  openAirProductionFor(int pid);
+    /** The Army panel's air pages. Each draws from y and returns where it stopped. */
+    int   drawAirDesignPage(int x0, int y, int panelW, int clipTop);
+    int   drawAirProductionPage(int x0, int y, int panelW, int clipTop);
     int   monumentOwnerOf(int pid) const;
     /** Great-circle kilometres between two provinces' centres. */
     float provinceDistanceKm(int a, int b) const;

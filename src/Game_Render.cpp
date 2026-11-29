@@ -2002,6 +2002,17 @@ void Game::drawCountryPanel() {
             }
             by += btnH + btnGap;
             if (here->damage > 0.0f) offer("air_repair", T("Repair"), by, panelW - pad * 2, panelX + pad);
+            by += btnH + btnGap;
+            // The airfield's aircraft, and the way to order more of them:
+            // straight to the production page with this field chosen.
+            if (af) {
+                const int based = aircraftBasedAt(selPid), ordered = aircraftOrderedFor(selPid);
+                const std::string t = TextFormat(T("Aircraft: %d based, %d on order (room %d) - Order"), based,
+                                                 ordered, odair::airfieldCapacity(here->level));
+                if (drawActBtn(panelX + pad, by, panelW - pad * 2, btnH, t.c_str(), false,
+                               Color{24, 40, 60, 220}, Color{100, 150, 210, 200}, nullptr))
+                    openAirProductionFor(selPid);
+            }
         } else {
             DrawText(T("No airfield or AA site here."), panelX + pad, panelY + 155, 18, RAYWHITE);
             DrawText(T("A province holds one: an airfield to fly from, or guns to shoot down what flies over."),

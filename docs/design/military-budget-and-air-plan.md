@@ -1,6 +1,8 @@
 # Military budget, airfields, air force and AA: plan
 
-Status: PLAN. Nothing below is implemented yet. It follows the shape of
+Status: Phases 1-3 implemented (budgets; airfields and AA; parts, designer and
+production in `src/AirParts.h` and `src/Game_AirPanel.cpp`). Phases 4-6 are
+still plan. It follows the shape of
 `fog-of-war-plan.md`: phases that each ship on their own, with every new rule
 gated so that a world without it behaves byte for byte as before.
 

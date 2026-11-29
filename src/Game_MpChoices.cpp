@@ -26,6 +26,7 @@
 //   districts   [district...] -- the whole partition
 //   claims      {"add": [...], "drop": [...]}
 //   answers     [{"seq", "accept", "reason"}] -- to requests the host forwarded
+//   air         [{"op": "design"|"delete_design"|"order"|"cancel", ...}] -- this turn's acts
 //
 // TWO RULES, and both are older than this file:
 //
@@ -321,6 +322,16 @@ void Game::mpSerializeChoices(int countryId, nlohmann::json& j) const {
         j["claims"] = {{"add", m_claimsPendingAdd}, {"drop", m_claimsPendingDrop}};
     for (const MpDiploAnswer& a : m_mpDiploAnswers)
         j["answers"].push_back({{"seq", a.seq}, {"accept", a.accept}, {"reason", a.reason}});
+    // The designer and the production queue, as what was DONE this turn,
+    // never as the resulting lists: the host checks each act against its own
+    // world and builds its own lists from them.
+    for (const MpAirOp& op : m_mpAirOps) {
+        json e = {{"op", op.op}};
+        if (op.op == "design") e["design"] = airDesignJson(op.design);
+        else if (op.op == "order") { e["design"] = op.id; e["qty"] = op.qty; e["airfield"] = op.pid; }
+        else e["id"] = op.id;
+        j["air"].push_back(e);
+    }
 }
 
 void Game::mpClearSentChoices() {
@@ -333,6 +344,7 @@ void Game::mpClearSentChoices() {
     // runs that. Without this a player could enact three doctrines for the
     // whole game, and then the Enact button said "No actions" for ever.
     m_policiesEnactedThisTurn = 0;
+    m_mpAirOps.clear();
     m_claimsPendingAdd.clear();
     m_claimsPendingDrop.clear();
     // ALL of the diplomatic queue, not only our own overtures. A client never
@@ -955,6 +967,46 @@ void Game::mpApplyChoices(int countryId, const nlohmann::json& j, size_t maxEntr
             const MpInboxItem item = *it;
             box->second.erase(it);
             applyDiplomaticAnswer(countryId, item, accept, reason);
+        }
+    }
+
+    // ── AIRCRAFT: DESIGNS AND ORDERS ──
+    //
+    // Each act goes through the one function the screen calls, on this
+    // host's world: saveAirDesign checks the parts against THIS host's view
+    // of the seat's research, queueAirOrder prices the order and takes the
+    // money itself, and cancelAirOrder refunds only what this host charged.
+    // A client cannot name a price, a build time or another country's order.
+    if (j.contains("air") && j["air"].is_array()) {
+        size_t n = 0;
+        for (const auto& e : j["air"]) {
+            if (++n > std::min<size_t>(maxEntries, 128)) break;
+            if (!e.is_object() || !e.contains("op") || !e["op"].is_string()) continue;
+            const std::string op = e["op"].get<std::string>();
+            if (op == "design") {
+                odair::Design d;
+                if (!e.contains("design") || !airDesignFromJson(e["design"], d)) {
+                    refused("an aircraft design", "malformed");
+                    continue;
+                }
+                const std::string why = saveAirDesign(countryId, d);
+                if (!why.empty()) refused("an aircraft design", why);
+            } else if (op == "delete_design") {
+                const long long id = intOr(e, "id", -1);
+                if (id > 0 && !deleteAirDesign(countryId, (int)id)) refused("a design deletion", "in use or unknown");
+            } else if (op == "order") {
+                const long long d = intOr(e, "design", -1), q = intOr(e, "qty", -1), p = intOr(e, "airfield", -1);
+                if (d < 1 || q < 1 || q > odair::kMaxOrderQuantity || p < 1 || p > kMaxPid) {
+                    refused("an aircraft order", "out of range");
+                    continue;
+                }
+                const std::string why = airOrderProblem(countryId, (int)d, (int)q, (int)p);
+                if (!why.empty() || !queueAirOrder(countryId, (int)d, (int)q, (int)p))
+                    refused("an aircraft order", why.empty() ? "refused" : why);
+            } else if (op == "cancel") {
+                const long long id = intOr(e, "id", -1);
+                if (id < 1 || !cancelAirOrder(countryId, (int)id)) refused("an order cancellation", "unknown order");
+            }
         }
     }
 }

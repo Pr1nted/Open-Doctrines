@@ -3379,6 +3379,16 @@ void Game::unloadGameData() {
     // The military budget is about countries of THIS world.
     m_countryMilitaryBudget.clear();
     m_provinceAir.clear();
+    m_countryAirDesigns.clear();
+    m_provinceAircraft.clear();
+    m_airOrders.clear();
+    m_nextAirOrderId = 1;
+    m_mpAirOps.clear();
+    m_airDraft = odair::Design{};
+    m_airDraftFrom = 0;
+    m_airDesignMsg.clear();
+    m_airLastOrder = {};
+    m_airOrderField = 0;
     m_provinceDesertionUnrest.clear();
     m_countryDesertersLastTurn.clear();
     m_countryResearchPoints.clear();

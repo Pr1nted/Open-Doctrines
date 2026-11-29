@@ -1639,6 +1639,7 @@ void Game::refreshIncomeCache() {
         const Province* p = m_provinces.getProvinceById(pid);
         if (p && p->countryId > 0) airUpkeep[p->countryId] += odair::upkeep(s);
     }
+    if (!m_provinceAircraft.empty()) addAircraftUpkeep(airUpkeep);
 
     const auto& allProvs = m_provinces.getAllProvinces();
     for (auto& [cid, c] : m_countries.getAll()) {

@@ -74,9 +74,34 @@ void Game::drawArmyPanel() {
     }
 
     const CountryIncomeSnapshot cs = computeCountryIncome(cid);
-    DrawText(T("Pay your forces less than they need and they fall apart; pay them more and they get better."),
-             x0, y, 15, Color{200, 190, 150, 255});
-    y += 30;
+
+    // ── PAGES ── budgets, then the two air pages (src/Game_AirPanel.cpp).
+    {
+        const char* pages[] = {T("Budgets"), T("Aircraft"), T("Production")};
+        int tx = x0;
+        for (int i = 0; i < 3; ++i) {
+            const int tw = MeasureText(pages[i], 16) + 28;
+            const Rectangle r{(float)tx, (float)y, (float)tw, 28};
+            const bool on = m_armyPanelTab == i;
+            const bool hov = CheckCollisionPointRec(mouse, r);
+            DrawRectangleRounded(r, 0.2f, 6, on ? Color{60, 60, 80, 220} : hov ? Color{45, 45, 62, 200}
+                                                                             : Color{32, 32, 48, 180});
+            if (on) DrawRectangleRoundedLines(r, 0.2f, 6, accent);
+            DrawText(pages[i], tx + 14, y + 6, 16, on ? accent : LIGHTGRAY);
+            if (click && hov && !on && m_armyBudgetDrag < 0) {
+                m_armyPanelTab = i;
+                m_armyPanelScroll = 0;
+                Audio::get().playSfx("tab_switch");
+            }
+            tx += tw + 8;
+        }
+        y += 40;
+    }
+    if (m_armyPanelTab == 0) {
+        DrawText(T("Pay your forces less than they need and they fall apart; pay them more and they get better."),
+                 x0, y, 15, Color{200, 190, 150, 255});
+        y += 30;
+    }
 
     // ── THE BODY SCROLLS; THE HEADER DOES NOT ──
     //
@@ -92,6 +117,14 @@ void Game::drawArmyPanel() {
     }
     y -= m_armyPanelScroll;
     BeginScissorMode(0, clipTop, m_screenW, m_screenH - clipTop);
+
+    if (m_armyPanelTab == 1 || m_armyPanelTab == 2) {
+        y = m_armyPanelTab == 1 ? drawAirDesignPage(x0, y, panelW, clipTop)
+                                : drawAirProductionPage(x0, y, panelW, clipTop);
+        EndScissorMode();
+        m_armyPanelContentH = (y + m_armyPanelScroll) - clipTop;
+        return;
+    }
 
     // ── ONE SLIDER, SHARED BY BOTH BRANCHES ──
     //

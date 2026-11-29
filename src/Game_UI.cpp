@@ -1883,6 +1883,24 @@ std::string Game::saveStateJson() {
     for (auto& [pid, u] : m_provinceDesertionUnrest) {
         j["desertionUnrest"][std::to_string(pid)] = u;
     }
+    // Aircraft: designs by country, squadrons by airfield, orders in the
+    // order placed. Each absent when empty, so a world without an air force
+    // saves exactly what it did.
+    for (auto& [cid, list] : m_countryAirDesigns) {
+        for (const odair::Design& d : list)
+            j["airDesigns"][std::to_string(cid)].push_back(airDesignJson(d));
+    }
+    for (auto& [pid, sq] : m_provinceAircraft) {
+        for (const odair::Squadron& q : sq) {
+            if (q.count <= 0) continue;
+            j["aircraft"][std::to_string(pid)].push_back({{"c", q.countryId}, {"d", q.designId}, {"n", q.count}});
+        }
+    }
+    for (const odair::Order& o : m_airOrders) {
+        j["airOrders"].push_back({{"id", o.id}, {"c", o.countryId}, {"d", o.designId}, {"q", o.quantity},
+                                  {"p", o.pid}, {"t", o.turnsLeft}, {"paid", o.paid}});
+    }
+    if (m_nextAirOrderId > 1) j["airNextOrderId"] = m_nextAirOrderId;
     // Per-hull maintenance, by index like pendingScrapShips. Only ships with
     // something to remember are written.
     for (size_t i = 0; i < m_ships.size(); ++i) {
@@ -2547,6 +2565,56 @@ void Game::loadStateJsonBody(const std::string& json) {
             if (st.kind == odair::NONE || st.level < 1) continue;
             m_provinceAir[std::stoi(key)] = st;
         }
+    }
+    // Aircraft. Read field by field and type by type: a TurnState from a
+    // host is read by this same function, and a key of the wrong type must
+    // drop that entry, not throw out of the middle of the load.
+    m_countryAirDesigns.clear();
+    m_provinceAircraft.clear();
+    m_airOrders.clear();
+    m_nextAirOrderId = 1;
+    {
+        auto num = [](const nlohmann::json& e, const char* k, long long dflt) -> long long {
+            return e.is_object() && e.contains(k) && e[k].is_number_integer() ? e[k].get<long long>() : dflt;
+        };
+        if (j.contains("airDesigns") && j["airDesigns"].is_object())
+            for (auto& [key, arr] : j["airDesigns"].items()) {
+                const int cid = std::atoi(key.c_str());
+                if (cid <= 0 || !arr.is_array()) continue;
+                for (const auto& e : arr) {
+                    odair::Design d;
+                    if (airDesignFromJson(e, d)) m_countryAirDesigns[cid].push_back(std::move(d));
+                }
+            }
+        if (j.contains("aircraft") && j["aircraft"].is_object())
+            for (auto& [key, arr] : j["aircraft"].items()) {
+                const int pid = std::atoi(key.c_str());
+                if (pid <= 0 || !arr.is_array()) continue;
+                for (const auto& e : arr) {
+                    odair::Squadron q;
+                    q.countryId = (int)num(e, "c", 0);
+                    q.designId = (int)num(e, "d", 0);
+                    q.count = (int)std::clamp<long long>(num(e, "n", 0), 0, 100000);
+                    if (q.countryId > 0 && q.designId > 0 && q.count > 0) m_provinceAircraft[pid].push_back(q);
+                }
+            }
+        if (j.contains("airOrders") && j["airOrders"].is_array())
+            for (const auto& e : j["airOrders"]) {
+                odair::Order o;
+                o.id = (int)num(e, "id", 0);
+                o.countryId = (int)num(e, "c", 0);
+                o.designId = (int)num(e, "d", 0);
+                o.quantity = (int)std::clamp<long long>(num(e, "q", 0), 0, odair::kMaxOrderQuantity);
+                o.pid = (int)num(e, "p", 0);
+                o.turnsLeft = (int)std::clamp<long long>(num(e, "t", 1), 1, 100);
+                o.paid = e.is_object() && e.contains("paid") && e["paid"].is_number()
+                             ? std::max(0.0f, e["paid"].get<float>()) : 0.0f;
+                if (o.id > 0 && o.countryId > 0 && o.designId > 0 && o.quantity > 0 && o.pid > 0) {
+                    m_airOrders.push_back(o);
+                    m_nextAirOrderId = std::max(m_nextAirOrderId, o.id + 1);
+                }
+            }
+        m_nextAirOrderId = std::max<int>(m_nextAirOrderId, (int)num(j, "airNextOrderId", 1));
     }
     m_provinceDesertionUnrest.clear();
     if (j.contains("desertionUnrest") && j["desertionUnrest"].is_object()) {

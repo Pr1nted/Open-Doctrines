@@ -12,6 +12,7 @@
 
 #include "Game.h"
 #include "GameInternals.h"
+#include "json.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -78,7 +79,9 @@ float Game::airUpkeepRequired(int countryId) const {
         const Province* p = m_provinces.getProvinceById(pid);
         if (p && p->countryId == countryId) sum += odair::upkeep(s);
     }
-    return sum;
+    // And the aircraft based at them: an air force is the planes as well as
+    // the runways.
+    return sum + aircraftUpkeepRequired(countryId);
 }
 
 void Game::processMilitaryBudgets() {
@@ -189,4 +192,303 @@ void Game::processMilitaryBudgets() {
             }
         }
     }
+}
+
+// ═══ AIRCRAFT ════════════════════════════════════════════════════════════════
+//
+// Designs, production and basing (src/AirParts.h). Nothing here draws on the
+// RNG and nothing runs for a country that has no design, so a world without
+// aircraft resolves exactly the turn it always did.
+
+const odair::Design* Game::airDesign(int countryId, int designId) const {
+    auto it = m_countryAirDesigns.find(countryId);
+    if (it == m_countryAirDesigns.end()) return nullptr;
+    for (const odair::Design& d : it->second) if (d.id == designId) return &d;
+    return nullptr;
+}
+
+nlohmann::json Game::airDesignJson(const odair::Design& d) {
+    nlohmann::json e = {{"id", d.id}, {"n", d.name}, {"b", d.body}, {"e", d.engine},
+                        {"t", d.tank}, {"a", d.armour}};
+    e["w"] = nlohmann::json::array();
+    for (const std::string& w : d.weapons) e["w"].push_back(w);
+    return e;
+}
+
+bool Game::airDesignFromJson(const nlohmann::json& e, odair::Design& d) {
+    if (!e.is_object()) return false;
+    auto str = [&](const char* k, std::string& out, size_t maxLen) {
+        if (!e.contains(k)) return true;
+        if (!e[k].is_string()) return false;
+        out = e[k].get<std::string>();
+        return out.size() <= maxLen;
+    };
+    // A part id is a catalogue id or nothing; anything else is not a design
+    // this build can read, and is dropped rather than half-kept.
+    auto part = [](const std::string& id, odair::PartKind k) {
+        if (id.empty()) return true;
+        const odair::Part* p = odair::findPart(id);
+        return p && p->kind == k;
+    };
+    odair::Design out;
+    if (!e.contains("id") || !e["id"].is_number_integer()) return false;
+    const long long id = e["id"].get<long long>();
+    if (id < 1 || id > 100000) return false;
+    out.id = (int)id;
+    if (!str("n", out.name, 40) || !str("b", out.body, 32) || !str("e", out.engine, 32) ||
+        !str("t", out.tank, 32) || !str("a", out.armour, 32))
+        return false;
+    if (out.armour.empty()) out.armour = "arm_none";
+    if (!part(out.body, odair::P_BODY) || !part(out.engine, odair::P_ENGINE) ||
+        !part(out.tank, odair::P_TANK) || !part(out.armour, odair::P_ARMOUR))
+        return false;
+    if (e.contains("w")) {
+        if (!e["w"].is_array() || e["w"].size() > (size_t)odair::kMaxSlots) return false;
+        for (const auto& w : e["w"]) {
+            if (!w.is_string()) return false;
+            std::string id2 = w.get<std::string>();
+            if (!part(id2, odair::P_WEAPON)) return false;
+            out.weapons.push_back(std::move(id2));
+        }
+    }
+    d = std::move(out);
+    return true;
+}
+
+bool Game::airDesignInUse(int countryId, int designId) const {
+    for (const auto& [pid, sq] : m_provinceAircraft)
+        for (const odair::Squadron& s : sq)
+            if (s.countryId == countryId && s.designId == designId && s.count > 0) return true;
+    for (const odair::Order& o : m_airOrders)
+        if (o.countryId == countryId && o.designId == designId) return true;
+    return false;
+}
+
+std::string Game::saveAirDesign(int countryId, odair::Design d, int* idOut) {
+    if (countryId <= 0 || !m_countries.getCountry(countryId)) return "No country";
+    if (d.weapons.size() > (size_t)odair::kMaxSlots) return "More weapons than the airframe has slots";
+    // Empty trailing slots are not part of a design.
+    while (!d.weapons.empty() && d.weapons.back().empty()) d.weapons.pop_back();
+    const std::string why = odair::designProblem(d, [&](const std::string& r) { return airResearchHas(countryId, r); });
+    if (!why.empty()) return why;
+    if (d.name.size() > 40) d.name.resize(40);
+    auto& list = m_countryAirDesigns[countryId];
+    if (d.id > 0) {
+        for (odair::Design& e : list) {
+            if (e.id != d.id) continue;
+            // An aircraft IS its design: changing one that has been built
+            // would change every aircraft of it in the field.
+            if (airDesignInUse(countryId, d.id)) return "Aircraft of this design exist: save it as a new design";
+            e = d;
+            if (idOut) *idOut = d.id;
+            recordMpAirDesign(countryId, d);
+            return "";
+        }
+        // An id this country has not used: accepted as given, so a client
+        // and its host number the same design the same way.
+    } else {
+        int next = 1;
+        for (const odair::Design& e : list) next = std::max(next, e.id + 1);
+        d.id = next;
+    }
+    if (list.size() >= 64) return "Too many designs: delete one first";
+    if (d.name.empty()) {
+        const odair::Stats s = odair::designStats(d);
+        d.name = std::string(odair::className(s.cls)) + " " + std::to_string(d.id);
+    }
+    list.push_back(d);
+    if (idOut) *idOut = d.id;
+    recordMpAirDesign(countryId, d);
+    return "";
+}
+
+void Game::recordMpAirDesign(int countryId, const odair::Design& d) {
+    if (countryId != m_playerCountryId || !mpIsClient()) return;
+    MpAirOp op;
+    op.op = "design";
+    op.design = d;
+    m_mpAirOps.push_back(op);
+}
+
+bool Game::deleteAirDesign(int countryId, int designId) {
+    auto it = m_countryAirDesigns.find(countryId);
+    if (it == m_countryAirDesigns.end() || airDesignInUse(countryId, designId)) return false;
+    auto& v = it->second;
+    const size_t before = v.size();
+    v.erase(std::remove_if(v.begin(), v.end(), [&](const odair::Design& d) { return d.id == designId; }), v.end());
+    const bool gone = v.size() != before;
+    if (v.empty()) m_countryAirDesigns.erase(it);
+    if (gone && countryId == m_playerCountryId && mpIsClient()) {
+        MpAirOp op;
+        op.op = "delete_design";
+        op.id = designId;
+        m_mpAirOps.push_back(op);
+    }
+    return gone;
+}
+
+int Game::aircraftBasedAt(int pid) const {
+    auto it = m_provinceAircraft.find(pid);
+    if (it == m_provinceAircraft.end()) return 0;
+    int n = 0;
+    for (const odair::Squadron& s : it->second) n += std::max(0, s.count);
+    return n;
+}
+
+int Game::aircraftOrderedFor(int pid) const {
+    int n = 0;
+    for (const odair::Order& o : m_airOrders) if (o.pid == pid) n += o.quantity;
+    return n;
+}
+
+std::string Game::airOrderProblem(int countryId, int designId, int qty, int pid, float* costOut) const {
+    if (costOut) *costOut = 0.0f;
+    const odair::Design* d = airDesign(countryId, designId);
+    if (!d) return "No such design";
+    if (qty < 1 || qty > odair::kMaxOrderQuantity) return "Order between 1 and 60";
+    const std::string why = odair::designProblem(*d, [&](const std::string& r) { return airResearchHas(countryId, r); });
+    if (!why.empty()) return why;
+    const odair::Stats s = odair::designStats(*d);
+    const float cost = s.cost * (float)qty;
+    if (costOut) *costOut = cost;
+    const Province* p = m_provinces.getProvinceById(pid);
+    if (!p || p->countryId != countryId) return "Not your airfield";
+    const odair::Structure* st = airStructureAt(pid);
+    if (!st || st->kind != odair::AIRFIELD) return "No airfield there";
+    if (!odair::usable(*st)) return "The airfield is out of service";
+    if (st->level < s.airfieldLevel)
+        return TextFormat("Needs a level %d airfield", s.airfieldLevel);
+    const int room = odair::airfieldCapacity(st->level) - aircraftBasedAt(pid) - aircraftOrderedFor(pid);
+    if (qty > room) return room > 0 ? TextFormat("Room for %d more there", room) : "The airfield is full";
+    const Country* c = m_countries.getCountry(countryId);
+    if (!c || c->treasury < cost) return "Not enough money";
+    return "";
+}
+
+bool Game::queueAirOrder(int countryId, int designId, int qty, int pid) {
+    float cost = 0.0f;
+    if (!airOrderProblem(countryId, designId, qty, pid, &cost).empty()) return false;
+    auto it = m_countries.getAll().find(countryId);
+    if (it == m_countries.getAll().end()) return false;
+    it->second.treasury -= cost;
+    const odair::Stats s = odair::designStats(*airDesign(countryId, designId));
+    odair::Order o;
+    o.id = m_nextAirOrderId++;
+    o.countryId = countryId;
+    o.designId = designId;
+    o.quantity = qty;
+    o.pid = pid;
+    o.turnsLeft = odair::orderTurns(s.buildTurns, qty);
+    o.paid = cost;
+    m_airOrders.push_back(o);
+    invalidateIncomeCache();
+    if (countryId == m_playerCountryId && mpIsClient()) {
+        MpAirOp op;
+        op.op = "order";
+        op.id = designId; op.qty = qty; op.pid = pid; op.order = o.id;
+        m_mpAirOps.push_back(op);
+    }
+    return true;
+}
+
+bool Game::cancelAirOrder(int countryId, int orderId) {
+    for (auto it = m_airOrders.begin(); it != m_airOrders.end(); ++it) {
+        if (it->id != orderId || it->countryId != countryId) continue;
+        auto c = m_countries.getAll().find(countryId);
+        if (c != m_countries.getAll().end()) c->second.treasury += it->paid;
+        m_airOrders.erase(it);
+        invalidateIncomeCache();
+        if (countryId == m_playerCountryId && mpIsClient()) {
+            // An order placed this very turn never reached the host: un-send
+            // it rather than ask the host to cancel an id it never issued.
+            auto mine = std::find_if(m_mpAirOps.begin(), m_mpAirOps.end(), [&](const MpAirOp& op) {
+                return op.op == "order" && op.order == orderId;
+            });
+            if (mine != m_mpAirOps.end()) {
+                m_mpAirOps.erase(mine);
+            } else {
+                MpAirOp op;
+                op.op = "cancel";
+                op.id = orderId;
+                m_mpAirOps.push_back(op);
+            }
+        }
+        return true;
+    }
+    return false;
+}
+
+void Game::addAircraftUpkeep(std::unordered_map<int, float>& into) const {
+    for (const auto& [pid, sq] : m_provinceAircraft)
+        for (const odair::Squadron& s : sq) {
+            if (s.count <= 0) continue;
+            const odair::Design* d = airDesign(s.countryId, s.designId);
+            if (d) into[s.countryId] += odair::designStats(*d).upkeep * (float)s.count;
+        }
+}
+
+float Game::aircraftUpkeepRequired(int countryId) const {
+    if (m_provinceAircraft.empty()) return 0.0f;
+    std::unordered_map<int, float> m;
+    addAircraftUpkeep(m);
+    auto it = m.find(countryId);
+    return it == m.end() ? 0.0f : it->second;
+}
+
+void Game::processAirProduction() {
+    if (m_airOrders.empty() && m_provinceAircraft.empty()) return;
+
+    // ── AIRCRAFT CAUGHT ON THE GROUND ──
+    //
+    // An airfield that changed hands, or stopped being an airfield, takes its
+    // aircraft with it: there is nowhere for them to go until Phase 4 gives
+    // them missions to fly out on. An ally's airfield does not shelter them
+    // either -- they belong to the field they were built at.
+    for (auto it = m_provinceAircraft.begin(); it != m_provinceAircraft.end();) {
+        const Province* p = m_provinces.getProvinceById(it->first);
+        const odair::Structure* st = airStructureAt(it->first);
+        auto& v = it->second;
+        v.erase(std::remove_if(v.begin(), v.end(), [&](const odair::Squadron& s) {
+                    return s.count <= 0 || !p || p->countryId != s.countryId || !st ||
+                           st->kind != odair::AIRFIELD || !airDesign(s.countryId, s.designId);
+                }),
+                v.end());
+        if (v.empty()) it = m_provinceAircraft.erase(it);
+        else ++it;
+    }
+
+    // ── ORDERS ──
+    //
+    // In the order they were placed, so two orders for one full airfield are
+    // settled the same way on every machine.
+    std::vector<odair::Order> keep;
+    keep.reserve(m_airOrders.size());
+    for (odair::Order& o : m_airOrders) {
+        const Province* p = m_provinces.getProvinceById(o.pid);
+        const odair::Structure* st = airStructureAt(o.pid);
+        if (!p || p->countryId != o.countryId || !st || st->kind != odair::AIRFIELD ||
+            !airDesign(o.countryId, o.designId))
+            continue;   // the airfield is lost, and the money with it
+        if (!odair::usable(*st)) { keep.push_back(o); continue; }   // paused, not lost
+        if (--o.turnsLeft > 0) { keep.push_back(o); continue; }
+        auto& sq = m_provinceAircraft[o.pid];
+        auto s = std::find_if(sq.begin(), sq.end(), [&](const odair::Squadron& x) {
+            return x.countryId == o.countryId && x.designId == o.designId;
+        });
+        if (s == sq.end()) sq.push_back({o.countryId, o.designId, o.quantity});
+        else s->count += o.quantity;
+    }
+    m_airOrders = std::move(keep);
+    invalidateIncomeCache();
+}
+
+void Game::openAirProductionFor(int pid) {
+    m_inClaims = m_inEconomy = m_inPolitics = m_inResearch = m_inMonuments = false;
+    m_armyBudgetDrag = -1;
+    m_inArmyPanel = true;
+    m_activeSidebarTab = 6;
+    m_armyPanelTab = 2;
+    m_airOrderField = pid;
+    m_armyPanelScroll = 0;
+    if (m_renderer) m_renderer->setPaused(true);
 }

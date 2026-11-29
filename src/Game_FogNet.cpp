@@ -236,13 +236,13 @@ std::string Game::fogStateJsonFor(int cid) {
                           "countryResearchInvested", "countryResearchPoints", "warWeariness",
                           "stockpiles", "pacification", "politicalCapital", "alignmentDriftByCountry",
                           "ethnicPolicies", "districts", "countryResearchPlan",
-                          "countryResearchExtra", "militaryBudget"})
+                          "countryResearchExtra", "militaryBudget", "airDesigns"})
         cidKeyed(k, allowed);
     cidKeyed("treasuryLastTurn", [&](int c) { return allowed(c) || discloses(c, DISCLOSE_TREASURY); });
     // Province-keyed facts: only where the seat can see.
     for (const char* k : {"provinceSpecializations", "rebellionCooldown", "provinceConquestTurn",
                           "conqueredProvincePrevOwner", "provinceOccupationAnger",
-                          "desertionUnrest", "provinceAir"})
+                          "desertionUnrest", "provinceAir", "aircraft"})
         cidKeyed(k, [&](int pid) { return provinceVisibleTo(cid, pid); });
 
     // Arrays of per-country entries.
@@ -256,6 +256,8 @@ std::string Game::fogStateJsonFor(int cid) {
         return (e.is_object() && e.contains(k) && e[k].is_number_integer()) ? e[k].get<int>() : 0;
     };
     filterArray("researched", [&](const nlohmann::json& e) { return allowed(field(e, "countryId")); });
+    // What a country has on order, and where, is its own business.
+    filterArray("airOrders", [&](const nlohmann::json& e) { return allowed(field(e, "c")); });
     // A ship's maintenance counters say how long its navy has been starved:
     // only its own seat (or one sharing intel) hears that.
     filterArray("shipMaintenance", [&](const nlohmann::json& e) {

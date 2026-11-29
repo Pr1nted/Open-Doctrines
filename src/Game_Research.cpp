@@ -797,6 +797,87 @@ void buildResearchNodes(std::vector<ResearchNode>& out) {
     air("aa3",  "Anti-Aircraft III", "Unlocks level 3 AA sites, covering two provinces around",
         "airfields", {"aa2"}, 40, 1200, 280);
 
+    // ─── Air: aircraft parts (src/AirParts.h) ──────────────────────────────
+    //
+    // Appended, like everything after the intelligence nodes. Each node
+    // unlocks exactly one part, named by Part::research; the designer offers
+    // a part once its node is researched. Dear on purpose -- an air force is
+    // a second army -- and rooted in Airfield I, in the Buildings tab, so the
+    // first thing researched is somewhere to fly from.
+    //
+    // aiHidden for the same reason as the airfield nodes: no AI country
+    // designs or builds an aircraft until Phase 5.
+    auto part = [&](const std::string& id, const std::string& name, const std::string& desc,
+                    const std::string& subcat, std::vector<std::string> reqs, int cost,
+                    float x, float y) -> ResearchNode& {
+        ResearchNode& n = add(id, name, desc, "air", subcat, std::move(reqs), cost, x, y);
+        n.aiHidden = true;
+        return n;
+    };
+    part("ap_trainer", "Trainer Aircraft", "Trainer airframe: one gun, a grass strip",
+         "airframes", {"air1"}, 20, 50, 80);
+    part("ap_fighter1", "Monoplane Fighter", "Fighter airframe, two weapon slots",
+         "airframes", {"ap_trainer"}, 40, 50, 190);
+    part("ap_fighter2", "Heavy Fighter", "Twin-engine fighter, four weapon slots",
+         "airframes", {"ap_fighter1"}, 70, 50, 300);
+    part("ap_fighter3", "Jet Fighter", "Jet fighter airframe, four weapon slots",
+         "airframes", {"ap_fighter2", "ap_engine4"}, 140, 50, 410);
+    part("ap_bomber1", "Medium Bomber", "Twin-engine bomber, three slots",
+         "airframes", {"ap_trainer"}, 60, 250, 190);
+    part("ap_bomber2", "Heavy Bomber", "Four-engine bomber, five slots",
+         "airframes", {"ap_bomber1"}, 100, 250, 300);
+    part("ap_bomber3", "Jet Bomber", "Twin-jet bomber, four slots",
+         "airframes", {"ap_bomber2", "ap_engine4"}, 160, 250, 410);
+    part("ap_transport1", "Transport Aircraft", "Carries 20 paratroopers",
+         "airframes", {"ap_trainer"}, 40, 450, 190);
+    part("ap_transport2", "Heavy Transport", "Carries 40 paratroopers",
+         "airframes", {"ap_transport1"}, 80, 450, 300);
+
+    part("ap_engine1", "Piston Engine", "1,200 hp, reliable",
+         "engines", {"air1"}, 20, 700, 80);
+    part("ap_engine2", "Supercharger", "2,000 hp, a little less reliable",
+         "engines", {"ap_engine1"}, 45, 700, 190);
+    part("ap_engine3", "Radial Engine", "1,700 hp, economical: range for bombers and transports",
+         "engines", {"ap_engine1"}, 45, 900, 190);
+    part("ap_engine4", "Turbojet", "6,000 lbf: very fast, thirsty, unreliable",
+         "engines", {"ap_engine2"}, 120, 700, 300);
+    part("ap_engine5", "Turbofan", "9,000 lbf: fast and economical",
+         "engines", {"ap_engine4"}, 160, 700, 410);
+
+    part("ap_tank1", "Fuel Tank", "Small internal tank",
+         "fuel", {"air1"}, 15, 1150, 80);
+    part("ap_tank2", "Long-Range Tank", "Nearly three times the fuel",
+         "fuel", {"ap_tank1"}, 35, 1150, 190);
+    part("ap_tank3", "Drop Tanks", "Escorts that reach the target",
+         "fuel", {"ap_tank2"}, 60, 1150, 300);
+    part("ap_tank4", "Wing Tanks", "Bomber range; too heavy for a fighter",
+         "fuel", {"ap_tank3"}, 90, 1150, 410);
+
+    part("ap_armour1", "Armoured Cockpit", "+2 armour",
+         "armour", {"ap_trainer"}, 25, 1400, 80);
+    part("ap_armour2", "Self-Sealing Tanks", "+4 armour",
+         "armour", {"ap_armour1"}, 50, 1400, 190);
+    part("ap_armour3", "Armour Plate", "+7 armour, and heavy",
+         "armour", {"ap_armour2"}, 90, 1400, 300);
+
+    part("ap_gun1", "Machine Gun", "Attack 2",
+         "weapons", {"air1"}, 15, 1650, 80);
+    part("ap_gun2", "Heavy Machine Gun", "Attack 3.5",
+         "weapons", {"ap_gun1"}, 35, 1650, 190);
+    part("ap_gun3", "Autocannon", "Attack 6",
+         "weapons", {"ap_gun2"}, 70, 1650, 300);
+    part("ap_gun4", "Air-to-Air Missiles", "Attack 10, light",
+         "weapons", {"ap_gun3", "ap_engine4"}, 150, 1650, 410);
+
+    part("ap_rack1", "Bomb Rack", "0.5 t of bombs",
+         "ordnance", {"ap_trainer"}, 25, 1900, 80);
+    part("ap_rack2", "Bomb Bay", "1.5 t of bombs",
+         "ordnance", {"ap_rack1"}, 50, 1900, 190);
+    part("ap_rack3", "Heavy Bomb Bay", "3.5 t of bombs",
+         "ordnance", {"ap_rack2"}, 90, 2100, 300);
+    part("ap_rack4", "Aerial Torpedo", "Against ships only",
+         "ordnance", {"ap_rack2"}, 60, 1900, 300);
+
     LoadLog() << "  Loaded " << m_researchNodes.size() << " research nodes" << std::endl;
 }
 
@@ -1529,6 +1610,7 @@ const char* categoryLabel(const std::string& id) {
     if (id == "population") return "Population";
     if (id == "monuments")  return "Monuments";
     if (id == "intelligence") return "Intelligence";
+    if (id == "air")        return "Air";
     if (id == "misc")       return "Misc";
     return id.c_str();
 }
@@ -1550,6 +1632,13 @@ const char* subcategoryLabel(const std::string& id) {
     if (id == "misc")           return T("Miscellaneous");
     if (id == "sight")          return T("Sight");
     if (id == "espionage")      return T("Espionage");
+    if (id == "airfields")      return T("Airfields");
+    if (id == "airframes")      return T("Airframes");
+    if (id == "engines")        return T("Engines");
+    if (id == "fuel")           return T("Fuel");
+    if (id == "armour")         return T("Armour");
+    if (id == "weapons")        return T("Weapons");
+    if (id == "ordnance")       return T("Ordnance");
     return T(id);
 }
 
@@ -1578,11 +1667,12 @@ void Game::drawResearchTab() {
 
     // ─── Category tabs ───
     const char* catNames[] = {"Buildings", "Efficiency", "Army", "Formations",
-                              "Population", "Monuments", "Misc", "Intelligence"};
+                              "Population", "Monuments", "Misc", "Air", "Intelligence"};
     const char* catKeys[] = {"buildings", "efficiency", "army", "formations",
-                             "population", "monuments", "misc", "intelligence"};
-    // The last tab is the fog's own: absent from a world without it.
-    int catCount = m_fogOfWar ? 8 : 7;
+                             "population", "monuments", "misc", "air", "intelligence"};
+    // The last tab is the fog's own: absent from a world without it. Air goes
+    // BEFORE it, so that tab's index is the same with fog and without.
+    int catCount = m_fogOfWar ? 9 : 8;
     if (m_researchTab >= catCount) m_researchTab = 0;
     int catTabY = 8;
     int catTabH = 30;
