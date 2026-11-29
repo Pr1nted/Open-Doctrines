@@ -1901,6 +1901,8 @@ std::string Game::saveStateJson() {
                                   {"p", o.pid}, {"t", o.turnsLeft}, {"paid", o.paid}});
     }
     if (m_nextAirOrderId > 1) j["airNextOrderId"] = m_nextAirOrderId;
+    for (const odair::Mission& m : m_airMissions) j["airMissions"].push_back(airMissionJson(m));
+    if (m_nextAirMissionId > 1) j["airNextMissionId"] = m_nextAirMissionId;
     // Per-hull maintenance, by index like pendingScrapShips. Only ships with
     // something to remember are written.
     for (size_t i = 0; i < m_ships.size(); ++i) {
@@ -2573,6 +2575,8 @@ void Game::loadStateJsonBody(const std::string& json) {
     m_provinceAircraft.clear();
     m_airOrders.clear();
     m_nextAirOrderId = 1;
+    m_airMissions.clear();
+    m_nextAirMissionId = 1;
     {
         auto num = [](const nlohmann::json& e, const char* k, long long dflt) -> long long {
             return e.is_object() && e.contains(k) && e[k].is_number_integer() ? e[k].get<long long>() : dflt;
@@ -2615,6 +2619,15 @@ void Game::loadStateJsonBody(const std::string& json) {
                 }
             }
         m_nextAirOrderId = std::max<int>(m_nextAirOrderId, (int)num(j, "airNextOrderId", 1));
+        if (j.contains("airMissions") && j["airMissions"].is_array())
+            for (const auto& e : j["airMissions"]) {
+                odair::Mission m;
+                if (airMissionFromJson(e, m) && m.id > 0 && m.countryId > 0) {
+                    m_airMissions.push_back(m);
+                    m_nextAirMissionId = std::max(m_nextAirMissionId, m.id + 1);
+                }
+            }
+        m_nextAirMissionId = std::max<int>(m_nextAirMissionId, (int)num(j, "airNextMissionId", 1));
     }
     m_provinceDesertionUnrest.clear();
     if (j.contains("desertionUnrest") && j["desertionUnrest"].is_object()) {

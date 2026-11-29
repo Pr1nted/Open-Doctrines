@@ -346,6 +346,8 @@ const Shot SHOTS[] = {
     {"army-panel-funded", 20, true},
     {"air-designer",      20, true},
     {"air-production",    20, true},
+    {"air-missions",      30, true},
+    {"air-resolve",       30, true},
 };
 const int SHOT_COUNT = (int)(sizeof(SHOTS) / sizeof(SHOTS[0]));
 
@@ -1465,7 +1467,112 @@ bool Game::tickScreenshotTour() {
                 }
             }
             const auto& designs = m_countryAirDesigns[m_playerCountryId];
-            if (name == std::string("air-designer")) {
+            if (name == std::string("air-resolve")) {
+                // The missions the shot before queued, flown: the patrol
+                // stays up, the strike flies and reports. Printed as well,
+                // so the tour's log is a record of what resolution did.
+                m_airPlanning = false;
+                m_activeViewTab = 10;
+                const int before = m_airMissions.empty() ? 0 : (int)m_airMissions.size();
+                resolveAirMissions();
+                printf("[SHOT] air-resolve: %d missions before, %zu after\n", before, m_airMissions.size());
+                for (const std::string& r : m_airMissionReports) printf("[SHOT] air-resolve: %s\n", r.c_str());
+            } else if (name == std::string("air-missions")) {
+                // A patrol up over the main airfield, a bombing run already
+                // ordered, and a second one being planned -- with an enemy AA
+                // site on the way so the heatmap has something to show.
+                m_inArmyPanel = false;
+                m_activeSidebarTab = 0;
+                m_activeViewTab = 10;
+                int base = 0;
+                for (const auto& [pid, sq] : m_provinceAircraft)
+                    for (const odair::Squadron& q : sq)
+                        if (q.countryId == m_playerCountryId) base = pid;
+                int enemyCid = 0;
+                for (const auto& [cid2, c] : m_countries.getAll())
+                    if (cid2 != m_playerCountryId && atWarCids(m_playerCountryId, cid2)) { enemyCid = cid2; break; }
+                // THE FRONT, not wherever the production shot stocked: a
+                // base out of reach of every enemy has no heat to show. The
+                // own province nearest any enemy one gets a level 3 field.
+                if (base > 0 && enemyCid > 0) {
+                    float best = 1e9f;
+                    int front = 0;
+                    const std::vector<int> mine2 = provincesOf(m_playerCountryId);
+                    std::vector<int> enemy;
+                    for (const auto& [pid, p] : m_provinces.getAllProvinces())
+                        if (p.countryId > 0 && atWarCids(m_playerCountryId, p.countryId)) enemy.push_back(pid);
+                    for (int a : mine2)
+                        for (int q : provincesWithin(a, 2))
+                            if (std::find(enemy.begin(), enemy.end(), q) != enemy.end()) {
+                                const float d = provinceDistanceKm(a, q);
+                                if (d < best) { best = d; front = a; }
+                            }
+                    if (front > 0) {
+                        m_provinceAir[front] = {odair::AIRFIELD, 3, 0.0f};
+                        m_provinceAircraft.erase(base);
+                        base = front;
+                    }
+                }
+                if (base > 0 && enemyCid > 0) {
+                    // Aircraft to fly: the interceptors and bombers based there,
+                    // and the nearest enemy provinces to hit.
+                    // In reach of the bombers: a heatmap with nothing in
+                    // range is a picture of nothing.
+                    float reach = 0.0f;
+                    for (const odair::Design& d : designs)
+                        if (odair::designStats(d).cls == odair::C_BOMBER)
+                            reach = std::max(reach, odair::designStats(d).range * 0.5f);
+                    std::vector<std::pair<float, int>> targets;
+                    for (const auto& [pid, p] : m_provinces.getAllProvinces())
+                        if (atWarCids(m_playerCountryId, p.countryId) && provinceDistanceKm(base, pid) <= reach)
+                            targets.push_back({provinceDistanceKm(base, pid), pid});
+                    std::sort(targets.begin(), targets.end());
+                    m_provinceAircraft[base] = {};
+                    for (const odair::Design& d : designs)
+                        m_provinceAircraft[base].push_back({m_playerCountryId, d.id, 10});
+                    if (targets.size() >= 6) {
+                        m_provinceAir[targets[1].second] = {odair::AA, 3, 0.0f};
+                        m_provinceAir[targets[4].second] = {odair::AA, 2, 0.0f};
+                    }
+                    m_airMissions.clear();
+                    odair::Mission patrol;
+                    patrol.countryId = m_playerCountryId;
+                    patrol.type = odair::M_PATROL;
+                    patrol.basePid = base;
+                    patrol.targetPid = base;
+                    patrol.flights = {{designs[0].id, 6}};
+                    queueAirMission(patrol);
+                    for (const odair::Design& d : designs)
+                        if (odair::designStats(d).cls == odair::C_BOMBER && !targets.empty()) {
+                            odair::Mission strike;
+                            strike.countryId = m_playerCountryId;
+                            strike.type = odair::M_BOMB;
+                            strike.basePid = base;
+                            strike.targetPid = targets[std::min<size_t>(2, targets.size() - 1)].second;
+                            strike.flights = {{d.id, 4}};
+                            queueAirMission(strike);
+                            break;
+                        }
+                    beginAirPlanning(base);
+                    fillAirPlanPackage(odair::M_BOMB);
+                    if (targets.size() > 5) m_airPlan.targetPid = targets[5].second;
+                    if (m_renderer) {
+                        m_renderer->setSelectedProvince(base);
+                        m_lastSelectedProvince = base;
+                        auto cit = m_provinceCenters.find(base);
+                        if (cit != m_provinceCenters.end() && !targets.empty()) {
+                            auto tc = m_provinceCenters.find(targets[std::min<size_t>(5, targets.size() - 1)].second);
+                            const Vector2 mid = tc != m_provinceCenters.end()
+                                ? Vector2{(cit->second.x + tc->second.x) / 2, (cit->second.y + tc->second.y) / 2}
+                                : cit->second;
+                            m_renderer->setViewMode(MapRenderer::ViewMode::Flat);
+                            m_renderer->flyTo(mid.x, mid.y, m_renderer->getMinZoom() * 10.0f, 1000.0f);
+                        }
+                    }
+                } else {
+                    printf("[SHOT] air-missions: no based aircraft (%d) or no war (%d)\n", base, enemyCid);
+                }
+            } else if (name == std::string("air-designer")) {
                 m_armyPanelTab = 1;
                 // The bomber, so the role-fit bars show a trade-off rather
                 // than the interceptor's single tall bar.

@@ -2198,17 +2198,18 @@ void Game::generateIcons() {
         ImageDrawRectangle(&img, 30, 10, 4, 9, WHITE);    // the spire on top
     });
     m_iconArmyBudget = makeIcon(64, 64, [](Image& img) {
-        // A helmet over a coin: the army as a thing that is paid for. The dome
-        // and brim read as a helmet at the 48px the column draws it, and are
-        // nothing like the army VIEW tab's soldier, which sits in the bottom
-        // bar and means "show me where the troops are".
-        ImageDrawCircle(&img, 32, 30, 18, WHITE);                // dome
-        ImageDrawRectangle(&img, 8, 30, 48, 20, BLANK);          // cut it to a half
-        ImageDrawRectangle(&img, 6, 28, 52, 5, WHITE);           // brim
-        ImageDrawRectangle(&img, 29, 13, 6, 4, WHITE);           // crest
-        ImageDrawCircle(&img, 32, 48, 10, WHITE);                // the coin
-        ImageDrawCircle(&img, 32, 48, 6, BLANK);
-        ImageDrawRectangle(&img, 31, 43, 2, 10, WHITE);
+        // An upright sword: blade, crossguard, grip, pommel. Upright rather
+        // than diagonal so every edge lands on whole pixels at the 48px the
+        // column draws it, and nothing like the army VIEW tab's soldier,
+        // which sits in the bottom bar and means "show me the troops".
+        ImageDrawTriangle(&img, {32, 2}, {27, 12}, {37, 12}, WHITE);     // point
+        ImageDrawRectangle(&img, 27, 12, 10, 30, WHITE);                 // blade
+        ImageDrawRectangle(&img, 31, 14, 2, 26, BLANK);                  // fuller
+        ImageDrawRectangle(&img, 12, 42, 40, 5, WHITE);                  // crossguard
+        ImageDrawRectangle(&img, 12, 40, 4, 9, WHITE);                   // quillon ends
+        ImageDrawRectangle(&img, 48, 40, 4, 9, WHITE);
+        ImageDrawRectangle(&img, 29, 47, 6, 10, WHITE);                  // grip
+        ImageDrawCircle(&img, 32, 59, 4, WHITE);                         // pommel
     });
     m_iconAir = makeIcon(64, 64, [](Image& img) {
         // A plane seen from above: fuselage, swept wings, tailplane. Pointing
@@ -3383,6 +3384,11 @@ void Game::unloadGameData() {
     m_provinceAircraft.clear();
     m_airOrders.clear();
     m_nextAirOrderId = 1;
+    m_airMissions.clear();
+    m_nextAirMissionId = 1;
+    m_airPlanning = false;
+    m_airHeat.clear();
+    m_airHeatKey.clear();
     m_mpAirOps.clear();
     m_airDraft = odair::Design{};
     m_airDraftFrom = 0;

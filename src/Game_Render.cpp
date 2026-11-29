@@ -2007,11 +2007,18 @@ void Game::drawCountryPanel() {
             // straight to the production page with this field chosen.
             if (af) {
                 const int based = aircraftBasedAt(selPid), ordered = aircraftOrderedFor(selPid);
-                const std::string t = TextFormat(T("Aircraft: %d based, %d on order (room %d) - Order"), based,
-                                                 ordered, odair::airfieldCapacity(here->level));
-                if (drawActBtn(panelX + pad, by, panelW - pad * 2, btnH, t.c_str(), false,
+                DrawText(TextFormat(T("Aircraft: %d based, %d on order, room for %d."), based, ordered,
+                                    odair::airfieldCapacity(here->level)),
+                         panelX + pad, panelY + 234, 13, dim);
+                const int half = (panelW - pad * 2 - btnGap) / 2;
+                if (drawActBtn(panelX + pad, by, half, btnH, T("Order aircraft"), false,
                                Color{24, 40, 60, 220}, Color{100, 150, 210, 200}, nullptr))
                     openAirProductionFor(selPid);
+                const bool canFly = based > 0 && odair::usable(*here);
+                if (drawActBtn(panelX + pad + half + btnGap, by, half, btnH, T("Plan a mission"), !canFly,
+                               Color{24, 40, 60, 220}, Color{100, 150, 210, 200},
+                               canFly ? nullptr : T("No aircraft here, or the airfield is out of service.")))
+                    beginAirPlanning(selPid);
             }
         } else {
             DrawText(T("No airfield or AA site here."), panelX + pad, panelY + 155, 18, RAYWHITE);
@@ -3907,6 +3914,12 @@ void Game::drawInner() {
                                  ok ? Color{120, 200, 120, 230} : Color{220, 80, 70, 230});
             }
         }
+    }
+    // Air missions over the structures: arrows, patrol rings, and while a
+    // mission is being planned the loss heatmap and the planning window.
+    if (m_activeViewTab == 10 && !m_renderer->inTransition()) {
+        drawAirMissionOverlay(worldToScreen);
+        drawAirPlanningWindow();
     }
 
     if (m_activeViewTab == 9 && !m_monuments.empty() && !m_renderer->inTransition()) {

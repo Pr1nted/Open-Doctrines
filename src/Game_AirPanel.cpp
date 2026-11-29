@@ -15,6 +15,8 @@
 
 #include "Game.h"
 
+#include "AirMissions.h"
+
 #include "GameInternals.h"
 #include "i18n/Text.h"
 
@@ -214,7 +216,7 @@ int Game::drawAirDesignPage(int x0, int y, int panelW, int clipTop) {
     stat(c1, ey, T("Armour"), TextFormat("%.0f", s.armour));
     stat(c2, ey, T("Reliability"), TextFormat("%.0f%%", s.reliability * 100.0f));
     stat(c3, ey, T("Weight"), TextFormat("%.1f / %.1f t", s.weight, s.maxWeight), heavy ? kBad : kBody);
-    if (s.capacity > 0) stat(c4, ey, T("Paratroopers"), TextFormat("%d", s.capacity));
+    if (s.capacity > 0) stat(c4, ey, T("Paratroopers"), TextFormat("%d", odair::paratroopers(s.capacity)));
     ey += 40;
     stat(c1, ey, T("Cost each"), TextFormat("%.0f", s.cost));
     stat(c2, ey, T("Upkeep each"), TextFormat("%.2f / turn", s.upkeep));

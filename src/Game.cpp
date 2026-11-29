@@ -3386,6 +3386,21 @@ void Game::drawAiTracePanel() {
     }
 }
 
+// Read once. On web there is no environment to speak of, so the page URL's
+// query string (?od_pointer_probe) turns it on as well.
+static bool odPointerProbeOn() {
+    static const int on = [] {
+        if (getenv("OD_POINTER_PROBE")) return 1;
+#if defined(__EMSCRIPTEN__)
+        // No regex: EM_ASM goes through a C string, which turns \b into a backspace.
+        return EM_ASM_INT({ return new URLSearchParams(location.search).has('od_pointer_probe') ? 1 : 0; });
+#else
+        return 0;
+#endif
+    }();
+    return on != 0;
+}
+
 void Game::run() {
 #if defined(__EMSCRIPTEN__)
     // ─── ?autostart=1 : ENTER A WORLD WITHOUT A CLICK ─────────────────────
@@ -3467,6 +3482,20 @@ void Game::run() {
         // bug belongs to the pair and not to either button -- and the next
         // pair would otherwise be found the same way this one was.
         if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) m_pressScreen = m_currentScreen;
+
+        // ── POINTER PROBE (OD_POINTER_PROBE, or ?od_pointer_probe on web) ──
+        // One line per left press: where the OS said the pointer was, and where
+        // the game's own getMouse() puts it. tests/web_pointer_probe.mjs clicks
+        // at known spots and fails if got*ui (screen px) is not the click. That
+        // is the regression 9b05bd28 fixed: pointerScale() silently became dpr
+        // on web and every click landed at 1/dpr of the cursor.
+        if (odPointerProbeOn() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+            const Vector2 raw = GetMousePosition(), got = getMouse();
+            printf("[POINTER] raw=%.1f,%.1f got=%.1f,%.1f dpi=%.3f ui=%.3f screen=%dx%d render=%dx%d\n",
+                   raw.x, raw.y, got.x, got.y, m_dpiScale, odUi::scale(),
+                   GetScreenWidth(), GetScreenHeight(), GetRenderWidth(), GetRenderHeight());
+            fflush(stdout);
+        }
 
         // ── ABOVE EVERY EARLY-OUT IN THIS LOOP, WHICH IS THE WHOLE POINT ──
         //

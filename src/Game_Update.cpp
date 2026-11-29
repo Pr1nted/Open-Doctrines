@@ -1301,6 +1301,9 @@ void Game::update(float dt) {
                 }
             }
 
+            // ─── Air mission planning: the map picks the target ───
+            updateAirPlanning();
+
             // ─── Artillery Targeting (left-click on neighbor province) ───
             if (m_artillerySourceProvince > 0) {
                 // Block province selection while in artillery targeting mode

@@ -15,6 +15,7 @@
 #include "MilitaryBudget.h"
 #include "AirStructures.h"
 #include "AirParts.h"
+#include "AirMissions.h"
 #include "Splash.h"
 #include "ReleaseRules.h"
 #include "net/Announcements.h"
@@ -1214,7 +1215,8 @@ private:
         odair::Design design;      // "design"
         int id = 0;                // design id ("delete_design", "order") or order id ("cancel")
         int qty = 0, pid = 0;      // "order"
-        int order = 0;             // "order": the id it got HERE, so a same-turn cancel can drop it
+        int order = 0;             // "order"/"mission": the id it got HERE, so a same-turn cancel can drop it
+        odair::Mission mission;    // "mission"
     };
     std::vector<MpAirOp> m_mpAirOps;
 
@@ -6765,6 +6767,55 @@ private:
     /** cid -> running cost of its aircraft, before the air budget. */
     void  addAircraftUpkeep(std::unordered_map<int, float>& into) const;
     float aircraftUpkeepRequired(int countryId) const;
+
+    // ── AIR MISSIONS (src/AirMissions.h, src/Game_AirMissions.cpp) ──
+    std::vector<odair::Mission> m_airMissions;
+    int   m_nextAirMissionId = 1;
+    std::unordered_map<int, int> m_airLostThisTurn;     ///< cid -> aircraft lost on missions this turn
+    std::vector<std::string> m_airMissionReports;       ///< the player's, for the notification feed
+    bool  provinceLonLat(int pid, float& lon, float& lat) const;
+    /** Provinces a straight flight from `from` to `to` crosses, in order. Map pixels. */
+    std::vector<int> routeProvinces(Vector2 from, Vector2 to) const;
+    Vector2 missionTargetPoint(const odair::Mission& m) const;
+    float missionDistanceKm(const odair::Mission& m) const;
+    /** Aircraft of a design at `pid` not already committed to a mission (other than `exceptMission`). */
+    int   aircraftAvailable(int pid, int countryId, int designId, int exceptMission = 0) const;
+    odair::PackageStats missionPackage(const odair::Mission& m) const;
+    std::string missionProblem(const odair::Mission& m) const;
+    int   shipNearForStrike(const odair::Mission& m) const;
+    bool  queueAirMission(odair::Mission m);
+    bool  cancelAirMission(int countryId, int missionId);
+    std::vector<int> patrolCover(const odair::Mission& m) const;
+    std::unordered_map<int, std::vector<int>> patrolsByProvince() const;
+    /** The fraction of package `p` lost crossing `pid`. seenOnly: what the planner can see. */
+    float crossingLoss(int attackerCid, int pid, const odair::PackageStats& p, bool seenOnly,
+                       const std::unordered_map<int, std::vector<int>>* patrolsOver,
+                       std::vector<std::pair<int, float>>* patrolHits) const;
+    float routeLossEstimate(int countryId, int basePid, Vector2 target, const odair::PackageStats& p,
+                            const std::unordered_map<int, std::vector<int>>& patrols) const;
+    void  removeAircraft(int pid, int countryId, int designId, int n);
+    void  loseFlights(odair::Mission& m, int lost);
+    /** Once per turn, after production: patrols up, strikes out, losses, effects. */
+    void  resolveAirMissions();
+    static nlohmann::json airMissionJson(const odair::Mission& m);
+    static bool airMissionFromJson(const nlohmann::json& e, odair::Mission& m);
+
+    // Planning a mission (Air view). The package is picked from the base's
+    // free aircraft; the target is clicked on the map.
+    bool  m_airPlanning = false;
+    odair::Mission m_airPlan;                ///< the mission being assembled
+    std::string m_airPlanMsg;
+    std::unordered_map<int, float> m_airHeat;   ///< pid -> expected loss, for the plan as it stands
+    std::string m_airHeatKey;                   ///< what m_airHeat was computed for
+    void  beginAirPlanning(int basePid);
+    /** Set the plan's mission and fill its package with the free aircraft suited to it. */
+    void  fillAirPlanPackage(odair::MissionType t);
+    /** Map clicks while planning. True if the click was taken. */
+    bool  updateAirPlanning();
+    void  drawAirPlanningWindow();
+    /** Mission arrows, patrol rings and the heatmap, in the Air view. */
+    void  drawAirMissionOverlay(const std::function<Vector2(Vector2)>& worldToScreen);
+    Rectangle airPlanningWindowRect() const;
 
     // The Army panel's pages and the designer's working copy.
     int   m_armyPanelTab = 0;               ///< 0 budgets, 1 aircraft designs, 2 production

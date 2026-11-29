@@ -26,7 +26,7 @@
 //   districts   [district...] -- the whole partition
 //   claims      {"add": [...], "drop": [...]}
 //   answers     [{"seq", "accept", "reason"}] -- to requests the host forwarded
-//   air         [{"op": "design"|"delete_design"|"order"|"cancel", ...}] -- this turn's acts
+//   air         [{"op": "design"|"delete_design"|"order"|"cancel"|"mission"|"cancel_mission", ...}]
 //
 // TWO RULES, and both are older than this file:
 //
@@ -329,6 +329,7 @@ void Game::mpSerializeChoices(int countryId, nlohmann::json& j) const {
         json e = {{"op", op.op}};
         if (op.op == "design") e["design"] = airDesignJson(op.design);
         else if (op.op == "order") { e["design"] = op.id; e["qty"] = op.qty; e["airfield"] = op.pid; }
+        else if (op.op == "mission") e["mission"] = airMissionJson(op.mission);
         else e["id"] = op.id;
         j["air"].push_back(e);
     }
@@ -686,6 +687,21 @@ void Game::mpApplyChoices(int countryId, const nlohmann::json& j, size_t maxEntr
                     continue;
                 }
                 enactPolicy(countryId, id, province, minority);
+            } else if (op == "mission") {
+                // The host's own country, id and checks: the client names
+                // only the airfield, the aircraft and the target.
+                odair::Mission m;
+                if (!e.contains("mission") || !airMissionFromJson(e["mission"], m)) {
+                    refused("an air mission", "malformed");
+                    continue;
+                }
+                m.countryId = countryId;
+                m.id = 0;
+                const std::string why = missionProblem(m);
+                if (!why.empty() || !queueAirMission(m)) refused("an air mission", why.empty() ? "refused" : why);
+            } else if (op == "cancel_mission") {
+                const long long id = intOr(e, "id", -1);
+                if (id < 1 || !cancelAirMission(countryId, (int)id)) refused("a mission recall", "unknown mission");
             } else if (op == "cancel") {
                 auto ix = m_countryActivePolicyIndices.find(countryId);
                 if (ix == m_countryActivePolicyIndices.end()) continue;

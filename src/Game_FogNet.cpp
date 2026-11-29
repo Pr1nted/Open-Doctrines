@@ -258,6 +258,7 @@ std::string Game::fogStateJsonFor(int cid) {
     filterArray("researched", [&](const nlohmann::json& e) { return allowed(field(e, "countryId")); });
     // What a country has on order, and where, is its own business.
     filterArray("airOrders", [&](const nlohmann::json& e) { return allowed(field(e, "c")); });
+    filterArray("airMissions", [&](const nlohmann::json& e) { return allowed(field(e, "c")); });
     // A ship's maintenance counters say how long its navy has been starved:
     // only its own seat (or one sharing intel) hears that.
     filterArray("shipMaintenance", [&](const nlohmann::json& e) {
