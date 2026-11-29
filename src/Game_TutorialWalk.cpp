@@ -79,6 +79,8 @@ const WalkRoute ROUTES[] = {
     {"tut_unrest",    true},
     {"tut_diplomacy", true},
     {"tut_fog",       true},
+    {"tut_army",      true},
+    {"tut_air",       true},
     {"outro",         false},
 };
 const int ROUTE_COUNT = (int)(sizeof(ROUTES) / sizeof(ROUTES[0]));
