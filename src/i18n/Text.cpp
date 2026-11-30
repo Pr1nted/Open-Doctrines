@@ -380,6 +380,9 @@ void drawText(const char* text, int x, int y, int fontSize, Color color) {
     // raylib call and applies it again changes nothing).
     fontSize = odAccess::textSize(fontSize);
     color = odTheme::hc(color);
+    // Applied once, here; the shadows the text is drawn through below must not
+    // apply a theme's chrome a second time (it is not idempotent).
+    odTheme::ChromeSuspend chromeOnce;
     text = localised(text);
     if (!needsAtlas(text) || !ready()) {
         ::DrawText(text, x, y, fontSize, color);

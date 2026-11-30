@@ -1,0 +1,80 @@
+{
+  "format": 1,
+  "name": "New Doctrine",
+  "base": "Classic",
+  "author": "OpenDoctrines",
+  "licence": "Same as the game",
+  "description": "Square edges and solid panels: the menu in a column, the world you were playing beside it.",
+  "chrome": {
+    "panelOpacity": 0.95,
+    "textLift": 0.45
+  },
+  "styles": {
+    "column": {
+      "fill": "#0c0f14f4",
+      "borderWidth": 0,
+      "radius": 0,
+      "padding": 0
+    },
+    "edge": {
+      "fill": "#4a5566ff",
+      "borderWidth": 0,
+      "radius": 0,
+      "padding": 0
+    },
+    "veil": {
+      "fill": "#00000070",
+      "borderWidth": 0,
+      "radius": 0,
+      "padding": 0
+    },
+    "logo": {
+      "fontSize": 62,
+      "align": "left",
+      "padding": 30
+    },
+    "rows": {
+      "fill": "#00000000",
+      "fillHover": "#ffffff12",
+      "fillPress": "#ffffff1a",
+      "border": "#2e3542ff",
+      "borderHover": "#c8d2e0ff",
+      "text": "#e2e7ee",
+      "textHover": "#ffffff",
+      "borderWidth": 1,
+      "radius": 0,
+      "fontSize": 20,
+      "padding": 11,
+      "align": "left"
+    },
+    "hero": {
+      "fill": "#0c0f14f2",
+      "fillHover": "#10141af5",
+      "border": "#4a5566ff",
+      "borderHover": "#c8d2e0ff",
+      "borderWidth": 2,
+      "radius": 0,
+      "padding": 0,
+      "shadow": "#000000b0",
+      "shadowOffset": 6
+    },
+    "chip": {
+      "fill": "#0e1116f2",
+      "fillHover": "#1a1f27",
+      "border": "#4a5566",
+      "borderHover": "#c8d2e0",
+      "text": "#e2e7ee",
+      "borderWidth": 2,
+      "radius": 0,
+      "fontSize": 15,
+      "padding": 9
+    },
+    "caption": {
+      "text": "#8a94a3",
+      "fill": "#00000000",
+      "borderWidth": 0,
+      "fontSize": 13,
+      "padding": 0
+    }
+  }
+}

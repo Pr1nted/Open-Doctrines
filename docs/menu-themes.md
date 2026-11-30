@@ -6,8 +6,13 @@ type and spacing, and how it moves. The design behind it is
 
 ## Where themes live
 
-- **Built-in themes** are in `data/menus/` and cannot be deleted. Classic is
-  one, and every theme builds on it.
+- **Built-in themes** are in `data/menus/` and cannot be deleted:
+  - **Classic**, the menus as they have always looked. Every theme builds on it.
+  - **New Doctrine**, built on Classic, with square edges and solid panels:
+    - the menu sits in a column of its own;
+    - the world you were last playing sits beside it, one click from carrying
+      on, or a New World card if you have no saves yet;
+    - announcements sit under that card.
 - **Your themes** are in `data/themes/`. Themes you import or create are
   written here, and they go with you in an `.odstate` export.
 
@@ -95,6 +100,8 @@ drawn. Hiding a part removes it and its clicks.
 | `native:map_browser_body` | the map list |
 | `native:country_select_body` | the country picker |
 | `native:achievements_body` | the achievements |
+| `native:main_continue` | your most recently played world, with its map: click to carry on. With no saves, a New World card with Quick Start and Tutorial |
+| `native:main_news` | the announcement board, filling its rectangle (nothing when there is no news) |
 | `native:menu_background_dimmed` | the scrolling world, darkened (Settings, Mods, Multiplayer) |
 | `native:hud_bottom_panel` | the bottom bar: the date, the view tabs and the toolbar row |
 | `native:hud_bulk` | the bulk brushes and their confirm panel |
@@ -108,6 +115,21 @@ drawn. Hiding a part removes it and its clicks.
 | `native:hud_country_finder` | the country finder |
 | `native:hud_ui_hint` | the hint line |
 | `native:hud_ceasefire` | the ceasefire screen |
+
+### Styling the main menu's own parts
+
+Give `main.items` a style and the menu list draws as buttons in that style:
+fill, border, radius, shadow, font size, padding and `align`. Keyboard and
+gamepad navigation and the tutorial's pointers still work, because it is still
+the game's list. `stack.gap` sets the space between buttons, and `-1` joins
+their borders into single lines. Left- or right-aligned buttons fill the width
+the theme gives the list.
+
+Give `main.header` a style for the title: `fontSize` is the logo's size and
+`align` with `padding` holds it to one side. The splash line still hangs off
+the title's end, so give the header room beside it.
+
+Without a style, both look as they always have.
 
 If a theme hides a screen's body, Escape still leaves the screen, so nobody is
 stranded. The same holds for the HUD's panels: hide one and Escape still
@@ -171,6 +193,75 @@ negate it.
 - **Sizes:** points, `"50%"` of the parent, or `"auto"`.
 - **High contrast and colour blindness:** the game's high-contrast and
   colour-blind settings apply on top of any theme.
+
+## Right-to-left languages
+
+In Arabic and Urdu a theme is laid out mirrored:
+- a column on the left moves to the right;
+- left-aligned text aligns right;
+- a slide in from the left comes from the right;
+- the splash hangs off the title's other end.
+
+Parts that span the whole width, like all of Classic's, do not move. A theme
+whose sides mean something can turn mirroring off with `"rtl": "keep"` in
+`theme.json`. The editor never mirrors, so a drag to the right moves things
+right.
+
+## How the game's own parts look (`chrome`)
+
+A theme restyles its own elements one by one, but the game's own parts (the
+settings rows, the side panels, the ceasefire table) are drawn by the game.
+`chrome` in `theme.json` changes how all of them look at once:
+
+```json
+"chrome": {
+  "tint": "#2a4a70",
+  "tintAmount": 0.4,
+  "panelOpacity": 0.94,
+  "textLift": 0.4,
+  "textScale": 1.0
+}
+```
+
+| Field | Does |
+|---|---|
+| `tint` | the hue dark surfaces lean toward |
+| `tintAmount` | how far they lean, 0 to 1 (1 if only `tint` is given) |
+| `panelOpacity` | the least opacity a dark panel can have, 0 to 1, so the map does not show through text |
+| `textLift` | how far grey text moves toward white, 0 to 1; dim text stays dimmer than body text |
+| `textScale` | every font size times this, 0.8 to 1.5, on top of the player's own text size |
+
+Every field is optional, and a theme with no `chrome` leaves the game's
+colours exactly as they are. The rules:
+
+- Chrome only changes **neutral** colours. A war is still red and a country
+  still its own colour.
+- It applies only to the game's own parts, never to the world map behind them.
+- A veil covering most of the window keeps its own opacity, so the world
+  behind a panel stays visible.
+- High contrast still applies on top.
+
+`textScale` changes layout everywhere and some rows are tight, so check a
+theme that uses it in every language you can.
+
+## Animation (`anim`)
+
+```json
+"anim": {
+  "enter": { "from": { "x": -40, "alpha": 0 }, "ms": 360, "ease": "out-cubic", "delay": 60 },
+  "exit":  { "to": { "alpha": 0 }, "ms": 200 },
+  "hover": { "to": { "scale": 1.03 }, "ms": 120 },
+  "press": { "to": { "scale": 0.97 }, "ms": 60 },
+  "idle":  { "to": { "scale": 1.02 }, "ms": 2400, "loop": true, "yoyo": true, "ease": "in-out-quad" }
+}
+```
+
+- **Poses:** `x`, `y`, `scale`, `rotation` and `alpha`.
+- **Directions:** `enter` animates *from* a pose to rest. The others animate
+  *to* one.
+- **Native parts:** these move and scale but do not fade, since the game draws
+  them itself.
+- **Reduced motion:** the player's reduced-motion setting turns all of it off.
 
 ## Checking a theme
 

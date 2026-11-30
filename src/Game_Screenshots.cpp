@@ -234,6 +234,9 @@ const Shot SHOTS[] = {
     // widths, and the "Cancel <act>" form that is the longest label they hold.
     {"diplo-acts",    60, true},
     {"diplo-pending", 60, true},
+    // The ceasefire and trade table, opened on the same neighbour: two columns
+    // of terms over an inline map, the densest panel the game draws.
+    {"ceasefire",     60, true},
     // The country finder, with a query typed into it: the list, the highlight
     // and the country names in the player's own script.
     {"find-country",  60, true},
@@ -661,6 +664,7 @@ bool Game::tickScreenshotTour() {
         m_inResearch = m_inEconomy = m_inPolitics = m_inClaims = false;
         // Both finder shots keep it open; everything else starts closed.
         if (std::string(shot.name).rfind("find-country", 0) != 0) m_findOpen = false;
+        if (std::string(shot.name) != "ceasefire") m_inCeasefireScreen = false;
         m_activeSidebarTab = 0;
         m_inSettings = false;
 
@@ -1353,6 +1357,42 @@ bool Game::tickScreenshotTour() {
                 pda.targetIso = tc->isoA3;
                 pda.action    = "request_alliance";
                 m_pendingDiplomaticActions.push_back(pda);
+            }
+        } else if (name == "ceasefire") {
+            if (m_dialogOpen) endDialogue();
+            m_pendingDiplomaticActions.clear();
+            m_activeSidebarTab = 0;
+            m_activeViewTab = 4;
+            int tcid = (m_shotForeignProvince > 0 &&
+                        (size_t)m_shotForeignProvince < m_provinceCountryLookup.size())
+                           ? m_provinceCountryLookup[m_shotForeignProvince] : 0;
+            // A map with no populated foreign province (UX_map) still has
+            // other countries: the first one that owns land.
+            for (size_t pid = 1; tcid <= 0 && pid < m_provinceCountryLookup.size(); ++pid) {
+                const int o = m_provinceCountryLookup[pid];
+                if (o > 0 && o != m_playerCountryId && o < REBEL_CID_MIN && o != UNC_CID && o != BLC_CID &&
+                    m_countries.getCountry(o))
+                    tcid = o;
+            }
+            if (const Country* tc = m_countries.getCountry(tcid)) {
+                // What the relations panel's button does, as a trade: a trade
+                // is offered whether or not the two are at war, and it is the
+                // same table.
+                m_ceasefireTargetIso = tc->isoA3;
+                m_ceasefireOurMoney = m_ceasefireTheirMoney = 0;
+                m_ceasefireMoneyDrag = -1;
+                m_ceasefireOurProvs.clear();
+                m_ceasefireTheirProvs.clear();
+                m_ceasefireOurDropClaims.clear();
+                m_ceasefireTheirDropClaims.clear();
+                m_ceasefireSelectMode = 0;
+                m_ceasefireOurReleaseTag.clear();
+                m_ceasefireOurReleaseProvs.clear();
+                m_ceasefireTheirReleaseTag.clear();
+                m_ceasefireTheirReleaseProvs.clear();
+                m_ceasefireOverlayDirty = true;
+                m_tradeMode = true;
+                m_inCeasefireScreen = true;
             }
         } else if (name == "world-map") {
             m_activeViewTab = 0;          // no panel: this shot is the map itself

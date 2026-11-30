@@ -1,0 +1,167 @@
+{
+  "elements": [
+    {
+      "id": "nd.column",
+      "template": "panel",
+      "style": "column",
+      "before": "main.backdrop",
+      "w": 520,
+      "h": "100%",
+      "anim": {
+        "enter": {
+          "from": {
+            "x": -80,
+            "alpha": 0
+          },
+          "ms": 380,
+          "ease": "out-cubic",
+          "delay": 0
+        }
+      }
+    },
+    {
+      "id": "nd.edge",
+      "template": "panel",
+      "style": "edge",
+      "after": "nd.column",
+      "x": 520,
+      "w": 2,
+      "h": "100%",
+      "anim": {
+        "enter": {
+          "from": {
+            "alpha": 0
+          },
+          "ms": 300,
+          "ease": "out-cubic",
+          "delay": 200
+        }
+      }
+    },
+    {
+      "id": "main.backdrop",
+      "hidden": true
+    },
+    {
+      "id": "main.header",
+      "w": 1100,
+      "style": "logo",
+      "anim": {
+        "enter": {
+          "from": {
+            "x": -30
+          },
+          "ms": 360,
+          "ease": "out-cubic",
+          "delay": 60
+        }
+      }
+    },
+    {
+      "id": "main.items",
+      "w": 520,
+      "style": "rows",
+      "stack": {
+        "gap": -1
+      },
+      "anim": {
+        "enter": {
+          "from": {
+            "x": -30
+          },
+          "ms": 360,
+          "ease": "out-cubic",
+          "delay": 100
+        }
+      }
+    },
+    {
+      "id": "main.board",
+      "hidden": true
+    },
+    {
+      "id": "nd.continue",
+      "template": "native:main_continue",
+      "style": "hero",
+      "anchor": "right",
+      "x": -64,
+      "y": -110,
+      "w": 700,
+      "h": 390,
+      "anim": {
+        "enter": {
+          "from": {
+            "x": 40,
+            "alpha": 0
+          },
+          "ms": 360,
+          "ease": "out-cubic",
+          "delay": 160
+        }
+      }
+    },
+    {
+      "id": "nd.news",
+      "template": "native:main_news",
+      "anchor": "right",
+      "x": -64,
+      "y": 245,
+      "w": 700,
+      "h": 250,
+      "anim": {
+        "enter": {
+          "from": {
+            "x": 40
+          },
+          "ms": 360,
+          "ease": "out-cubic",
+          "delay": 220
+        }
+      }
+    },
+    {
+      "id": "nd.status",
+      "template": "display",
+      "style": "caption",
+      "text": "{account.status}",
+      "anchor": "bottom-left",
+      "pivot": "bottom-right",
+      "x": 500,
+      "y": -62,
+      "anim": {
+        "enter": {
+          "from": {
+            "alpha": 0
+          },
+          "ms": 300,
+          "ease": "out-cubic",
+          "delay": 300
+        }
+      }
+    },
+    {
+      "id": "nd.account",
+      "template": "button",
+      "style": "chip",
+      "text": "{account.nickname}",
+      "action": "open:account",
+      "visible": "signed_in",
+      "anchor": "bottom-left",
+      "pivot": "bottom-right",
+      "x": 500,
+      "y": -20
+    },
+    {
+      "id": "nd.account_out",
+      "template": "button",
+      "style": "chip",
+      "text": "Account",
+      "action": "open:account",
+      "visible": "!signed_in",
+      "anchor": "bottom-left",
+      "pivot": "bottom-right",
+      "x": 500,
+      "y": -20
+    }
+  ]
+}

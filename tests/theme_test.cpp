@@ -106,6 +106,49 @@ int main() {
     const Color faint{200, 200, 210, 60};
     check("faint text keeps its own alpha", odTheme::hc(faint).a == 60);
 
+    // ── A menu theme's chrome (the same header, ChromeParams) ──
+    std::printf("=== theme chrome ===\n");
+    odTheme::setHighContrast(false);
+    odTheme::ChromeParams nd;              // New Doctrine's values
+    nd.on = true;
+    nd.tintR = -21; nd.tintG = 1; nd.tintB = 30; nd.tintAmount = 0.4f;
+    nd.panelAlpha = 240; nd.textLift = 0.4f; nd.screenArea = 1600.0f * 900.0f;
+    odTheme::g_chrome = nd;
+    {
+        // Outside a native part it does nothing at all: the world map.
+        bool any = false;
+        for (int v = 0; v < 256; v += 5) {
+            const Color c{(unsigned char)v, (unsigned char)v, (unsigned char)v, 200};
+            if (!same(odTheme::hc(c), c) || !same(odTheme::hcFill(c, 300, 200), c)) any = true;
+        }
+        check("chrome outside a theme's part leaves every colour alone", !any);
+    }
+    {
+        odTheme::ChromeScope in;
+        const Color red{220, 40, 40, 255};
+        check("chrome leaves a colour with meaning alone", same(odTheme::hc(red), red) &&
+                                                         same(odTheme::hcFill(red, 300, 200), red));
+        const Color panelC{20, 22, 30, 200};
+        const Color pc = odTheme::hcFill(panelC, 400, 300);
+        check("a dark panel leans toward the tint", pc.b > pc.r);
+        check("a dark panel is made opaque enough to read over the map", pc.a == 240);
+        check("a veil over the whole window keeps its own alpha",
+              odTheme::hcFill(Color{0, 0, 0, 150}, 1600, 900).a == 150);
+        check("a small mark is not made opaque", odTheme::hcFill(Color{20, 20, 20, 120}, 10, 10).a == 120);
+        const Color muted = odTheme::hc(Color{150, 150, 160, 255}), body = odTheme::hc(Color{200, 200, 200, 255});
+        check("grey text is lifted toward white", muted.r > 150 && body.r > 200);
+        check("and keeps its order (muted under body)", muted.r < body.r);
+        check("white stays white", same(odTheme::hc(WHITE), WHITE));
+        {
+            odTheme::ChromeSuspend off;
+            check("ChromeSuspend turns it off", same(odTheme::hc(panelC), panelC));
+        }
+        odTheme::setHighContrast(true);
+        check("high contrast still wins over chrome", same(odTheme::hcFill(panelC, 400, 300), black));
+        odTheme::setHighContrast(false);
+    }
+    odTheme::g_chrome = odTheme::ChromeParams{};
+
     std::printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

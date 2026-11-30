@@ -44,7 +44,7 @@ Each screen is a list of elements:
   "anchor": "center", "x": 0, "y": 40, "w": 320, "h": 50,
   "style": "primary",
   "anim": { "enter": { "from": { "x": 140, "alpha": 0 }, "ms": 450, "ease": "out-cubic", "delay": 60 },
-            "hover": { "scale": 1.04, "ms": 120 } } }
+            "hover": { "to": { "scale": 1.04 }, "ms": 120 } } }
 ```
 
 **Layout:**

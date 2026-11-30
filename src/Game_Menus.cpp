@@ -1,4 +1,5 @@
 #include "Game.h"
+#include "Theme.h"   // a menu theme's chrome (force-included in the client, not the server)
 #include "rlgl.h"
 #include "menu/MenuRuntime.h"
 #include "DateSystems.h"
@@ -961,6 +962,7 @@ bool Game::mainMenuPartArea(unsigned part, Rectangle& out) const {
 
 Game::MainMenuLayout Game::mainMenuLayout() const {
     MainMenuLayout L;
+    if (m_mainItemSkin.on) L.fontSize = m_mainItemSkin.fontSize;
     L.count = MAIN_MENU_COUNT - (isDeveloper() ? 0 : 1);
     L.centerX = m_screenW / 2;
     // ── NARROW SCREENS ───────────────────────────────────────────────────
@@ -993,8 +995,29 @@ Game::MainMenuLayout Game::mainMenuLayout() const {
     // The row height follows the type, or a 16pt list keeps 50pt gaps and
     // walks off the bottom of the screen.
     L.itemH = std::max(26, L.fontSize + 20);
+    if (m_mainItemSkin.on) {
+        // Buttons: the type, the padding round it, and the air between.
+        const MainItemSkin& k = m_mainItemSkin;
+        L.itemH = L.fontSize + 2 * k.pad + k.gap;
+        // Centred, every button is as wide as the widest label needs; set to
+        // one side, they fill the column the theme gave them, edge to edge.
+        const int fill = k.align != 0 ? m_screenW - 64 : 0;
+        L.itemW = std::min(std::max({widest + 2 * k.pad + 12, k.minW, fill}), std::max(80, m_screenW - 32));
+    }
     L.startY = m_screenH / 2 - (L.count * L.itemH) / 2 + 30;
     return L;
+}
+
+Rectangle Game::mainMenuItemRect(const MainMenuLayout& L, int i) const {
+    const int y = L.startY + i * L.itemH;
+    if (!m_mainItemSkin.on) {
+        const int tw = MeasureText(T(MAIN_MENU_ITEMS[i]), L.fontSize);
+        return {(float)(L.centerX - tw / 2 - 20), (float)(y - 5), (float)(tw + 40), (float)(L.itemH - 10)};
+    }
+    int align = m_mainItemSkin.align;
+    if (menuMirrored() && align != 0) align = 3 - align;   // left <-> right
+    const int x = align == 1 ? 32 : align == 2 ? m_screenW - 32 - L.itemW : L.centerX - L.itemW / 2;
+    return {(float)x, (float)y, (float)L.itemW, (float)(L.itemH - m_mainItemSkin.gap)};
 }
 
 // One or more parts of the main menu, drawn as if `area` were the screen.
@@ -1041,7 +1064,7 @@ void Game::drawMainMenuParts(Rectangle area, unsigned parts) {
     const int startY = ML.startY;
     const int headerAvail = startY - 16;        // 16px of air above item one
 
-    int titleSize = 60;
+    int titleSize = m_mainHeaderSkin.on ? m_mainHeaderSkin.titleSize : 60;
     const int subSize = 20;
     const bool showSub  = headerAvail >= 130;
     const bool showRule = headerAvail >= 150;
@@ -1090,8 +1113,19 @@ void Game::drawMainMenuParts(Rectangle area, unsigned parts) {
     const char* title = "OpenDoctrines";
     const float titleSp = titleSize / logoBase;
     int titleW = (int)MeasureTextEx(logoFont, title, (float)titleSize, titleSp).x;
+    // Where the title's middle is: the area's centre (Classic), or held to one
+    // side by the theme -- the reading side, so mirrored in Arabic and Urdu.
+    // The subtitle, the rule and the splash all hang off it.
+    int hcx = centerX;
+    int splashDir = 1;   // the splash runs off the title's right end, or (mirrored) its left
+    if (m_mainHeaderSkin.on && m_mainHeaderSkin.align != 0) {
+        int al = m_mainHeaderSkin.align;
+        if (menuMirrored()) { al = 3 - al; }
+        hcx = al == 1 ? m_mainHeaderSkin.pad + titleW / 2 : m_screenW - m_mainHeaderSkin.pad - titleW / 2;
+        if (al == 2) splashDir = -1;
+    }
     DrawTextEx(logoFont, title,
-               {(float)(centerX - titleW / 2 + titleDX), (float)titleY},
+               {(float)(hcx - titleW / 2 + titleDX), (float)titleY},
                (float)titleSize, titleSp, fade(hexToColor(m_config.accent())));
 
     // ── The splash, in the Minecraft tradition ──
@@ -1152,7 +1186,7 @@ void Game::drawMainMenuParts(Rectangle area, unsigned parts) {
         // shadow kept it readable but the title was not, which is the wrong
         // side of that trade. It hangs off the bottom-right corner now, and
         // the clamp below keeps the far end off the subtitle.
-        const float leftX = (float)(centerX + titleDX) + (float)titleW * 0.42f;
+        const float leftX = (float)(hcx + titleDX) + (float)splashDir * (float)titleW * 0.42f;
         const float leftY = (float)titleY + (float)titleSize * 1.12f;
 
         // ── IT HAS TO FIT, AND ROTATED TEXT IS WIDER THAN ITS MEASURE ──
@@ -1171,6 +1205,8 @@ void Game::drawMainMenuParts(Rectangle area, unsigned parts) {
         auto fits = [&](int sz) {
             const float w = (float)MeasureText(m_splashLine.c_str(), sz);
             // Right end, from the pinned left end: leftX + w cos + (h/2) sin.
+            if (splashDir < 0)   // mirrored: its far end runs off to the left
+                return leftX - w * cosf(rad) - (float)sz * 0.5f * sinf(rad) > 10.0f;
             return leftX + w * cosf(rad) + (float)sz * 0.5f * sinf(rad)
                    < (float)m_screenW - 10.0f;
         };
@@ -1189,7 +1225,7 @@ void Game::drawMainMenuParts(Rectangle area, unsigned parts) {
             // The centre, from the BASE half-width, so it does not move as
             // the line pulses -- the whole point of the origin below.
             const float wBase = (float)MeasureText(m_splashLine.c_str(), splashSize);
-            const float anchorX = leftX + wBase * 0.5f * cosf(rad);
+            const float anchorX = leftX + (float)splashDir * wBase * 0.5f * cosf(rad);
             const float anchorY = leftY - wBase * 0.5f * sinf(rad);
 
             // Origin is the middle of the text AS DRAWN, so it is the pulsed
@@ -1217,10 +1253,10 @@ void Game::drawMainMenuParts(Rectangle area, unsigned parts) {
             // at every title size instead of a fixed smudge.
             const float off = std::max(2.0f, sz * 0.14f);
             DrawTextPro(GetFontDefault(), m_splashLine.c_str(),
-                        {anchorX + off, anchorY + off}, origin, -16.0f, sz, sp,
+                        {anchorX + off, anchorY + off}, origin, -16.0f * (float)splashDir, sz, sp,
                         fade({0, 0, 0, 170}));
             DrawTextPro(GetFontDefault(), m_splashLine.c_str(),
-                        {anchorX, anchorY}, origin, -16.0f, sz, sp,
+                        {anchorX, anchorY}, origin, -16.0f * (float)splashDir, sz, sp,
                         fade(hexToColor(m_config.accent())));
         }
     }
@@ -1228,14 +1264,14 @@ void Game::drawMainMenuParts(Rectangle area, unsigned parts) {
     if (showSub) {
         const char* subtitle = T("A Grand Strategy Game");
         int subW = MeasureText(subtitle, subSize);
-        DrawText(subtitle, centerX - subW / 2 + titleDX, subY, subSize, fade(Color{160, 160, 170, 255}));
+        DrawText(subtitle, hcx - subW / 2 + titleDX, subY, subSize, fade(Color{160, 160, 170, 255}));
     }
 
     // Decorative line
     if (showRule) {
         int lineW = 300;
-        DrawRectangle(centerX - lineW / 2 + titleDX, ruleY, lineW, 2, fade(ColorAlpha(hexToColor(m_config.accent()), 100.0f/255.0f)));
-        DrawRectangle(centerX - lineW / 2 + 1 + titleDX, ruleY + 1, lineW - 2, 1, fade(Color{100, 90, 50, 60}));
+        DrawRectangle(hcx - lineW / 2 + titleDX, ruleY, lineW, 2, fade(ColorAlpha(hexToColor(m_config.accent()), 100.0f/255.0f)));
+        DrawRectangle(hcx - lineW / 2 + 1 + titleDX, ruleY + 1, lineW - 2, 1, fade(Color{100, 90, 50, 60}));
     }
 
     }
@@ -1250,12 +1286,8 @@ void Game::drawMainMenuParts(Rectangle area, unsigned parts) {
     mouse.y -= aoY;
     int hovered = -1;
     if (m_menuIntro >= 1.0f) {
-        for (int i = 0; i < count; ++i) {
-            int y = startY + i * itemH;
-            int tw = MeasureText(T(MAIN_MENU_ITEMS[i]), fontSize);
-            Rectangle rect = { (float)(centerX - tw / 2 - 20), (float)(y - 5), (float)(tw + 40), (float)(itemH - 10) };
-            if (CheckCollisionPointRec(mouse, rect)) { hovered = i; break; }
-        }
+        for (int i = 0; i < count; ++i)
+            if (CheckCollisionPointRec(mouse, mainMenuItemRect(ML, i))) { hovered = i; break; }
     }
 
     // ── THE ANNOUNCEMENT BOARD ──
@@ -1277,7 +1309,41 @@ void Game::drawMainMenuParts(Rectangle area, unsigned parts) {
                                   clickReleasedHere());
     }
 
-    if (parts & MMP_ITEMS)
+    if ((parts & MMP_ITEMS) && m_mainItemSkin.on) {
+        // ── AS BUTTONS (a theme's style; see MainItemSkin) ──
+        const MainItemSkin& k = m_mainItemSkin;
+        const Color accent = hexToColor(m_config.accent());
+        const bool rtl = menuMirrored();
+        for (int i = 0; i < count; ++i) {
+            Rectangle r = mainMenuItemRect(ML, i);
+            r.x += (float)btnDX;
+            const bool sel = (i == m_menuIndex), hov = (i == hovered);
+            offerUiTarget("menu." + std::to_string(i), Rectangle{r.x + aoX, r.y + aoY, r.width, r.height});
+            const float rad = std::min(1.0f, k.radius);
+            if (k.shadow.a > 0 && k.shadowOff > 0)
+                DrawRectangleRounded({r.x + k.shadowOff, r.y + k.shadowOff, r.width, r.height}, rad, 8, fade(k.shadow));
+            DrawRectangleRounded(r, rad, 8, fade(sel ? k.fillSel : hov ? k.fillHover : k.fill));
+            if (k.borderW > 0)
+                DrawRectangleRoundedLinesEx(r, rad, 8, k.borderW,
+                                            fade(sel ? accent : hov ? k.borderHover : k.border));
+            if (sel) {   // the leading edge, in the reading direction
+                const float bw = 4.0f, inset = std::max(4.0f, r.height * rad * 0.5f);
+                DrawRectangleRec({rtl ? r.x + r.width - bw - 2 : r.x + 2, r.y + inset, bw, r.height - 2 * inset},
+                                 fade(accent));
+            }
+            const char* label = T(MAIN_MENU_ITEMS[i]);
+            const int tw = MeasureText(label, fontSize);
+            int align = k.align;
+            if (rtl && align != 0) align = 3 - align;
+            const int tx = align == 1 ? (int)r.x + k.pad + 8
+                         : align == 2 ? (int)(r.x + r.width) - k.pad - 8 - tw
+                                      : (int)(r.x + (r.width - tw) / 2);
+            DrawText(label, tx, (int)(r.y + (r.height - fontSize) / 2), fontSize,
+                     fade(sel ? WHITE : hov ? k.textHover : k.text));
+        }
+    }
+
+    if ((parts & MMP_ITEMS) && !m_mainItemSkin.on)
     for (int i = 0; i < count; ++i) {
         int y = startY + i * itemH;
         bool isSelected = (i == m_menuIndex);
@@ -1553,6 +1619,9 @@ void Game::drawMainMenuOverlays() {
     drawMenuStyleButton();
     drawMenuDrawer();
 
+    // The game's own panels, so in the theme's chrome like its other parts.
+    odTheme::ChromeScope chromed;
+    odTheme::g_chrome.screenArea = (float)m_screenW * (float)m_screenH;
     if (m_updatePanel) drawUpdatePanel();
     // Above the menu and below the state prompt: it is modal, and the thing it
     // is modal over is the menu.
@@ -1991,12 +2060,8 @@ void Game::updateMainMenu() {
     int hovered = -1;
     inPart(MMP_ITEMS, [&](Vector2 m) {
         const MainMenuLayout L = mainMenuLayout();
-        for (int i = 0; i < count; ++i) {
-            const int y = L.startY + i * L.itemH;
-            const int tw = MeasureText(T(MAIN_MENU_ITEMS[i]), L.fontSize);
-            if (CheckCollisionPointRec(m, {(float)(L.centerX - tw / 2 - 20), (float)(y - 5), (float)(tw + 40),
-                                           (float)(L.itemH - 10)})) { hovered = i; break; }
-        }
+        for (int i = 0; i < count; ++i)
+            if (CheckCollisionPointRec(m, mainMenuItemRect(L, i))) { hovered = i; break; }
         return hovered >= 0;
     });
 

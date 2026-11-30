@@ -179,6 +179,48 @@ int main(int argc, char** argv) {
            !w["screens"]["main"]["elements"][0].contains("anim"), "defaults are not written");
     }
 
+    section("right to left");
+    {
+        Screen sc;
+        Element col; col.id = "col"; col.tmpl = Template::Panel; col.w = Len::pt(400); col.h = Len::pt(100);
+        Element full; full.id = "full"; full.tmpl = Template::Panel; full.w = Len::pct(100); full.h = Len::pct(100);
+        sc.elements = {col, full};
+        LayoutInput in; in.screenW = 1600; in.screenH = 900;
+        const auto ltr = layout(sc, in);
+        in.mirror = true;
+        const auto rtl = layout(sc, in);
+        ok(ltr[0].rect.x == 0 && rtl[0].rect.x == 1200, "a column on the left goes to the right");
+        ok(rtl[1].rect.x == 0 && rtl[1].rect.w == 1600, "a full-width part does not move (Classic is unchanged)");
+        json j = classic();
+        Theme t; Problems p;
+        ok(parse(j, t, p) && t.mirrorRtl, "themes mirror by default");
+        j["rtl"] = "keep";
+        Theme k; Problems p2;
+        ok(parse(j, k, p2) && !k.mirrorRtl && write(k)["rtl"] == "keep", "\"rtl\": \"keep\" turns it off, and is written");
+        j["rtl"] = "sideways";
+        Theme b; Problems p3;
+        parse(j, b, p3);
+        ok(!p3.errors.empty(), "anything else is an error");
+    }
+
+    section("chrome");
+    {
+        json j = classic();
+        j["chrome"] = {{"tint", "#2a4a70"}, {"tintAmount", 0.4}, {"panelOpacity", 1.7}, {"textLift", 0.4}};
+        Theme t; Problems p;
+        ok(parse(j, t, p), "a theme with chrome parses");
+        ok(t.chrome.tint && t.chrome.tint->b == 0x70 && t.chrome.tintAmount && near(*t.chrome.tintAmount, 0.4f),
+           "its fields");
+        ok(t.chrome.panelOpacity && near(*t.chrome.panelOpacity, 1.0f) && !p.warnings.empty(),
+           "out of range is clamped, with a warning");
+        ok(!t.chrome.textScale, "a field it does not set stays unset");
+        Theme back; Problems p2;
+        ok(parse(write(t), back, p2) && write(back) == write(t), "and round-trips");
+        Theme none; Problems p3;
+        ok(parse(classic(), none, p3) && none.chrome.empty() && !write(none).contains("chrome"),
+           "no chrome is written as none");
+    }
+
     section("layout");
     {
         const Screen& m = *th.screen("main");
@@ -394,6 +436,12 @@ int main(int argc, char** argv) {
             ok(loaded, "\"" + e.name + "\" loads");
             for (const auto& er : p.errors) printf("    %s\n", er.c_str());
             for (const auto& w : p.warnings) printf("    warning: %s\n", w.c_str());
+            if (e.name == "New Doctrine") {
+                ok(p.warnings.empty(), "\"New Doctrine\" loads without a warning");
+                ok(!t.chrome.empty(), "\"New Doctrine\" has chrome");
+                ok(t.screen("main") && t.screen("hud") && t.screen("settings"),
+                   "\"New Doctrine\" has every screen, from Classic where it changes nothing");
+            }
             if (e.name == "Classic")
                 for (const char* sid : {"main", "singleplayer", "campaigns", "credits", "community", "pause",
                                          "settings", "settings_ingame", "multiplayer", "account", "mods",

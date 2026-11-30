@@ -175,6 +175,7 @@ void Runtime::relayout() {
     in.scale = hooks.uiScale ? hooks.uiScale() : 1.0f;
     in.measure = [this](const Element& e, float maxW, float& w, float& h) { measure(e, maxW, w, h); };
     in.shown = [this](const Element& e) { return shown(e); };
+    in.mirror = mirrored();
     L().placed = layout(*s, in);
     L().lastW = in.screenW; L().lastH = in.screenH; L().lastScale = in.scale;
 }
@@ -192,6 +193,7 @@ Transform Runtime::transformOf(const Element& e) const {
     }
     t.compose(sampleIdle(e.anim.idle, L().ms));
     if (L().leaving) t.compose(sampleExit(e.anim.exit, L().leaveMs));
+    if (mirrored()) { t.dx = -t.dx; t.rotation = -t.rotation; }   // a slide from the left comes from the right
     return t;
 }
 
@@ -346,7 +348,8 @@ void Runtime::drawText(const std::string& s, Rectangle r, const Style& st, Color
     for (char ch : s) if (ch == '\n') ++lines;
     const float lineH = fs + fs / 4.0f;
     float y = r.y + (r.height - (lines * fs + (lines - 1) * fs / 4.0f)) / 2.0f;
-    const std::string& al = *st.align;
+    std::string al = *st.align;
+    if (mirrored()) al = al == "left" ? "right" : al == "right" ? "left" : al;
     size_t start = 0;
     for (size_t i = 0; i <= s.size(); ++i) {
         if (i != s.size() && s[i] != '\n') continue;

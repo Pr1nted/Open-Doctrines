@@ -108,6 +108,8 @@ std::vector<Placed> layout(const Screen& s, const LayoutInput& in) {
     if (root.w <= 0 || root.h <= 0) root = {0, 0, in.screenW, in.screenH};
     Ctx c{in, out};
     c.free(s.elements, root, 0, nullptr);
+    if (in.mirror)
+        for (Placed& p : out) p.rect.x = root.x * 2 + root.w - p.rect.x - p.rect.w;
     return out;
 }
 

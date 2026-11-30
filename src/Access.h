@@ -46,8 +46,13 @@ inline float wave(float speed) {
 inline float messageSeconds(float seconds) { return g_longMessages ? seconds * 3.0f : seconds; }
 
 /// A font size, scaled by the player's text size.
+/// A menu theme's own text scale (its chrome.textScale), times the player's.
+/// Global, not scoped to the theme's parts: layout code measures text while
+/// handling input as well as while drawing, and the two must agree.
+inline float g_themeTextScale = 1.0f;
 inline int textSize(int size) {
-    return g_textScale == 1.0f ? size : (int)lroundf((float)size * g_textScale);
+    const float s = g_textScale * g_themeTextScale;
+    return s == 1.0f ? size : (int)lroundf((float)size * s);
 }
 
 // ── Sound cues ──

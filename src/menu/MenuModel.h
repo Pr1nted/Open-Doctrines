@@ -165,11 +165,35 @@ struct Screen {
     std::vector<Element> elements;
 };
 
+/**
+ * How the game's OWN drawing looks under this theme: the panels, lists and
+ * text the native widgets draw, which a theme cannot restyle element by
+ * element. Applied at the draw calls (src/Theme.h, the same place high
+ * contrast is), only while a native part draws, so the world map is never
+ * touched. Every field is optional; a theme with none of them -- Classic --
+ * leaves the game's colours exactly as they are.
+ */
+struct Chrome {
+    std::optional<Rgba> tint;          // the hue dark surfaces lean toward
+    std::optional<float> tintAmount;   // 0..1: how far they lean
+    std::optional<float> panelOpacity; // 0..1: the least a dark panel lets the map through
+    std::optional<float> textLift;     // 0..1: grey text moved this far toward white
+    std::optional<float> textScale;    // every font size, times this (with the player's own text size)
+    bool empty() const { return !tint && !tintAmount && !panelOpacity && !textLift && !textScale; }
+};
+
 struct Theme {
     int format = kFormat;
     std::string name, author, licence, description, version;
     std::string base;           // the theme this one inherits from; "" only for classic
     std::map<std::string, Style> styles;
+    Chrome chrome;
+    /// In a right-to-left language (Arabic, Urdu) the theme is laid out
+    /// mirrored: a column on the left goes to the right, text aligned left
+    /// aligns right, a slide in from the left comes from the right. "rtl":
+    /// "keep" in theme.json turns that off for a theme that is symmetric, or
+    /// that means its sides.
+    bool mirrorRtl = true;
     std::map<std::string, Screen> screens;
     /// The theme's own strings: lang code -> English -> translation.
     std::map<std::string, std::map<std::string, std::string>> strings;

@@ -46,6 +46,10 @@ struct LayoutInput {
     /// Whether an element is shown at all: its `visible` condition and its
     /// `hidden` flag, as the game reads them. May be null: everything shown.
     std::function<bool(const Element&)> shown;
+    /// Right to left: everything reflected about the middle of the safe area,
+    /// once placed -- so anchors, x offsets and the order of a horizontal
+    /// stack all turn round together, and a child stays inside its panel.
+    bool mirror = false;
 };
 
 std::vector<Placed> layout(const Screen& s, const LayoutInput& in);

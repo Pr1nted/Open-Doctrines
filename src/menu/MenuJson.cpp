@@ -284,7 +284,7 @@ bool parse(const json& j, Theme& out, Problems& p) {
     out = Theme{};
     if (!j.is_object()) { c.err("theme", "expected an object"); return false; }
     c.unknownKeys(j, "theme", {"format", "name", "author", "licence", "description", "version", "base",
-                               "styles", "screens", "strings"});
+                               "styles", "chrome", "rtl", "screens", "strings"});
     float f = 0;
     if (!c.num(j, "format", f, "theme")) c.err("theme", "no \"format\"");
     out.format = (int)f;
@@ -299,6 +299,34 @@ bool parse(const json& j, Theme& out, Problems& p) {
         if (!j["styles"].is_object()) c.err("theme.styles", "expected an object");
         else for (auto it = j["styles"].begin(); it != j["styles"].end(); ++it)
             c.style(*it, out.styles[it.key()], "styles." + it.key());
+    }
+    {
+        std::string rtl;
+        if (c.str(j, "rtl", rtl, "theme")) {
+            if (rtl == "keep") out.mirrorRtl = false;
+            else if (rtl != "mirror") c.err("theme.rtl", "\"" + rtl + "\" is not \"mirror\" or \"keep\"");
+        }
+    }
+    if (j.contains("chrome")) {
+        const json& ch = j["chrome"];
+        if (!ch.is_object()) c.err("theme.chrome", "expected an object");
+        else {
+            c.unknownKeys(ch, "chrome", {"tint", "tintAmount", "panelOpacity", "textLift", "textScale"});
+            c.color(ch, "tint", out.chrome.tint, "chrome");
+            // Out of range is clamped, with a line: a theme should still load.
+            auto ranged = [&](const char* k, std::optional<float>& v, float lo, float hi) {
+                c.fnum(ch, k, v, "chrome");
+                if (v && (*v < lo || *v > hi)) {
+                    c.warn(std::string("chrome.") + k, "kept between " + std::to_string(lo).substr(0, 3) +
+                                                           " and " + std::to_string(hi).substr(0, 3));
+                    v = std::clamp(*v, lo, hi);
+                }
+            };
+            ranged("tintAmount", out.chrome.tintAmount, 0.0f, 1.0f);
+            ranged("panelOpacity", out.chrome.panelOpacity, 0.0f, 1.0f);
+            ranged("textLift", out.chrome.textLift, 0.0f, 1.0f);
+            ranged("textScale", out.chrome.textScale, 0.8f, 1.5f);
+        }
     }
     if (j.contains("screens")) {
         if (!j["screens"].is_object()) c.err("theme.screens", "expected an object");
@@ -448,6 +476,16 @@ json write(const Theme& t) {
         json st = json::object();
         for (const auto& [k, s] : t.styles) st[k] = styleJson(s);
         j["styles"] = st;
+    }
+    if (!t.mirrorRtl) j["rtl"] = "keep";
+    if (!t.chrome.empty()) {
+        json ch = json::object();
+        if (t.chrome.tint) ch["tint"] = colorString(*t.chrome.tint);
+        if (t.chrome.tintAmount) ch["tintAmount"] = *t.chrome.tintAmount;
+        if (t.chrome.panelOpacity) ch["panelOpacity"] = *t.chrome.panelOpacity;
+        if (t.chrome.textLift) ch["textLift"] = *t.chrome.textLift;
+        if (t.chrome.textScale) ch["textScale"] = *t.chrome.textScale;
+        j["chrome"] = ch;
     }
     if (!t.screens.empty()) {
         json sc = json::object();

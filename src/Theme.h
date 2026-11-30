@@ -143,6 +143,88 @@ template <class F> inline Color settle(Color c, F step) {
 }
 }  // namespace detail
 
+// ── A menu theme's chrome (src/menu/MenuModel.h, Chrome) ─────────────────────
+//
+// The game's own panels, lists and text, recoloured the way a .odmenu theme
+// asks. Only while a theme's native part is drawing (ChromeScope, set in
+// Game_MenuTheme.cpp), so the world map underneath is never touched, and only
+// NEUTRAL colours: a war is still red, a country still its own colour. With no
+// theme chrome -- Classic -- every function below returns its input.
+//
+// Applied BEFORE high contrast, which therefore still wins.
+struct ChromeParams {
+    bool on = false;
+    int tintR = 0, tintG = 0, tintB = 0;   // the lean, as offsets from grey
+    float tintAmount = 0.0f;
+    unsigned char panelAlpha = 0;          // least alpha for a dark panel
+    float textLift = 0.0f;
+    float screenArea = 0.0f;               // the window, in the units fills arrive in
+};
+inline ChromeParams g_chrome;
+inline int g_chromeDepth = 0;
+inline bool chromeActive() { return g_chrome.on && g_chromeDepth > 0; }
+/// While alive, the game's drawing takes the theme's chrome.
+struct ChromeScope {
+    ChromeScope() { ++g_chromeDepth; }
+    ~ChromeScope() { --g_chromeDepth; }
+};
+/// While alive, it does not: for a path that has already applied it once
+/// (odText::drawText resolves its colour, then draws through the shadows).
+struct ChromeSuspend {
+    int saved;
+    ChromeSuspend() : saved(g_chromeDepth) { g_chromeDepth = 0; }
+    ~ChromeSuspend() { g_chromeDepth = saved; }
+};
+
+/// Neutral enough to be chrome rather than meaning: a grey, near enough.
+inline bool chromeNeutral(Color c, int& avg) {
+    const int mx = c.r > c.g ? (c.r > c.b ? c.r : c.b) : (c.g > c.b ? c.g : c.b);
+    const int mn = c.r < c.g ? (c.r < c.b ? c.r : c.b) : (c.g < c.b ? c.g : c.b);
+    avg = (c.r + c.g + c.b) / 3;
+    return mx - mn <= 28;
+}
+inline unsigned char chromeClamp(int v) { return (unsigned char)(v < 0 ? 0 : (v > 255 ? 255 : v)); }
+
+/// The pure transform: lines, outlines and text (`fill` false), or a filled
+/// shape larger than a mark (`fill` true).
+inline Color chromeOf(const ChromeParams& p, Color c, bool fill) {
+    if (!p.on) return c;
+    int avg = 0;
+    if (!chromeNeutral(c, avg)) return c;
+    Color o = c;
+    if (avg < 120) {
+        // Dark and mid surfaces lean toward the tint, most where darkest, so
+        // a hover lift or a separator keeps its step above the panel.
+        const float k = p.tintAmount * (1.0f - (float)avg / 120.0f);
+        o.r = chromeClamp(c.r + (int)lroundf((float)p.tintR * k));
+        o.g = chromeClamp(c.g + (int)lroundf((float)p.tintG * k));
+        o.b = chromeClamp(c.b + (int)lroundf((float)p.tintB * k));
+        // A dark panel the map shows through is the readability problem:
+        // text over terrain. Opaque enough, here. Not a veil over the whole
+        // window, though: that dims the world behind a panel so the panel
+        // stands out, and made opaque it hides where the player is.
+        if (fill && avg < 90 && c.a >= 96 && c.a < p.panelAlpha) o.a = p.panelAlpha;
+    } else if (avg >= 140 && !fill) {
+        // Grey text toward white, keeping the order of the greys: muted is
+        // still dimmer than body, which is still dimmer than a heading.
+        const int d = (int)lroundf((float)(255 - avg) * p.textLift);
+        o.r = chromeClamp(c.r + d); o.g = chromeClamp(c.g + d); o.b = chromeClamp(c.b + d);
+    }
+    return o;
+}
+inline Color chrome(Color c) { return chromeActive() ? chromeOf(g_chrome, c, false) : c; }
+inline Color chromeFill(Color c, float w, float h) {
+    if (!chromeActive()) return c;
+    const bool mark = w <= 24.0f && h <= 24.0f;
+    const bool veil = g_chrome.screenArea > 0.0f && w * h >= 0.6f * g_chrome.screenArea;
+    if (veil) {   // tinted like any surface, but its alpha is the game's
+        Color o = chromeOf(g_chrome, c, true);
+        o.a = c.a;
+        return o;
+    }
+    return chromeOf(g_chrome, c, !mark);
+}
+
 /// The transform. Identity when high contrast is off.
 ///
 /// Run to a FIXED POINT, not once: integer rounding in the lift means a
@@ -153,6 +235,7 @@ template <class F> inline Color settle(Color c, F step) {
 /// one. Starting from any member of the cycle finds the same cycle and the
 /// same smallest member, which is what makes hc(hc(c)) == hc(c) exact.
 inline Color hc(Color c) {
+    c = chrome(c);
     if (!g_highContrast) return c;
     return detail::settle(c, hcOnce);
 }
@@ -168,8 +251,9 @@ inline Color hc(Color c) {
  * text, or it would vanish into the panel.
  */
 inline Color hcFill(Color c, float w, float h) {
+    c = chromeFill(c, w, h);
     if (!g_highContrast) return c;
-    if (w <= kMarkSize && h <= kMarkSize) return hc(c);
+    if (w <= kMarkSize && h <= kMarkSize) return detail::settle(c, hcOnce);
     return hcFillOnce(c);
 }
 

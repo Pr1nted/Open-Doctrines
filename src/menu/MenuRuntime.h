@@ -61,6 +61,8 @@ struct Hooks {
     std::function<std::string()> language;   // for the theme's own strings table
     /// The player's accent colour, for a theme colour written "accent".
     std::function<Color()> accent;
+    /// The language reads right to left (and the theme has not said "keep").
+    std::function<bool()> rightToLeft;
 };
 
 class Runtime {
@@ -79,6 +81,8 @@ public:
     /// Show a screen: its enter animations start now.
     void enter(const std::string& screenId);
     const std::string& current() const { return m_screen; }
+    /// Laid out mirrored, for a right-to-left language.
+    bool mirrored() const { return m_theme.mirrorRtl && hooks.rightToLeft && hooks.rightToLeft(); }
     /// Ask the current screen to leave; `then` runs when its exit animations
     /// are done (at once if it has none, or under reduced motion).
     void leave(std::function<void()> then);

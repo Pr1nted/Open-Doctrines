@@ -47,6 +47,18 @@ const std::string& language();
 /// The active language's own entry.
 const Language& current();
 
+/// A language written right to left. Arabic and Urdu are offered today; the
+/// rest are here so adding one needs no second edit.
+inline bool isRightToLeft(const char* code) {
+    static const char* const rtl[] = {"ar", "ur", "fa", "he", "ps", "sd", "ug", "yi", "dv", "ckb"};
+    for (const char* c : rtl) {
+        const char* a = code; const char* b = c;
+        while (*a && *a == *b) { ++a; ++b; }
+        if (*a == 0 && *b == 0) return true;
+    }
+    return false;
+}
+
 /**
  * Load a language. `dataDir` is the usual data root; the file is
  * data/lang/<code>.json. Returns false and keeps the previous language if the

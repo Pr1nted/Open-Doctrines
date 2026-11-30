@@ -13,6 +13,8 @@
 // Adding to any of these lists is adding to what every theme can do; removing
 // from them breaks themes in the wild, so do not.
 #include "Game.h"
+#include "Theme.h"   // a menu theme's chrome (force-included in the client, not the server)
+#include "Access.h"   // a theme's text scale
 #include "GameInternals.h"
 #include "Audio.h"
 #include "menu/MenuRuntime.h"
@@ -21,6 +23,9 @@
 #include "i18n/Locale.h"
 #include "util/OdEnv.h"
 #include "rlgl.h"
+#include "SaveManager.h"
+#include "miniz.h"
+#include "miniz_zip.h"
 
 #include <ctime>
 #include <map>
@@ -168,9 +173,13 @@ void Game::initMenuThemes() {
     h.actionEnabled = [this](const std::string& a) { return menuActionEnabled(a); };
     h.condition = [this](const std::string& c) { return menuCondition(c); };
     h.offerTarget = [this](const std::string& id, Rectangle r) { offerUiTarget(id, r); };
-    h.native = [this](const std::string& w, Rectangle r, const odmenu::Element&, bool) {
+    h.native = [this](const std::string& w, Rectangle r, const odmenu::Element& e, bool) {
         if (w == "menu_background") { drawMenuBackground(); return; }
         if (w == "menu_background_dimmed") { drawMenuBackground(true); return; }
+        // The game's own parts take the theme's chrome; the world behind them,
+        // above, does not.
+        odTheme::ChromeScope chromed;
+        odTheme::g_chrome.screenArea = (float)m_screenW * (float)m_screenH;
         // The main menu's parts (Game_Menus.cpp, drawMainMenuParts). Each draws
         // as if `r` were the screen, and takes its clicks where it is drawn.
         static const std::pair<const char*, unsigned> kMain[] = {
@@ -180,6 +189,8 @@ void Game::initMenuThemes() {
             {"main_update_badge", MMP_UPDATE}, {"main_feedback", MMP_FEEDBACK}};
         for (const auto& [name, part] : kMain)
             if (w == name) { drawMainMenuParts(r, part); return; }
+        if (w == "main_continue") { drawContinueCard(r, e); return; }
+        if (w == "main_news") { drawNewsCard(r); return; }
         drawMenuScreenNative(w, r);
     };
     // 1: the game's UI scale (odUi) already magnifies everything drawn in its
@@ -190,6 +201,9 @@ void Game::initMenuThemes() {
     h.reduceMotion = [this] { return m_config.reduceMotion; };
     h.language = [] { return std::string(od::i18n::current().code); };
     h.accent = [this] { return hexToColor(m_config.accent()); };
+    // Mirrored in Arabic and Urdu; never in the editor, where a drag to the
+    // right has to move the element right.
+    h.rightToLeft = [this] { return !m_menuEditorOpen && od::i18n::isRightToLeft(od::i18n::current().code); };
     // "demo:" values live here and nowhere else: what the preview's toggle,
     // slider and dropdown change. Real settings are bound in Phase 4.
     static std::map<std::string, float> demo;
@@ -207,6 +221,285 @@ void Game::initMenuThemes() {
     if (OD_ENV("OD_MENU_LEGACY")) m_menuRt->themeMut().screens.clear();
 }
 
+// ─── main-menu cards ────────────────────────────────────────────────────────
+
+namespace {
+// thumb.png from the map a save carries inside it: a zip (the .odmap) inside
+// a zip (the .odsv). Nothing is written to disk.
+// thumb.png out of an .odmap held in memory, at its own size -- not resized,
+// so the pixels stay pixels when the card scales them up.
+Texture2D thumbFromOdmapBytes(const void* bytes, size_t size) {
+    Texture2D tex{};
+    mz_zip_archive zip{};
+    if (!mz_zip_reader_init_mem(&zip, bytes, size, 0)) return tex;
+    size_t pngSize = 0;
+    void* png = mz_zip_reader_extract_file_to_heap(&zip, "thumb.png", &pngSize, 0);
+    if (png) {
+        Image img = LoadImageFromMemory(".png", (const unsigned char*)png, (int)pngSize);
+        if (img.data) {
+            tex = LoadTextureFromImage(img);
+            SetTextureFilter(tex, TEXTURE_FILTER_POINT);   // the board is pixels; so is its preview
+            UnloadImage(img);
+        }
+        mz_free(png);
+    }
+    mz_zip_reader_end(&zip);
+    return tex;
+}
+Texture2D thumbFromOdmap(const std::string& path) {
+    int size = 0;
+    unsigned char* data = LoadFileData(path.c_str(), &size);
+    if (!data) return Texture2D{};
+    const Texture2D t = thumbFromOdmapBytes(data, (size_t)size);
+    UnloadFileData(data);
+    return t;
+}
+Texture2D thumbFromSave(const std::string& savePath) {
+    Texture2D tex{};
+    int size = 0;
+    unsigned char* data = LoadFileData(savePath.c_str(), &size);
+    if (!data) return tex;
+    mz_zip_archive outer{};
+    if (mz_zip_reader_init_mem(&outer, data, (size_t)size, 0)) {
+        size_t mapSize = 0;
+        void* map = mz_zip_reader_extract_file_to_heap(&outer, "map.odmap", &mapSize, 0);
+        if (map) {
+            tex = thumbFromOdmapBytes(map, mapSize);
+            mz_free(map);
+        }
+        mz_zip_reader_end(&outer);
+    }
+    UnloadFileData(data);
+    return tex;
+}
+Color styleColor(const std::optional<odmenu::Rgba>& c, Color acc, Color fallback) {
+    if (!c) return fallback;
+    if (c->accent) return Color{acc.r, acc.g, acc.b, c->a};
+    return Color{c->r, c->g, c->b, c->a};
+}
+}  // namespace
+
+void Game::drawContinueCard(Rectangle r, const odmenu::Element& e) {
+    // The newest save, by the date the save itself records. Looked at again
+    // every few seconds rather than every frame: it reads each save's header.
+    if (GetTime() - m_continueScanAt > 5.0) {
+        m_continueScanAt = GetTime();
+        m_continue = ContinueInfo{};
+        std::vector<std::string> files;
+        scanDirectory(m_dataDir + "saves", ".odsv", files);
+        for (const std::string& fn : files) {
+            const auto meta = SaveManager::readMetadata(m_dataDir + "saves/" + fn);
+            if (meta.lastPlayed.empty()) continue;
+            if (m_continue.has && meta.lastPlayed <= m_continue.when) continue;
+            m_continue = {true, fn, meta.saveName.empty() ? fn : meta.saveName, meta.lastPlayed, meta.turnCount};
+        }
+    }
+    if (!m_continue.has) { drawFirstWorldCard(r, e); return; }
+    if (m_continueThumbOf != m_continue.file) {
+        if (m_continueThumb.id) UnloadTexture(m_continueThumb);
+        m_continueThumb = thumbFromSave(m_dataDir + "saves/" + m_continue.file);
+        m_continueThumbOf = m_continue.file;
+    }
+    offerUiTarget("main.continue", r);
+
+    const odmenu::Style st = odmenu::resolveStyle(m_menuRt->theme(), e);
+    const Color accent = hexToColor(m_config.accent());
+    const Vector2 m = getMouse();
+    const bool live = m_mainMenuInputLive && m_menuIntro >= 1.0f;
+    const bool hov = live && CheckCollisionPointRec(m, r);
+    const float rad = std::min(1.0f, *st.radius) * 0.25f;
+    const Color fill = styleColor(hov ? st.fillHover : st.fill, accent, Color{20, 22, 30, 230});
+    const Color edge = styleColor(hov ? st.borderHover : st.border, accent, Color{90, 95, 110, 190});
+    const float bw = std::max(1.0f, *st.borderWidth);
+    if (st.shadow && st.shadow->a > 0 && *st.shadowOffset > 0)
+        DrawRectangleRounded({r.x + *st.shadowOffset, r.y + *st.shadowOffset, r.width, r.height}, rad, 8,
+                             styleColor(st.shadow, accent, BLANK));
+    DrawRectangleRounded(r, rad, 8, fill);
+
+    // The world itself, as large as the card allows at its own shape.
+    const float band = std::min(118.0f, r.height * 0.45f);
+    const Rectangle pic{r.x + bw, r.y + bw, r.width - 2 * bw, r.height - 2 * bw};
+    if (m_continueThumb.id) {
+        const float tw = (float)m_continueThumb.width, th = (float)m_continueThumb.height;
+        // Cover the card: crop the thumbnail to the card's shape, centred.
+        float sw = tw, sh = tw * pic.height / pic.width;
+        if (sh > th) { sh = th; sw = th * pic.width / pic.height; }
+        const Rectangle src{(tw - sw) / 2, (th - sh) / 2, sw, sh};
+        DrawTexturePro(m_continueThumb, src, pic, {0, 0}, 0, hov ? WHITE : Color{215, 215, 220, 255});
+    }
+    // Words over the picture need ground under them.
+    DrawRectangleGradientV((int)pic.x, (int)(pic.y + pic.height - band - 40), (int)pic.width, 40,
+                           Color{0, 0, 0, 0}, Color{8, 10, 14, 225});
+    DrawRectangle((int)pic.x, (int)(pic.y + pic.height - band), (int)pic.width, (int)band, Color{8, 10, 14, 225});
+    DrawRectangleRoundedLinesEx(r, rad, 8, bw, edge);
+
+    const bool rtl = menuMirrored();
+    const int pad = 22;
+    const int innerW = (int)r.width - 2 * pad;
+    auto line = [&](const std::string& s, int y, int size, Color c) {
+        int fs = size;
+        const std::string fit = odText::fitToWidth(s, innerW, fs, 11);
+        const int tw = MeasureText(fit.c_str(), fs);
+        const int x = rtl ? (int)(r.x + r.width) - pad - tw : (int)r.x + pad;
+        DrawText(fit.c_str(), x, y, fs, c);
+        return fs;
+    };
+    int y = (int)(pic.y + pic.height - band) + 16;
+    y += line(T("Continue"), y, 15, accent) + 8;
+    y += line(m_continue.name, y, 28, WHITE) + 10;
+    char turn[64];
+    snprintf(turn, sizeof turn, T("Turn %d"), m_continue.turn);
+    std::string when = m_continue.when.substr(0, 16);
+    if (when.size() > 10 && when[10] == 'T') when[10] = ' ';
+    line(std::string(turn) + "   " + T("Last played") + " " + when, y, 15, Color{175, 182, 194, 255});
+
+    if (hov && clickReleasedHere()) {
+        Audio::get().playSfx("click");
+        startLoadedGame(m_continue.file);
+    }
+}
+
+// No save yet: the same place, offering the start instead of the return.
+// The standard map's own preview, so the card is a picture of what you get.
+void Game::drawFirstWorldCard(Rectangle r, const odmenu::Element& e) {
+    offerUiTarget("main.continue", r);
+    const odmenu::Style st = odmenu::resolveStyle(m_menuRt->theme(), e);
+    const Color accent = hexToColor(m_config.accent());
+    const Vector2 m = getMouse();
+    const bool live = m_mainMenuInputLive && m_menuIntro >= 1.0f;
+    const float rad = std::min(1.0f, *st.radius) * 0.25f;
+    const float bw = std::max(1.0f, *st.borderWidth);
+    if (st.shadow && st.shadow->a > 0 && *st.shadowOffset > 0)
+        DrawRectangleRounded({r.x + *st.shadowOffset, r.y + *st.shadowOffset, r.width, r.height}, rad, 8,
+                             styleColor(st.shadow, accent, BLANK));
+    DrawRectangleRounded(r, rad, 8, styleColor(st.fill, accent, Color{20, 22, 30, 230}));
+    const Rectangle pic{r.x + bw, r.y + bw, r.width - 2 * bw, r.height - 2 * bw};
+    if (m_firstWorldThumbOf != "STDmaps/map.odmap") {
+        m_firstWorldThumb = thumbFromOdmap(m_dataDir + "STDmaps/map.odmap");
+        m_firstWorldThumbOf = "STDmaps/map.odmap";
+    }
+    const Texture2D t = m_firstWorldThumb;
+    if (t.id) {
+        const float tw = (float)t.width, th = (float)t.height;
+        float sw = tw, sh = tw * pic.height / pic.width;
+        if (sh > th) { sh = th; sw = th * pic.width / pic.height; }
+        DrawTexturePro(t, {(tw - sw) / 2, (th - sh) / 2, sw, sh}, pic, {0, 0}, 0, Color{215, 215, 220, 255});
+    }
+    const float band = std::min(118.0f, r.height * 0.45f);
+    DrawRectangleGradientV((int)pic.x, (int)(pic.y + pic.height - band - 40), (int)pic.width, 40,
+                           Color{0, 0, 0, 0}, Color{8, 10, 14, 225});
+    DrawRectangle((int)pic.x, (int)(pic.y + pic.height - band), (int)pic.width, (int)band, Color{8, 10, 14, 225});
+    DrawRectangleRoundedLinesEx(r, rad, 8, bw, styleColor(st.border, accent, Color{90, 95, 110, 190}));
+
+    const bool rtl = menuMirrored();
+    const int pad = 22;
+    const int top = (int)(pic.y + pic.height - band) + 16;
+    int fs = 28;
+    const std::string head = odText::fitToWidth(T("New World"), (int)r.width - 2 * pad, fs, 14);
+    const int hw = MeasureText(head.c_str(), fs);
+    DrawText(head.c_str(), rtl ? (int)(r.x + r.width) - pad - hw : (int)r.x + pad, top, fs, WHITE);
+
+    // Two ways in, as buttons on the band: the quick one and the taught one.
+    struct B { const char* label; const char* action; bool primary; };
+    const B bs[] = {{"Quick Start", "start:quickstart", true}, {"Tutorial", "start:tutorial", false}};
+    float bx = rtl ? r.x + r.width - pad : r.x + pad;
+    const float by = (float)top + fs + 14, bh = 36;
+    for (const B& b : bs) {
+        const char* label = T(b.label);
+        const float w = (float)MeasureText(label, 17) + 36;
+        const Rectangle br{rtl ? bx - w : bx, by, w, bh};
+        const bool hov = live && CheckCollisionPointRec(m, br);
+        const Color face = b.primary ? (hov ? ColorBrightness(accent, -0.25f) : ColorBrightness(accent, -0.45f))
+                                     : (hov ? Color{40, 46, 58, 255} : Color{24, 28, 36, 255});
+        DrawRectangleRec(br, face);
+        DrawRectangleLinesEx(br, 2, hov ? Color{200, 210, 224, 255} : (b.primary ? accent : Color{74, 85, 102, 255}));
+        DrawText(label, (int)(br.x + 18), (int)(br.y + (bh - 17) / 2), 17, WHITE);
+        offerUiTarget(std::string("main.continue.") + (b.primary ? "quickstart" : "tutorial"), br);
+        if (hov && clickReleasedHere()) {
+            Audio::get().playSfx("click");
+            runMenuAction(b.action);
+        }
+        bx += rtl ? -(w + 12) : (w + 12);
+    }
+}
+
+void Game::drawNewsCard(Rectangle r) {
+    if (liveAnnouncements().empty()) return;
+    const Color accent = hexToColor(m_config.accent());
+    const char* head = T("Announcements");
+    const int hx = menuMirrored() ? (int)(r.x + r.width) - MeasureText(head, 15) : (int)r.x;
+    DrawText(head, hx, (int)r.y, 15, accent);
+    const int top = 26;
+    drawAnnouncementBoard((int)r.x, (int)r.y + top, (int)r.width, (int)r.height - top, getMouse(),
+                          m_mainMenuInputLive && clickReleasedHere());
+}
+
+bool Game::menuMirrored() const { return m_menuRt && m_menuRt->mirrored(); }
+
+// The main menu's list as buttons, when the theme gives main.items a style
+// (Game_Menus.cpp, MainItemSkin). Read once per theme, because the clicking
+// needs the same geometry as the drawing and has no element to ask.
+void Game::applyMainItemSkin() {
+    m_mainItemSkin = MainItemSkin{};
+    m_mainHeaderSkin = MainHeaderSkin{};
+    const odmenu::Screen* sc = m_menuRt->theme().screen("main");
+    // The title block: its size and side, when the theme styles main.header.
+    if (const odmenu::Element* h = sc ? odmenu::findElement(*sc, "main.header") : nullptr) {
+        const odmenu::Style& o = h->styleOver;
+        if (!h->style.empty() || o.fontSize || o.align || o.padding) {
+            const odmenu::Style st = odmenu::resolveStyle(m_menuRt->theme(), *h);
+            m_mainHeaderSkin.on = true;
+            m_mainHeaderSkin.titleSize = std::clamp((int)std::lround(*st.fontSize), 26, 120);
+            m_mainHeaderSkin.align = *st.align == "left" ? 1 : *st.align == "right" ? 2 : 0;
+            m_mainHeaderSkin.pad = (int)std::lround(*st.padding);
+        }
+    }
+    const odmenu::Element* e = sc ? odmenu::findElement(*sc, "main.items") : nullptr;
+    if (!e) return;
+    const odmenu::Style& o = e->styleOver;
+    const bool inline_ = o.fill || o.border || o.text || o.fontSize || o.padding || o.radius;
+    if (e->style.empty() && !inline_) return;   // Classic: the words, as always
+    const odmenu::Style st = odmenu::resolveStyle(m_menuRt->theme(), *e);
+    const Color acc = hexToColor(m_config.accent());
+    auto col = [&](const std::optional<odmenu::Rgba>& c) {
+        if (!c) return BLANK;
+        if (c->accent) return Color{acc.r, acc.g, acc.b, c->a};
+        return Color{c->r, c->g, c->b, c->a};
+    };
+    MainItemSkin k;
+    k.on = true;
+    k.fill = col(st.fill); k.fillHover = col(st.fillHover); k.fillSel = col(st.fillPress);
+    k.border = col(st.border); k.borderHover = col(st.borderHover);
+    k.text = col(st.text); k.textHover = col(st.textHover);
+    k.shadow = col(st.shadow); k.shadowOff = *st.shadowOffset;
+    k.radius = *st.radius; k.borderW = *st.borderWidth;
+    k.fontSize = (int)std::lround(*st.fontSize);
+    k.pad = (int)std::lround(*st.padding);
+    // stack.gap is the air between buttons; -1 overlaps their borders into
+    // one hairline, a list rather than a pile.
+    if (e->stack.on) k.gap = std::max(-2, (int)std::lround(e->stack.gap));
+    const std::string al = *st.align;
+    k.align = al == "left" ? 1 : al == "right" ? 2 : 0;
+    m_mainItemSkin = k;
+}
+
+// The theme's chrome (theme.json "chrome") into the draw-call transform
+// (src/Theme.h) and the text size (src/Access.h). No chrome is the identity.
+void Game::applyMenuChrome() {
+    const odmenu::Chrome& c = m_menuRt->theme().chrome;
+    odTheme::ChromeParams p;
+    p.on = !c.empty();
+    if (c.tint) {
+        const int avg = (c.tint->r + c.tint->g + c.tint->b) / 3;
+        p.tintR = c.tint->r - avg; p.tintG = c.tint->g - avg; p.tintB = c.tint->b - avg;
+    }
+    p.tintAmount = c.tintAmount.value_or(c.tint ? 1.0f : 0.0f);
+    p.panelAlpha = (unsigned char)std::lround(255.0f * c.panelOpacity.value_or(0.0f));
+    p.textLift = c.textLift.value_or(0.0f);
+    odTheme::g_chrome = p;
+    odAccess::g_themeTextScale = c.textScale.value_or(1.0f);
+}
+
 bool Game::applyMenuTheme(const std::string& name) {
     if (!m_menuThemes || !m_menuRt) return false;
     odmenu::Theme t;
@@ -222,6 +515,8 @@ bool Game::applyMenuTheme(const std::string& name) {
     const std::string screen = m_menuRt->current();
     m_menuRt->setTheme(std::move(t), std::move(a));
     m_menuBodyArea.clear();   // a part the new theme removed must not keep its old place
+    applyMenuChrome();
+    applyMainItemSkin();
     if (!screen.empty() && m_menuRt->hasScreen(screen)) m_menuRt->enter(screen);
     m_menuThemeStamp = m_menuThemes->stamp(name);
     return true;

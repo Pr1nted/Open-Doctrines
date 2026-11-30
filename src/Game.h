@@ -75,7 +75,7 @@ class AITraceRing;
 struct OrderApplier;
 struct NetMail;
 
-namespace odmenu { class ThemeSet; class Runtime; }
+namespace odmenu { class ThemeSet; class Runtime; struct Element; }
 struct MenuEditorState;
 
 class Game {
@@ -968,7 +968,43 @@ private:
     };
     struct MainMenuLayout {
         int fontSize = 30, itemH = 50, count = 0, startY = 0, centerX = 0;
+        int itemW = 0;   // every button's width, when the theme draws them as buttons
     };
+    /** The main menu's list drawn as BUTTONS, from the style a theme gives the
+     *  main.items element (Game_MenuTheme.cpp). Off -- Classic -- is the list
+     *  as it has always been: words, an underline under the selected one. */
+    struct MainItemSkin {
+        bool on = false;
+        Color fill{}, fillHover{}, fillSel{}, border{}, borderHover{}, text{}, textHover{}, shadow{};
+        float radius = 0.2f, borderW = 1.0f, shadowOff = 0.0f;
+        int fontSize = 22, pad = 12, gap = 10, minW = 300;
+        int align = 0;   // 0 centre, 1 left, 2 right (before right-to-left mirroring)
+    };
+    MainItemSkin m_mainItemSkin;
+    /** The title block (main.header) as a theme styles it: its size, and set
+     *  to one side rather than centred. Off is Classic's centred 60pt title. */
+    struct MainHeaderSkin { bool on = false; int titleSize = 60; int align = 0; int pad = 32; };
+    MainHeaderSkin m_mainHeaderSkin;
+    // ── Main-menu cards a theme can place (Game_MenuTheme.cpp) ──
+    /** native:main_continue -- the most recently played world, one click to
+     *  carry on. Draws nothing when there is no save. */
+    void drawContinueCard(Rectangle r, const odmenu::Element& e);
+    /** native:main_news -- the announcement board, filling the rectangle. */
+    void drawNewsCard(Rectangle r);
+    /** main_continue with no save to continue: a New World card instead. */
+    void drawFirstWorldCard(Rectangle r, const odmenu::Element& e);
+    struct ContinueInfo { bool has = false; std::string file, name, when; int turn = 0; };
+    ContinueInfo m_continue;
+    double m_continueScanAt = -1e9;
+    Texture2D m_continueThumb{};      // that world's map, from the map inside the save
+    std::string m_continueThumbOf;    // the save it was read from
+    Texture2D m_firstWorldThumb{};    // the standard map's, for the card with no save
+    std::string m_firstWorldThumbOf;
+    void applyMainItemSkin();
+    /** Item i's rectangle, for drawing and for clicking alike. */
+    Rectangle mainMenuItemRect(const MainMenuLayout& L, int i) const;
+    /** The theme is laid out mirrored: a right-to-left language. */
+    bool menuMirrored() const;
     /** The item list's geometry for the current (or scoped) screen size: the
      *  one computation the drawing and the clicking both use. */
     MainMenuLayout mainMenuLayout() const;
@@ -1017,6 +1053,7 @@ private:
     // The in-game HUD as theme layers (.odmenu phase 5; Game_Render.cpp).
     bool drawHudLayer(const std::string& id);
     void forgetNativeAreas(const std::string& screenId);
+    void applyMenuChrome();
     void drawHudBulk();
     void drawHudCountryPanel();
     void drawTurnControls();
