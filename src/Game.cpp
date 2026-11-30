@@ -3465,6 +3465,7 @@ void Game::run() {
         // A no-op unless OD_DEV_VIEW is set and something is sending.
         devinput::poll();
         float dt = GetFrameTime();
+        pumpAccount();   // sign-in replies land on every screen, not only Account's
 
         // ── WHICH SCREEN WAS THE BUTTON PRESSED ON? ──
         //

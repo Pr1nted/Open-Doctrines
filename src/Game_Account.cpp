@@ -175,24 +175,38 @@ void Game::openAccountMenu() {
 // ────────────────────────────────────────────────────────────────────────────
 // updateAccountMenu
 // ────────────────────────────────────────────────────────────────────────────
-void Game::updateAccountMenu() {
+// ────────────────────────────────────────────────────────────────────────────
+// pumpAccount -- every frame, on every screen
+// ────────────────────────────────────────────────────────────────────────────
+//
+// The account client does its network work on a worker and POSTS each result
+// back; nothing changes until update() runs them. That call used to live in
+// updateAccountMenu alone -- so the sign-in startup restores from the stored
+// token was sent, answered, and then sat unread until the player happened to
+// open Account. Everywhere else the status read "working": the multiplayer
+// Join button said "Sign in to join" and hosting refused, to a player who WAS
+// signed in. Pumped here, from the main loop, it lands within a frame of the
+// reply wherever the player is.
+void Game::pumpAccount() {
     AccountClient& client = AccountClient::get();
     client.update();
 
     // Signing in or out is written to the browser's storage NOW, not on the
     // next twenty-second tick: the moment after "signed in" is exactly when a
     // player closes the tab they authorised in. A no-op off the web.
-    {
-        static AccountClient::Status lastSeen = AccountClient::Status::Working;
-        const AccountClient::Status nowSeen = client.status();
-        const bool in = nowSeen == AccountClient::Status::SignedIn;
-        const bool wasIn = lastSeen == AccountClient::Status::SignedIn;
-        if (in != wasIn && (in || nowSeen == AccountClient::Status::SignedOut)) {
-            odPersistMark();
-            odPersistFlush(m_dataDir);
-        }
-        lastSeen = nowSeen;
+    static AccountClient::Status lastSeen = AccountClient::Status::Working;
+    const AccountClient::Status nowSeen = client.status();
+    const bool in = nowSeen == AccountClient::Status::SignedIn;
+    const bool wasIn = lastSeen == AccountClient::Status::SignedIn;
+    if (in != wasIn && (in || nowSeen == AccountClient::Status::SignedOut)) {
+        odPersistMark();
+        odPersistFlush(m_dataDir);
     }
+    lastSeen = nowSeen;
+}
+
+void Game::updateAccountMenu() {
+    AccountClient& client = AccountClient::get();   // pumped by pumpAccount()
 
     if (isMouseOverConsole()) return;
 

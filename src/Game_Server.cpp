@@ -246,8 +246,12 @@ int Game::serverBegin(ServerConfig& config, ServerConsole& console,
     // "someone". Bounded, and not fatal -- a server that cannot reach the
     // account service to refresh a name can still host under one.
     if (AccountClient::get().bootstrap()) {
-        for (int i = 0; i < 100 && !AccountClient::get().account().valid(); ++i)
+        // Pumped while waiting: the refresh is POSTED back, and only update()
+        // applies it. Without this the loop could only ever time out.
+        for (int i = 0; i < 100 && !AccountClient::get().account().valid(); ++i) {
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            AccountClient::get().update();
+        }
     }
     if (!AccountClient::get().account().valid()) {
         console.warn("the stored account did not refresh; hosting under whatever "

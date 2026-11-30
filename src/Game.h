@@ -914,6 +914,8 @@ private:
     // --- account screen (src/Game_Account.cpp) --------------------------------
     void openAccountMenu();
     void updateAccountMenu();
+    /** Run the account client's posted results; every frame, from run(). */
+    void pumpAccount();
     void drawAccountMenu();
     void drawAccountField(int x, int y, int w, int h);
     void drawAccountProviders(int centerX, int y, const struct AccountInfo& info);
