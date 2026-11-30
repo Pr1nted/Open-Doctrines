@@ -1699,6 +1699,19 @@ static bool loopRedirect(Game* game, const std::string& ref,
     return false;
 }
 
+
+namespace {
+// "army", "navy", "air" -> odmil::Branch; -1 for anything else. The keys are
+// never translated, like troop type ids, so a script keeps working in every
+// language.
+int militaryBranchFromKey(const std::string& k) {
+    if (k == "army") return odmil::BRANCH_ARMY;
+    if (k == "navy") return odmil::BRANCH_NAVY;
+    if (k == "air")  return odmil::BRANCH_AIR;
+    return -1;
+}
+}  // namespace
+
 ScriptValue ScriptEngine::resolveRef(const std::string& ref,
                                      const std::unordered_map<std::string, ScriptValue>& localVars) {
     {
@@ -2164,6 +2177,30 @@ ScriptValue ScriptEngine::resolveRef(const std::string& ref,
         if (prop == "monument_slots") return ScriptValue::makeInt(m_game->monumentSlotsUsed(cid));
         if (prop == "monument_upkeep") return ScriptValue::makeFloat(m_game->monumentUpkeep(cid));
 
+        // ── The military budget (docs/air-force.md) ──
+        //
+        // country.ISO.budget.air is the share of the bill being paid, 0.5 to
+        // 1.5, and 1 for a country nobody has touched; country.ISO.bill.air is
+        // the bill itself, what the branch strictly needs a turn -- the
+        // "Required" figure on the Army screen, from the same snapshot.
+        if ((prop == "budget" || prop == "bill") && dots.size() >= 4) {
+            const int br = militaryBranchFromKey(dots[3]);
+            if (br < 0) {
+                addError("", 0, "country." + iso + "." + prop + ": no branch called '" + dots[3] +
+                                "' (army, navy or air)");
+                return {};
+            }
+            // IN DOUBLES, ON THE STEP. The budget is a float, and 1.2f widened
+            // is 1.2000000476..., so `if country.USA.budget.army == 1.2` -- the
+            // obvious thing to write -- was false. It is always on a 5% step,
+            // so 24/20 here is the very double the literal 1.2 parses to.
+            if (prop == "budget")
+                return ScriptValue::makeFloat(std::round((double)m_game->militaryFunding(cid, br) * 20.0) / 20.0);
+            return ScriptValue::makeFloat(m_game->modCountryMilitaryBill(cid, br));
+        }
+        // Every aircraft it has, at every airfield; not what is on order.
+        if (prop == "aircraft") return ScriptValue::makeInt(m_game->modCountryAircraft(cid));
+
         // ── Research: country.ISO.researched.<node id> ──
         if (prop == "researched" && dots.size() >= 4)
             return ScriptValue::makeBool(m_game->hasResearched(dots[3], cid));
@@ -2271,6 +2308,23 @@ ScriptValue ScriptEngine::resolveRef(const std::string& ref,
             return ScriptValue::makeInt(m_game->monumentLevelAt(pid));
         if (prop == "monument_active")
             return ScriptValue::makeBool(m_game->monumentActiveAt(pid));
+        // ── The air structure: "airfield", "aa", or "" for none ──
+        if (prop == "air_structure") {
+            const odair::Structure* st = m_game->airStructureAt(pid);
+            return ScriptValue::makeStr(!st ? "" : st->kind == odair::AIRFIELD ? "airfield" : "aa");
+        }
+        if (prop == "air_level") {
+            const odair::Structure* st = m_game->airStructureAt(pid);
+            return ScriptValue::makeInt(st ? st->level : 0);
+        }
+        if (prop == "air_damage") {
+            const odair::Structure* st = m_game->airStructureAt(pid);
+            // Stored as a float; read back to four places in double, so a
+            // script that set 0.3 finds `== 0.3` true (see budget above).
+            return ScriptValue::makeFloat(st ? std::round((double)st->damage * 10000.0) / 10000.0 : 0.0);
+        }
+        // Aircraft parked here, of every design and owner.
+        if (prop == "aircraft") return ScriptValue::makeInt(m_game->aircraftBasedAt(pid));
         // What its factories are directed to make, by good key; "" when the
         // economy decides. Only a goods world directs anything.
         if (prop == "output") {
@@ -2366,6 +2420,25 @@ bool ScriptEngine::setRef(const std::string& ref, const ScriptValue& val,
             if (m_game->modSetCountryTreasury(cid, val.asFloat())) return true;
             addError("", 0, "treasury: not a usable number");
             return false;
+        }
+
+        // set country.ISO.budget.air 1.2 -- the Army screen's slider. Out of
+        // range is an ERROR, not a clamp: a scenario that asks for 300% has a
+        // typo, and quietly running it at 150% would hide it. Between steps
+        // snaps to the slider's 5%.
+        if (prop == "budget" && dots.size() >= 4) {
+            const int br = militaryBranchFromKey(dots[3]);
+            if (br < 0) {
+                addError("", 0, "budget: no branch called '" + dots[3] + "' (army, navy or air)");
+                return false;
+            }
+            const double f = val.asFloat();
+            if (!(f >= odmil::kFundingMin && f <= odmil::kFundingMax)) {
+                addError("", 0, "budget: expected a number from 0.5 to 1.5");
+                return false;
+            }
+            m_game->setMilitaryFunding(cid, br, (float)f);
+            return true;
         }
 
         // set country.ISO.goods.fuel 500 / country.ISO.raw.metal 40
@@ -2612,6 +2685,53 @@ bool ScriptEngine::setRef(const std::string& ref, const ScriptValue& val,
                 return true;
             }
             return false;
+        }
+
+        // ── set province.ID.air_structure airfield / aa / none ──
+        //
+        // PLACED, not built: like a fortification level, this is how a
+        // scenario says what stood there on its start date, so it costs
+        // nothing and needs no research. One per province, as the rules have
+        // it -- placing an AA site where an airfield stands replaces it, and
+        // aircraft parked at a field that is no longer one are lost at the
+        // turn, as they would be if it were bombed out. A new structure starts
+        // at level 1; set air_level after it.
+        if (prop == "air_structure") {
+            std::string k = val.asString();
+            for (char& ch : k) ch = (char)std::tolower((unsigned char)ch);
+            if (k.empty() || k == "none") { m_game->m_provinceAir.erase(pid); return true; }
+            const odair::Kind kind = odair::kindFromKey(k);
+            if (kind == odair::NONE) {
+                addError("", 0, "air_structure: expected airfield, aa or none, not '" + k + "'");
+                return false;
+            }
+            odair::Structure& st = m_game->m_provinceAir[pid];
+            if (st.kind != kind) st = odair::Structure{kind, 1, 0.0f};
+            return true;
+        }
+        if (prop == "air_level" || prop == "air_damage") {
+            auto it = m_game->m_provinceAir.find(pid);
+            if (it == m_game->m_provinceAir.end() || it->second.kind == odair::NONE) {
+                addError("", 0, prop + ": no airfield or AA site in province " + std::to_string(pid) +
+                                " (set air_structure first)");
+                return false;
+            }
+            if (prop == "air_level") {
+                const long long l = val.asInt();
+                if (l < 1 || l > odair::kMaxLevel) {
+                    addError("", 0, "air_level: expected 1 to 3 (air_structure none removes it)");
+                    return false;
+                }
+                it->second.level = (int)l;
+                return true;
+            }
+            const double d = val.asFloat();
+            if (!(d >= 0.0 && d <= 1.0)) {
+                addError("", 0, "air_damage: expected a number from 0 to 1");
+                return false;
+            }
+            it->second.damage = (float)d;
+            return true;
         }
 
         // ── set province.ID.troops[.TYPE] N ──

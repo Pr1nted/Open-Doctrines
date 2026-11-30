@@ -134,7 +134,22 @@ country.ISO.nationalisation_cap → (int) how many sectors it may hold
 country.ISO.policy.ID           → (bool) that doctrine is in force — WRITABLE
 country.ISO.monument_slots      → (int) monuments it is running
 country.ISO.monument_upkeep     → (float) what they cost a turn
+country.ISO.budget.BRANCH       → (float) the share of that branch's bill it
+                                  pays, 0.5..1.5; 1 when untouched —
+                                  WRITABLE
+country.ISO.bill.BRANCH         → (float) what the branch strictly needs a
+                                  turn, the Army screen's "Required"
+country.ISO.aircraft            → (int) every aircraft it has, at every
+                                  airfield (not what is on order)
 ```
+
+BRANCH is one of army, navy, air.
+
+**The budget is the Army screen's slider.** `set country.USA.budget.air 1.2`
+pays 120% of the air force's bill; a value between the slider's 5% steps snaps
+to the nearest, and anything outside 0.5..1.5 is an error rather than a clamp,
+because a scenario asking for 300% has a typo. What a budget does is in
+`docs/air-force.md`: at exactly 1 nothing happens.
 
 SECTOR is one of oil, gold, metal, rubber, gemstones (any case).
 
@@ -190,6 +205,27 @@ province.ID.output        → (string) the good its factories are directed to
                             make, "" when the economy decides — WRITABLE in a
                             goods world
 province.ID.contested     → (bool) a battle is being fought over it
+province.ID.air_structure → (string) "airfield", "aa", or "" for none —
+                            WRITABLE (see below)
+province.ID.air_level     → (int) 1..3, 0 when there is none — WRITABLE
+province.ID.air_damage    → (float) 0..1; at 0.5 or more it is out of
+                            service — WRITABLE
+province.ID.aircraft      → (int) aircraft parked here, of every design
+```
+
+**Air structures are placed, not built.** Like `fortification`, setting
+`air_structure` is how a scenario says what stood there on its start date: it
+costs nothing and needs no research. A province holds one structure, so placing
+an AA site where an airfield stands replaces it; a new one starts at level 1
+and undamaged, so set `air_level` after it. `set province.ID.air_structure
+none` removes it, and aircraft parked at a field that is no longer one are lost
+at the turn, as they would be if it were bombed out. Aircraft themselves come
+from a map's `air.json` (`tools/generate_air.py`), not from a script.
+
+```
+set province.1402.air_structure airfield
+set province.1402.air_level 3
+set country.FRA.budget.air 1.1
 ```
 
 Under fog of war a province is not simply visible or not — it is visible *to

@@ -428,4 +428,70 @@ stop
 
 label sp_past
 
+# ── the military budget and the air force ──
+if country.USA.budget.air == 1
+  print "ok an untouched budget reads 1"
+else
+  print "FAIL untouched budget {country.USA.budget.air}"
+endif
+set country.USA.budget.army 1.2
+set country.USA.budget.navy 0.73
+if country.USA.budget.army == 1.2 and country.USA.budget.navy == 0.75
+  print "ok budget set, and snapped to the slider's 5%"
+else
+  print "FAIL budget {country.USA.budget.army} {country.USA.budget.navy}"
+endif
+try
+  set country.USA.budget.air 3
+catch
+  print "ok a 300% budget is an error, not a clamp"
+endtry
+if country.USA.budget.air == 1
+  print "ok a refused budget left the old one"
+else
+  print "FAIL refused budget wrote {country.USA.budget.air}"
+endif
+if country.USA.bill.army >= 0 and country.USA.bill.air >= 0
+  print "ok bills read"
+else
+  print "FAIL bills {country.USA.bill.army} {country.USA.bill.air}"
+endif
+set country.USA.budget.army 1
+set country.USA.budget.navy 1
+
+set var.airDone = 0
+foreach province in country.USA
+  if var.airDone == 0 and province.air_structure == ""
+    set province.air_structure airfield
+    set province.air_level 3
+    set province.air_damage 0.3
+    if province.air_structure == "airfield" and province.air_level == 3 and province.air_damage == 0.3 and province.aircraft == 0
+      print "ok airfield placed, levelled, damaged"
+    else
+      print "FAIL airfield {province.air_structure} {province.air_level} {province.air_damage} {province.aircraft}"
+    endif
+    set province.air_structure aa
+    if province.air_structure == "aa" and province.air_level == 1 and province.air_damage == 0
+      print "ok an AA site replaces the airfield, new at level 1"
+    else
+      print "FAIL replace {province.air_structure} {province.air_level} {province.air_damage}"
+    endif
+    try
+      set province.air_level 4
+    catch
+      print "ok air_level 4 is an error"
+    endtry
+    set province.air_structure none
+    if province.air_structure == "" and province.air_level == 0
+      print "ok air structure removed"
+    else
+      print "FAIL not removed {province.air_structure} {province.air_level}"
+    endif
+    set var.airDone = 1
+  endif
+next
+if country.USA.aircraft >= 0
+  print "ok country aircraft read"
+endif
+
 print "done"
