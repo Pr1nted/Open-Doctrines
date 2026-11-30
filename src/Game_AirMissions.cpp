@@ -240,7 +240,14 @@ float Game::crossingLoss(int attackerCid, int pid, const odair::PackageStats& p,
     if (!pr) return 0.0f;
     const int owner = pr->countryId;
     float loss = 0.0f;
-    const bool hidden = seenOnly && fogHides(pid);
+    // WHOSE sight. fogHides() answers for the local player, which was right
+    // for the planning window and wrong for the AI's air brain asking the
+    // same question about its own strike -- it would have planned around the
+    // HUMAN's view of the map. The attacker's own eyes, for whoever asks.
+    auto unseen = [&](int q) {
+        return seenOnly && m_fogOfWar && fogCountry(attackerCid) && !provinceVisibleTo(attackerCid, q);
+    };
+    const bool hidden = unseen(pid);
     // Ground fire: only over a country we are at war with, and only what the
     // planner can see when the planner is asking.
     if (owner > 0 && owner != attackerCid && atWarCids(attackerCid, owner) && !hidden) {
@@ -257,7 +264,7 @@ float Game::crossingLoss(int attackerCid, int pid, const odair::PackageStats& p,
             for (int mi : it->second) {
                 const odair::Mission& pm = m_airMissions[(size_t)mi];
                 if (pm.countryId == attackerCid || !atWarCids(attackerCid, pm.countryId)) continue;
-                if (seenOnly && fogHides(pm.targetPid)) continue;
+                if (unseen(pm.targetPid)) continue;
                 intercept += missionPackage(pm).attack;
                 mine.push_back(mi);
             }

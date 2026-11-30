@@ -515,14 +515,20 @@ void AirBrain::decide(Game& g, int cid, const std::vector<float>& features, cons
                 thin(tgts, kMaxTargetsPerBase, m_rng);
                 for (odair::Mission& x : tgts) {
                     if (!g.missionProblem(x).empty()) continue;
-                    // The route's expected losses, from the resolver's own numbers.
+                    // The route's expected losses, from the resolver's own numbers
+                    // -- reckoned, under fog, from what THIS country can see, as
+                    // the player's heatmap is. The resolver itself uses the truth,
+                    // and so does this under OD_FOG_AI_TRUTH, like the AI's lens:
+                    // fogAiReadsTruth against no country is exactly that switch
+                    // (and a country that has no fog of its own).
+                    const bool seenOnly = g.m_fogOfWar && !g.fogAiReadsTruth(cid, -1);
                     float loss = 0.0f;
                     if (t != odair::M_PATROL) {
                         auto bc = g.m_provinceCenters.find(base);
                         if (bc != g.m_provinceCenters.end()) {
                             float survive = 1.0f;
                             for (int q : g.routeProvinces(bc->second, g.missionTargetPoint(x)))
-                                if (q != base) survive *= 1.0f - g.crossingLoss(cid, q, full, false, &patrols, nullptr);
+                                if (q != base) survive *= 1.0f - g.crossingLoss(cid, q, full, seenOnly, &patrols, nullptr);
                             loss = 1.0f - survive;
                         }
                     }
