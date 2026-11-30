@@ -75,6 +75,8 @@ class AITraceRing;
 struct OrderApplier;
 struct NetMail;
 
+namespace odmenu { class ThemeSet; class Runtime; }
+
 class Game {
 public:
     /**
@@ -916,6 +918,33 @@ private:
     void updateAccountMenu();
     /** Run the account client's posted results; every frame, from run(). */
     void pumpAccount();
+
+    // ── MENU THEMES (.odmenu; src/menu/, docs/design/odmenu-plan.md) ──
+    //
+    // The themes in data/menus/ and the runtime that draws the current one.
+    // Actions, displays, conditions and native widgets are the game's side of
+    // the contract: Game_MenuTheme.cpp. Pointers so Game.h does not pull the
+    // whole menu engine into every file that includes it.
+    std::unique_ptr<odmenu::ThemeSet> m_menuThemes;
+    std::unique_ptr<odmenu::Runtime> m_menuRt;
+    std::vector<std::string> m_menuThemeProblems;   ///< why the last load failed, for the drawer
+    void initMenuThemes();
+    /** Load and apply a theme by name; false (and the old one kept) if it does not load. */
+    bool applyMenuTheme(const std::string& name);
+    /** Every action a theme's button may name, by name. False if unknown. */
+    bool runMenuAction(const std::string& action);
+    bool menuActionEnabled(const std::string& action) const;
+    bool menuDisplay(const std::string& key, std::string& out) const;
+    bool menuCondition(const std::string& cond) const;
+    /** OD_MENU_PREVIEW=<screen>: draw that screen of the current theme over the
+     *  main menu. A Phase 1 development aid; see Game_MenuTheme.cpp. */
+    bool menuPreviewFrame();
+    /** Live reload: about once a second, reload the theme if any of its files
+     *  (or its bases') changed on disk. Hand-editing a folder theme shows at
+     *  once. A theme that stops parsing keeps the last good one on screen. */
+    void menuThemeTick(float dt);
+    long long m_menuThemeStamp = 0;
+    float m_menuThemeCheck = 0.0f;
     void drawAccountMenu();
     void drawAccountField(int x, int y, int w, int h);
     void drawAccountProviders(int centerX, int y, const struct AccountInfo& info);

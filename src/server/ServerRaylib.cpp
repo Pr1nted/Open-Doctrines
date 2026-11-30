@@ -622,6 +622,8 @@ bool WindowShouldClose(void) { return g_stopRequested; }
 //                        one, which needs the matrix stack too
 //   renderer/MapRenderer separate alpha blending, to record in the composite
 //                        which layer each texel came from
+//   menu/MenuRuntime     the matrix stack, rotation included, to turn and
+//                        scale an animated element about its centre
 //   renderer/GlobeView   depth mask and face culling, for the transparent
 //                        shells drawn over the planet; and the default shader
 //                        id, to tell a compiled shader from raylib's fallback
@@ -636,6 +638,7 @@ void rlPushMatrix(void);
 void rlPopMatrix(void);
 void rlTranslatef(float x, float y, float z);
 void rlScalef(float x, float y, float z);
+void rlRotatef(float angle, float x, float y, float z);
 void rlEnableScissorTest(void);
 void rlDisableScissorTest(void);
 void rlScissor(int x, int y, int width, int height);
@@ -660,6 +663,7 @@ void rlPushMatrix(void) {}
 void rlPopMatrix(void) {}
 void rlTranslatef(float, float, float) {}
 void rlScalef(float, float, float) {}
+void rlRotatef(float, float, float, float) {}
 void rlEnableScissorTest(void) {}
 void rlDisableScissorTest(void) {}
 void rlScissor(int, int, int, int) {}

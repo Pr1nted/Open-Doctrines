@@ -1,0 +1,249 @@
+// ─── MENU THEMES: THE GAME'S SIDE OF THE CONTRACT ─────────────────────────
+//
+// src/menu/ is the engine, and knows nothing about the game. This file tells it
+// what the game offers a theme (docs/design/odmenu-plan.md):
+//
+//   ACTIONS     what a button may do, by name. The main menu's own list and
+//               icons run these same functions, so a theme's "Play
+//               Multiplayer" and the classic one cannot drift apart.
+//   DISPLAYS    the live values behind "{key}" in any text.
+//   CONDITIONS  what an element's `visible` may ask.
+//   NATIVES     the game's own widgets a theme places but does not redraw.
+//
+// Adding to any of these lists is adding to what every theme can do; removing
+// from them breaks themes in the wild, so do not.
+#include "Game.h"
+#include "GameInternals.h"
+#include "Audio.h"
+#include "menu/MenuRuntime.h"
+#include "mods/ModManager.h"
+#include "net/AccountClient.h"
+#include "i18n/Locale.h"
+#include "util/OdEnv.h"
+
+#include <ctime>
+#include <map>
+
+namespace {
+#ifdef __EMSCRIPTEN__
+constexpr bool kCanQuit = false;   // see kCanQuitToDesktop in Game_Menus.cpp
+#else
+constexpr bool kCanQuit = true;
+#endif
+}  // namespace
+
+// ─── actions ────────────────────────────────────────────────────────────────
+
+bool Game::runMenuAction(const std::string& a) {
+    if (a == "start:quickstart") { startQuickStart(); return true; }
+    if (a == "start:tutorial") { Audio::get().playSfx("click_heavy"); startTutorial(); return true; }
+    if (a == "open:singleplayer") { m_currentScreen = SCREEN_SINGLEPLAYER; return true; }
+    if (a == "open:campaigns") { m_currentScreen = SCREEN_CAMPAIGNS; Audio::get().playSfx("click_light"); return true; }
+    if (a == "open:multiplayer") { openMultiplayerMenu(); return true; }
+    if (a == "open:lfg") {
+        // Straight to the board rather than the hub: this entry is for someone
+        // who wants to play WITH somebody and has no game to join yet.
+        openMultiplayerMenu();
+        lfgOpenBoard();
+        return true;
+    }
+    if (a == "open:map_editor") {
+        if (!m_mapEditor) {
+            m_mapEditor = new MapEditor();
+            // Loads synchronously on the main thread, outside the loading
+            // screen; keep the music fed for however long that takes.
+            Audio::BlockingCall quiet;
+            m_mapEditor->init(m_screenW, m_screenH, m_dataDir);
+        }
+        m_currentScreen = SCREEN_MAP_EDITOR;
+        return true;
+    }
+    if (a == "open:mods") {
+        m_modIndex = 0;
+        m_modScroll = 0;
+        m_modAdvancedFor = m_modDeleteFor = m_modAiWarnFor = -1;
+        ModManager::get().rescan();
+        m_currentScreen = SCREEN_MODS;
+        Audio::get().playSfx("click_light");
+        return true;
+    }
+    if (a == "open:community") { m_currentScreen = SCREEN_COMMUNITY; return true; }
+    if (a == "open:dev_reports") {
+        if (!isDeveloper()) return false;
+        openDevReports();
+        return true;
+    }
+    if (a == "open:account") { openAccountMenu(); return true; }
+    if (a == "open:credits") {
+        if (!m_creditsLoaded) loadCredits();
+        m_creditsScroll = 0.0f;
+        m_currentScreen = SCREEN_CREDITS;
+        return true;
+    }
+    if (a == "open:settings") {
+        m_inSettings = true;
+        Audio::get().playSfx("click_light");
+        m_settingsIndex = 0;
+        m_settingsScroll = 0;
+        return true;
+    }
+    if (a == "open:language") { m_languageOpen = true; Audio::get().playSfx("click_light"); return true; }
+    if (a == "open:achievements") { Audio::get().playSfx("click_light"); openAchievements(SCREEN_MENU); return true; }
+    if (a == "odstate:save") { openOdStateSave(); return true; }
+    if (a == "odstate:load") { openOdStateLoad(); return true; }
+    if (a == "back") { m_currentScreen = SCREEN_MENU; return true; }
+    if (a == "quit") {
+        if (!kCanQuit) return false;
+        m_running = false;
+        return true;
+    }
+    // "theme:drawer" and "url:<address>" arrive with the drawer (plan Phase
+    // 2): a URL is opened only after the player has said yes to it.
+    return false;
+}
+
+bool Game::menuActionEnabled(const std::string& a) const {
+    if (a == "quit") return kCanQuit;
+    if (a == "open:dev_reports") return isDeveloper();
+    if (a.rfind("url:", 0) == 0 || a == "theme:drawer") return false;   // Phase 2
+    return true;
+}
+
+// ─── displays and conditions ────────────────────────────────────────────────
+
+bool Game::menuDisplay(const std::string& key, std::string& out) const {
+    const AccountClient& ac = AccountClient::get();
+    const bool in = ac.status() == AccountClient::Status::SignedIn;
+    if (key == "version") { out = GAME_VERSION; return true; }
+    if (key == "account.nickname") {
+        // Under stream-safe mode the game shows a nickname but never the
+        // account id; a theme can only ask for what is shown anyway.
+        out = in ? ac.account().nickname : std::string();
+        return true;
+    }
+    if (key == "account.status") {
+        out = in ? od::i18n::tr("Signed in") : od::i18n::tr("Signed out");
+        return true;
+    }
+    if (key == "language") { out = od::i18n::current().endonym; return true; }
+    if (key == "theme.name") { out = m_menuRt ? m_menuRt->theme().name : std::string(); return true; }
+    if (key == "date") {
+        const std::time_t t = std::time(nullptr);
+        char buf[32];
+        std::strftime(buf, sizeof buf, "%Y-%m-%d", std::localtime(&t));
+        out = buf;
+        return true;
+    }
+    return false;
+}
+
+bool Game::menuCondition(const std::string& c) const {
+    if (!c.empty() && c[0] == '!') return !menuCondition(c.substr(1));
+    if (c == "dev") return isDeveloper();
+    if (c == "signed_in") return AccountClient::get().status() == AccountClient::Status::SignedIn;
+    if (c == "can_quit") return kCanQuit;
+#ifdef __EMSCRIPTEN__
+    if (c == "web") return true;
+#else
+    if (c == "web") return false;
+#endif
+    // An unknown condition shows the element: hiding something because of a
+    // typo is the harder mistake to notice.
+    return true;
+}
+
+// ─── the theme set ──────────────────────────────────────────────────────────
+
+void Game::initMenuThemes() {
+    // data/menus/ ships (read-only built-ins); data/themes/ is the player's.
+    m_menuThemes = std::make_unique<odmenu::ThemeSet>(m_dataDir + "menus/", m_dataDir + "themes/");
+    m_menuThemes->scan();
+    m_menuRt = std::make_unique<odmenu::Runtime>();
+    odmenu::Hooks& h = m_menuRt->hooks;
+    h.translate = [](const std::string& s) { return std::string(od::i18n::tr(s)); };
+    h.display = [this](const std::string& k, std::string& v) { return menuDisplay(k, v); };
+    h.runAction = [this](const std::string& a) { return runMenuAction(a); };
+    h.actionEnabled = [this](const std::string& a) { return menuActionEnabled(a); };
+    h.condition = [this](const std::string& c) { return menuCondition(c); };
+    h.offerTarget = [this](const std::string& id, Rectangle r) { offerUiTarget(id, r); };
+    h.native = [this](const std::string& w, Rectangle r, const odmenu::Element&, bool) {
+        if (w == "menu_background") drawMenuBackground();
+        // Phase 3 adds the menus' own widgets here as they are ported.
+    };
+    h.uiScale = [this] { return m_config.uiScale > 0 ? m_config.uiScale : 1.0f; };
+    h.reduceMotion = [this] { return m_config.reduceMotion; };
+    h.language = [] { return std::string(od::i18n::current().code); };
+    h.accent = [this] { return hexToColor(m_config.accent()); };
+    // "demo:" values live here and nowhere else: what the preview's toggle,
+    // slider and dropdown change. Real settings are bound in Phase 4.
+    static std::map<std::string, float> demo;
+    h.getBool = [](const std::string& k) { return demo[k] > 0.5f; };
+    h.setBool = [](const std::string& k, bool v) { demo[k] = v ? 1.0f : 0.0f; };
+    h.getFloat = [](const std::string& k) { return demo[k]; };
+    h.setFloat = [](const std::string& k, float v) { demo[k] = v; };
+    h.getChoice = [](const std::string& k) { return (int)demo[k]; };
+    h.setChoice = [](const std::string& k, int i) { demo[k] = (float)i; };
+    if (!applyMenuTheme(m_config.menuTheme) && m_config.menuTheme != odmenu::kClassic)
+        applyMenuTheme(odmenu::kClassic);
+}
+
+bool Game::applyMenuTheme(const std::string& name) {
+    if (!m_menuThemes || !m_menuRt) return false;
+    odmenu::Theme t;
+    odmenu::Assets a;
+    odmenu::Problems p;
+    if (!m_menuThemes->load(name, t, a, p)) {
+        m_menuThemeProblems = p.errors;
+        for (const std::string& e : p.errors) LoadLog() << "[MENU] " << e << std::endl;
+        return false;
+    }
+    for (const std::string& w : p.warnings) LoadLog() << "[MENU] warning: " << w << std::endl;
+    m_menuThemeProblems.clear();
+    const std::string screen = m_menuRt->current();
+    m_menuRt->setTheme(std::move(t), std::move(a));
+    if (!screen.empty() && m_menuRt->hasScreen(screen)) m_menuRt->enter(screen);
+    m_menuThemeStamp = m_menuThemes->stamp(name);
+    return true;
+}
+
+void Game::menuThemeTick(float dt) {
+    if (!m_menuThemes || !m_menuRt) return;
+    m_menuThemeCheck += dt;
+    if (m_menuThemeCheck < 1.0f) return;
+    m_menuThemeCheck = 0.0f;
+    const std::string& name = m_menuRt->theme().name;
+    if (name.empty()) return;
+    const long long st = m_menuThemes->stamp(name);
+    if (st != 0 && st != m_menuThemeStamp) {
+        m_menuThemeStamp = st;   // a broken edit is not retried every second
+        if (applyMenuTheme(name)) LoadLog() << "[MENU] reloaded \"" << name << "\"" << std::endl;
+    }
+}
+
+// ─── Phase 1 preview ────────────────────────────────────────────────────────
+//
+// OD_MENU_PREVIEW=<screen> draws that screen of the current theme on the main
+// menu, with its actions live, so the engine can be seen working before any
+// screen is ported (plan Phase 3). Absent, this is one branch per frame.
+bool Game::menuPreviewFrame() {
+    // "<screen>" on the current theme, or "<theme>:<screen>" -- split at the
+    // LAST colon, because a theme name may hold anything but a path.
+    static const std::string spec = OD_ENV("OD_MENU_PREVIEW") ? OD_ENV("OD_MENU_PREVIEW") : "";
+    static bool applied = false;
+    if (spec.empty() || !m_menuRt) return false;
+    const size_t colon = spec.rfind(':');
+    const std::string screen = colon == std::string::npos ? spec : spec.substr(colon + 1);
+    if (!applied && colon != std::string::npos) {
+        applied = true;
+        applyMenuTheme(spec.substr(0, colon));
+    }
+    if (m_menuRt->current() != screen) {
+        if (!m_menuRt->hasScreen(screen)) return false;
+        m_menuRt->enter(screen);
+    }
+    const Vector2 mouse = getMouse();
+    m_menuRt->update(GetFrameTime(), mouse, IsMouseButtonPressed(MOUSE_BUTTON_LEFT),
+                     IsMouseButtonDown(MOUSE_BUTTON_LEFT), clickReleasedHere());
+    m_menuRt->draw();
+    return true;
+}

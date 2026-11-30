@@ -96,6 +96,9 @@ struct Config {
     bool        chatPlays = false;
     /** The channel to read, without a leading # or a URL. */
     std::string streamChatChannel;
+    /// The menu theme (.odmenu) in use: a theme name from data/menus/. Falls
+    /// back to Classic when it is missing or does not load.
+    std::string menuTheme = "Classic";
     float       streamChatSeconds = 30.0f;
     /**
      * Which language the interface is in: "en", "uk", "ja", ... See

@@ -162,6 +162,8 @@ bool Config::load(const std::string& path) {
     discordAppId      = findConfigString(json, "discordAppId", bakedDiscordAppId());
     discordLargeImage = findConfigString(json, "discordLargeImage", "");
     streamChatChannel = findConfigString(json, "streamChatChannel", "");
+    menuTheme = findConfigString(json, "menuTheme", "Classic");
+    if (menuTheme.empty()) menuTheme = "Classic";
     streamChatSeconds = findFloat(json, "streamChatSeconds", 30.0f);
     language = findConfigString(json, "language", "en");
     dateSystem = findConfigString(json, "date_system", "bc_ad");
@@ -343,6 +345,7 @@ bool Config::save(const std::string& path) {
     file << "  \"discordAppId\": \"" << discordAppId << "\",\n";
     file << "  \"discordLargeImage\": \"" << discordLargeImage << "\",\n";
     file << "  \"streamChatChannel\": \"" << streamChatChannel << "\",\n";
+    file << "  \"menuTheme\": \"" << menuTheme << "\",\n";
     file << "  \"streamChatSeconds\": " << streamChatSeconds << ",\n";
     file << "  \"language\": \"" << language << "\",\n";
     file << "  \"date_system\": \"" << dateSystem << "\",\n";

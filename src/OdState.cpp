@@ -38,6 +38,7 @@ const char* kShipped[] = {
     // ships was being deflated at maximum effort once a minute, on the frame
     // thread. tools/check_shipped_data.py now fails when the two disagree.
     "comms", "lang", "dialog", "events",
+    "menus",        // built-in menu themes; the player's own are data/themes/
     "policies.json", "district_laws.json", "parties.json", "menu_bg.png",
     // Not content, but not the player's either.
     "Icon", "MANAGED", "VERSION",

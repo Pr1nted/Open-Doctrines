@@ -80,6 +80,7 @@ AUTHOR_EMAIL = "111568178+Pr1nted@users.noreply.github.com"
 # switch the whole doctrine system off for generated worlds.
 DATA_ALLOWLIST = [
     "STDmaps",        # the shipped maps
+    "menus",          # built-in menu themes; Classic is the root every theme builds on
     "audio",          # music and sfx. Its absence did not fail anything: the
                       # game starts, reports "Audio ready (0 sounds, 0 tracks)"
                       # and plays in silence, so every release before this line

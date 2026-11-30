@@ -1,4 +1,5 @@
 #include "Game.h"
+#include "menu/MenuRuntime.h"
 #include "DateSystems.h"
 #include <filesystem>
 #include "util/LoadLog.h"
@@ -880,6 +881,7 @@ void Game::drawCommunityMenu() {
 // drawMainMenu
 // ────────────────────────────────────────────────────────────────────────────
 void Game::drawMainMenu() {
+    if (menuPreviewFrame()) return;   // OD_MENU_PREVIEW; see Game_MenuTheme.cpp
     int centerX = m_screenW / 2;
     int fontSize = 30;
     int itemH = 50;
@@ -1772,6 +1774,8 @@ bool Game::updatePanelClick(Vector2 mouse) {
 
 void Game::updateMainMenu() {
     if (isMouseOverConsole()) return;
+    // The preview takes its own input, in drawMainMenu.
+    if (OD_ENV("OD_MENU_PREVIEW") && m_menuRt && !m_menuRt->current().empty()) return;
 
     // The picker is modal: while it is up it takes every click, or a menu
     // entry behind it answers for the language the player was aiming at.
@@ -1894,75 +1898,15 @@ void Game::updateMainMenu() {
 
     if (activate) {
         m_menuIndex = std::clamp(m_menuIndex, 0, count - 1);
-        switch (m_menuIndex) {
-            case 0: // Quick Start
-                startQuickStart();
-                break;
-            case 1: // Play Singleplayer
-                m_menuIndex = 0;
-                m_currentScreen = SCREEN_SINGLEPLAYER;
-                break;
-            case 2: // Campaigns
-                m_currentScreen = SCREEN_CAMPAIGNS;
-                Audio::get().playSfx("click_light");
-                break;
-            case 3: // Play Multiplayer
-                openMultiplayerMenu();
-                break;
-            case 4: // Looking for a Game
-                // Straight to the board rather than the multiplayer hub. This
-                // entry exists for somebody who has decided they want to play
-                // WITH someone and does not yet have a game to join -- making
-                // them walk through the hub to find it is asking them to know
-                // the board is in there.
-                //
-                // Not a second implementation of anything: the board, its
-                // posting form and its reporting all live in Game_Lfg.cpp and
-                // are the same ones the hub reaches.
-                openMultiplayerMenu();
-                lfgOpenBoard();
-                break;
-            case 5: // Map Editor
-                if (!m_mapEditor) {
-                    m_mapEditor = new MapEditor();
-                    // Loads the map synchronously, right here on the main
-                    // thread -- it does not go through the loading screen, so
-                    // nothing else refills the music for however long it takes.
-                    // Same starvation the world loader had; same fix.
-                    Audio::BlockingCall quiet;
-                    m_mapEditor->init(m_screenW, m_screenH, m_dataDir);
-                }
-                m_currentScreen = SCREEN_MAP_EDITOR;
-                break;
-            case 6: // Mod Menu
-                m_modIndex = 0;
-                m_modScroll = 0;
-                m_modAdvancedFor = m_modDeleteFor = m_modAiWarnFor = -1;
-                ModManager::get().rescan();
-                m_currentScreen = SCREEN_MODS;
-                Audio::get().playSfx("click_light");
-                break;
-            case 7: // Community
-                m_currentScreen = SCREEN_COMMUNITY;
-                break;
-            case 12: // Reports -- only reachable with the developer badge
-                openDevReports();
-                break;
-            case 8: // Account
-                openAccountMenu();
-                break;
-            case 9: // Credits
-                if (!m_creditsLoaded) loadCredits();
-                m_creditsScroll = 0.0f;
-                m_currentScreen = SCREEN_CREDITS;
-                break;
-            case 10: // Save .odstate
-                openOdStateSave();
-                break;
-            case 11: // Load .odstate
-                openOdStateLoad();
-                break;
-        }
+        // ONE IMPLEMENTATION PER ACTION, by name: a theme's buttons
+        // (.odmenu) run exactly these, so the list and a theme cannot drift.
+        // i18n-ignore -- action ids, never drawn.
+        static const char* kItemAction[] = {
+            "start:quickstart", "open:singleplayer", "open:campaigns", "open:multiplayer",
+            "open:lfg", "open:map_editor", "open:mods", "open:community", "open:account",
+            "open:credits", "odstate:save", "odstate:load", "open:dev_reports"};
+        if (m_menuIndex == 1) m_menuIndex = 0;   // Singleplayer opens on its first row
+        runMenuAction(kItemAction[m_menuIndex]);
     }
 
     // Top-right icon actions (mouse-only)
@@ -1972,27 +1916,12 @@ void Game::updateMainMenu() {
     // the tutorial, the two buttons being all but on top of each other.
     // See m_pressScreen in Game::run().
     if (clickReleasedHere()) {
-        if (gearHover) {
-            m_inSettings = true;
-            Audio::get().playSfx("click_light");
-            m_settingsIndex = 0;
-            m_settingsScroll = 0;
-        }
-        if (langHover) {
-            m_languageOpen = true;
-            Audio::get().playSfx("click_light");
-        }
-        if (trophyHover) {
-            Audio::get().playSfx("click_light");
-            openAchievements(SCREEN_MENU);
-        }
-        if (quitHover) {
-            m_running = false;
-        }
-        if (CheckCollisionPointRec(mouse, menuTutorialRect(m_screenW, m_screenH))) {
-            Audio::get().playSfx("click_heavy");
-            startTutorial();
-        }
+        if (gearHover) runMenuAction("open:settings");
+        if (langHover) runMenuAction("open:language");
+        if (trophyHover) runMenuAction("open:achievements");
+        if (quitHover) runMenuAction("quit");
+        if (CheckCollisionPointRec(mouse, menuTutorialRect(m_screenW, m_screenH)))
+            runMenuAction("start:tutorial");
     }
 }
 

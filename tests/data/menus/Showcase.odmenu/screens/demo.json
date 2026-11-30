@@ -1,0 +1,218 @@
+{
+  "background": "native:menu_background",
+  "transition": {
+    "in": {
+      "kind": "fade",
+      "ms": 300
+    }
+  },
+  "elements": [
+    {
+      "id": "demo.title",
+      "template": "label",
+      "text": "OpenDoctrines",
+      "style": "title",
+      "anchor": "top",
+      "y": 60,
+      "anim": {
+        "enter": {
+          "from": {
+            "y": -40,
+            "alpha": 0
+          },
+          "ms": 500
+        },
+        "idle": {
+          "to": {
+            "scale": 1.02
+          },
+          "ms": 2400,
+          "loop": true,
+          "yoyo": true,
+          "ease": "in-out-quad"
+        }
+      }
+    },
+    {
+      "id": "demo.sub",
+      "template": "label",
+      "text": "A Grand Strategy Game",
+      "style": "subtitle",
+      "anchor": "top",
+      "y": 134,
+      "anim": {
+        "enter": {
+          "from": {
+            "alpha": 0
+          },
+          "ms": 400,
+          "delay": 150
+        }
+      }
+    },
+    {
+      "id": "demo.menu",
+      "template": "panel",
+      "style": "panel",
+      "anchor": "center",
+      "y": 40,
+      "w": 420,
+      "h": 360,
+      "stack": {
+        "dir": "v",
+        "gap": 8
+      },
+      "children": [
+        {
+          "id": "demo.quick",
+          "template": "button",
+          "text": "Quick Start",
+          "action": "start:quickstart",
+          "style": "menuItem",
+          "w": 380,
+          "h": 50,
+          "anim": {
+            "enter": {
+              "from": {
+                "x": 140,
+                "alpha": 0
+              },
+              "ms": 450,
+              "delay": 60
+            },
+            "hover": {
+              "to": {
+                "scale": 1.05
+              },
+              "ms": 120
+            }
+          }
+        },
+        {
+          "id": "demo.multi",
+          "template": "button",
+          "text": "Play Multiplayer",
+          "action": "open:multiplayer",
+          "style": "menuItem",
+          "w": 380,
+          "h": 50,
+          "anim": {
+            "enter": {
+              "from": {
+                "x": 140,
+                "alpha": 0
+              },
+              "ms": 450,
+              "delay": 120
+            },
+            "hover": {
+              "to": {
+                "scale": 1.05
+              },
+              "ms": 120
+            }
+          }
+        },
+        {
+          "id": "demo.account",
+          "template": "button",
+          "text": "{account.nickname}",
+          "action": "open:account",
+          "style": "accentButton",
+          "w": 380,
+          "h": 44,
+          "visible": "signed_in",
+          "anim": {
+            "enter": {
+              "from": {
+                "x": 140,
+                "alpha": 0
+              },
+              "ms": 450,
+              "delay": 180
+            }
+          }
+        },
+        {
+          "id": "demo.signin",
+          "template": "button",
+          "text": "Account",
+          "action": "open:account",
+          "style": "primary",
+          "w": 380,
+          "h": 44,
+          "visible": "!signed_in",
+          "anim": {
+            "enter": {
+              "from": {
+                "x": 140,
+                "alpha": 0
+              },
+              "ms": 450,
+              "delay": 180
+            }
+          }
+        },
+        {
+          "id": "demo.toggle",
+          "template": "toggle",
+          "text": "A toggle",
+          "value": "demo:flag",
+          "style": "primary",
+          "w": 380,
+          "h": 40
+        },
+        {
+          "id": "demo.slider",
+          "template": "slider",
+          "value": "demo:level",
+          "style": "primary",
+          "w": 380,
+          "h": 30
+        },
+        {
+          "id": "demo.drop",
+          "template": "dropdown",
+          "text": "Choose",
+          "value": "demo:pick",
+          "options": [
+            "First",
+            "Second",
+            "Third"
+          ],
+          "style": "primary",
+          "w": 380,
+          "h": 40
+        },
+        {
+          "id": "demo.quit",
+          "template": "button",
+          "text": "Quit",
+          "action": "quit",
+          "style": "menuItem",
+          "w": 380,
+          "h": 44,
+          "visible": "can_quit"
+        }
+      ]
+    },
+    {
+      "id": "demo.version",
+      "template": "display",
+      "text": "v{version} - {date} - {theme.name}",
+      "style": "dim",
+      "anchor": "bottom-right",
+      "x": -10,
+      "y": -10
+    },
+    {
+      "id": "demo.bad",
+      "template": "display",
+      "text": "{no.such.key}",
+      "style": "dim",
+      "anchor": "bottom-left",
+      "x": 10,
+      "y": -10
+    }
+  ]
+}

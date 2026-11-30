@@ -1,0 +1,66 @@
+{
+  "format": 1,
+  "name": "Classic",
+  "author": "OpenDoctrines",
+  "licence": "Same as the game",
+  "description": "The menus as they have always looked. Every other theme builds on this one.",
+  "styles": {
+    "title": {
+      "text": "accent",
+      "fontSize": 60,
+      "fill": "#00000000",
+      "borderWidth": 0,
+      "padding": 0
+    },
+    "subtitle": {
+      "text": "#a0a0aa",
+      "fontSize": 20,
+      "fill": "#00000000",
+      "borderWidth": 0,
+      "padding": 0
+    },
+    "menuItem": {
+      "fill": "#00000000",
+      "fillHover": "#ffffff10",
+      "fillPress": "#ffffff18",
+      "text": "#c8c8c8",
+      "textHover": "#ffffff",
+      "borderWidth": 0,
+      "fontSize": 30,
+      "padding": 10,
+      "radius": 0
+    },
+    "primary": {
+      "fill": "#1e202cdc",
+      "fillHover": "#303444eb",
+      "fillPress": "#3c4258f0",
+      "border": "#5a5f6ebe",
+      "borderHover": "#96a0bee6",
+      "text": "#ebebf0",
+      "textHover": "#ffffff",
+      "fontSize": 20,
+      "radius": 0.2
+    },
+    "panel": {
+      "fill": "#12141cdc",
+      "border": "#3c4050c8",
+      "borderWidth": 1,
+      "radius": 0.04,
+      "padding": 14
+    },
+    "dim": {
+      "text": "#8c8c96",
+      "fontSize": 14,
+      "fill": "#00000000",
+      "borderWidth": 0,
+      "padding": 4
+    },
+    "accentButton": {
+      "fill": "#283c30e6",
+      "fillHover": "#32503ef0",
+      "border": "#82be8cd2",
+      "text": "#ebf5ee",
+      "fontSize": 20
+    }
+  }
+}

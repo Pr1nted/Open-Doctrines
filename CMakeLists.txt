@@ -1865,6 +1865,12 @@ set(GAME_SOURCES
     src/Game_Military.cpp
     src/Game_ArmyPanel.cpp
     src/Game_AirPanel.cpp
+    src/menu/MenuModel.cpp
+    src/menu/MenuJson.cpp
+    src/menu/MenuLayout.cpp
+    src/menu/MenuThemes.cpp
+    src/menu/MenuRuntime.cpp
+    src/Game_MenuTheme.cpp
     src/Game_AirMissions.cpp
     src/Monuments.cpp
     src/Nationalisation.cpp
@@ -2567,6 +2573,10 @@ set(OD_SHIPPED_DATA STDmaps audio flags fonts icons symbols licenses comms
                     # Arrived with events-scaffold; check_shipped_data.py flags a
                     # tracked data/ directory that neither ships nor is user data.
                     events
+                    # The built-in menu themes (.odmenu): Classic, which every
+                    # theme builds on, so without it no menu theme loads at all.
+                    # A player's own themes live in data/themes/, not here.
+                    menus
                     ai/model.bin tips.json credits.txt policies.json
                     # Missing from 1.2.2a on every platform: the Districts tab
                     # listed no laws, parties were absent, and the installers
@@ -4353,6 +4363,12 @@ target_include_directories(MilitaryBudgetTest PRIVATE src)
 # Airfields and AA sites (src/AirStructures.h).
 add_executable(AirStructuresTest EXCLUDE_FROM_ALL tests/air_structures_test.cpp)
 target_include_directories(AirStructuresTest PRIVATE src)
+# The .odmenu model alone: parsing, inheritance, the writer, layout, animation.
+add_executable(MenuModelTest EXCLUDE_FROM_ALL tests/menu_model_test.cpp
+    src/menu/MenuModel.cpp src/menu/MenuJson.cpp src/menu/MenuLayout.cpp src/menu/MenuThemes.cpp
+    tools/map_generator/miniz.c tools/map_generator/miniz_tdef.c
+    tools/map_generator/miniz_tinfl.c tools/map_generator/miniz_zip.c)
+target_include_directories(MenuModelTest PRIVATE src tools/map_generator)
 add_executable(AirPartsTest EXCLUDE_FROM_ALL tests/air_parts_test.cpp)
 target_include_directories(AirPartsTest PRIVATE src)
 add_executable(AirMissionsTest EXCLUDE_FROM_ALL tests/air_missions_test.cpp)

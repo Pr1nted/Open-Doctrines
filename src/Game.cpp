@@ -5,6 +5,7 @@
 #include "mods/ModManager.h"
 #include "DevLink.h"
 #include "Game.h"
+#include "menu/MenuRuntime.h"   // complete types for ~Game
 #include "Access.h"
 #include "DateSystems.h"
 #include "renderer/EffectPass.h"
@@ -1724,6 +1725,9 @@ bool Game::init(int screenW, int screenH, const char* title) {
     // opening that screen used to publish an EMPTY nickname, which is why the
     // host's own row in its own lobby read "someone".
     AccountClient::get().bootstrap();
+
+    // Menu themes (.odmenu): the set in data/menus/ and the one in use.
+    initMenuThemes();
 
     // The page cannot know what the player chose until it is told, and the
     // setting is loaded by now. Pushed again whenever it is toggled, so
@@ -3466,6 +3470,7 @@ void Game::run() {
         devinput::poll();
         float dt = GetFrameTime();
         pumpAccount();   // sign-in replies land on every screen, not only Account's
+        if (m_currentScreen != SCREEN_PLAYING) menuThemeTick(dt);   // live reload of an edited theme
 
         // ── WHICH SCREEN WAS THE BUTTON PRESSED ON? ──
         //
