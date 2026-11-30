@@ -20,6 +20,7 @@
 
 #include "AirMissions.h"
 #include "GameInternals.h"
+#include "Palette.h"
 #include "ai/AISystem.h"
 #include "i18n/Locale.h"
 #include "i18n/Text.h"
@@ -27,6 +28,24 @@
 
 #include <algorithm>
 #include <cmath>
+
+namespace {
+// Expected losses as a colour: Good up to 10%, blending through Warning to Bad
+// at 50%. From odPalette, so every colourblind palette applies.
+Color lossColour(float loss, unsigned char alpha) {
+    auto mix = [](Color a, Color b, float t) {
+        return Color{(unsigned char)(a.r + (b.r - a.r) * t), (unsigned char)(a.g + (b.g - a.g) * t),
+                     (unsigned char)(a.b + (b.b - a.b) * t), 255};
+    };
+    const Color good = odPalette::of(odPalette::Role::Good);
+    const Color warn = odPalette::of(odPalette::Role::Warning);
+    const Color bad  = odPalette::of(odPalette::Role::Bad);
+    const float t = std::clamp((loss - 0.1f) / 0.4f, 0.0f, 1.0f);
+    Color c = t < 0.5f ? mix(good, warn, t * 2.0f) : mix(warn, bad, (t - 0.5f) * 2.0f);
+    c.a = alpha;
+    return c;
+}
+}  // namespace
 
 // ── GEOMETRY ────────────────────────────────────────────────────────────────
 
@@ -760,7 +779,7 @@ void Game::drawAirPlanningWindow() {
     } else if (hasTarget && m_airPlan.type != odair::M_PATROL) {
         const float loss = routeLossEstimate(cid, m_airPlan.basePid, missionTargetPoint(m_airPlan), p, patrolsByProvince());
         DrawText(TextFormat(T("Expected losses on the way: %.0f%%"), loss * 100.0f), x, y, 14,
-                 loss > 0.3f ? Color{230, 130, 110, 255} : loss > 0.1f ? Color{230, 200, 120, 255} : Color{140, 220, 160, 255});
+                 lossColour(loss, 255));
         y += 20;
     } else if (hasTarget) {
         DrawText(TextFormat(T("Covers %d provinces, radius %.0f km. Stays up until recalled."),
@@ -894,9 +913,9 @@ void Game::drawAirMissionOverlay(const std::function<Vector2(Vector2)>& worldToS
         if (c == m_provinceCenters.end()) continue;
         const Vector2 s = worldToScreen(c->second);
         if (!onScreen(s) || s.x < 0 || s.y < 0 || s.x > m_screenW || s.y > m_screenH) continue;
-        // Green safe, through amber, to red at half the package lost.
-        const float t = std::clamp(loss / 0.5f, 0.0f, 1.0f);
-        const Color col{(unsigned char)(90 + 150 * t), (unsigned char)(210 - 140 * t), 90, 210};
+        // Good (safe), through Warning, to Bad at half the package lost --
+        // odPalette's three, so the colourblind setting reaches the heatmap.
+        const Color col = lossColour(loss, 210);
         DrawCircleV(s, dot, col);
         DrawCircleLinesV(s, dot, Color{20, 20, 20, 160});
     }

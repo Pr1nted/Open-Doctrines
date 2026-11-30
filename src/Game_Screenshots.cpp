@@ -1,4 +1,5 @@
 #include "Game.h"
+#include "Palette.h"
 #include "net/Host.h"
 #include "net/Lobby.h"
 #include "TouchKeyboard.h"
@@ -348,6 +349,10 @@ const Shot SHOTS[] = {
     {"air-production",    20, true},
     {"air-missions",      30, true},
     {"air-resolve",       30, true},
+    // The Modern Day map's own starting air forces (tools/generate_air.py),
+    // in a fresh world rather than the tour's save, which predates them.
+    // Taken only with OD_MAP_AIR=1, since without it the map loads none.
+    {"air-world",         60, false},
 };
 const int SHOT_COUNT = (int)(sizeof(SHOTS) / sizeof(SHOTS[0]));
 
@@ -487,6 +492,12 @@ bool Game::tickScreenshotTour() {
             m_shotFrame = 0;
             return true;
         }
+    }
+
+    if (shot.name == std::string("air-world") && !std::getenv("OD_MAP_AIR")) {
+        ++m_shotIndex;
+        m_shotFrame = 0;
+        return true;
     }
 
     // Skip whole screens the build does not have rather than photographing a
@@ -716,6 +727,52 @@ bool Game::tickScreenshotTour() {
             m_tutorialPending = true;
             updateDialogue(0.016f);
             if (m_dialogOpen) endDialogue();
+        } else if (name == "air-world") {
+            // Loaded like tutorial-world: a new game, hand-cranked, as France,
+            // which has several airfields close enough to share one frame.
+            startNewGameWithName(m_dataDir + "STDmaps/map.odmap", "AirShot");
+            m_loadingShouldCreateSave = false;
+            m_quickStartPending = true;
+            // OD_SHOT_ISO=<ISO> plays somebody else (UKR shows all three AA
+            // colours: its own, its allies', and Russia's, which it is at war
+            // with). OD_SHOT_PALETTE=<0-3> forces a colourblind palette for
+            // this shot without touching the config.
+            m_forcedStartIso = std::getenv("OD_SHOT_ISO") ? std::getenv("OD_SHOT_ISO") : "FRA";
+            if (const char* pal = std::getenv("OD_SHOT_PALETTE")) odPalette::setMode(std::atoi(pal));
+            while (m_loadingPhase != LOAD_NONE && m_loadingPhase != LOAD_DONE) {
+                if (WindowShouldClose()) return false;
+                updateLoading();
+            }
+            hideLoadingScreen();
+            m_currentScreen = SCREEN_PLAYING;
+            m_paused = false;
+            m_inSettings = false;
+            m_inArmyPanel = m_inResearch = m_inEconomy = m_inPolitics = m_inClaims = false;
+            if (m_dialogOpen) endDialogue();
+            m_activeSidebarTab = 0;
+            m_activeViewTab = 10;
+            // The player's fullest airfield, selected, so the panel lists what
+            // is parked on it.
+            int pid = 0, best = -1;
+            for (const auto& [p, st] : m_provinceAir) {
+                const Province* pr = m_provinces.getProvinceById(p);
+                if (!pr || pr->countryId != m_playerCountryId || st.kind != odair::AIRFIELD) continue;
+                const int n = aircraftBasedAt(p);
+                if (n > best || (n == best && p < pid)) { best = n; pid = p; }
+            }
+            printf("[SHOT] air-world: %zu structures, player %d, airfield %d (%d aircraft)\n",
+                   m_provinceAir.size(), m_playerCountryId, pid, best);
+            if (pid > 0 && m_renderer) {
+                m_renderer->setSelectedProvince(pid);
+                m_lastSelectedProvince = pid;
+                buildCountryProvinceList(pid);
+                auto cit = m_provinceCenters.find(pid);
+                if (cit != m_provinceCenters.end()) {
+                    m_renderer->setViewMode(MapRenderer::ViewMode::Flat);
+                    m_renderer->flyTo(cit->second.x, cit->second.y,
+                                      m_renderer->getMinZoom() * 3.0f, 1000.0f);
+                }
+            }
         } else if (name == "main-menu") {
             m_currentScreen = SCREEN_MENU;
         } else if (name == "community") {

@@ -3874,6 +3874,27 @@ void Game::drawInner() {
             if (!ok) col = Color{(unsigned char)(col.r / 2), (unsigned char)(col.g / 2),
                                  (unsigned char)(col.b / 2), 200};
 
+            // AN AA SITE IS COLOURED BY WHOSE SIDE IT IS ON, not by who owns
+            // it: the question the disc answers is "will these guns fire at
+            // my aircraft?". Ours and our allies' are Good (green), an
+            // enemy's Bad (red), anyone else's neutral -- a strike is only
+            // shot at over enemy ground (crossingLoss). Taken from odPalette,
+            // so the colourblind setting swaps them with the rest of the map.
+            Color side{230, 90, 80, 255};
+            if (st.kind == odair::AA && pr && m_playerCountryId > 0) {
+                const int o = pr->countryId;
+                if (o == m_playerCountryId || alliedCids(m_playerCountryId, o))
+                    side = odPalette::of(odPalette::Role::Good);
+                else if (atWarCids(m_playerCountryId, o))
+                    side = odPalette::of(odPalette::Role::Bad);
+                else {
+                    // The palette's neutral is a dark grey meant for filling a
+                    // country; a ring on the dark sea needs it lifted.
+                    const Color n = odPalette::of(odPalette::Role::Neutral);
+                    side = Color{(unsigned char)((n.r + 255) / 2), (unsigned char)((n.g + 255) / 2),
+                                 (unsigned char)((n.b + 255) / 2), 255};
+                }
+            }
             if (st.kind == odair::AA && ok) {
                 // Cover: the farthest centre in reach sets the disc.
                 float reach = sz * 1.2f;
@@ -3887,8 +3908,8 @@ void Game::drawInner() {
                     }
                 if (sp.x + reach > 0 && sp.x - reach < m_screenW &&
                     sp.y + reach > 0 && sp.y - reach < m_screenH) {
-                    DrawCircleV(sp, reach, Color{230, 90, 80, 22});
-                    DrawCircleLinesV(sp, reach, Color{230, 110, 100, 120});
+                    DrawCircleV(sp, reach, Color{side.r, side.g, side.b, 28});
+                    DrawCircleLinesV(sp, reach, Color{side.r, side.g, side.b, 120});
                 }
             }
             if (sp.x < -40 || sp.x > m_screenW + 40 || sp.y < -40 || sp.y > m_screenH + 40) continue;
@@ -3897,7 +3918,8 @@ void Game::drawInner() {
             // on the same dark disc, and its airfield -- two crossing runways
             // -- read at map size as an X, i.e. "cancelled". Now an airfield
             // is a SQUARE badge with a plane on it (the Air tab's own glyph),
-            // and an AA site a ROUND, red-tinted badge with a gun on a mount.
+            // and an AA site a ROUND badge with a gun on a mount, its fill
+            // tinted by side (above).
             if (st.kind == odair::AIRFIELD) {
                 const float h = sz * 0.95f;
                 const Rectangle badge{sp.x - h, sp.y - h, h * 2.0f, h * 2.0f};
@@ -3910,13 +3932,25 @@ void Game::drawInner() {
                 DrawTriangle({sp.x, sp.y - u * 2.5f}, {sp.x - u * 7.5f, sp.y + u * 1.8f}, {sp.x + u * 7.5f, sp.y + u * 1.8f}, col);
                 DrawTriangle({sp.x, sp.y + u * 3.2f}, {sp.x - u * 3.5f, sp.y + u * 6.0f}, {sp.x + u * 3.5f, sp.y + u * 6.0f}, col);
             } else {
-                DrawCircleV({sp.x + 1, sp.y + 1}, sz * 0.9f, Color{0, 0, 0, 90});
-                DrawCircleV(sp, sz * 0.9f, Color{70, 22, 22, 225});
-                DrawCircleLinesV(sp, sz * 0.9f, col);
+                // The SIDE is the badge, filled solid, because that is what has
+                // to read at a glance; the owner is a thin outer ring. At map
+                // zoom the badge is ten pixels across, so a darkened fill with a
+                // coloured rim blurred into one muddy disc -- and in the
+                // deuteranopia palette the friendly colour is near-white, which
+                // a white gun vanished into. So the gun takes whichever of dark
+                // or light contrasts with the fill.
+                Color sc = side;
+                if (!ok) sc = Color{(unsigned char)(side.r * 0.55f), (unsigned char)(side.g * 0.55f),
+                                    (unsigned char)(side.b * 0.55f), 255};
+                DrawCircleV({sp.x + 1, sp.y + 1}, sz * 0.95f, Color{0, 0, 0, 90});
+                DrawCircleV(sp, sz * 0.95f, col);
+                DrawCircleV(sp, sz * 0.80f, sc);
+                const float lum = 0.299f * sc.r + 0.587f * sc.g + 0.114f * sc.b;
+                const Color gun = lum > 140.0f ? Color{20, 22, 30, 255} : RAYWHITE;
                 // A gun: a mount at the bottom and a long barrel raised at the sky.
-                DrawCircleSector({sp.x, sp.y + sz * 0.35f}, sz * 0.38f, 180.0f, 360.0f, 12, col);
-                DrawLineEx({sp.x, sp.y + sz * 0.2f}, {sp.x + sz * 0.5f, sp.y - sz * 0.55f},
-                           std::max(2.0f, sz * 0.18f), col);
+                DrawCircleSector({sp.x, sp.y + sz * 0.35f}, sz * 0.36f, 180.0f, 360.0f, 12, gun);
+                DrawLineEx({sp.x, sp.y + sz * 0.2f}, {sp.x + sz * 0.45f, sp.y - sz * 0.5f},
+                           std::max(2.0f, sz * 0.16f), gun);
             }
             // Level as pips under the icon.
             for (int l = 0; l < st.level; ++l)
@@ -3928,8 +3962,9 @@ void Game::drawInner() {
                 const float x0 = sp.x - w / 2, y0 = sp.y - sz * 1.35f;
                 DrawRectangleRec({x0, y0, w, h}, Color{30, 30, 30, 200});
                 const float left = 1.0f - st.damage;
-                DrawRectangleRec({x0, y0, w * left, h},
-                                 ok ? Color{120, 200, 120, 230} : Color{220, 80, 70, 230});
+                Color bar = odPalette::of(ok ? odPalette::Role::Good : odPalette::Role::Bad);
+                bar.a = 230;
+                DrawRectangleRec({x0, y0, w * left, h}, bar);
             }
         }
     }
