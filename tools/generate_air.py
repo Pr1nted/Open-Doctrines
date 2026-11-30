@@ -12,7 +12,8 @@ ethnic groups that replaced GREG and ACOR (NOTICE.md), the placement is derived
 from what the map already holds -- an army's size says how big an air force it
 fields, and a country's most industrial provinces are where it has one.
 
-  * how many airfields: sqrt(troops / 200,000), capped at 6
+  * how many airfields: the larger of sqrt(troops / 200,000) and
+    sqrt(industry levels above 2, summed), capped by era
   * where: the country's highest-industry provinces, ties by population then id
   * AA sites: about half as many, at the next most industrial provinces
   * what it flies: by ERA, a table below keyed by map file, because the maps
@@ -90,11 +91,22 @@ def build(archive, era):
         v = population.get(str(pid), 0)
         return int(v if isinstance(v, (int, float)) else (v.get("population", 0) if isinstance(v, dict) else 0))
 
+    # Industry above the level-2 floor most provinces sit at, so it measures
+    # an industrial base rather than how much land a country has.
+    works = {}
+    for pid, cid in owner.items():
+        works[cid] = works.get(cid, 0) + max(0, industry(pid) - 2)
+
     out = {"version": 1, "research": {}, "structures": {}, "aircraft": {}}
-    for cid in sorted(troops):
+    for cid in sorted(set(troops) | set(works)):
         if cid <= 0:
             continue
-        n = min(cap, int(math.sqrt(troops[cid] / perField)))
+        # Whichever says more: the army, or the industry. Neither alone covers
+        # every map -- Modern Day places troops only where there is a war or a
+        # standoff, so the USA, France and Japan have none, and 1939's Soviet
+        # Union has an army of five million on industry that barely registers.
+        n = min(cap, max(int(math.sqrt(troops.get(cid, 0) / perField)),
+                         int(math.sqrt(works.get(cid, 0)))))
         if n <= 0:
             continue
         mine = [p for p, c in owner.items() if c == cid]
