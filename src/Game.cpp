@@ -2783,6 +2783,9 @@ Rectangle Game::findBackRect() const {
 }
 
 void Game::updateCountryFinder() {
+    // Where the theme drew this part (.odmenu phase 5). Hidden, only Escape.
+    MenuInputScope inBody(this, "hud_top", "hud_country_finder");
+    if (!inBody.live && !IsKeyPressed(KEY_ESCAPE)) return;
     if (IsKeyPressed(KEY_ESCAPE)) { m_findOpen = false; return; }
 
     // A WAY OUT THAT IS NOT A KEY.

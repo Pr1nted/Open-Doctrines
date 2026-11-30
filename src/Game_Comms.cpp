@@ -617,6 +617,12 @@ void Game::offerUiTarget(const std::string& name, Rectangle r) {
     // would otherwise pay for a map insert per element per frame to answer a
     // question nobody is asking.
     if (!m_dialogOpen) return;
+    // A menu part a theme moved draws relative to its own rectangle; the
+    // pointer needs the screen position, which is that plus its origin
+    // (drawMenuScreenNative sets m_inputOrigin while the part draws). Zero for
+    // anything drawn where it always was.
+    r.x += m_inputOrigin.x;
+    r.y += m_inputOrigin.y;
     m_uiTargets[name] = {r, m_uiFrame};
 }
 

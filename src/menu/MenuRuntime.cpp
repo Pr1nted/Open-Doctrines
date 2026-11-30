@@ -49,23 +49,23 @@ void Runtime::setTheme(Theme t, Assets a) {
     unloadTextures();
     m_theme = std::move(t);
     m_assets = std::move(a);
-    m_state.clear();
-    m_openDropdown.clear();
-    m_dragSlider.clear();
-    m_lastW = 0;   // forces a layout on the next frame
+    m_layers.clear();   // every layer lays out again against the new theme
     if (!m_screen.empty() && !m_theme.screen(m_screen)) m_screen.clear();
 }
 
 void Runtime::enter(const std::string& screenId) {
     m_screen = screenId;
-    m_ms = 0;
-    m_leaving = false;
-    m_then = nullptr;
-    m_state.clear();
-    m_openDropdown.clear();
-    m_dragSlider.clear();
-    m_pressedId.clear();
-    m_lastW = 0;
+    m_layers[screenId] = Layer{};   // a fresh entrance: animations from the start
+}
+
+bool Runtime::frameLayer(const std::string& id, float dt, Vector2 mouse, bool pressed, bool down, bool released) {
+    if (!m_theme.screen(id)) return false;
+    const std::string keep = m_screen;
+    m_screen = id;              // m_layers[id] is created on first use, at rest
+    update(dt, mouse, pressed, down, released);
+    draw();
+    m_screen = keep;
+    return true;
 }
 
 void Runtime::leave(std::function<void()> then) {
@@ -74,9 +74,9 @@ void Runtime::leave(std::function<void()> then) {
         if (then) then();
         return;
     }
-    m_leaving = true;
-    m_leaveMs = 0;
-    m_then = std::move(then);
+    L().leaving = true;
+    L().leaveMs = 0;
+    L().then = std::move(then);
 }
 
 bool Runtime::shown(const Element& e) const {
@@ -165,7 +165,7 @@ void Runtime::measure(const Element& e, float maxW, float& w, float& h) const {
 
 void Runtime::relayout() {
     const Screen* s = screen();
-    m_placed.clear();
+    L().placed.clear();
     if (!s) return;
     LayoutInput in;
     const Vector2 sz = hooks.screenSize ? hooks.screenSize()
@@ -175,8 +175,8 @@ void Runtime::relayout() {
     in.scale = hooks.uiScale ? hooks.uiScale() : 1.0f;
     in.measure = [this](const Element& e, float maxW, float& w, float& h) { measure(e, maxW, w, h); };
     in.shown = [this](const Element& e) { return shown(e); };
-    m_placed = layout(*s, in);
-    m_lastW = in.screenW; m_lastH = in.screenH; m_lastScale = in.scale;
+    L().placed = layout(*s, in);
+    L().lastW = in.screenW; L().lastH = in.screenH; L().lastScale = in.scale;
 }
 
 // ─── animation ──────────────────────────────────────────────────────────────
@@ -184,14 +184,14 @@ void Runtime::relayout() {
 Transform Runtime::transformOf(const Element& e) const {
     Transform t;
     if (!motion()) return t;
-    t.compose(sampleEnter(e.anim.enter, m_ms));
-    auto it = m_state.find(e.id);
-    if (it != m_state.end()) {
+    t.compose(sampleEnter(e.anim.enter, L().ms));
+    auto it = L().state.find(e.id);
+    if (it != L().state.end()) {
         t.compose(sampleHeld(e.anim.hover, it->second.hover));
         t.compose(sampleHeld(e.anim.press, it->second.press));
     }
-    t.compose(sampleIdle(e.anim.idle, m_ms));
-    if (m_leaving) t.compose(sampleExit(e.anim.exit, m_leaveMs));
+    t.compose(sampleIdle(e.anim.idle, L().ms));
+    if (L().leaving) t.compose(sampleExit(e.anim.exit, L().leaveMs));
     return t;
 }
 
@@ -201,13 +201,13 @@ bool Runtime::update(float dt, Vector2 mouse, bool pressed, bool down, bool rele
     const Screen* s = screen();
     if (!s) return false;
     const float ms = dt * 1000.0f;
-    m_ms += ms;
-    if (m_leaving) {
-        m_leaveMs += ms;
-        if (m_leaveMs >= exitDoneMs(*s)) {
-            m_leaving = false;
-            auto then = std::move(m_then);
-            m_then = nullptr;
+    L().ms += ms;
+    if (L().leaving) {
+        L().leaveMs += ms;
+        if (L().leaveMs >= exitDoneMs(*s)) {
+            L().leaving = false;
+            auto then = std::move(L().then);
+            L().then = nullptr;
             if (then) then();
             return true;
         }
@@ -217,32 +217,32 @@ bool Runtime::update(float dt, Vector2 mouse, bool pressed, bool down, bool rele
     relayout();
 
     // INPUT WAITS FOR THE ENTRANCE, and for nothing while leaving.
-    m_inputLive = !m_leaving && (!motion() || m_ms >= enterDoneMs(*s));
+    L().inputLive = !L().leaving && (!motion() || L().ms >= enterDoneMs(*s));
 
     // An open dropdown's list sits on top of everything and takes the click.
     bool overAny = false;
-    if (!m_openDropdown.empty()) {
-        for (const Placed& p : m_placed) {
-            if (p.el->id != m_openDropdown) continue;
+    if (!L().openDropdown.empty()) {
+        for (const Placed& p : L().placed) {
+            if (p.el->id != L().openDropdown) continue;
             const std::vector<std::string> opts =
                 !p.el->options.empty() ? p.el->options
                 : hooks.choices ? hooks.choices(p.el->value) : std::vector<std::string>{};
             const float rowH = p.rect.h;
             const Rect list{p.rect.x, p.rect.y + p.rect.h, p.rect.w, rowH * (float)opts.size()};
-            if (released && m_inputLive) {
+            if (released && L().inputLive) {
                 if (list.contains(mouse.x, mouse.y)) {
                     const int i = (int)((mouse.y - list.y) / rowH);
                     if (hooks.setChoice) hooks.setChoice(p.el->value, i);
                     if (!p.el->action.empty() && hooks.runAction) hooks.runAction(p.el->action);
                 }
-                m_openDropdown.clear();
+                L().openDropdown.clear();
                 return true;
             }
             if (list.contains(mouse.x, mouse.y)) overAny = true;
         }
     }
 
-    const Placed* hot = hitTest(m_placed, mouse.x, mouse.y, [](const Element& e) {
+    const Placed* hot = hitTest(L().placed, mouse.x, mouse.y, [](const Element& e) {
         return e.tmpl == Template::Button || e.tmpl == Template::Toggle || e.tmpl == Template::Slider ||
                e.tmpl == Template::Dropdown || e.tmpl == Template::Native ||
                (e.tmpl == Template::Display && !e.action.empty()) ||
@@ -251,36 +251,36 @@ bool Runtime::update(float dt, Vector2 mouse, bool pressed, bool down, bool rele
     if (hot) overAny = true;
 
     // Hover and press ease in and out at the rate their tween asks for.
-    for (const Placed& p : m_placed) {
-        State& st = m_state[p.el->id];
-        const bool isHot = m_inputLive && hot && hot->el == p.el;
+    for (const Placed& p : L().placed) {
+        State& st = L().state[p.el->id];
+        const bool isHot = L().inputLive && hot && hot->el == p.el;
         const float hs = p.el->anim.hover.ms > 0 ? ms / p.el->anim.hover.ms : 1.0f;
         const float ps = p.el->anim.press.ms > 0 ? ms / p.el->anim.press.ms : 1.0f;
         st.hover = std::clamp(st.hover + (isHot ? hs : -hs), 0.0f, 1.0f);
-        const bool held = isHot && down && m_pressedId == p.el->id;
+        const bool held = isHot && down && L().pressedId == p.el->id;
         st.press = std::clamp(st.press + (held ? ps : -ps), 0.0f, 1.0f);
     }
 
-    if (!m_inputLive) return overAny;
+    if (!L().inputLive) return overAny;
 
     // A slider being dragged keeps the pointer until release.
-    if (!m_dragSlider.empty()) {
-        for (const Placed& p : m_placed)
-            if (p.el->id == m_dragSlider && hooks.setFloat) {
+    if (!L().dragSlider.empty()) {
+        for (const Placed& p : L().placed)
+            if (p.el->id == L().dragSlider && hooks.setFloat) {
                 const float v = std::clamp((mouse.x - p.rect.x) / std::max(1.0f, p.rect.w), 0.0f, 1.0f);
                 hooks.setFloat(p.el->value, v);
             }
-        if (!down) m_dragSlider.clear();
+        if (!down) L().dragSlider.clear();
         return true;
     }
 
     if (pressed && hot) {
-        m_pressedId = hot->el->id;
-        if (hot->el->tmpl == Template::Slider) m_dragSlider = hot->el->id;
+        L().pressedId = hot->el->id;
+        if (hot->el->tmpl == Template::Slider) L().dragSlider = hot->el->id;
     }
     if (released) {
-        const bool same = hot && hot->el->id == m_pressedId;
-        m_pressedId.clear();
+        const bool same = hot && hot->el->id == L().pressedId;
+        L().pressedId.clear();
         if (same) {
             const Element& e = *hot->el;
             switch (e.tmpl) {
@@ -289,7 +289,7 @@ bool Runtime::update(float dt, Vector2 mouse, bool pressed, bool down, bool rele
                     if (!e.action.empty() && hooks.runAction) hooks.runAction(e.action);
                     break;
                 case Template::Dropdown:
-                    m_openDropdown = e.id;
+                    L().openDropdown = e.id;
                     break;
                 case Template::Native:
                 case Template::Slider:
@@ -373,15 +373,15 @@ void Runtime::drawElement(const Placed& p) {
     float sdx = 0, sdy = 0;
     if (s && motion()) {
         if (s->in.ms > 0 && s->in.kind != "none") {
-            const float k = ease(s->in.ease, std::clamp(m_ms / s->in.ms, 0.0f, 1.0f));
+            const float k = ease(s->in.ease, std::clamp(L().ms / s->in.ms, 0.0f, 1.0f));
             if (s->in.kind == "fade") alpha *= k;
             else if (s->in.kind == "slide-left") sdx += (1 - k) * 80.0f;
             else if (s->in.kind == "slide-right") sdx -= (1 - k) * 80.0f;
             else if (s->in.kind == "slide-up") sdy += (1 - k) * 60.0f;
             else if (s->in.kind == "slide-down") sdy -= (1 - k) * 60.0f;
         }
-        if (m_leaving && s->out.ms > 0 && s->out.kind != "none") {
-            const float k = ease(s->out.ease, std::clamp(m_leaveMs / s->out.ms, 0.0f, 1.0f));
+        if (L().leaving && s->out.ms > 0 && s->out.kind != "none") {
+            const float k = ease(s->out.ease, std::clamp(L().leaveMs / s->out.ms, 0.0f, 1.0f));
             if (s->out.kind == "fade") alpha *= 1 - k;
             else if (s->out.kind == "slide-left") sdx -= k * 80.0f;
             else if (s->out.kind == "slide-right") sdx += k * 80.0f;
@@ -406,7 +406,7 @@ void Runtime::drawElement(const Placed& p) {
     r.y += (t.dy + sdy) * scale;
 
     const Style st = resolveStyle(m_theme, e);
-    const State& state = m_state[e.id];
+    const State& state = L().state[e.id];
     const bool enabled = e.action.empty() || !hooks.actionEnabled || hooks.actionEnabled(e.action);
     Color fill = color(st.fill, BLANK);
     if (!enabled) fill = color(st.fillDisabled, fill);
@@ -505,7 +505,7 @@ void Runtime::drawElement(const Placed& p) {
             break;
         }
         case Template::Native:
-            if (hooks.native) hooks.native(e.native, r, e, m_inputLive);
+            if (hooks.native) hooks.native(e.native, r, e, L().inputLive);
             break;
     }
     if (xf) rlPopMatrix();
@@ -532,11 +532,11 @@ void Runtime::draw() {
             DrawTexturePro(*tex, {0, 0, (float)tex->width, (float)tex->height}, full, {0, 0}, 0, WHITE);
         }
     }
-    for (const Placed& p : m_placed) drawElement(p);
+    for (const Placed& p : L().placed) drawElement(p);
 
     // An open dropdown's list, last, so it is over everything.
-    for (const Placed& p : m_placed) {
-        if (p.el->id != m_openDropdown) continue;
+    for (const Placed& p : L().placed) {
+        if (p.el->id != L().openDropdown) continue;
         const Style st = resolveStyle(m_theme, *p.el);
         const std::vector<std::string> opts =
             !p.el->options.empty() ? p.el->options : hooks.choices ? hooks.choices(p.el->value) : std::vector<std::string>{};

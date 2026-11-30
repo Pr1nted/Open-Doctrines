@@ -73,7 +73,7 @@ public:
     /// The visual editor changes the theme in place; call relayout() after.
     Theme& themeMut() { return m_theme; }
     /// Restart the current screen's enter animations (the editor's Preview).
-    void replay() { m_ms = 0; }
+    void replay() { L().ms = 0; }
     bool hasScreen(const std::string& id) const { return m_theme.screen(id) != nullptr; }
 
     /// Show a screen: its enter animations start now.
@@ -82,7 +82,7 @@ public:
     /// Ask the current screen to leave; `then` runs when its exit animations
     /// are done (at once if it has none, or under reduced motion).
     void leave(std::function<void()> then);
-    bool leaving() const { return m_leaving; }
+    bool leaving() const { return L().leaving; }
 
     /// One frame. `released` must already be the game's clickReleasedHere(),
     /// so a press on another screen never activates anything here. Returns
@@ -90,7 +90,12 @@ public:
     bool update(float dt, Vector2 mouse, bool pressed, bool down, bool released);
     void draw();
 
-    const std::vector<Placed>& placed() const { return m_placed; }
+    const std::vector<Placed>& placed() const { return L().placed; }
+    /** Update and draw screen `id` in its own layer, leaving the current
+     *  screen as it is: the in-game HUD's layers, drawn every frame beside
+     *  whatever menu is up. A layer's animations start the first time it is
+     *  drawn. False if the theme has no such screen. */
+    bool frameLayer(const std::string& id, float dt, Vector2 mouse, bool pressed, bool down, bool released);
     /// The text an element shows: translated, then its {keys} filled in.
     std::string textOf(const Element& e) const;
     /// For the editor: lay out again now (after a change).
@@ -102,16 +107,27 @@ private:
     Theme m_theme;
     Assets m_assets;
     std::string m_screen;
-    float m_ms = 0;            // since enter
-    bool m_leaving = false;
-    float m_leaveMs = 0;
-    std::function<void()> m_then;
-    std::vector<Placed> m_placed;
-    std::unordered_map<std::string, State> m_state;
+    // ── PER SCREEN ──
+    //
+    // One Layer per screen id, so the game can draw a menu screen AND, in a
+    // game, the HUD's two layers ("hud", "hud_top") every frame without one
+    // resetting the other's animations. `m_screen` names the layer every
+    // method below works on; frameLayer() runs another one in passing.
+    struct Layer {
+        float ms = 0;                // since enter
+        bool leaving = false;
+        float leaveMs = 0;
+        std::function<void()> then;
+        std::vector<Placed> placed;
+        std::unordered_map<std::string, State> state;
+        std::string openDropdown, dragSlider, pressedId;
+        float lastW = 0, lastH = 0, lastScale = 0;
+        bool inputLive = false;
+    };
+    std::unordered_map<std::string, Layer> m_layers;
+    Layer& L() { return m_layers[m_screen]; }
+    const Layer& L() const { auto it = m_layers.find(m_screen); static const Layer none; return it == m_layers.end() ? none : it->second; }
     std::unordered_map<std::string, Texture2D> m_textures;
-    std::string m_openDropdown, m_dragSlider, m_pressedId;
-    float m_lastW = 0, m_lastH = 0, m_lastScale = 0;
-    bool m_inputLive = false;
 
     const Screen* screen() const { return m_theme.screen(m_screen); }
     bool shown(const Element& e) const;

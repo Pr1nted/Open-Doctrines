@@ -1238,6 +1238,9 @@ void Game::drawCeasefireScreen() {
 }
 
 void Game::updateCeasefireScreen() {
+    // Where the theme drew this part (.odmenu phase 5). Hidden, only Escape.
+    MenuInputScope inBody(this, "hud_top", "hud_ceasefire");
+    if (!inBody.live && !IsKeyPressed(KEY_ESCAPE)) return;
     if (IsKeyPressed(KEY_ESCAPE)) {
         m_inCeasefireScreen = false;
         m_ceasefireSelectMode = 0;

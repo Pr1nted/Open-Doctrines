@@ -1,0 +1,28 @@
+{
+  "elements": [
+    {
+      "id": "hud.notifications",
+      "template": "native:hud_notifications",
+      "w": "100%",
+      "h": "100%"
+    },
+    {
+      "id": "hud.finder",
+      "template": "native:hud_country_finder",
+      "w": "100%",
+      "h": "100%"
+    },
+    {
+      "id": "hud.hint",
+      "template": "native:hud_ui_hint",
+      "w": "100%",
+      "h": "100%"
+    },
+    {
+      "id": "hud.ceasefire",
+      "template": "native:hud_ceasefire",
+      "w": "100%",
+      "h": "100%"
+    }
+  ]
+}

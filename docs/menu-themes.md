@@ -55,6 +55,8 @@ Styles are inherited one field at a time.
 | `map_browser` | New World: the maps |
 | `country_select` | picking a country (over the world: no background) |
 | `achievements` | Achievements |
+| `hud` | the in-game HUD: the bottom bar, the sidebar, the province panel, Process Turn and the side panels (over the world: no background) |
+| `hud_top` | what sits over the HUD: notifications, the country finder, hints and the ceasefire screen |
 
 A theme that leaves a screen out shows Classic's version of it.
 
@@ -94,9 +96,26 @@ drawn. Hiding a part removes it and its clicks.
 | `native:country_select_body` | the country picker |
 | `native:achievements_body` | the achievements |
 | `native:menu_background_dimmed` | the scrolling world, darkened (Settings, Mods, Multiplayer) |
+| `native:hud_bottom_panel` | the bottom bar: the date, the view tabs and the toolbar row |
+| `native:hud_bulk` | the bulk brushes and their confirm panel |
+| `native:hud_sidebar` | the sidebar's tab buttons |
+| `native:hud_touch_menu` | the menu button on touch screens |
+| `native:hud_country_panel` | the province and country panel |
+| `native:hud_turn_controls` | Process Turn, Show orders, and the multiplayer turn panel |
+| `native:hud_tab_panel` | the open side panel: Economy, Politics, Claims, Research, Monuments or Army |
+| `native:hud_country_profile` | a country's profile |
+| `native:hud_notifications` | notifications |
+| `native:hud_country_finder` | the country finder |
+| `native:hud_ui_hint` | the hint line |
+| `native:hud_ceasefire` | the ceasefire screen |
 
 If a theme hides a screen's body, Escape still leaves the screen, so nobody is
-stranded.
+stranded. The same holds for the HUD's panels: hide one and Escape still
+closes it.
+
+The HUD's two screens are drawn as layers over the world, `hud` first and
+`hud_top` over it, and the pause menu or settings over both. A theme can add
+its own buttons and displays to either.
 
 ## Templates
 

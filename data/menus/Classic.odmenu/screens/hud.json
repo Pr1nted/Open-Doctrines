@@ -1,0 +1,52 @@
+{
+  "elements": [
+    {
+      "id": "hud.bottom",
+      "template": "native:hud_bottom_panel",
+      "w": "100%",
+      "h": "100%"
+    },
+    {
+      "id": "hud.bulk",
+      "template": "native:hud_bulk",
+      "w": "100%",
+      "h": "100%"
+    },
+    {
+      "id": "hud.sidebar",
+      "template": "native:hud_sidebar",
+      "w": "100%",
+      "h": "100%"
+    },
+    {
+      "id": "hud.touch_menu",
+      "template": "native:hud_touch_menu",
+      "w": "100%",
+      "h": "100%"
+    },
+    {
+      "id": "hud.country_panel",
+      "template": "native:hud_country_panel",
+      "w": "100%",
+      "h": "100%"
+    },
+    {
+      "id": "hud.turn",
+      "template": "native:hud_turn_controls",
+      "w": "100%",
+      "h": "100%"
+    },
+    {
+      "id": "hud.tab_panel",
+      "template": "native:hud_tab_panel",
+      "w": "100%",
+      "h": "100%"
+    },
+    {
+      "id": "hud.country_profile",
+      "template": "native:hud_country_profile",
+      "w": "100%",
+      "h": "100%"
+    }
+  ]
+}

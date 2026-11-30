@@ -1887,6 +1887,9 @@ void Game::recordIncomeSnapshot() {
 }
 
 void Game::updateEconomy() {
+    // Where the theme drew this part (.odmenu phase 5). Hidden, only Escape.
+    MenuInputScope inBody(this, "hud", "hud_tab_panel");
+    if (!inBody.live && !IsKeyPressed(KEY_ESCAPE)) return;
     Vector2 mouse = getMouse();
     if (IsKeyPressed(KEY_ESCAPE)) {
         m_inEconomy = false;

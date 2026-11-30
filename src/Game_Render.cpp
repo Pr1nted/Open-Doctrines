@@ -6470,149 +6470,21 @@ void Game::drawInner() {
         }
     }
 
-    drawBottomPanel();
-    // In the same toolbar row as the resource picker and the navy filters,
-    // drawn after the bar so it sits above it rather than under.
-    drawBulkPaintStrip();
-    drawBulkConfirmPanel();
-    drawSidebarButtons();
-    drawTouchMenuButton();
-    if (m_renderer->getSelectedProvinceId() > 0 || !m_selectedShipIndices.empty()) drawCountryPanel();
-    // ─── Bottom-left stub buttons (only when not processing turn) ───
-    if ((!m_mapDate.empty() || m_playerCountryId == SPC_CID) && m_turnState == TURN_NORMAL) {
-        int sbBtnW = kBottomLeftStubW, sbBtnH = 36, sbGap = 8;
-        // bottomLeftStubTop(), not the same arithmetic written out again: it is
-        // what the left-hand panels reserve space against, and it now accounts
-        // for the Orders strip below. Recomputing it here is how this row ended
-        // up underneath the panel that was supposed to stop above it.
-        int sbX = 12, sbY = bottomLeftStubTop();
-        Vector2 sm = getMouse();
-        // Process Turn stub
-        Rectangle ptRect = {(float)sbX, (float)sbY, (float)sbBtnW, (float)sbBtnH};
-        offerUiTarget("button.end_turn", ptRect);
-        // Greyed while the tutorial is not asking for it, and drawn that way
-        // rather than merely ignoring the click: a button that looks alive
-        // and does nothing reads as a bug, and this is the button the whole
-        // lesson is building up to pressing.
-        const bool ptAllowed = tutorialAllowsEndTurn();
-        bool ptHov = !m_paused && ptAllowed && CheckCollisionPointRec(sm, ptRect);
-        DrawRectangleRounded(ptRect, 0.1f, 6,
-            !ptAllowed ? Color{28, 34, 30, 200}
-                       : ptHov ? Color{40,100,60,220} : Color{30,70,45,220});
-        DrawRectangleRoundedLines(ptRect, 0.1f, 6,
-            ptAllowed ? Color{60,150,90,180} : Color{60, 70, 62, 140});
-        // What the button actually does depends on who you are: a client says
-        // "ready", the host says "my orders are in" -- and neither resolves
-        // anything by itself.
-        const char* ptLabel = mpRejoining() ? "Reconnecting"
-                            : (mpIsClient() || mpIsHost())
-                            ? (mpAmReady() ? "Not ready" : "Ready")
-                            : "Process Turn";
-        int ptw = MeasureText(ptLabel, 16);
-        DrawText(ptLabel, sbX+(sbBtnW-ptw)/2, sbY+10, 16,
-                 ptAllowed ? WHITE : Color{120, 130, 124, 220});
-
-        // ─── AN OPTION OF PROCESSING A TURN ───────────────────────────────
-        //
-        // The Orders view shows what every country DID on the turn that just
-        // resolved -- so it is a thing you ask about a processed turn, not a
-        // tool like the search or the tabs. It lived in the sidebar column,
-        // where it read as unrelated to the button whose output it describes.
-        //
-        // Same width as Process Turn so the two read as one control; shorter,
-        // dimmer and hung directly off its bottom edge so it reads as the
-        // subordinate half rather than a second button of equal weight.
-        {
-            const int stripH = ordersStripH();
-            Rectangle orRect = {(float)sbX, (float)(sbY + sbBtnH + 4),
-                                (float)sbBtnW, (float)stripH};
-            offerUiTarget("button.orders", orRect);
-            // Nothing to show until a turn has actually resolved. Greyed with a
-            // reason rather than silently doing nothing, which is the rule the
-            // rest of this file follows.
-            // ── IT IS A SETTING ABOUT THE NEXT TURN, NOT A LENS ON THIS ONE ──
-            //
-            // This used to paint every order in the world onto the live map
-            // while you were still giving orders, which is both unreadable --
-            // a labelled box on every province on Earth -- and the wrong beat:
-            // orders belong in the pause AFTER a turn, where there is nothing
-            // else competing for the map. So the tick now means "stop and show
-            // me what happened", and it is the same setting the phase's own
-            // "Skip this from now on" writes. One fact, two places to change it.
-            //
-            // And because it describes the NEXT turn rather than the last one,
-            // it is live from the first turn, before any orders exist.
-            const bool haveOrders = true;
-            const bool showPhase = !m_config.skipViewingOrders;
-            const bool orHov = !m_paused && CheckCollisionPointRec(sm, orRect);
-            const Color accent = hexToColor(m_config.accent());
-
-            DrawRectangleRounded(orRect, 0.25f, 6,
-                !haveOrders ? Color{26, 30, 28, 190}
-                : showPhase ? ColorAlpha(accent, orHov ? 0.34f : 0.24f)
-                : orHov ? Color{38, 52, 44, 210} : Color{26, 40, 33, 200});
-            DrawRectangleRoundedLines(orRect, 0.25f, 6,
-                !haveOrders ? Color{55, 62, 58, 130}
-                : showPhase ? accent : Color{60, 110, 80, 150});
-
-            // A tick box, because this is an option rather than a destination.
-            const float boxS = stripH * 0.5f;
-            Rectangle box = {orRect.x + 7, orRect.y + (stripH - boxS) / 2, boxS, boxS};
-            DrawRectangleRoundedLines(box, 0.2f, 4,
-                haveOrders ? (showPhase ? accent : Color{120, 150, 130, 200})
-                           : Color{70, 78, 74, 150});
-            if (showPhase)
-                DrawRectangleRounded({box.x + 2, box.y + 2, box.width - 4, box.height - 4},
-                                     0.2f, 4, accent);
-
-            const int ofs = compactHud() ? 12 : 12;
-            const char* olabel = T("Show orders");
-            DrawText(olabel, (int)(box.x + boxS + 7), (int)(orRect.y + (stripH - ofs) / 2 + 1),
-                     ofs, !haveOrders ? Color{110, 118, 114, 200}
-                          : showPhase ? WHITE : Color{190, 210, 198, 255});
-
-            if (orHov)
-                m_uiHint = T("Pause after each turn to see what every country did");
-            if (orHov && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
-                Audio::get().playSfx("click_heavy");
-                m_config.skipViewingOrders = !m_config.skipViewingOrders;
-                m_config.save(m_configPath);
-            }
-        }
-
-        // ─── who the turn is waiting on, and for how long ───
-        //
-        // In a network game the single most useful thing on screen is why the
-        // turn has not moved. Without it, a stalled campaign is indis-
-        // tinguishable from a broken one.
-        if (mpIsHost() || mpIsClient()) {
-            drawMpTurnPanel(sbX, sbY - 12);
-        }
-        drawMpRejoinBanner();
+    // ── THE HUD: the theme's "hud" layer (Classic: each part below, over the
+    // whole window, in the order they were always drawn), or those parts
+    // directly. Its top half -- notifications to the ceasefire window -- is the
+    // "hud_top" layer further down, because the pause menu, history and the
+    // console have always been drawn between the two. ──
+    if (!drawHudLayer("hud")) {
+        drawBottomPanel();
+        drawHudBulk();
+        drawSidebarButtons();
+        drawTouchMenuButton();
+        drawHudCountryPanel();
+        drawTurnControls();
+        drawHudTabPanel();
+        drawHudCountryProfile();
     }
-    // ─── (TURN_PROCESSED removed — not used) ───
-    // Anything that switched the sidebar elsewhere -- a hotkey, the tutorial --
-    // has closed the Army panel too. Without this a stale flag kept the
-    // overlay block alive with tab 0, and tab 0 draws the Economy screen.
-    if (m_inArmyPanel && m_activeSidebarTab != 6) m_inArmyPanel = false;
-    if (m_inPolitics || m_inEconomy || m_inClaims || m_inResearch || m_inMonuments || m_inArmyPanel) {
-        if (m_activeSidebarTab == 6) {
-            drawArmyPanel();
-        } else if (m_activeSidebarTab == 1) {
-            drawPoliciesTab();
-        } else if (m_activeSidebarTab == 3) {
-            drawClaimsTab();
-        } else if (m_activeSidebarTab == 4) {
-            drawResearchTab();
-        } else if (m_activeSidebarTab == 5) {
-            drawMonumentsPanel();
-        } else {
-            drawEconomy();
-        }
-    }
-    // OVER the panels and under the pause menu: it is opened from the province
-    // panel and has to cover it, but pausing has to cover everything.
-    if (m_inCountryProfile) { updateCountryProfile(); drawCountryProfile(); }
     if (m_paused) drawPauseMenu();
     // Turn history sits above the pause menu it was opened from
     if (m_inHistory) drawHistoryScreen();
@@ -6624,12 +6496,13 @@ void Game::drawInner() {
     if (m_config.showConsole) drawConsoleWindow();
 
     // Draw notifications
-    drawNotifications();
-    drawCountryFinder();
-    drawUiHint();
-
-    // Draw ceasefire screen on top if active
-    if (m_inCeasefireScreen) drawCeasefireScreen();
+    if (!drawHudLayer("hud_top")) {
+        drawNotifications();
+        drawCountryFinder();
+        drawUiHint();
+        // Draw ceasefire screen on top if active
+        drawHudCeasefire();
+    }
 
     // Every overlay panel closes by the same X in the top right -- economy,
     // politics, research, claims and monuments all place it at exactly this
@@ -8294,4 +8167,173 @@ int Game::landProvinceNear(int px, int py, float screenRadius) const {
         }
     }
     return best;
+}
+
+
+// ─── THE HUD'S PARTS (.odmenu phase 5) ──────────────────────────────────────
+//
+// Each is a native widget of the theme's "hud" or "hud_top" layer, drawn as if
+// the rectangle the theme gives it were the screen (drawMenuScreenNative).
+// Moved out of drawInner unchanged; the ones that draw only sometimes keep
+// that condition here, so a theme places them whether or not they are up.
+
+void Game::drawHudBulk() {
+    // In the same toolbar row as the resource picker and the navy filters,
+    // drawn after the bar so it sits above it rather than under.
+    drawBulkPaintStrip();
+    drawBulkConfirmPanel();
+}
+
+void Game::drawHudCountryPanel() {
+    if (m_renderer->getSelectedProvinceId() > 0 || !m_selectedShipIndices.empty()) drawCountryPanel();
+}
+
+// Process Turn, Show orders, and in multiplayer the turn panel.
+void Game::drawTurnControls() {
+    // ─── Bottom-left stub buttons (only when not processing turn) ───
+    if ((!m_mapDate.empty() || m_playerCountryId == SPC_CID) && m_turnState == TURN_NORMAL) {
+        int sbBtnW = kBottomLeftStubW, sbBtnH = 36, sbGap = 8;
+        // bottomLeftStubTop(), not the same arithmetic written out again: it is
+        // what the left-hand panels reserve space against, and it now accounts
+        // for the Orders strip below. Recomputing it here is how this row ended
+        // up underneath the panel that was supposed to stop above it.
+        int sbX = 12, sbY = bottomLeftStubTop();
+        Vector2 sm = getMouse();
+        // Process Turn stub
+        Rectangle ptRect = {(float)sbX, (float)sbY, (float)sbBtnW, (float)sbBtnH};
+        offerUiTarget("button.end_turn", ptRect);
+        // Greyed while the tutorial is not asking for it, and drawn that way
+        // rather than merely ignoring the click: a button that looks alive
+        // and does nothing reads as a bug, and this is the button the whole
+        // lesson is building up to pressing.
+        const bool ptAllowed = tutorialAllowsEndTurn();
+        bool ptHov = !m_paused && ptAllowed && CheckCollisionPointRec(sm, ptRect);
+        DrawRectangleRounded(ptRect, 0.1f, 6,
+            !ptAllowed ? Color{28, 34, 30, 200}
+                       : ptHov ? Color{40,100,60,220} : Color{30,70,45,220});
+        DrawRectangleRoundedLines(ptRect, 0.1f, 6,
+            ptAllowed ? Color{60,150,90,180} : Color{60, 70, 62, 140});
+        // What the button actually does depends on who you are: a client says
+        // "ready", the host says "my orders are in" -- and neither resolves
+        // anything by itself.
+        const char* ptLabel = mpRejoining() ? "Reconnecting"
+                            : (mpIsClient() || mpIsHost())
+                            ? (mpAmReady() ? "Not ready" : "Ready")
+                            : "Process Turn";
+        int ptw = MeasureText(ptLabel, 16);
+        DrawText(ptLabel, sbX+(sbBtnW-ptw)/2, sbY+10, 16,
+                 ptAllowed ? WHITE : Color{120, 130, 124, 220});
+
+        // ─── AN OPTION OF PROCESSING A TURN ───────────────────────────────
+        //
+        // The Orders view shows what every country DID on the turn that just
+        // resolved -- so it is a thing you ask about a processed turn, not a
+        // tool like the search or the tabs. It lived in the sidebar column,
+        // where it read as unrelated to the button whose output it describes.
+        //
+        // Same width as Process Turn so the two read as one control; shorter,
+        // dimmer and hung directly off its bottom edge so it reads as the
+        // subordinate half rather than a second button of equal weight.
+        {
+            const int stripH = ordersStripH();
+            Rectangle orRect = {(float)sbX, (float)(sbY + sbBtnH + 4),
+                                (float)sbBtnW, (float)stripH};
+            offerUiTarget("button.orders", orRect);
+            // Nothing to show until a turn has actually resolved. Greyed with a
+            // reason rather than silently doing nothing, which is the rule the
+            // rest of this file follows.
+            // ── IT IS A SETTING ABOUT THE NEXT TURN, NOT A LENS ON THIS ONE ──
+            //
+            // This used to paint every order in the world onto the live map
+            // while you were still giving orders, which is both unreadable --
+            // a labelled box on every province on Earth -- and the wrong beat:
+            // orders belong in the pause AFTER a turn, where there is nothing
+            // else competing for the map. So the tick now means "stop and show
+            // me what happened", and it is the same setting the phase's own
+            // "Skip this from now on" writes. One fact, two places to change it.
+            //
+            // And because it describes the NEXT turn rather than the last one,
+            // it is live from the first turn, before any orders exist.
+            const bool haveOrders = true;
+            const bool showPhase = !m_config.skipViewingOrders;
+            const bool orHov = !m_paused && CheckCollisionPointRec(sm, orRect);
+            const Color accent = hexToColor(m_config.accent());
+
+            DrawRectangleRounded(orRect, 0.25f, 6,
+                !haveOrders ? Color{26, 30, 28, 190}
+                : showPhase ? ColorAlpha(accent, orHov ? 0.34f : 0.24f)
+                : orHov ? Color{38, 52, 44, 210} : Color{26, 40, 33, 200});
+            DrawRectangleRoundedLines(orRect, 0.25f, 6,
+                !haveOrders ? Color{55, 62, 58, 130}
+                : showPhase ? accent : Color{60, 110, 80, 150});
+
+            // A tick box, because this is an option rather than a destination.
+            const float boxS = stripH * 0.5f;
+            Rectangle box = {orRect.x + 7, orRect.y + (stripH - boxS) / 2, boxS, boxS};
+            DrawRectangleRoundedLines(box, 0.2f, 4,
+                haveOrders ? (showPhase ? accent : Color{120, 150, 130, 200})
+                           : Color{70, 78, 74, 150});
+            if (showPhase)
+                DrawRectangleRounded({box.x + 2, box.y + 2, box.width - 4, box.height - 4},
+                                     0.2f, 4, accent);
+
+            const int ofs = compactHud() ? 12 : 12;
+            const char* olabel = T("Show orders");
+            DrawText(olabel, (int)(box.x + boxS + 7), (int)(orRect.y + (stripH - ofs) / 2 + 1),
+                     ofs, !haveOrders ? Color{110, 118, 114, 200}
+                          : showPhase ? WHITE : Color{190, 210, 198, 255});
+
+            if (orHov)
+                m_uiHint = T("Pause after each turn to see what every country did");
+            if (orHov && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
+                Audio::get().playSfx("click_heavy");
+                m_config.skipViewingOrders = !m_config.skipViewingOrders;
+                m_config.save(m_configPath);
+            }
+        }
+
+        // ─── who the turn is waiting on, and for how long ───
+        //
+        // In a network game the single most useful thing on screen is why the
+        // turn has not moved. Without it, a stalled campaign is indis-
+        // tinguishable from a broken one.
+        if (mpIsHost() || mpIsClient()) {
+            drawMpTurnPanel(sbX, sbY - 12);
+        }
+        drawMpRejoinBanner();
+    }
+    // ─── (TURN_PROCESSED removed — not used) ───
+    // Anything that switched the sidebar elsewhere -- a hotkey, the tutorial --
+    // has closed the Army panel too. Without this a stale flag kept the
+    // overlay block alive with tab 0, and tab 0 draws the Economy screen.
+}
+
+// The open sidebar tab's full-screen panel, if one is open.
+void Game::drawHudTabPanel() {
+    if (m_inArmyPanel && m_activeSidebarTab != 6) m_inArmyPanel = false;
+    if (m_inPolitics || m_inEconomy || m_inClaims || m_inResearch || m_inMonuments || m_inArmyPanel) {
+        if (m_activeSidebarTab == 6) {
+            drawArmyPanel();
+        } else if (m_activeSidebarTab == 1) {
+            drawPoliciesTab();
+        } else if (m_activeSidebarTab == 3) {
+            drawClaimsTab();
+        } else if (m_activeSidebarTab == 4) {
+            drawResearchTab();
+        } else if (m_activeSidebarTab == 5) {
+            drawMonumentsPanel();
+        } else {
+            drawEconomy();
+        }
+    }
+    // OVER the panels and under the pause menu: it is opened from the province
+    // panel and has to cover it, but pausing has to cover everything.
+}
+
+void Game::drawHudCountryProfile() {
+    if (m_inCountryProfile) { updateCountryProfile(); drawCountryProfile(); }
+}
+
+void Game::drawHudCeasefire() {
+    if (m_inCeasefireScreen) drawCeasefireScreen();
 }

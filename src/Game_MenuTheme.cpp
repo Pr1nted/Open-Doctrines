@@ -221,6 +221,7 @@ bool Game::applyMenuTheme(const std::string& name) {
     m_menuThemeProblems.clear();
     const std::string screen = m_menuRt->current();
     m_menuRt->setTheme(std::move(t), std::move(a));
+    m_menuBodyArea.clear();   // a part the new theme removed must not keep its old place
     if (!screen.empty() && m_menuRt->hasScreen(screen)) m_menuRt->enter(screen);
     m_menuThemeStamp = m_menuThemes->stamp(name);
     return true;
@@ -270,9 +271,20 @@ bool Game::menuPreviewFrame() {
 
 // ─── themed screens (Phase 3) ───────────────────────────────────────────────
 
+// This screen's parts say afresh, as they draw, where they are; a hidden one
+// says nothing and so takes no input. ONLY this screen's: the pause menu is
+// drawn over the HUD, and clearing everything there cost the HUD its input for
+// the first frame after every unpause.
+void Game::forgetNativeAreas(const std::string& id) {
+    if (const odmenu::Screen* sc = m_menuRt->theme().screen(id))
+        odmenu::forEach(sc->elements, [&](const odmenu::Element& e) {
+            if (e.tmpl == odmenu::Template::Native) m_menuBodyArea.erase(e.native);
+        });
+}
+
 bool Game::drawThemedScreen(const std::string& id) {
     if (!m_menuRt || !m_menuRt->hasScreen(id)) return false;
-    m_menuBodyArea.clear();
+    forgetNativeAreas(id);
     if (m_menuRt->current() != id) m_menuRt->enter(id);
     m_menuRt->update(GetFrameTime(), getMouse(), IsMouseButtonPressed(MOUSE_BUTTON_LEFT),
                      IsMouseButtonDown(MOUSE_BUTTON_LEFT), clickReleasedHere());
@@ -287,6 +299,19 @@ void Game::drawMenuScreenNative(const std::string& name, Rectangle r) {
         {"community_body", &Game::drawCommunityBody},
         {"credits_body", &Game::drawCreditsBody},
         {"pause_body", &Game::drawPauseBody},
+        // The in-game HUD's parts, "hud" and "hud_top" (Game_Render.cpp).
+        {"hud_bottom_panel", &Game::drawBottomPanel},
+        {"hud_bulk", &Game::drawHudBulk},
+        {"hud_sidebar", &Game::drawSidebarButtons},
+        {"hud_touch_menu", &Game::drawTouchMenuButton},
+        {"hud_country_panel", &Game::drawHudCountryPanel},
+        {"hud_turn_controls", &Game::drawTurnControls},
+        {"hud_tab_panel", &Game::drawHudTabPanel},
+        {"hud_country_profile", &Game::drawHudCountryProfile},
+        {"hud_notifications", &Game::drawNotifications},
+        {"hud_country_finder", &Game::drawCountryFinder},
+        {"hud_ui_hint", &Game::drawUiHint},
+        {"hud_ceasefire", &Game::drawHudCeasefire},
         {"world_browser_body", &Game::drawWorldBrowserBody},
         {"file_browser_body", &Game::drawFileBrowserBody},
         {"map_browser_body", &Game::drawMapBrowserBody},
@@ -340,4 +365,15 @@ Game::MenuInputScope::~MenuInputScope() {
     g->m_inputOrigin = oldOrigin;
     g->m_screenW = ow;
     g->m_screenH = oh;
+}
+
+// One of the in-game HUD's layers, "hud" or "hud_top", in its own runtime
+// layer so it never disturbs the screen a menu is on. False when the theme has
+// no such screen: drawInner then draws the parts itself, which is the same.
+bool Game::drawHudLayer(const std::string& id) {
+    if (!m_menuRt || !m_menuRt->hasScreen(id)) return false;
+    forgetNativeAreas(id);
+    m_menuRt->frameLayer(id, GetFrameTime(), getMouse(), IsMouseButtonPressed(MOUSE_BUTTON_LEFT),
+                         IsMouseButtonDown(MOUSE_BUTTON_LEFT), clickReleasedHere());
+    return true;
 }

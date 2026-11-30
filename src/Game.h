@@ -1013,6 +1013,16 @@ private:
     void drawCommunityBody();
     void drawCreditsBody();
     void drawPauseBody();
+    void drawMainMenuOverlays();
+    // The in-game HUD as theme layers (.odmenu phase 5; Game_Render.cpp).
+    bool drawHudLayer(const std::string& id);
+    void forgetNativeAreas(const std::string& screenId);
+    void drawHudBulk();
+    void drawHudCountryPanel();
+    void drawTurnControls();
+    void drawHudTabPanel();
+    void drawHudCountryProfile();
+    void drawHudCeasefire();
     void drawWorldBrowserBody();
     void drawFileBrowserBody();
     void drawMapBrowserBody();

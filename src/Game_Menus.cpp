@@ -949,8 +949,7 @@ void Game::drawMainMenu() {
         drawMainMenuParts(Rectangle{0, 0, (float)m_screenW, (float)m_screenH}, MMP_ALL);
     }
     m_mainMenuInputLive = false;
-
-    rlPopMatrix();
+    drawMainMenuOverlays();
 }
 
 bool Game::mainMenuPartArea(unsigned part, Rectangle& out) const {
@@ -1543,6 +1542,13 @@ void Game::drawMainMenuParts(Rectangle area, unsigned parts) {
         DrawText(m_menuFeedback.c_str(), centerX - fbW / 2, m_screenH - 80, 16, ColorAlpha(hexToColor(m_config.accent()), std::min(1.0f, m_menuFeedbackTimer)));
     }
 
+    rlPopMatrix();
+}
+
+// Over the whole menu, once a frame, whoever drew the parts. These used to sit
+// at the end of drawMainMenuParts, which a theme calls once PER PART: eleven
+// language pickers, each darkening the one before, came out black.
+void Game::drawMainMenuOverlays() {
     // The one control no theme can take away, and the drawer it opens.
     drawMenuStyleButton();
     drawMenuDrawer();

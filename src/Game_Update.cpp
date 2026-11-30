@@ -547,6 +547,9 @@ void Game::update(float dt) {
             m_renderer->setPaused(true);
             m_renderer->update(dt);
         }
+        // Where the theme drew the panel (.odmenu phase 5).
+        MenuInputScope inBody(this, "hud", "hud_tab_panel");
+        if (!inBody.live) return;
         // Handle scroll wheel for the claims list
         float wheel = odMouseWheel();
         if (wheel != 0) {
@@ -757,6 +760,9 @@ void Game::update(float dt) {
         }
     }
     if (!m_paused && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
+        // Each HUD part takes its clicks where the theme drew it (.odmenu
+        // phase 5), so every check below opens its own scope.
+        auto barScope = std::make_unique<MenuInputScope>(this, "hud", "hud_bottom_panel");
         Vector2 mp = getMouse();
         // THE SAME RECTANGLES THE ICONS ARE DRAWN IN. This used to recompute
         // the geometry here and got two things wrong: it divided the bar by 8
@@ -764,7 +770,7 @@ void Game::update(float dt) {
         // under the cursor and Monuments could not be reached at all; and it
         // used a hardcoded height of 80 where the bar is bottomBarH(), so on a
         // compact HUD the clickable strip reached 36 points above the bar.
-        if (CheckCollisionPointRec(mp, viewTabBarRect())) {
+        if (barScope->live && CheckCollisionPointRec(mp, viewTabBarRect())) {
             int idx = -1;
             for (int i = 0; i < kViewTabCount; ++i)
                 if (CheckCollisionPointRec(mp, viewTabRect(i))) { idx = i; break; }
@@ -781,12 +787,18 @@ void Game::update(float dt) {
         // the confirm panel that floats over them. Geometry and labels live in
         // buildToolbarRow so the click and the drawing cannot disagree.
         if (m_playerCountryId != SPC_CID) {
-            const Vector2 mp = getMouse();
-            if (!handleToolbarRowClick(mp)) handleBulkConfirmClick(mp);
+            bool took = false;
+            if (barScope->live) took = handleToolbarRowClick(getMouse());
+            barScope.reset();
+            MenuInputScope bulk(this, "hud", "hud_bulk");
+            if (!took && bulk.live) handleBulkConfirmClick(getMouse());
         }
+        barScope.reset();
         // Resource selection buttons click (already inside IsMouseButtonReleased check)
         if (m_activeViewTab == 7) {
+            MenuInputScope bar(this, "hud", "hud_bottom_panel");
             Vector2 mp = getMouse();
+            if (!bar.live) mp = Vector2{-1e6f, -1e6f};
             int barW2 = std::min(880, m_screenW - 32);
             int barX2 = m_screenW - barW2 - 16;
             int barY2 = m_screenH - 80 - 16;
@@ -806,7 +818,7 @@ void Game::update(float dt) {
             }
         }
         // Sidebar buttons click
-        {
+        if (MenuInputScope side(this, "hud", "hud_sidebar"); side.live) {
             Vector2 mp = getMouse();
             bool isSpectator = (m_playerCountryId == SPC_CID);
             // GEOMETRY FROM THE COLUMN, NOT FROM A COPY OF IT. This worked the

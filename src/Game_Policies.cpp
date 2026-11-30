@@ -2255,6 +2255,9 @@ int xw = MeasureText("X", 20);
 }
  
 void Game::updatePoliciesTab() {
+    // Where the theme drew this part (.odmenu phase 5). Hidden, only Escape.
+    MenuInputScope inBody(this, "hud", "hud_tab_panel");
+    if (!inBody.live && !IsKeyPressed(KEY_ESCAPE)) return;
     Vector2 mouse = getMouse();
     if (IsKeyPressed(KEY_ESCAPE)) {
         m_inPolitics = false;
