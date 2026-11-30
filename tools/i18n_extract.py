@@ -84,6 +84,10 @@ LABEL_TABLES = (
     "kSaveSortLabels",
 )
 
+# Rule headers whose every prose literal is drawn, through T(), somewhere else.
+# See collect().
+RULE_HEADERS = ("AirParts.h", "AirMissions.h")
+
 # A literal that is one of these is not prose.
 # THINGS THAT LOOK LIKE PROSE AND ARE NOT.
 #
@@ -495,13 +499,33 @@ def collect():
             # sentence shown under it. Eighty-three nodes, none of which any
             # DrawText call mentions.
             if fn == "Game_Research.cpp":
-                # intel() is add() for the fog-only nodes: the same three
-                # leading arguments, so the same pattern.
-                for m in re.finditer(r'\b(?:add|intel)\(\s*"(?:[^"\\]|\\.)*"\s*,\s*'
+                # intel() is add() for the fog-only nodes, and air() and part()
+                # for the air force's: the same three leading arguments, so
+                # the same pattern. Missing air() and part() left all 35 air
+                # nodes English in every language for the whole of Phase 6.
+                for m in re.finditer(r'\b(?:add|intel|air|part)\(\s*"(?:[^"\\]|\\.)*"\s*,\s*'
                                      r'("(?:[^"\\]|\\.)*")\s*,\s*'
                                      r'("(?:[^"\\]|\\.)*")', text):
                     n = text[:m.start()].count("\n") + 1
                     for lit in (unescape(m.group(1)[1:-1]), unescape(m.group(2)[1:-1])):
+                        if is_prose(lit):
+                            found.setdefault(lit, []).append(f"{rel}:{n}")
+
+            # RULE HEADERS WHOSE STRINGS ARE ALL FOR SHOWING. The air force's
+            # rules are pure headers with no T() in them -- they are unit-tested
+            # without a font -- and hand their names and refusals ("No engine",
+            # "Out of range") to code that draws them through T(). They live in
+            # sized tables (`N[R_COUNT]`), a part catalogue of structs and
+            # `return "..."` lines, none of which any rule above reads, so every
+            # one of them shipped English. Every prose literal in these files is
+            # collected; comments and #include lines are not.
+            if fn in RULE_HEADERS:
+                for n, line in enumerate(join_wrapped_literals(text), 1):
+                    st = line.lstrip()
+                    if st.startswith(("//", "*", "/*", "#")):
+                        continue
+                    line = line.split("//")[0]
+                    for lit in literals_in(line):
                         if is_prose(lit):
                             found.setdefault(lit, []).append(f"{rel}:{n}")
 
