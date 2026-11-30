@@ -1,0 +1,11 @@
+{
+  "background": "native:menu_background",
+  "elements": [
+    {
+      "id": "singleplayer.body",
+      "template": "native:singleplayer_body",
+      "w": "100%",
+      "h": "100%"
+    }
+  ]
+}

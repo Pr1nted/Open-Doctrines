@@ -237,7 +237,7 @@ void Game::closeMenuEditor() {
 void Game::drawMenuEditor() {
     if (!m_menuEd || !m_menuRt) return;
     MenuEditorState& ed = *m_menuEd;
-    const Vector2 mouse = GetMousePosition();
+    const Vector2 mouse = getMouse();
     const Color accent = hexToColor(m_config.accent());
 
     // The canvas: the screen itself, input withheld from it.
@@ -349,7 +349,7 @@ bool Game::updateMenuEditor() {
     const Vector2 mouse = getMouse();
     const bool pressed = IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
     const bool click = clickReleasedHere();
-    const float scale = m_config.uiScale > 0 ? m_config.uiScale : 1.0f;
+    const float scale = 1.0f;   // logical points: the UI scale magnifies them globally
     odmenu::Screen& sc = editScreen(*m_menuRt, ed.screenId);
     odmenu::Element* e = ed.sel.empty() ? nullptr : odmenu::findElement(sc, ed.sel);
     const float ix = m_screenW - kInspectorW;

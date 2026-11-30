@@ -51,7 +51,12 @@ struct Hooks {
     std::function<std::vector<std::string>(const std::string& key)> choices;
     std::function<int(const std::string& key)> getChoice;
     std::function<void(const std::string& key, int i)> setChoice;
+    /// Points -> pixels for the theme's own sizes. 1 in the game, whose UI
+    /// scale already magnifies everything drawn in its LOGICAL coordinates.
     std::function<float()> uiScale;
+    /// The screen in the game's logical coordinates, and the pointer in them.
+    std::function<Vector2()> screenSize;
+    std::function<Vector2()> mouse;
     std::function<bool()> reduceMotion;
     std::function<std::string()> language;   // for the theme's own strings table
     /// The player's accent colour, for a theme colour written "accent".

@@ -127,6 +127,12 @@ void Game::cancelArmyMovesFrom(int fromPid) {
 
 void Game::handlePauseMenu() {
     if (isMouseOverConsole()) return;
+    MenuInputScope inBody(this, "pause", "pause_body");
+    if (!inBody.live) {
+        // A theme that hid the list must not strand the player paused.
+        if (IsKeyPressed(KEY_ESCAPE)) m_paused = false;
+        return;
+    }
     int count = MENU_COUNT;
     int itemH = 50;
     int centerX = m_screenW / 2;

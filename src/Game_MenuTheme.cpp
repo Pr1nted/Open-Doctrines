@@ -20,6 +20,7 @@
 #include "net/AccountClient.h"
 #include "i18n/Locale.h"
 #include "util/OdEnv.h"
+#include "rlgl.h"
 
 #include <ctime>
 #include <map>
@@ -168,10 +169,23 @@ void Game::initMenuThemes() {
     h.condition = [this](const std::string& c) { return menuCondition(c); };
     h.offerTarget = [this](const std::string& id, Rectangle r) { offerUiTarget(id, r); };
     h.native = [this](const std::string& w, Rectangle r, const odmenu::Element&, bool) {
-        if (w == "menu_background") drawMenuBackground();
-        // Phase 3 adds the menus' own widgets here as they are ported.
+        if (w == "menu_background") { drawMenuBackground(); return; }
+        // The main menu's parts (Game_Menus.cpp, drawMainMenuParts). Each draws
+        // as if `r` were the screen, and takes its clicks where it is drawn.
+        static const std::pair<const char*, unsigned> kMain[] = {
+            {"main_backdrop", MMP_BACKDROP}, {"main_header", MMP_HEADER}, {"main_board", MMP_BOARD},
+            {"main_items", MMP_ITEMS}, {"main_odstate_message", MMP_ODSTATE}, {"main_corner_icons", MMP_ICONS},
+            {"main_tutorial", MMP_TUTORIAL}, {"main_version", MMP_VERSION}, {"main_load_error", MMP_LOAD_ERROR},
+            {"main_update_badge", MMP_UPDATE}, {"main_feedback", MMP_FEEDBACK}};
+        for (const auto& [name, part] : kMain)
+            if (w == name) { drawMainMenuParts(r, part); return; }
+        drawMenuScreenNative(w, r);
     };
-    h.uiScale = [this] { return m_config.uiScale > 0 ? m_config.uiScale : 1.0f; };
+    // 1: the game's UI scale (odUi) already magnifies everything drawn in its
+    // logical coordinates, which is what the theme's points are.
+    h.uiScale = [] { return 1.0f; };
+    h.screenSize = [this] { return Vector2{(float)m_screenW, (float)m_screenH}; };
+    h.mouse = [this] { return getMouse(); };
     h.reduceMotion = [this] { return m_config.reduceMotion; };
     h.language = [] { return std::string(od::i18n::current().code); };
     h.accent = [this] { return hexToColor(m_config.accent()); };
@@ -186,6 +200,10 @@ void Game::initMenuThemes() {
     h.setChoice = [](const std::string& k, int i) { demo[k] = (float)i; };
     if (!applyMenuTheme(m_config.menuTheme) && m_config.menuTheme != odmenu::kClassic)
         applyMenuTheme(odmenu::kClassic);
+    // OD_MENU_LEGACY: a theme with no screens, so every menu takes the path it
+    // takes for a theme that does not describe it -- the game's own drawing,
+    // directly. For checking a theme's version of a screen against that.
+    if (OD_ENV("OD_MENU_LEGACY")) m_menuRt->themeMut().screens.clear();
 }
 
 bool Game::applyMenuTheme(const std::string& name) {
@@ -247,4 +265,69 @@ bool Game::menuPreviewFrame() {
                      IsMouseButtonDown(MOUSE_BUTTON_LEFT), clickReleasedHere());
     m_menuRt->draw();
     return true;
+}
+
+// ─── themed screens (Phase 3) ───────────────────────────────────────────────
+
+bool Game::drawThemedScreen(const std::string& id) {
+    if (!m_menuRt || !m_menuRt->hasScreen(id)) return false;
+    m_menuBodyArea.clear();
+    if (m_menuRt->current() != id) m_menuRt->enter(id);
+    m_menuRt->update(GetFrameTime(), getMouse(), IsMouseButtonPressed(MOUSE_BUTTON_LEFT),
+                     IsMouseButtonDown(MOUSE_BUTTON_LEFT), clickReleasedHere());
+    m_menuRt->draw();
+    return true;
+}
+
+void Game::drawMenuScreenNative(const std::string& name, Rectangle r) {
+    static const std::pair<const char*, void (Game::*)()> kBodies[] = {
+        {"singleplayer_body", &Game::drawSingleplayerBody},
+        {"campaigns_body", &Game::drawCampaignsBody},
+        {"community_body", &Game::drawCommunityBody},
+        {"credits_body", &Game::drawCreditsBody},
+        {"pause_body", &Game::drawPauseBody},
+    };
+    for (const auto& [n, fn] : kBodies) {
+        if (name != n) continue;
+        m_menuBodyArea[name] = r;
+        // Drawn as if `r` were the screen: the size for the call, the origin
+        // by the matrix. Classic gives the whole window, which changes nothing.
+        ScreenScope scope(this, r);
+        const Vector2 oldOrigin = m_inputOrigin;
+        m_inputOrigin = Vector2{oldOrigin.x + r.x, oldOrigin.y + r.y};   // hover tests inside the body
+        rlPushMatrix();
+        rlTranslatef(r.x, r.y, 0);
+        (this->*fn)();
+        rlPopMatrix();
+        m_inputOrigin = oldOrigin;
+        return;
+    }
+}
+
+Game::MenuInputScope::MenuInputScope(Game* game, const std::string& screenId, const std::string& body) : g(game) {
+    // The theme does not draw this screen: the old layout, untouched.
+    if (!g->m_menuRt || !g->m_menuRt->hasScreen(screenId)) return;
+    auto it = g->m_menuBodyArea.find(body);
+    if (it == g->m_menuBodyArea.end()) {
+        // Drawn by the theme, but without the body: nothing of it to click.
+        // (The first frame of a screen, before anything is drawn, lands here
+        // too, which costs one frame of input and nothing else.)
+        live = false;
+        return;
+    }
+    moved = true;
+    oldOrigin = g->m_inputOrigin;
+    ow = g->m_screenW;
+    oh = g->m_screenH;
+    const Rectangle r = it->second;
+    g->m_inputOrigin = Vector2{oldOrigin.x + r.x, oldOrigin.y + r.y};
+    g->m_screenW = (int)r.width;
+    g->m_screenH = (int)r.height;
+}
+
+Game::MenuInputScope::~MenuInputScope() {
+    if (!moved) return;
+    g->m_inputOrigin = oldOrigin;
+    g->m_screenW = ow;
+    g->m_screenH = oh;
 }

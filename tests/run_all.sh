@@ -180,7 +180,7 @@ run "monument rules"   "$bin/MonumentsTest"
 run "military budget"  "$bin/MilitaryBudgetTest"
 run "air structures"   "$bin/AirStructuresTest"
 run "air parts"        "$bin/AirPartsTest"
-run "menu themes (.odmenu)" "$bin/MenuModelTest"
+run "menu themes (.odmenu)" "$bin/MenuModelTest" "$root/data"
 check "menu themes keep the tutorial's targets" $PY "$root/tools/odmenu_check.py" --check
 run "air missions"     "$bin/AirMissionsTest"
 # High contrast: the colour transform keeps its contrast and idempotence

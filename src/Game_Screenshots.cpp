@@ -360,6 +360,13 @@ const Shot SHOTS[] = {
     // theme in data/themes/ to edit, so run the tour on a scratch data dir.
     {"menu-drawer",       30, false},
     {"menu-editor",       40, false},
+    // The screens a theme draws since Phase 3 of the .odmenu plan, so a
+    // theme's change to any of them can be seen (and Classic checked against
+    // the drawing it replaced).
+    {"singleplayer-menu", 30, false},
+    {"campaigns-menu",    30, false},
+    {"credits-menu",      30, false},
+    {"pause-menu",        30, true},
 };
 const int SHOT_COUNT = (int)(sizeof(SHOTS) / sizeof(SHOTS[0]));
 
@@ -780,6 +787,23 @@ bool Game::tickScreenshotTour() {
                                       m_renderer->getMinZoom() * 3.0f, 1000.0f);
                 }
             }
+        } else if (name == "singleplayer-menu") {
+            m_currentScreen = SCREEN_SINGLEPLAYER;
+            m_inSettings = false;
+            m_menuIndex = 0;
+        } else if (name == "campaigns-menu") {
+            m_currentScreen = SCREEN_CAMPAIGNS;
+            m_inSettings = false;
+        } else if (name == "credits-menu") {
+            if (!m_creditsLoaded) loadCredits();
+            m_creditsScroll = 0.0f;
+            m_currentScreen = SCREEN_CREDITS;
+            m_inSettings = false;
+        } else if (name == "pause-menu") {
+            m_currentScreen = SCREEN_PLAYING;
+            m_paused = true;
+            m_inSettings = false;
+            m_menuIndex = 0;
         } else if (name == "menu-drawer") {
             m_currentScreen = SCREEN_MENU;
             m_inSettings = false;

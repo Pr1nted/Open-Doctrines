@@ -1,0 +1,71 @@
+{
+  "background": "native:menu_background",
+  "elements": [
+    {
+      "id": "main.backdrop",
+      "template": "native:main_backdrop",
+      "w": "100%",
+      "h": "100%"
+    },
+    {
+      "id": "main.header",
+      "template": "native:main_header",
+      "w": "100%",
+      "h": "100%"
+    },
+    {
+      "id": "main.board",
+      "template": "native:main_board",
+      "w": "100%",
+      "h": "100%"
+    },
+    {
+      "id": "main.items",
+      "template": "native:main_items",
+      "w": "100%",
+      "h": "100%"
+    },
+    {
+      "id": "main.odstate",
+      "template": "native:main_odstate_message",
+      "w": "100%",
+      "h": "100%"
+    },
+    {
+      "id": "main.icons",
+      "template": "native:main_corner_icons",
+      "w": "100%",
+      "h": "100%"
+    },
+    {
+      "id": "main.tutorial",
+      "template": "native:main_tutorial",
+      "w": "100%",
+      "h": "100%"
+    },
+    {
+      "id": "main.version",
+      "template": "native:main_version",
+      "w": "100%",
+      "h": "100%"
+    },
+    {
+      "id": "main.load_error",
+      "template": "native:main_load_error",
+      "w": "100%",
+      "h": "100%"
+    },
+    {
+      "id": "main.update",
+      "template": "native:main_update_badge",
+      "w": "100%",
+      "h": "100%"
+    },
+    {
+      "id": "main.feedback",
+      "template": "native:main_feedback",
+      "w": "100%",
+      "h": "100%"
+    }
+  ]
+}

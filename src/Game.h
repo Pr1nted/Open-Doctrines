@@ -952,6 +952,67 @@ private:
     Rectangle menuStyleButtonRect() const;
     /** The main menu's Tutorial button, bottom right (Game_Menus.cpp). */
     Rectangle tutorialButtonRect() const;
+
+    // ── THE MAIN MENU AS PARTS (Phase 3 of the .odmenu plan) ──
+    //
+    // Each part is a native widget a theme places: Classic puts every one over
+    // the whole window, which is exactly the old main menu; another theme can
+    // move, resize or hide any of them. A part draws as if the rectangle it is
+    // given were the screen. Input reads the rectangle each part was LAST
+    // drawn in, so a moved list is clicked where it is drawn, and a hidden
+    // part takes no input at all.
+    enum MainMenuPart : unsigned {
+        MMP_BACKDROP = 1u << 0, MMP_HEADER = 1u << 1, MMP_BOARD = 1u << 2, MMP_ITEMS = 1u << 3,
+        MMP_ODSTATE = 1u << 4, MMP_ICONS = 1u << 5, MMP_TUTORIAL = 1u << 6, MMP_VERSION = 1u << 7,
+        MMP_LOAD_ERROR = 1u << 8, MMP_UPDATE = 1u << 9, MMP_FEEDBACK = 1u << 10, MMP_ALL = 0x7FFu
+    };
+    struct MainMenuLayout {
+        int fontSize = 30, itemH = 50, count = 0, startY = 0, centerX = 0;
+    };
+    /** The item list's geometry for the current (or scoped) screen size: the
+     *  one computation the drawing and the clicking both use. */
+    MainMenuLayout mainMenuLayout() const;
+    void drawMainMenuParts(Rectangle area, unsigned parts);
+    std::unordered_map<unsigned, Rectangle> m_mainMenuPartArea;   ///< part -> where it was last drawn
+    bool m_mainMenuInputLive = false;    ///< updateMainMenu reached the list this frame
+    /** The part's last area, as the screen, for input; false if it was not drawn. */
+    bool mainMenuPartArea(unsigned part, Rectangle& out) const;
+
+    /** For the length of a scope, the screen IS this rectangle: the menus
+     *  were written against m_screenW/m_screenH, and a theme gives each part
+     *  its own rectangle. Size only -- the origin is the matrix's (drawing)
+     *  or m_inputOrigin's (input). */
+    struct ScreenScope {
+        int& w; int& h; const int ow, oh;
+        ScreenScope(Game* g, Rectangle a) : w(g->m_screenW), h(g->m_screenH), ow(g->m_screenW), oh(g->m_screenH) {
+            w = (int)a.width; h = (int)a.height;
+        }
+        ~ScreenScope() { w = ow; h = oh; }
+    };
+
+    // ── THEMED SCREENS (Phase 3): a screen the theme describes, whose body is
+    // the game's own drawing placed where the theme says. ──
+    /** Draw `id` from the theme if it has it (true), else do nothing (false). */
+    bool drawThemedScreen(const std::string& id);
+    /** A screen body native: "singleplayer_body", "credits_body", ... */
+    void drawMenuScreenNative(const std::string& name, Rectangle r);
+    std::unordered_map<std::string, Rectangle> m_menuBodyArea;   ///< body native -> where it was drawn
+    /** While a themed screen's body takes its input: the screen is the body's
+     *  rectangle and the pointer is relative to it. `live` is false when the
+     *  theme hid the body, so its input is skipped. */
+    struct MenuInputScope {
+        Game* g;
+        bool live = true, moved = false;
+        Vector2 oldOrigin{};
+        int ow = 0, oh = 0;
+        MenuInputScope(Game* game, const std::string& screenId, const std::string& body);
+        ~MenuInputScope();
+    };
+    void drawSingleplayerBody();
+    void drawCampaignsBody();
+    void drawCommunityBody();
+    void drawCreditsBody();
+    void drawPauseBody();
     void  drawMenuStyleButton();
     bool  updateMenuStyleButton();
     void  openMenuDrawer();
@@ -2379,10 +2440,17 @@ public:
         // every screen now hit-tests in the LOGICAL space odUi magnifies from.
         // Without this the cursor lands 1.5x away from whatever it is over.
         const float u = odUi::scale();
-        if (odTouch::active()) return odPointerIn(odTouch::cursor(), m_dpiScale, u);
-        if (odPad::active())   return odPointerIn(odPad::cursor(), m_dpiScale, u);
-        return odPointerIn(GetMousePosition(), m_dpiScale, u);
+        Vector2 p = odTouch::active() ? odPointerIn(odTouch::cursor(), m_dpiScale, u)
+                  : odPad::active()   ? odPointerIn(odPad::cursor(), m_dpiScale, u)
+                                      : odPointerIn(GetMousePosition(), m_dpiScale, u);
+        // Relative to the menu part whose input is running, if a theme moved
+        // it (MenuInputScope); the window's origin otherwise.
+        p.x -= m_inputOrigin.x;
+        p.y -= m_inputOrigin.y;
+        return p;
     }
+    /** Set by MenuInputScope while a moved menu part takes its input. */
+    Vector2 m_inputOrigin{0, 0};
 
     // REWORK_PLAN.md item 4: the extracted gameplay state. Declared first so the
     // reference-alias members that forward into it (below, and more over time)

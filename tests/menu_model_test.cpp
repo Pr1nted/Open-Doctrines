@@ -56,7 +56,7 @@ static json classic() {
     })");
 }
 
-int main() {
+int main(int argc, char** argv) {
     printf("odmenu model\n");
 
     section("small parsers");
@@ -374,6 +374,32 @@ int main() {
         }
         fs::remove_all(dir, ec);
         fs::remove(outside, ec);
+    }
+
+    // THE SHIPPED THEMES, through the real parser: a typo in data/menus/
+    // would otherwise load as "no theme" and fall back to the game's own
+    // drawing, which looks fine and hides the break.
+    if (argc > 1) {
+        section("the shipped themes parse");
+        namespace fs = std::filesystem;
+        const std::string shipped = std::string(argv[1]) + "/menus";
+        const fs::path scratch = fs::temp_directory_path() / "odmenu_test_shipped_user";
+        ThemeSet set(shipped, scratch.string());
+        set.scan();
+        ok(set.find("Classic") != nullptr, "Classic is shipped");
+        for (const std::string& pr : set.problems()) ok(false, "unreadable: " + pr);
+        for (const ThemeEntry& e : set.entries()) {
+            Theme t; Assets as; Problems p;
+            const bool loaded = set.load(e.name, t, as, p);
+            ok(loaded, "\"" + e.name + "\" loads");
+            for (const auto& er : p.errors) printf("    %s\n", er.c_str());
+            for (const auto& w : p.warnings) printf("    warning: %s\n", w.c_str());
+            if (e.name == "Classic")
+                for (const char* sid : {"main", "singleplayer", "campaigns", "credits", "community", "pause"})
+                    ok(t.screen(sid) != nullptr, std::string("Classic has the \"") + sid + "\" screen");
+        }
+        std::error_code ec;
+        fs::remove_all(scratch, ec);
     }
 
     printf("\n%d checks, %d failed\n", g_checks, g_failed);

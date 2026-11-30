@@ -168,8 +168,10 @@ void Runtime::relayout() {
     m_placed.clear();
     if (!s) return;
     LayoutInput in;
-    in.screenW = (float)GetScreenWidth();
-    in.screenH = (float)GetScreenHeight();
+    const Vector2 sz = hooks.screenSize ? hooks.screenSize()
+                                        : Vector2{(float)GetScreenWidth(), (float)GetScreenHeight()};
+    in.screenW = sz.x;
+    in.screenH = sz.y;
     in.scale = hooks.uiScale ? hooks.uiScale() : 1.0f;
     in.measure = [this](const Element& e, float maxW, float& w, float& h) { measure(e, maxW, w, h); };
     in.shown = [this](const Element& e) { return shown(e); };
@@ -513,7 +515,9 @@ void Runtime::draw() {
     const Screen* s = screen();
     if (!s) return;
     // The background, under everything.
-    const Rectangle full{0, 0, (float)GetScreenWidth(), (float)GetScreenHeight()};
+    const Vector2 sz = hooks.screenSize ? hooks.screenSize()
+                                        : Vector2{(float)GetScreenWidth(), (float)GetScreenHeight()};
+    const Rectangle full{0, 0, sz.x, sz.y};
     if (!s->background.empty()) {
         Rgba c;
         if (s->background.rfind("native:", 0) == 0) {
@@ -536,7 +540,7 @@ void Runtime::draw() {
         const Style st = resolveStyle(m_theme, *p.el);
         const std::vector<std::string> opts =
             !p.el->options.empty() ? p.el->options : hooks.choices ? hooks.choices(p.el->value) : std::vector<std::string>{};
-        const Vector2 mouse = GetMousePosition();
+        const Vector2 mouse = hooks.mouse ? hooks.mouse() : GetMousePosition();
         Style ls = st;
         ls.align = std::string("left");
         for (size_t i = 0; i < opts.size(); ++i) {

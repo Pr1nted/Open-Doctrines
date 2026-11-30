@@ -1,0 +1,11 @@
+{
+  "background": "native:menu_background",
+  "elements": [
+    {
+      "id": "credits.body",
+      "template": "native:credits_body",
+      "w": "100%",
+      "h": "100%"
+    }
+  ]
+}

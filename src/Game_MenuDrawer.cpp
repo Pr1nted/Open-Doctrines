@@ -37,7 +37,7 @@ Rectangle Game::menuStyleButtonRect() const {
 
 void Game::drawMenuStyleButton() {
     const Rectangle r = menuStyleButtonRect();
-    const bool hover = !m_menuDrawerOpen && CheckCollisionPointRec(GetMousePosition(), r);
+    const bool hover = !m_menuDrawerOpen && CheckCollisionPointRec(getMouse(), r);
     const Color accent = hexToColor(m_config.accent());
     DrawRectangleRounded(r, 0.28f, 8, Color{16, 18, 24, hover ? (unsigned char)235 : (unsigned char)190});
     DrawRectangleRoundedLines(r, 0.28f, 8, ColorAlpha(accent, hover ? 0.95f : 0.55f));
@@ -91,7 +91,7 @@ void Game::drawMenuDrawer() {
 
     DrawRectangle(0, 0, m_screenW, m_screenH, Color{0, 0, 0, (unsigned char)(120 * m_menuDrawerT)});
     const Rectangle d = menuDrawerRect();
-    const Vector2 mouse = GetMousePosition();
+    const Vector2 mouse = getMouse();
     const Color accent = hexToColor(m_config.accent());
     DrawRectangleRec(d, Color{16, 18, 26, 248});
     DrawRectangle((int)d.x, 0, 2, m_screenH, ColorAlpha(accent, 0.6f));

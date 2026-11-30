@@ -1,0 +1,11 @@
+{
+  "background": "native:menu_background",
+  "elements": [
+    {
+      "id": "community.body",
+      "template": "native:community_body",
+      "w": "100%",
+      "h": "100%"
+    }
+  ]
+}

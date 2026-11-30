@@ -4988,6 +4988,14 @@ void Game::throttleForBudget(double workSeconds, double maxSleepSeconds) {
 }
 
 void Game::drawPauseMenu() {
+    // The pause list is the theme's "pause" screen (Classic: this body, over
+    // the whole window, with no background -- the world shows through). The
+    // settings it opens are Phase 4 and still drawn directly.
+    if (!m_inSettings && drawThemedScreen("pause")) return;
+    drawPauseBody();
+}
+
+void Game::drawPauseBody() {
     DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 160});
 
     int centerX = m_screenW / 2;

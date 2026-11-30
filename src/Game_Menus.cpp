@@ -1,4 +1,5 @@
 #include "Game.h"
+#include "rlgl.h"
 #include "menu/MenuRuntime.h"
 #include "DateSystems.h"
 #include <filesystem>
@@ -587,6 +588,13 @@ void Game::loadCredits() {
 // updateCredits
 // ────────────────────────────────────────────────────────────────────────────
 void Game::updateCredits() {
+    // Where the theme drew this screen's body: clicks are relative to it.
+    MenuInputScope inBody(this, "credits", "credits_body");
+    if (!inBody.live) {
+        // A theme that hid the body must not strand the player on the screen.
+        if (IsKeyPressed(KEY_ESCAPE)) runMenuAction("back");
+        return;
+    }
     if (isMouseOverConsole()) return;
     float dt = GetFrameTime();
     m_creditsScroll += dt * m_creditsSpeed;
@@ -608,7 +616,14 @@ void Game::updateCredits() {
 // drawCredits
 // ────────────────────────────────────────────────────────────────────────────
 void Game::drawCredits() {
+    // The theme's "credits" screen if it has one (Classic: the background, and
+    // the body below over the whole window); else exactly that, directly.
+    if (drawThemedScreen("credits")) return;
     drawMenuBackground();
+    drawCreditsBody();
+}
+
+void Game::drawCreditsBody() {
 
     // Dim overlay so text is readable
     DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 160});
@@ -781,6 +796,13 @@ Rectangle communityBackRect(int screenW, int screenH) {
 }  // namespace
 
 void Game::updateCommunityMenu() {
+    // Where the theme drew this screen's body: clicks are relative to it.
+    MenuInputScope inBody(this, "community", "community_body");
+    if (!inBody.live) {
+        // A theme that hid the body must not strand the player on the screen.
+        if (IsKeyPressed(KEY_ESCAPE)) runMenuAction("back");
+        return;
+    }
     if (isMouseOverConsole()) return;
     Vector2 mouse = getMouse();
 
@@ -812,7 +834,14 @@ void Game::updateCommunityMenu() {
 // drawCommunityMenu
 // ────────────────────────────────────────────────────────────────────────────
 void Game::drawCommunityMenu() {
+    // The theme's "community" screen if it has one (Classic: the background, and
+    // the body below over the whole window); else exactly that, directly.
+    if (drawThemedScreen("community")) return;
     drawMenuBackground();
+    drawCommunityBody();
+}
+
+void Game::drawCommunityBody() {
     DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 160});
 
     // Loaded once, and from m_dataDir like every other asset. These were the
@@ -880,6 +909,7 @@ void Game::drawCommunityMenu() {
 // ────────────────────────────────────────────────────────────────────────────
 // drawMainMenu
 // ────────────────────────────────────────────────────────────────────────────
+
 Rectangle Game::tutorialButtonRect() const { return menuTutorialRect(m_screenW, m_screenH); }
 
 void Game::drawMainMenu() {
@@ -890,10 +920,50 @@ void Game::drawMainMenu() {
         drawMenuDrawer();
         return;
     }
-    int centerX = m_screenW / 2;
-    int fontSize = 30;
-    int itemH = 50;
 
+    // ── Intro animation (after the splash): title slides in from the left,
+    //    buttons from the right, icons from above, everything fading up.
+    //    Purely visual -- updateMainMenu() ignores input until it finishes,
+    //    so the click rects never disagree with the drawn positions. Advanced
+    //    HERE, once a frame, and not in drawMainMenuParts: a theme draws the
+    //    parts in several calls, and each would otherwise step it again. ──
+    if (m_menuIntro < 1.0f) {
+        m_menuIntro += GetFrameTime() / 0.45f;
+        if (m_menuIntro > 1.0f) m_menuIntro = 1.0f;
+    }
+
+    // THE THEME DRAWS THE MENU when it has a main screen (Classic does: every
+    // part below, over the whole window, in the order they were always drawn).
+    // A theme with no main screen gets the parts directly, which is the same.
+    m_mainMenuPartArea.clear();
+    if (m_menuRt && m_menuRt->hasScreen("main")) {
+        if (m_menuRt->current() != "main") m_menuRt->enter("main");
+        // A theme's own buttons take clicks only when the menu itself would --
+        // not under a prompt, a panel or the intro (see updateMainMenu).
+        const bool live = m_mainMenuInputLive;
+        m_menuRt->update(GetFrameTime(), getMouse(), live && IsMouseButtonPressed(MOUSE_BUTTON_LEFT),
+                         IsMouseButtonDown(MOUSE_BUTTON_LEFT), live && clickReleasedHere());
+        m_menuRt->draw();
+    } else {
+        drawMenuBackground();
+        drawMainMenuParts(Rectangle{0, 0, (float)m_screenW, (float)m_screenH}, MMP_ALL);
+    }
+    m_mainMenuInputLive = false;
+
+    rlPopMatrix();
+}
+
+bool Game::mainMenuPartArea(unsigned part, Rectangle& out) const {
+    auto it = m_mainMenuPartArea.find(part);
+    if (it == m_mainMenuPartArea.end()) return false;
+    out = it->second;
+    return true;
+}
+
+Game::MainMenuLayout Game::mainMenuLayout() const {
+    MainMenuLayout L;
+    L.count = MAIN_MENU_COUNT - (isDeveloper() ? 0 : 1);
+    L.centerX = m_screenW / 2;
     // ── NARROW SCREENS ───────────────────────────────────────────────────
     //
     // The menu already shrinks its title to fit the HEIGHT it is given. It
@@ -905,31 +975,47 @@ void Game::drawMainMenu() {
     // The items are measured too, and in EVERY language: "Play Singleplayer"
     // fits where "Jogar em um jogador" or "Мультиплеєр өткізу" may not, and
     // the widest one is what has to fit.
-    {
-        int widest = 0;
-        for (int i = 0; i < MAIN_MENU_COUNT - (isDeveloper() ? 0 : 1); ++i)
-            widest = std::max(widest, MeasureText(T(MAIN_MENU_ITEMS[i]), fontSize));
-        // 16 is the floor. Below that the list stops being a menu and starts
-        // being a paragraph, and the answer is to turn the phone sideways.
-        while (fontSize > 16 && widest > m_screenW - 32) {
-            fontSize -= 2;
-            widest = 0;
-            for (int i = 0; i < MAIN_MENU_COUNT - (isDeveloper() ? 0 : 1); ++i)
-                widest = std::max(widest, MeasureText(T(MAIN_MENU_ITEMS[i]), fontSize));
-        }
-        // The row height follows the type, or a 16pt list keeps 50pt gaps and
-        // walks off the bottom of the screen.
-        itemH = std::max(26, fontSize + 20);
+    //
+    // ONE COMPUTATION FOR DRAWING AND CLICKING. updateMainMenu used to redo
+    // this with a fixed 30pt font and 50pt rows, so on a narrow screen -- the
+    // case this block exists for -- the click rectangles were not the drawn
+    // ones and a tap landed on the wrong item.
+    int widest = 0;
+    for (int i = 0; i < L.count; ++i)
+        widest = std::max(widest, MeasureText(T(MAIN_MENU_ITEMS[i]), L.fontSize));
+    // 16 is the floor. Below that the list stops being a menu and starts
+    // being a paragraph, and the answer is to turn the phone sideways.
+    while (L.fontSize > 16 && widest > m_screenW - 32) {
+        L.fontSize -= 2;
+        widest = 0;
+        for (int i = 0; i < L.count; ++i)
+            widest = std::max(widest, MeasureText(T(MAIN_MENU_ITEMS[i]), L.fontSize));
     }
+    // The row height follows the type, or a 16pt list keeps 50pt gaps and
+    // walks off the bottom of the screen.
+    L.itemH = std::max(26, L.fontSize + 20);
+    L.startY = m_screenH / 2 - (L.count * L.itemH) / 2 + 30;
+    return L;
+}
 
-    // ── Intro animation (after the splash): title slides in from the left,
-    //    buttons from the right, icons from above, everything fading up.
-    //    Purely visual — updateMainMenu() ignores input until it finishes,
-    //    so the click rects never disagree with the drawn positions. ──
-    if (m_menuIntro < 1.0f) {
-        m_menuIntro += GetFrameTime() / 0.45f;
-        if (m_menuIntro > 1.0f) m_menuIntro = 1.0f;
-    }
+// One or more parts of the main menu, drawn as if `area` were the screen.
+void Game::drawMainMenuParts(Rectangle area, unsigned parts) {
+    for (unsigned b = 1; b <= MMP_ALL; b <<= 1)
+        if (parts & b) m_mainMenuPartArea[b] = area;
+    // AS IF THE AREA WERE THE SCREEN: the code below was written against
+    // m_screenW/m_screenH and the window's origin, and keeping it that way is
+    // what keeps Classic pixel-identical. The size is swapped for the call and
+    // the origin moved with the matrix.
+    ScreenScope scope(this, area);
+    const float aoX = area.x, aoY = area.y;
+    rlPushMatrix();
+    rlTranslatef(aoX, aoY, 0);
+
+    const MainMenuLayout ML = mainMenuLayout();
+    int centerX = ML.centerX;
+    const int fontSize = ML.fontSize;
+    const int itemH = ML.itemH;
+
     float e = 1.0f - powf(1.0f - m_menuIntro, 3.0f); // ease-out cubic
     float a = e;                                     // group alpha
     int titleDX = (int)((1.0f - e) * -140.0f);
@@ -937,8 +1023,7 @@ void Game::drawMainMenu() {
     int iconDY  = (int)((1.0f - e) *  -60.0f);
     auto fade = [&](Color c) { return ColorAlpha(c, a * (c.a / 255.0f)); };
 
-    // ── Background: scrolling landmass silhouette ──
-    drawMenuBackground();
+    // (The background is the theme's, or drawMainMenu's: not a part.)
 
     // ── Where the buttons are, decided before anything above them is drawn ──
     //
@@ -954,8 +1039,7 @@ void Game::drawMainMenu() {
     // So the header is laid out in the room the buttons leave, and gives that
     // room up in the order it can most afford to: position first, then title
     // size, then the subtitle, then the rule.
-    const int shown = MAIN_MENU_COUNT - (isDeveloper() ? 0 : 1);
-    const int startY = m_screenH / 2 - (shown * itemH) / 2 + 30;
+    const int startY = ML.startY;
     const int headerAvail = startY - 16;        // 16px of air above item one
 
     int titleSize = 60;
@@ -989,6 +1073,7 @@ void Game::drawMainMenu() {
     const int subY   = titleY + titleSize + 8;
     const int ruleY  = subY + (showSub ? subSize + 10 : 0);
 
+    if (parts & MMP_BACKDROP) {
     // Dark gradient behind title (top area)
     DrawRectangleGradientV(0, 0, m_screenW, std::max(200, ruleY + 20),
                            fade({0, 0, 0, 200}), {0, 0, 0, 0});
@@ -999,7 +1084,9 @@ void Game::drawMainMenu() {
     DrawRectangleGradientV(0, btnStartY, m_screenW, btnEndY - btnStartY, {0, 0, 0, 0}, fade({0, 0, 0, 180}));
     // Solid dark strip for readability
     DrawRectangle(centerX - 250, btnStartY, 500, btnEndY - btnStartY, fade({0, 0, 0, 100}));
+    }
 
+    if (parts & MMP_HEADER) {
     // Title -- the pixel wordmark, independent of the UI font choice.
     const char* title = "OpenDoctrines";
     const float titleSp = titleSize / logoBase;
@@ -1152,12 +1239,16 @@ void Game::drawMainMenu() {
         DrawRectangle(centerX - lineW / 2 + 1 + titleDX, ruleY + 1, lineW - 2, 1, fade(Color{100, 90, 50, 60}));
     }
 
+    }
+
     // Buttons
     // The last row is the developer queue; without the badge it is simply
     // not counted, which hides it without renumbering anything above it.
     const int count = MAIN_MENU_COUNT - (isDeveloper() ? 0 : 1);
 
     Vector2 mouse = getMouse();
+    mouse.x -= aoX;
+    mouse.y -= aoY;
     int hovered = -1;
     if (m_menuIntro >= 1.0f) {
         for (int i = 0; i < count; ++i) {
@@ -1178,7 +1269,7 @@ void Game::drawMainMenu() {
     // On a narrow window there is no room beside the column and it is simply
     // not shown: a phone held upright has about four hundred points across and
     // the menu already fills them.
-    {
+    if (parts & MMP_BOARD) {
         const int boardW = std::min(340, m_screenW / 3);
         const int boardX = centerX + 230 + btnDX;
         const int boardH = std::min(460, m_screenH - startY - 60);
@@ -1187,6 +1278,7 @@ void Game::drawMainMenu() {
                                   clickReleasedHere());
     }
 
+    if (parts & MMP_ITEMS)
     for (int i = 0; i < count; ++i) {
         int y = startY + i * itemH;
         bool isSelected = (i == m_menuIndex);
@@ -1199,7 +1291,7 @@ void Game::drawMainMenu() {
         // Offered to the tutorial by INDEX, not by label: the words are what
         // the player reads and may be translated, the position is what the
         // entry is. "menu.1" is Load/Singleplayer wherever it says that.
-        offerUiTarget("menu." + std::to_string(i), rect);
+        offerUiTarget("menu." + std::to_string(i), Rectangle{rect.x + aoX, rect.y + aoY, rect.width, rect.height});
         DrawRectangleRounded(rect, 0.1f, 8, fade(bgColor));
         DrawText(T(MAIN_MENU_ITEMS[i]), centerX - tw / 2 + btnDX, y, fontSize, fade(textColor));
 
@@ -1212,7 +1304,7 @@ void Game::drawMainMenu() {
     // What just happened to the player's .odstate, under the buttons. It has to
     // be said somewhere: a save that silently failed and one that silently
     // succeeded look identical from in here.
-    if (m_odStateMsgTimer > 0.0f && !m_odStateMsg.empty()) {
+    if ((parts & MMP_ODSTATE) && m_odStateMsgTimer > 0.0f && !m_odStateMsg.empty()) {
         int msgFs = 16;
         int msgW = MeasureText(m_odStateMsg.c_str(), msgFs);
         int msgY = startY + count * itemH + 10;
@@ -1225,6 +1317,7 @@ void Game::drawMainMenu() {
     // Top-right icons: Settings (gear), and Quit (X) where there is somewhere
     // to quit to -- see kCanQuitToDesktop.
 
+    if (parts & MMP_ICONS) {
     // The language flag, left of the gear.
     {
         Rectangle langRect = menuLanguageIconRect(m_screenW, iconDY);
@@ -1301,12 +1394,12 @@ void Game::drawMainMenu() {
         DrawLine(cx - arm, cy - arm, cx + arm, cy + arm, xColor);
         DrawLine(cx + arm, cy - arm, cx - arm, cy + arm, xColor);
     }
+    }
 
-    // Version info
     // ── the tutorial, in the corner where help belongs ──
-    {
+    if (parts & MMP_TUTORIAL) {
         const Rectangle r = menuTutorialRect(m_screenW, m_screenH);
-        const bool hover = CheckCollisionPointRec(GetMousePosition(), r);
+        const bool hover = CheckCollisionPointRec(mouse, r);
         const Color accent = hexToColor(m_config.accent());
         DrawRectangleRounded(r, 0.28f, 8, fade(Color{16, 18, 24, hover ? (unsigned char)235
                                                                       : (unsigned char)190}));
@@ -1341,7 +1434,8 @@ void Game::drawMainMenu() {
                  fade(hover ? WHITE : Color{190, 195, 205, 230}));
     }
 
-    DrawText(TextFormat("v%s", GAME_VERSION), 10, m_screenH - 24, 14, fade(Color{80, 80, 90, 200}));
+    if (parts & MMP_VERSION)
+        DrawText(TextFormat("v%s", GAME_VERSION), 10, m_screenH - 24, 14, fade(Color{80, 80, 90, 200}));
 
     // Why the last load failed, if it did.
     //
@@ -1355,7 +1449,7 @@ void Game::drawMainMenu() {
     //
     // Drawn above the menu's own text rather than over it, and cleared the
     // moment another load starts.
-    if (!m_loadError.empty()) {
+    if ((parts & MMP_LOAD_ERROR) && !m_loadError.empty()) {
         const int pad = 10;
         const int fs  = 15;
         // WRAPPED TO THE SCREEN, and this is not tidying.
@@ -1400,7 +1494,7 @@ void Game::drawMainMenu() {
 
     // The "!" — only ever drawn when a newer release actually exists, so its
     // presence is information rather than decoration.
-    if (GameUpdates::get().updateAvailable()) {
+    if ((parts & MMP_UPDATE) && GameUpdates::get().updateAvailable()) {
         Rectangle r = updateBadgeRect();
         bool hov = m_menuIntro >= 1.0f && CheckCollisionPointRec(mouse, r);
         Color accent = hexToColor(m_config.accent());
@@ -1444,7 +1538,7 @@ void Game::drawMainMenu() {
     }
 
     // Feedback message
-    if (m_menuFeedbackTimer > 0 && !m_menuFeedback.empty()) {
+    if ((parts & MMP_FEEDBACK) && m_menuFeedbackTimer > 0 && !m_menuFeedback.empty()) {
         int fbW = MeasureText(m_menuFeedback.c_str(), 16);
         DrawText(m_menuFeedback.c_str(), centerX - fbW / 2, m_screenH - 80, 16, ColorAlpha(hexToColor(m_config.accent()), std::min(1.0f, m_menuFeedbackTimer)));
     }
@@ -1820,9 +1914,13 @@ void Game::updateMainMenu() {
         return;
     }
 
-    if (clickReleasedHere() &&
-        GameUpdates::get().updateAvailable() &&
-        CheckCollisionPointRec(getMouse(), updateBadgeRect())) {
+    Rectangle updArea;
+    if (clickReleasedHere() && GameUpdates::get().updateAvailable() && mainMenuPartArea(MMP_UPDATE, updArea) &&
+        [&] {
+            ScreenScope scope(this, updArea);
+            const Vector2 m = getMouse();
+            return CheckCollisionPointRec(Vector2{m.x - updArea.x, m.y - updArea.y}, updateBadgeRect());
+        }()) {
         m_updatePanel = true;
         return;
     }
@@ -1844,6 +1942,10 @@ void Game::updateMainMenu() {
     // down whenever the invitation is up, so only one of these ever eats a
     // click meant for the menu behind them.
     if (updateSupportPrompt()) return;
+
+    // The list is live from here: a theme's own buttons may take clicks this
+    // frame too (drawMainMenu reads this).
+    m_mainMenuInputLive = true;
 
     // The last row is the developer queue; without the badge it is simply
     // not counted, which hides it without renumbering anything above it.
@@ -1872,17 +1974,25 @@ void Game::updateMainMenu() {
     }
 
     Vector2 mouse = getMouse();
+    // Each part is clicked where it was last DRAWN: in its own area, as if
+    // that were the screen. A part the theme does not draw takes no click.
+    auto inPart = [&](unsigned part, const auto& test) -> bool {
+        Rectangle A;
+        if (!mainMenuPartArea(part, A)) return false;
+        ScreenScope scope(this, A);
+        return test(Vector2{mouse.x - A.x, mouse.y - A.y});
+    };
     int hovered = -1;
-    int itemH = 50;
-    int startY = m_screenH / 2 - (count * itemH) / 2 + 30;
-    int centerX = m_screenW / 2;
-
-    for (int i = 0; i < count; ++i) {
-        int y = startY + i * itemH;
-        int tw = MeasureText(T(MAIN_MENU_ITEMS[i]), 30);
-        if (CheckCollisionPointRec(mouse, { (float)(centerX - tw/2 - 20), (float)(y - 5), (float)(tw + 40), (float)(itemH - 10) }))
-            { hovered = i; break; }
-    }
+    inPart(MMP_ITEMS, [&](Vector2 m) {
+        const MainMenuLayout L = mainMenuLayout();
+        for (int i = 0; i < count; ++i) {
+            const int y = L.startY + i * L.itemH;
+            const int tw = MeasureText(T(MAIN_MENU_ITEMS[i]), L.fontSize);
+            if (CheckCollisionPointRec(m, {(float)(L.centerX - tw / 2 - 20), (float)(y - 5), (float)(tw + 40),
+                                           (float)(L.itemH - 10)})) { hovered = i; break; }
+        }
+        return hovered >= 0;
+    });
 
     // On entering a row, not while sitting in it. m_lastMenuHover is what makes
     // this one sound per row rather than one per frame the pointer rests there.
@@ -1907,11 +2017,13 @@ void Game::updateMainMenu() {
     // Check top-right icon clicks. The quit icon is not drawn on the web, so
     // nothing here may answer for where it would have been -- an invisible
     // hitbox in the corner is worse than the button was.
-    bool gearHover = CheckCollisionPointRec(mouse, menuGearIconRect(m_screenW, 0));
-    bool langHover = CheckCollisionPointRec(mouse, menuLanguageIconRect(m_screenW, 0));
-    bool trophyHover = CheckCollisionPointRec(mouse, menuTrophyIconRect(m_screenW, 0));
-    bool quitHover = kCanQuitToDesktop &&
-                     CheckCollisionPointRec(mouse, menuQuitIconRect(m_screenW, 0));
+    const bool gearHover = inPart(MMP_ICONS, [&](Vector2 m) { return CheckCollisionPointRec(m, menuGearIconRect(m_screenW, 0)); });
+    const bool langHover = inPart(MMP_ICONS, [&](Vector2 m) { return CheckCollisionPointRec(m, menuLanguageIconRect(m_screenW, 0)); });
+    const bool trophyHover = inPart(MMP_ICONS, [&](Vector2 m) { return CheckCollisionPointRec(m, menuTrophyIconRect(m_screenW, 0)); });
+    const bool quitHover = kCanQuitToDesktop &&
+        inPart(MMP_ICONS, [&](Vector2 m) { return CheckCollisionPointRec(m, menuQuitIconRect(m_screenW, 0)); });
+    const bool tutorialHover =
+        inPart(MMP_TUTORIAL, [&](Vector2 m) { return CheckCollisionPointRec(m, menuTutorialRect(m_screenW, m_screenH)); });
 
     if (activate) {
         m_menuIndex = std::clamp(m_menuIndex, 0, count - 1);
@@ -1937,8 +2049,7 @@ void Game::updateMainMenu() {
         if (langHover) runMenuAction("open:language");
         if (trophyHover) runMenuAction("open:achievements");
         if (quitHover) runMenuAction("quit");
-        if (CheckCollisionPointRec(mouse, menuTutorialRect(m_screenW, m_screenH)))
-            runMenuAction("start:tutorial");
+        if (tutorialHover) runMenuAction("start:tutorial");
     }
 }
 
@@ -2204,11 +2315,18 @@ void Game::drawOdStatePrompt() {
 // drawSingleplayerMenu
 // ────────────────────────────────────────────────────────────────────────────
 void Game::drawSingleplayerMenu() {
+    // The theme's "singleplayer" screen if it has one (Classic: the background, and
+    // the body below over the whole window); else exactly that, directly.
+    if (drawThemedScreen("singleplayer")) return;
+    drawMenuBackground();
+    drawSingleplayerBody();
+}
+
+void Game::drawSingleplayerBody() {
     int centerX = m_screenW / 2;
     int fontSize = 30;
     int itemH = 50;
 
-    drawMenuBackground();
     DrawRectangleGradientV(0, 0, m_screenW, 200, {0, 0, 0, 200}, {0, 0, 0, 0});
 
     // Title
@@ -2261,6 +2379,13 @@ void Game::drawSingleplayerMenu() {
 // updateSingleplayerMenu
 // ────────────────────────────────────────────────────────────────────────────
 void Game::updateSingleplayerMenu() {
+    // Where the theme drew this screen's body: clicks are relative to it.
+    MenuInputScope inBody(this, "singleplayer", "singleplayer_body");
+    if (!inBody.live) {
+        // A theme that hid the body must not strand the player on the screen.
+        if (IsKeyPressed(KEY_ESCAPE)) runMenuAction("back");
+        return;
+    }
     if (isMouseOverConsole()) return;
     int count = SINGLEPLAYER_COUNT;
 
@@ -2364,9 +2489,16 @@ void Game::updateSingleplayerMenu() {
 // badge in the Load World browser) has somewhere to point once campaigns ship.
 // ────────────────────────────────────────────────────────────────────────────
 void Game::drawCampaignsMenu() {
+    // The theme's "campaigns" screen if it has one (Classic: the background, and
+    // the body below over the whole window); else exactly that, directly.
+    if (drawThemedScreen("campaigns")) return;
+    drawMenuBackground();
+    drawCampaignsBody();
+}
+
+void Game::drawCampaignsBody() {
     int centerX = m_screenW / 2;
 
-    drawMenuBackground();
     DrawRectangleGradientV(0, 0, m_screenW, 200, {0, 0, 0, 200}, {0, 0, 0, 0});
 
     // Title, with a flame to tie it to the badge saves will carry.
@@ -2395,6 +2527,13 @@ void Game::drawCampaignsMenu() {
 }
 
 void Game::updateCampaignsMenu() {
+    // Where the theme drew this screen's body: clicks are relative to it.
+    MenuInputScope inBody(this, "campaigns", "campaigns_body");
+    if (!inBody.live) {
+        // A theme that hid the body must not strand the player on the screen.
+        if (IsKeyPressed(KEY_ESCAPE)) runMenuAction("back");
+        return;
+    }
     if (isMouseOverConsole()) return;
     if (IsKeyPressed(KEY_ESCAPE)) { Audio::get().playSfx("back"); m_currentScreen = SCREEN_MENU; return; }
 

@@ -1,0 +1,10 @@
+{
+  "elements": [
+    {
+      "id": "pause.body",
+      "template": "native:pause_body",
+      "w": "100%",
+      "h": "100%"
+    }
+  ]
+}
