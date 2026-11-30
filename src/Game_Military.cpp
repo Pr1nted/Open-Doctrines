@@ -380,13 +380,20 @@ int Game::airDesignForRole(int countryId, odair::Role r) {
 }
 
 bool Game::queueAirOrder(int countryId, int designId, int qty, int pid) {
+    odair::Order o;
+    if (!prepareAirOrder(countryId, designId, qty, pid, o)) return false;
+    addAirOrder(o);
+    return true;
+}
+
+bool Game::prepareAirOrder(int countryId, int designId, int qty, int pid, odair::Order& o) {
     float cost = 0.0f;
     if (!airOrderProblem(countryId, designId, qty, pid, &cost).empty()) return false;
     auto it = m_countries.getAll().find(countryId);
     if (it == m_countries.getAll().end()) return false;
     it->second.treasury -= cost;
     const odair::Stats s = odair::designStats(*airDesign(countryId, designId));
-    odair::Order o;
+    o = odair::Order{};
     o.id = m_nextAirOrderId++;
     o.countryId = countryId;
     o.designId = designId;
@@ -394,15 +401,18 @@ bool Game::queueAirOrder(int countryId, int designId, int qty, int pid) {
     o.pid = pid;
     o.turnsLeft = odair::orderTurns(s.buildTurns, qty);
     o.paid = cost;
+    return true;
+}
+
+void Game::addAirOrder(const odair::Order& o) {
     m_airOrders.push_back(o);
     invalidateIncomeCache();
-    if (countryId == m_playerCountryId && mpIsClient()) {
+    if (o.countryId == m_playerCountryId && mpIsClient()) {
         MpAirOp op;
         op.op = "order";
-        op.id = designId; op.qty = qty; op.pid = pid; op.order = o.id;
+        op.id = o.designId; op.qty = o.quantity; op.pid = o.pid; op.order = o.id;
         m_mpAirOps.push_back(op);
     }
-    return true;
 }
 
 bool Game::cancelAirOrder(int countryId, int orderId) {

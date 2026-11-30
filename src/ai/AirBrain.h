@@ -52,6 +52,7 @@
 #include <vector>
 
 class Game;
+namespace sim { class OrderSink; }
 
 class AirBrain {
 public:
@@ -71,9 +72,16 @@ public:
      * One country's air turn, after its four modules. `features` and `emb` are
      * what the modules decided from. Records its samples for training unless
      * `record` is false.
+     *
+     * ITS ORDERS GO THROUGH `orders`, the AI's order stream (src/sim/Order.h),
+     * when one is in force -- structure builds, aircraft orders and missions,
+     * each priced and validated first, as the four modules' executors do --
+     * and straight to the game when it is null, which is the same push. The
+     * budget sliders and saved designs are the country's settings, not
+     * orders for the turn, and are set directly like its research allocation.
      */
     void decide(Game& g, int cid, const std::vector<float>& features, const std::vector<float>& emb,
-                float temperature, float epsilon, int turn, bool record);
+                float temperature, float epsilon, int turn, bool record, sim::OrderSink* orders = nullptr);
 
     /** The research node index this brain wants next for `cid`, or -1. */
     int researchWish(int cid) const;

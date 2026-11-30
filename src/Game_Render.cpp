@@ -6818,6 +6818,13 @@ bool Game::upgradeQuote(int provinceId, const char* type,
 }
 
 bool Game::queueUpgrade(int provinceId, const char* type, int countryId) {
+    PendingUpgrade u;
+    if (!chargeUpgrade(provinceId, type, countryId, u)) return false;
+    m_pendingUpgrades.push_back(u);
+    return true;
+}
+
+bool Game::chargeUpgrade(int provinceId, const char* type, int countryId, PendingUpgrade& out) {
     const int cid = (countryId < 0) ? m_playerCountryId : countryId;
     float cost = 0.0f; int next = 0; int turns = 0;
     if (!upgradeQuote(provinceId, type, cost, next, turns, cid)) return false;
@@ -6855,7 +6862,7 @@ bool Game::queueUpgrade(int provinceId, const char* type, int countryId) {
     // the whole point: this is the only place a build is created, so it is the
     // only place that has to be right about what one costs and how long it
     // takes -- including for a build that arrived over the network.
-    m_pendingUpgrades.push_back({provinceId, type, next, turns});
+    out = PendingUpgrade{provinceId, type, next, turns};
     return true;
 }
 

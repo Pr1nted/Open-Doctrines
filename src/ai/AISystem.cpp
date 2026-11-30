@@ -5181,7 +5181,7 @@ void AISystem::takeTurn(int cid) {
         const std::vector<float> aemb = m_trunk.forwardInto(ts, af);
         float temp = 1.0f, eps = 0.0f;
         difficultyParams(temp, eps);
-        m_air->decide(g, cid, af, aemb, temp, eps, m_turn, !s_readOnlyModel && g.m_config.aiLearning);
+        m_air->decide(g, cid, af, aemb, temp, eps, m_turn, !s_readOnlyModel && g.m_config.aiLearning, m_orderSink);
     }
 
     // A control-group country's choices are coin flips, so training on them

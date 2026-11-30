@@ -38,6 +38,7 @@
 #include <vector>
 
 #include "../GameStructs.h"
+#include "../AirMissions.h"   // odair::Mission; pulls in AirParts.h for odair::Order
 
 class Game;
 
@@ -78,7 +79,14 @@ using Order = std::variant<
     PendingShipMoveOrder,
     PendingShipEngageOrder,
     PendingShipBombardOrder,
-    PendingShipDisembark>;
+    PendingShipDisembark,
+    // The air force (src/AirParts.h, src/AirMissions.h). Not m_pending*
+    // queues -- an aircraft order and a mission are their own lists -- but
+    // the same idea: what the AI's air brain asks of the turn. Priced,
+    // validated and given its id BEFORE it is issued (prepareAirOrder /
+    // prepareAirMission), so apply() is only the push, like every other kind.
+    odair::Order,
+    odair::Mission>;
 
 /// The stable tag of each kind in the byte encoding. Never renumber.
 enum class OrderKind : uint8_t {
@@ -97,8 +105,10 @@ enum class OrderKind : uint8_t {
     ShipEngage     = 13,
     ShipBombard    = 14,
     ShipDisembark  = 15,
+    AirOrder       = 16,
+    AirMission     = 17,
 };
-constexpr int kOrderKindCount = 15;
+constexpr int kOrderKindCount = 17;
 
 OrderKind orderKind(const Order& o);
 /// The multiplayer wire's key for this kind ("pendingMoveOrders", ...).

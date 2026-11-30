@@ -6381,6 +6381,9 @@ private:
      * with the button next to it about what a thing costs.
      */
     bool queueUpgrade(int provinceId, const char* type, int countryId = -1);
+    /** queueUpgrade without the push: quote, charge both currencies, and fill
+     *  the order. For a caller that issues it through an order sink instead. */
+    bool chargeUpgrade(int provinceId, const char* type, int countryId, PendingUpgrade& out);
 
     void updateBulkPaint();
     void drawBulkPaintStrip();
@@ -6784,6 +6787,11 @@ private:
     /** Why this order cannot be placed, or "". Fills the price. */
     std::string airOrderProblem(int countryId, int designId, int qty, int pid, float* costOut = nullptr) const;
     bool  queueAirOrder(int countryId, int designId, int qty, int pid);
+    /** queueAirOrder's two halves, for the AI's order stream (src/sim/Order.h):
+     *  PREPARE checks it, takes the money and gives it its id; ADD is only the
+     *  push, which is all sim::apply may do. queueAirOrder is the two in a row. */
+    bool  prepareAirOrder(int countryId, int designId, int qty, int pid, odair::Order& out);
+    void  addAirOrder(const odair::Order& o);
     /** Cancel one of this country's orders; refunds what it paid. */
     bool  cancelAirOrder(int countryId, int orderId);
     /** Once per turn: deliver orders, and lose aircraft whose airfield was lost. */
@@ -6808,6 +6816,10 @@ private:
     std::string missionProblem(const odair::Mission& m) const;
     int   shipNearForStrike(const odair::Mission& m) const;
     bool  queueAirMission(odair::Mission m);
+    /** queueAirMission's two halves, as for orders: normalise, check and give
+     *  it its id; then push. */
+    bool  prepareAirMission(odair::Mission& m);
+    void  addAirMission(const odair::Mission& m);
     /** The free aircraft at `basePid` that suit mission type `t`, one flight
      *  per design: what the planner proposes, and what a mod's mission flies. */
     std::vector<odair::Flight> defaultAirPackage(int countryId, int basePid, odair::MissionType t) const;

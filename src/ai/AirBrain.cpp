@@ -14,6 +14,7 @@
 #include "../AirParts.h"
 #include "../AirStructures.h"
 #include "../MilitaryBudget.h"
+#include "../sim/Order.h"
 
 #include <algorithm>
 #include <cmath>
@@ -144,8 +145,12 @@ int AirBrain::pickPointer(const std::vector<std::vector<float>>& cands, float te
 // ── ONE COUNTRY'S AIR TURN ──────────────────────────────────────────────────
 
 void AirBrain::decide(Game& g, int cid, const std::vector<float>& features, const std::vector<float>& emb,
-                      float temperature, float epsilon, int turn, bool record) {
+                      float temperature, float epsilon, int turn, bool record, sim::OrderSink* orders) {
     if (!enabled()) return;
+    auto issue = [&](sim::Order o) {
+        if (orders) orders->issue(std::move(o));
+        else sim::apply(g, o);
+    };
     Country* me = g.m_countries.getCountry(cid);
     if (!me) return;
     // The brain's own dice, seeded by turn and country: its draws never move
@@ -355,7 +360,11 @@ void AirBrain::decide(Game& g, int cid, const std::vector<float>& features, cons
                 cands.push_back(withAir(c));
             }
             const int k = pointer(K_BUILD, std::move(cands));
-            if (k >= 0 && g.queueUpgrade(legal[(size_t)k].pid, legal[(size_t)k].type, cid)) ++m_count.builds;
+            PendingUpgrade u;
+            if (k >= 0 && g.chargeUpgrade(legal[(size_t)k].pid, legal[(size_t)k].type, cid, u)) {
+                issue(u);
+                ++m_count.builds;
+            }
         }
     }
 
@@ -457,7 +466,11 @@ void AirBrain::decide(Game& g, int cid, const std::vector<float>& features, cons
         }
         const int k = pointer(K_PRODUCE, std::move(cands));
         if (k < 0) break;
-        if (g.queueAirOrder(cid, legal[(size_t)k].design, legal[(size_t)k].qty, legal[(size_t)k].pid)) ++m_count.orders;
+        odair::Order o;
+        if (g.prepareAirOrder(cid, legal[(size_t)k].design, legal[(size_t)k].qty, legal[(size_t)k].pid, o)) {
+            issue(o);
+            ++m_count.orders;
+        }
     }
 
     // ── 6. MISSIONS ──
@@ -573,7 +586,11 @@ void AirBrain::decide(Game& g, int cid, const std::vector<float>& features, cons
         if (legal.empty()) break;
         const int k = pointer(K_MISSION, std::move(cands));
         if (k < 0) break;
-        if (g.queueAirMission(legal[(size_t)k])) ++m_count.missions;
+        odair::Mission m = legal[(size_t)k];
+        if (g.prepareAirMission(m)) {
+            issue(std::move(m));
+            ++m_count.missions;
+        }
     }
 
     if (record && !T.samples.empty()) {

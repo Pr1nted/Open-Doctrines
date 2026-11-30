@@ -27,8 +27,10 @@ struct OrderApplier {
             else if constexpr (std::is_same_v<T, PendingShipMoveOrder>)  g.m_pendingShipMoveOrders.push_back(x);
             else if constexpr (std::is_same_v<T, PendingShipEngageOrder>) g.m_pendingShipEngageOrders.push_back(x);
             else if constexpr (std::is_same_v<T, PendingShipBombardOrder>) g.m_pendingShipBombardOrders.push_back(x);
-            else { static_assert(std::is_same_v<T, PendingShipDisembark>, "unhandled Order kind");
-                   g.m_pendingShipDisembarks.push_back(x); }
+            else if constexpr (std::is_same_v<T, PendingShipDisembark>)  g.m_pendingShipDisembarks.push_back(x);
+            else if constexpr (std::is_same_v<T, odair::Order>)          g.addAirOrder(x);
+            else { static_assert(std::is_same_v<T, odair::Mission>, "unhandled Order kind");
+                   g.addAirMission(x); }
         }, o);
     }
 };

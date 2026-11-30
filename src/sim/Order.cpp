@@ -83,8 +83,10 @@ OrderKind orderKind(const Order& o) {
         else if constexpr (std::is_same_v<T, PendingShipMoveOrder>)  return OrderKind::ShipMove;
         else if constexpr (std::is_same_v<T, PendingShipEngageOrder>) return OrderKind::ShipEngage;
         else if constexpr (std::is_same_v<T, PendingShipBombardOrder>) return OrderKind::ShipBombard;
-        else { static_assert(std::is_same_v<T, PendingShipDisembark>, "unhandled Order kind");
-               return OrderKind::ShipDisembark; }
+        else if constexpr (std::is_same_v<T, PendingShipDisembark>) return OrderKind::ShipDisembark;
+        else if constexpr (std::is_same_v<T, odair::Order>)          return OrderKind::AirOrder;
+        else { static_assert(std::is_same_v<T, odair::Mission>, "unhandled Order kind");
+               return OrderKind::AirMission; }
     }, o);
 }
 
@@ -105,6 +107,10 @@ const char* orderKindName(OrderKind k) {
         case OrderKind::ShipEngage:     return "pendingShipEngageOrders";
         case OrderKind::ShipBombard:    return "pendingShipBombardOrders";
         case OrderKind::ShipDisembark:  return "pendingShipDisembarks";
+        // Not on the order wire either -- multiplayer carries these as air
+        // ops (Game_MpChoices.cpp) -- so named after their Game lists.
+        case OrderKind::AirOrder:       return "airOrders";
+        case OrderKind::AirMission:     return "airMissions";
     }
     return "unknown";
 }
@@ -150,8 +156,19 @@ void encodeOrder(const Order& o, std::vector<uint8_t>& out) {
             putI32(out, x.shipIndex); putI32(out, x.targetIndex);
         } else if constexpr (std::is_same_v<T, PendingShipBombardOrder>) {
             putI32(out, x.shipIndex); putI32(out, x.targetProvince); putStr(out, x.ammoType);
-        } else {
+        } else if constexpr (std::is_same_v<T, PendingShipDisembark>) {
             putI32(out, x.shipIndex); putI32(out, x.targetProvince);
+        } else if constexpr (std::is_same_v<T, odair::Order>) {
+            putI32(out, x.id); putI32(out, x.countryId); putI32(out, x.designId);
+            putI32(out, x.quantity); putI32(out, x.pid); putI32(out, x.turnsLeft);
+            putF64(out, (double)x.paid);
+        } else {
+            static_assert(std::is_same_v<T, odair::Mission>, "unhandled Order kind");
+            putI32(out, x.id); putI32(out, x.countryId); putU8(out, (uint8_t)x.type);
+            putI32(out, x.basePid); putI32(out, x.targetPid);
+            putF64(out, (double)x.shipLon); putF64(out, (double)x.shipLat);
+            putU32(out, (uint32_t)x.flights.size());
+            for (const odair::Flight& f : x.flights) { putI32(out, f.designId); putI32(out, f.count); }
         }
     }, o);
 }
@@ -253,6 +270,35 @@ bool decodeOrder(const uint8_t* data, size_t size, size_t& pos, Order& out) {
             PendingShipDisembark x;
             x.shipIndex = r.i32(); x.targetProvince = r.i32();
             out = x; break;
+        }
+        case OrderKind::AirOrder: {
+            odair::Order x;
+            x.id = r.i32(); x.countryId = r.i32(); x.designId = r.i32();
+            x.quantity = r.i32(); x.pid = r.i32(); x.turnsLeft = r.i32();
+            x.paid = (float)r.f64();
+            out = x; break;
+        }
+        case OrderKind::AirMission: {
+            odair::Mission x;
+            x.id = r.i32(); x.countryId = r.i32();
+            const uint8_t type = r.u8();
+            // A mission type the game does not have is not a mission: refused
+            // here rather than handed to a resolver that indexes by it.
+            if (!r.ok || type >= odair::M_TYPE_COUNT) return false;
+            x.type = (odair::MissionType)type;
+            x.basePid = r.i32(); x.targetPid = r.i32();
+            x.shipLon = (float)r.f64(); x.shipLat = (float)r.f64();
+            const uint32_t flights = r.u32();
+            // Each flight is 8 bytes; refuse a count the buffer cannot hold
+            // before reserving anything for it.
+            if (!r.ok || flights > (size - pos) / 8) return false;
+            x.flights.reserve(flights);
+            for (uint32_t i = 0; i < flights; ++i) {
+                odair::Flight f;
+                f.designId = r.i32(); f.count = r.i32();
+                x.flights.push_back(f);
+            }
+            out = std::move(x); break;
         }
         default:
             return false;

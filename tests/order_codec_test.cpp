@@ -78,8 +78,21 @@ static bool same(const sim::Order& a, const sim::Order& b) {
         else if constexpr (std::is_same_v<T, PendingShipBombardOrder>)
             return x.shipIndex == y.shipIndex && x.targetProvince == y.targetProvince &&
                    x.ammoType == y.ammoType;
-        else
+        else if constexpr (std::is_same_v<T, PendingShipDisembark>)
             return x.shipIndex == y.shipIndex && x.targetProvince == y.targetProvince;
+        else if constexpr (std::is_same_v<T, odair::Order>)
+            return x.id == y.id && x.countryId == y.countryId && x.designId == y.designId &&
+                   x.quantity == y.quantity && x.pid == y.pid && x.turnsLeft == y.turnsLeft &&
+                   x.paid == y.paid;
+        else {
+            static_assert(std::is_same_v<T, odair::Mission>, "unhandled Order kind");
+            bool f = x.flights.size() == y.flights.size();
+            for (size_t i = 0; f && i < x.flights.size(); ++i)
+                f = x.flights[i].designId == y.flights[i].designId && x.flights[i].count == y.flights[i].count;
+            return f && x.id == y.id && x.countryId == y.countryId && x.type == y.type &&
+                   x.basePid == y.basePid && x.targetPid == y.targetPid &&
+                   x.shipLon == y.shipLon && x.shipLat == y.shipLat;
+        }
     }, a);
 }
 
@@ -106,6 +119,13 @@ static std::vector<sim::Order> everyKind() {
     { PendingShipEngageOrder x; x.shipIndex = 4; x.targetIndex = 8; v.push_back(x); }
     { PendingShipBombardOrder x; x.shipIndex = 6; x.targetProvince = 90; x.ammoType = "he"; v.push_back(x); }
     { PendingShipDisembark x; x.shipIndex = 2; x.targetProvince = 91; v.push_back(x); }
+    { odair::Order x; x.id = 12; x.countryId = 27; x.designId = 3; x.quantity = 8; x.pid = 1402;
+      x.turnsLeft = 4; x.paid = 123.25f; v.push_back(x); }
+    { odair::Mission x; x.id = 5; x.countryId = 79; x.type = odair::M_SHIP_STRIKE; x.basePid = 1681;
+      x.targetPid = 0; x.shipLon = 66.125f; x.shipLat = 18.5f;
+      x.flights = {{3, 10}, {4, 2}}; v.push_back(x); }
+    // A mission with no flights at all, and the last type there is.
+    { odair::Mission x; x.type = odair::M_MONUMENT; v.push_back(x); }
     // Negative and extreme values, which an encoding that treats ints as
     // unsigned or narrows them would mangle.
     { PendingMoveOrder x; x.fromProvince = -1; x.toProvince = 2147483647; x.pct = 0;
@@ -164,6 +184,18 @@ int main() {
         b.clear();
         sim::encodeOrder(sim::Order(PendingDiplomaticAction{}), b);
         ok(b[0] == 1, "diplomatic actions are tag 1");
+        b.clear();
+        sim::encodeOrder(sim::Order(odair::Order{}), b);
+        ok(b[0] == 16, "aircraft orders are tag 16");
+        b.clear();
+        sim::encodeOrder(sim::Order(odair::Mission{}), b);
+        ok(b[0] == 17, "air missions are tag 17");
+        // A mission type the game does not have is refused, not handed on.
+        const size_t typeAt = 1 + 4 + 4;               // tag, id, countryId
+        b[typeAt] = (uint8_t)odair::M_TYPE_COUNT;
+        sim::Order junk;
+        size_t p = 0;
+        ok(!sim::decodeOrder(b.data(), b.size(), p, junk), "an air mission of an unknown type is refused");
     }
 
     section("a whole list");

@@ -170,6 +170,12 @@ int Game::shipNearForStrike(const odair::Mission& m) const {
 }
 
 bool Game::queueAirMission(odair::Mission m) {
+    if (!prepareAirMission(m)) return false;
+    addAirMission(m);
+    return true;
+}
+
+bool Game::prepareAirMission(odair::Mission& m) {
     m.id = 0;
     // Merge flights of one design, drop empty ones: the package is a set.
     std::vector<odair::Flight> fl;
@@ -180,9 +186,11 @@ bool Game::queueAirMission(odair::Mission m) {
     }
     m.flights = fl;
     if (!missionProblem(m).empty()) return false;
-    // A strike already aimed at the same target from the same field merges
-    // into it; a second patrol over the same province replaces the first.
     m.id = m_nextAirMissionId++;
+    return true;
+}
+
+void Game::addAirMission(const odair::Mission& m) {
     m_airMissions.push_back(m);
     if (m.countryId == m_playerCountryId && mpIsClient()) {
         MpAirOp op;
@@ -191,7 +199,6 @@ bool Game::queueAirMission(odair::Mission m) {
         op.order = m.id;
         m_mpAirOps.push_back(op);
     }
-    return true;
 }
 
 bool Game::cancelAirMission(int countryId, int missionId) {

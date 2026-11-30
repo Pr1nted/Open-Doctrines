@@ -131,10 +131,12 @@ It uses its own networks and its own file, `<model>.air`. Game rules decide
 only what is legal; its networks choose among the legal options. It is
 trained with the rest of the model, rewarded by the war module's outcome.
 
-Known gaps:
-
-- Under fog of war, its loss estimates see the true AA.
-- Its orders go to the game directly, not through the AI's order stream.
+- **Under fog of war** it plans from what its own country can see, as the
+  player's heatmap does (the truth again under `OD_FOG_AI_TRUTH`).
+- **Its orders go through the AI's order stream** (`src/sim/Order.h`): structure
+  builds as `PendingUpgrade`, aircraft orders and missions as their own kinds
+  (tags 16 and 17), each priced and checked before it is issued. The budget
+  and saved designs are the country's settings and are set directly.
 
 ## Maps
 
