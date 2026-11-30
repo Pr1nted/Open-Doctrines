@@ -1013,6 +1013,15 @@ private:
     void drawCommunityBody();
     void drawCreditsBody();
     void drawPauseBody();
+    void drawWorldBrowserBody();
+    void drawFileBrowserBody();
+    void drawMapBrowserBody();
+    void drawCountrySelectBody();
+    void drawAchievementsBody();
+    void drawModsMenuBody();
+    void drawMultiplayerMenuBody();
+    void drawAccountMenuBody();
+    void drawSettingsBody();
     void  drawMenuStyleButton();
     bool  updateMenuStyleButton();
     void  openMenuDrawer();

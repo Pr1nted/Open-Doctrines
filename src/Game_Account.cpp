@@ -206,6 +206,13 @@ void Game::pumpAccount() {
 }
 
 void Game::updateAccountMenu() {
+    // Where the theme drew this screen's body: clicks are relative to it.
+    MenuInputScope inBody(this, "account", "account_body");
+    if (!inBody.live) {
+        // A theme that hid the body must not strand the player on the screen.
+        if (IsKeyPressed(KEY_ESCAPE)) runMenuAction("back");
+        return;
+    }
     AccountClient& client = AccountClient::get();   // pumped by pumpAccount()
 
     if (isMouseOverConsole()) return;
@@ -467,7 +474,14 @@ void Game::updateAccountMenu() {
 // drawAccountMenu
 // ────────────────────────────────────────────────────────────────────────────
 void Game::drawAccountMenu() {
+    // The theme's "account" screen if it has one (Classic: the game's own drawing,
+    // below, over the whole window); else exactly that, directly.
+    if (drawThemedScreen("account")) return;
     drawMenuBackground();
+    drawAccountMenuBody();
+}
+
+void Game::drawAccountMenuBody() {
     DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 170});
 
     AccountClient& client = AccountClient::get();

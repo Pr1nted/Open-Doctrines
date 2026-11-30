@@ -1,0 +1,10 @@
+{
+  "elements": [
+    {
+      "id": "settings_ingame.body",
+      "template": "native:settings_body",
+      "w": "100%",
+      "h": "100%"
+    }
+  ]
+}

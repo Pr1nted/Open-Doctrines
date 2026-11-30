@@ -1,0 +1,11 @@
+{
+  "background": "native:menu_background",
+  "elements": [
+    {
+      "id": "achievements.body",
+      "template": "native:achievements_body",
+      "w": "100%",
+      "h": "100%"
+    }
+  ]
+}

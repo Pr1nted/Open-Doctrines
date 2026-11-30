@@ -1539,6 +1539,11 @@ void Game::update(float dt) {
 
     if (m_inSettings) {
         if (isMouseOverConsole()) return;
+        MenuInputScope inBody(this, "settings_ingame", "settings_body");
+        if (!inBody.live) {
+            if (IsKeyPressed(KEY_ESCAPE)) m_inSettings = false;
+            return;
+        }
         // Taken before anything else in the panel: it sits below the list and
         // must not have to compete with a setting row for the same click.
         if (m_tutorialMode && m_tutorialStopRect.width > 0 &&

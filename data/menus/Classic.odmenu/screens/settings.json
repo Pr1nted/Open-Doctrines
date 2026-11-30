@@ -1,0 +1,11 @@
+{
+  "background": "native:menu_background_dimmed",
+  "elements": [
+    {
+      "id": "settings.body",
+      "template": "native:settings_body",
+      "w": "100%",
+      "h": "100%"
+    }
+  ]
+}

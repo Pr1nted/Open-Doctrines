@@ -1278,6 +1278,13 @@ void Game::mpDrainEvents() {
 // ------------------------------------------------------------------- update --
 
 void Game::updateMultiplayerMenu() {
+    // Where the theme drew this screen's body: clicks are relative to it.
+    MenuInputScope inBody(this, "multiplayer", "multiplayer_body");
+    if (!inBody.live) {
+        // A theme that hid the body must not strand the player on the screen.
+        if (IsKeyPressed(KEY_ESCAPE)) runMenuAction("back");
+        return;
+    }
     const float dt = GetFrameTime();
     if (m_mpNoteTimer > 0.0f) m_mpNoteTimer -= dt;
     // The player's own preference, read once from the config it was saved
@@ -1394,7 +1401,14 @@ void Game::updateMultiplayerMenu() {
 // --------------------------------------------------------------------- draw --
 
 void Game::drawMultiplayerMenu() {
+    // The theme's "multiplayer" screen if it has one (Classic: the game's own drawing,
+    // below, over the whole window); else exactly that, directly.
+    if (drawThemedScreen("multiplayer")) return;
     drawMenuBackground(true);
+    drawMultiplayerMenuBody();
+}
+
+void Game::drawMultiplayerMenuBody() {
 
     const Vector2 mouse = getMouse();
     const bool click = IsMouseButtonPressed(MOUSE_LEFT_BUTTON);

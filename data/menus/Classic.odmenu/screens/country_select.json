@@ -1,0 +1,10 @@
+{
+  "elements": [
+    {
+      "id": "country_select.body",
+      "template": "native:country_select_body",
+      "w": "100%",
+      "h": "100%"
+    }
+  ]
+}

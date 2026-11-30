@@ -2560,6 +2560,13 @@ void Game::updateCampaignsMenu() {
 // drawCountrySelect
 // ────────────────────────────────────────────────────────────────────────────
 void Game::drawCountrySelect() {
+    // The theme's "country_select" screen if it has one (Classic: the game's own drawing,
+    // below, over the whole window); else exactly that, directly.
+    if (drawThemedScreen("country_select")) return;
+    drawCountrySelectBody();
+}
+
+void Game::drawCountrySelectBody() {
     if (!m_renderer) return;
     // Render the political map as the background
     m_renderer->draw(m_landSea, m_provinces, m_countries);
@@ -2673,6 +2680,13 @@ Game::CountryConfirmLayout Game::countryConfirmLayout() const {
 // updateCountrySelect
 // ────────────────────────────────────────────────────────────────────────────
 void Game::updateCountrySelect() {
+    // Where the theme drew this screen's body: clicks are relative to it.
+    MenuInputScope inBody(this, "country_select", "country_select_body");
+    if (!inBody.live) {
+        // A theme that hid the body must not strand the player on the screen.
+        if (IsKeyPressed(KEY_ESCAPE)) runMenuAction("back");
+        return;
+    }
     if (isMouseOverConsole()) return;
     if (m_playableCountryIds.empty()) {
         if (IsKeyPressed(KEY_ESCAPE)) { m_popupQueue.clear(); unloadGameData(); m_currentScreen = SCREEN_MENU; }
@@ -3156,11 +3170,18 @@ void Game::drawMenuList(const std::vector<std::string>& items, int selectedIndex
 // drawSettingsFromMenu
 // ────────────────────────────────────────────────────────────────────────────
 void Game::drawSettingsFromMenu() {
+    // The theme's "settings" screen if it has one (Classic: the dimmed
+    // background and the settings body); else exactly that, directly.
+    if (drawThemedScreen("settings")) return;
     // Draw the menu background with dimming
     drawMenuBackground(true);
-    // Reuse the settings portion of drawPauseMenu by temporarily enabling it
+    drawSettingsBody();
+}
+
+// The settings panel itself: the settings portion of the pause menu.
+void Game::drawSettingsBody() {
     m_paused = true;
-    drawPauseMenu();
+    drawPauseBody();
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -3302,6 +3323,11 @@ bool Game::resetDisplayValueRow(int index) {
 
 void Game::updateSettingsFromMenu() {
     if (isMouseOverConsole()) return;
+    MenuInputScope inBody(this, "settings", "settings_body");
+    if (!inBody.live) {
+        if (IsKeyPressed(KEY_ESCAPE)) { m_inSettings = false; m_settingsScroll = 0; m_settingsIndex = 0; }
+        return;
+    }
     // ESC to go back to main menu
     if (IsKeyPressed(KEY_ESCAPE)) {
         if (m_editingValue) {

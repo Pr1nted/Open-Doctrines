@@ -170,6 +170,7 @@ void Game::initMenuThemes() {
     h.offerTarget = [this](const std::string& id, Rectangle r) { offerUiTarget(id, r); };
     h.native = [this](const std::string& w, Rectangle r, const odmenu::Element&, bool) {
         if (w == "menu_background") { drawMenuBackground(); return; }
+        if (w == "menu_background_dimmed") { drawMenuBackground(true); return; }
         // The main menu's parts (Game_Menus.cpp, drawMainMenuParts). Each draws
         // as if `r` were the screen, and takes its clicks where it is drawn.
         static const std::pair<const char*, unsigned> kMain[] = {
@@ -286,6 +287,15 @@ void Game::drawMenuScreenNative(const std::string& name, Rectangle r) {
         {"community_body", &Game::drawCommunityBody},
         {"credits_body", &Game::drawCreditsBody},
         {"pause_body", &Game::drawPauseBody},
+        {"world_browser_body", &Game::drawWorldBrowserBody},
+        {"file_browser_body", &Game::drawFileBrowserBody},
+        {"map_browser_body", &Game::drawMapBrowserBody},
+        {"country_select_body", &Game::drawCountrySelectBody},
+        {"achievements_body", &Game::drawAchievementsBody},
+        {"mods_body", &Game::drawModsMenuBody},
+        {"multiplayer_body", &Game::drawMultiplayerMenuBody},
+        {"account_body", &Game::drawAccountMenuBody},
+        {"settings_body", &Game::drawSettingsBody},
     };
     for (const auto& [n, fn] : kBodies) {
         if (name != n) continue;

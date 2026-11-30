@@ -354,6 +354,13 @@ void Game::openAchievements(ScreenState back) {
 }
 
 void Game::updateAchievements() {
+    // Where the theme drew this screen's body: clicks are relative to it.
+    MenuInputScope inBody(this, "achievements", "achievements_body");
+    if (!inBody.live) {
+        // A theme that hid the body must not strand the player on the screen.
+        if (IsKeyPressed(KEY_ESCAPE)) runMenuAction("back");
+        return;
+    }
     if (isMouseOverConsole()) return;
     const Vector2 mouse = getMouse();
     const Rectangle xBtn = {(float)(m_screenW - 52), 16, 36, 36};
@@ -377,7 +384,14 @@ void Game::updateAchievements() {
 }
 
 void Game::drawAchievements() {
+    // The theme's "achievements" screen if it has one (Classic: the game's own drawing,
+    // below, over the whole window); else exactly that, directly.
+    if (drawThemedScreen("achievements")) return;
     drawMenuBackground();
+    drawAchievementsBody();
+}
+
+void Game::drawAchievementsBody() {
     DrawRectangle(0, 0, m_screenW, m_screenH, Color{8, 10, 15, 200});
     const Color gold{201, 162, 39, 255};
     const Color ink{232, 228, 218, 255};

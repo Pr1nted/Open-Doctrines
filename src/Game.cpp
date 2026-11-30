@@ -4992,6 +4992,9 @@ void Game::drawPauseMenu() {
     // the whole window, with no background -- the world shows through). The
     // settings it opens are Phase 4 and still drawn directly.
     if (!m_inSettings && drawThemedScreen("pause")) return;
+    // In game, settings are their own screen: drawn over the world, so with
+    // no background. From the main menu they are "settings" (Game_Menus.cpp).
+    if (m_inSettings && m_currentScreen == SCREEN_PLAYING && drawThemedScreen("settings_ingame")) return;
     drawPauseBody();
 }
 

@@ -436,9 +436,16 @@ void Game::toggleWorldPinned(int index) {
 }
 
 void Game::drawWorldBrowser() {
+    // The theme's "world_browser" screen if it has one (Classic: the game's own drawing,
+    // below, over the whole window); else exactly that, directly.
+    if (drawThemedScreen("world_browser")) return;
+    drawMenuBackground();
+    drawWorldBrowserBody();
+}
+
+void Game::drawWorldBrowserBody() {
     int centerX = m_screenW / 2;
 
-    drawMenuBackground();
     DrawRectangleGradientV(0, 0, m_screenW, 100, {0, 0, 0, 200}, {0, 0, 0, 0});
 
     // Title
@@ -739,6 +746,13 @@ void Game::drawWorldBrowser() {
 }
 
 void Game::updateWorldBrowser() {
+    // Where the theme drew this screen's body: clicks are relative to it.
+    MenuInputScope inBody(this, "world_browser", "world_browser_body");
+    if (!inBody.live) {
+        // A theme that hid the body must not strand the player on the screen.
+        if (IsKeyPressed(KEY_ESCAPE)) runMenuAction("back");
+        return;
+    }
     if (isMouseOverConsole()) return;
     if (m_showDeleteConfirm) {
         Vector2 mouse = getMouse();
@@ -1743,9 +1757,16 @@ void Game::drawGdtlDialogs() {
 
 // ─── Map browser ─────────────────────────────────────────
 void Game::drawMapBrowser() {
+    // The theme's "map_browser" screen if it has one (Classic: the game's own drawing,
+    // below, over the whole window); else exactly that, directly.
+    if (drawThemedScreen("map_browser")) return;
+    drawMenuBackground();
+    drawMapBrowserBody();
+}
+
+void Game::drawMapBrowserBody() {
     int centerX = m_screenW / 2;
 
-    drawMenuBackground();
     DrawRectangleGradientV(0, 0, m_screenW, 130, {0, 0, 0, 200}, {0, 0, 0, 0});
 
     // Title
@@ -2525,6 +2546,13 @@ void Game::drawMapBrowser() {
 }
 
 void Game::updateMapBrowser() {
+    // Where the theme drew this screen's body: clicks are relative to it.
+    MenuInputScope inBody(this, "map_browser", "map_browser_body");
+    if (!inBody.live) {
+        // A theme that hid the body must not strand the player on the screen.
+        if (IsKeyPressed(KEY_ESCAPE)) runMenuAction("back");
+        return;
+    }
     if (isMouseOverConsole()) return;
 
     // The info and licence popups are the only two dialogs on this screen whose
@@ -2905,9 +2933,16 @@ void Game::updateMapBrowser() {
 
 // ─── File browser (standard directory picker) ─────────────
 void Game::drawFileBrowser() {
+    // The theme's "file_browser" screen if it has one (Classic: the game's own drawing,
+    // below, over the whole window); else exactly that, directly.
+    if (drawThemedScreen("file_browser")) return;
+    drawMenuBackground();
+    drawFileBrowserBody();
+}
+
+void Game::drawFileBrowserBody() {
     int centerX = m_screenW / 2;
 
-    drawMenuBackground();
     DrawRectangleGradientV(0, 0, m_screenW, 100, {0, 0, 0, 200}, {0, 0, 0, 0});
     const char* title = "Load World";
     int titleSize = 40;
@@ -2963,6 +2998,13 @@ void Game::drawFileBrowser() {
 }
 
 void Game::updateFileBrowser() {
+    // Where the theme drew this screen's body: clicks are relative to it.
+    MenuInputScope inBody(this, "file_browser", "file_browser_body");
+    if (!inBody.live) {
+        // A theme that hid the body must not strand the player on the screen.
+        if (IsKeyPressed(KEY_ESCAPE)) runMenuAction("back");
+        return;
+    }
     if (isMouseOverConsole()) return;
     if (m_fileItems.empty()) {
         if (IsKeyPressed(KEY_ESCAPE)) m_currentScreen = m_browsingSaves ? SCREEN_SINGLEPLAYER : SCREEN_MENU;

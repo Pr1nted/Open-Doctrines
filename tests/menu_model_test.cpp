@@ -395,7 +395,10 @@ int main(int argc, char** argv) {
             for (const auto& er : p.errors) printf("    %s\n", er.c_str());
             for (const auto& w : p.warnings) printf("    warning: %s\n", w.c_str());
             if (e.name == "Classic")
-                for (const char* sid : {"main", "singleplayer", "campaigns", "credits", "community", "pause"})
+                for (const char* sid : {"main", "singleplayer", "campaigns", "credits", "community", "pause",
+                                         "settings", "settings_ingame", "multiplayer", "account", "mods",
+                                         "world_browser", "file_browser", "map_browser", "country_select",
+                                         "achievements"})
                     ok(t.screen(sid) != nullptr, std::string("Classic has the \"") + sid + "\" screen");
         }
         std::error_code ec;

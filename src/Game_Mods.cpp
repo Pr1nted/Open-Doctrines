@@ -2397,7 +2397,14 @@ void Game::drawModPanels() {
 static const char* kModDirectoryUrl = "https://opendoctrines.pages.dev/mods";
 
 void Game::drawModsMenu() {
+    // The theme's "mods" screen if it has one (Classic: the game's own drawing,
+    // below, over the whole window); else exactly that, directly.
+    if (drawThemedScreen("mods")) return;
     drawMenuBackground(true);
+    drawModsMenuBody();
+}
+
+void Game::drawModsMenuBody() {
     // ── THE MOD MENU IS PROTECTED BY DRAW ORDER, NOT BY A SWITCH ──
     //
     // Resolving the frame capture HERE means the scrolling background behind
@@ -2874,6 +2881,13 @@ void Game::drawModReloadingOverlay() {
 // ------------------------------------------------------- mod menu input ---
 
 void Game::updateModsMenu() {
+    // Where the theme drew this screen's body: clicks are relative to it.
+    MenuInputScope inBody(this, "mods", "mods_body");
+    if (!inBody.live) {
+        // A theme that hid the body must not strand the player on the screen.
+        if (IsKeyPressed(KEY_ESCAPE)) runMenuAction("back");
+        return;
+    }
     // The directory refreshes itself while it is open, and owns the input
     // while it is up -- the list behind it must not also answer a click.
     pumpModDir();

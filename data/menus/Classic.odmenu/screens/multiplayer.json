@@ -1,0 +1,11 @@
+{
+  "background": "native:menu_background_dimmed",
+  "elements": [
+    {
+      "id": "multiplayer.body",
+      "template": "native:multiplayer_body",
+      "w": "100%",
+      "h": "100%"
+    }
+  ]
+}

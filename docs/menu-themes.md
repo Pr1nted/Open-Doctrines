@@ -45,6 +45,16 @@ Styles are inherited one field at a time.
 | `credits` | credits |
 | `community` | community links |
 | `pause` | the in-game pause list (drawn over the world: no background) |
+| `settings` | Settings, opened from the main menu |
+| `settings_ingame` | Settings, opened in a game (over the world: no background) |
+| `multiplayer` | Multiplayer: the hub, join, host, the lobby and the board |
+| `account` | the Account screen |
+| `mods` | the Mod Menu |
+| `world_browser` | Load World: your saves |
+| `file_browser` | the file browser |
+| `map_browser` | New World: the maps |
+| `country_select` | picking a country (over the world: no background) |
+| `achievements` | Achievements |
 
 A theme that leaves a screen out shows Classic's version of it.
 
@@ -74,6 +84,16 @@ drawn. Hiding a part removes it and its clicks.
 | `native:credits_body` | the Credits screen |
 | `native:community_body` | the Community screen |
 | `native:pause_body` | the pause list |
+| `native:settings_body` | the settings panel, every tab |
+| `native:multiplayer_body` | every Multiplayer page |
+| `native:account_body` | the Account screen |
+| `native:mods_body` | the Mod Menu |
+| `native:world_browser_body` | the saves list |
+| `native:file_browser_body` | the file browser |
+| `native:map_browser_body` | the map list |
+| `native:country_select_body` | the country picker |
+| `native:achievements_body` | the achievements |
+| `native:menu_background_dimmed` | the scrolling world, darkened (Settings, Mods, Multiplayer) |
 
 If a theme hides a screen's body, Escape still leaves the screen, so nobody is
 stranded.

@@ -1,0 +1,11 @@
+{
+  "background": "native:menu_background",
+  "elements": [
+    {
+      "id": "world_browser.body",
+      "template": "native:world_browser_body",
+      "w": "100%",
+      "h": "100%"
+    }
+  ]
+}
