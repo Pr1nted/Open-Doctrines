@@ -210,7 +210,7 @@
     {"editorSetLicense", gbxlua_editor_set_license},
 #endif /* GBX_WITH_MAPEDITOR */
 
-/* ---- Military.Read (22) ---- */
+/* ---- Military.Read (30) ---- */
 #if GBX_WITH_MILITARY_READ
     {"shipCount", gbxlua_ship_count},
     {"shipAt", gbxlua_ship_at},
@@ -234,15 +234,27 @@
     {"provinceTroopsOfType", gbxlua_province_troops_of_type},
     {"provinceCombatWidth", gbxlua_province_combat_width},
     {"provinceBattleAttacker", gbxlua_province_battle_attacker},
+    {"countryMilitaryBudget", gbxlua_country_military_budget},
+    {"countryMilitaryBill", gbxlua_country_military_bill},
+    {"shipWear", gbxlua_ship_wear},
+    {"provinceAirStructure", gbxlua_province_air_structure},
+    {"provinceAirLevel", gbxlua_province_air_level},
+    {"provinceAirDamage", gbxlua_province_air_damage},
+    {"provinceAircraft", gbxlua_province_aircraft},
+    {"countryAircraft", gbxlua_country_aircraft},
 #endif /* GBX_WITH_MILITARY_READ */
 
-/* ---- Military.Write (5) ---- */
+/* ---- Military.Write (9) ---- */
 #if GBX_WITH_MILITARY_WRITE
     {"orderArmyMove", gbxlua_order_army_move},
     {"orderShipMove", gbxlua_order_ship_move},
     {"orderShipEngage", gbxlua_order_ship_engage},
     {"orderShipBombard", gbxlua_order_ship_bombard},
     {"orderWithdraw", gbxlua_order_withdraw},
+    {"setCountryMilitaryBudget", gbxlua_set_country_military_budget},
+    {"buildAirStructure", gbxlua_build_air_structure},
+    {"orderAircraft", gbxlua_order_aircraft},
+    {"orderAirMission", gbxlua_order_air_mission},
 #endif /* GBX_WITH_MILITARY_WRITE */
 
 /* ---- Net (7) ---- */

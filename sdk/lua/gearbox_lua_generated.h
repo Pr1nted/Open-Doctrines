@@ -2087,7 +2087,7 @@ static int gbxlua_editor_set_license(lua_State *L) {
 }
 #endif /* GBX_WITH_MAPEDITOR */
 
-/* ---- Military.Read (22) ---- */
+/* ---- Military.Read (30) ---- */
 #if GBX_WITH_MILITARY_READ
 
 /* gearbox:military.read "ship_count" */
@@ -2351,9 +2351,109 @@ static int gbxlua_province_battle_attacker(lua_State *L) {
     lua_pushinteger(L, (lua_Integer)gearbox_province_battle_attacker((uint32_t)(a1)));
     return 1;
 }
+
+/* gearbox:military.read "country_military_budget" */
+/* How much of this branch's bill the country pays, in per-mille: 500 to */
+/* 1500, on steps of 50. 1000 is the bill exactly, and is also what a */
+/* country that never touched its sliders reads. 0 for an unknown country */
+/* or branch. */
+/* gearbox:military.read "country_military_budget" */
+/* `(ii)i` */
+static int gbxlua_country_military_budget(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    lua_Integer a2 = luaL_checkinteger(L, 2);
+    lua_pushinteger(L, (lua_Integer)gearbox_country_military_budget((uint32_t)(a1), (uint32_t)(a2)));
+    return 1;
+}
+
+/* gearbox:military.read "country_military_bill" */
+/* What the branch strictly needs a turn, before the budget scales it: the */
+/* army's pay, the navy's upkeep, and for AIR the airfields, AA sites and */
+/* aircraft together. The figure the Army screen shows as "Required". 0 for */
+/* an unknown country or branch. */
+/* gearbox:military.read "country_military_bill" */
+/* `(ii)F` */
+static int gbxlua_country_military_bill(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    lua_Integer a2 = luaL_checkinteger(L, 2);
+    lua_pushnumber(L, (lua_Number)gearbox_country_military_bill((uint32_t)(a1), (uint32_t)(a2)));
+    return 1;
+}
+
+/* gearbox:military.read "ship_wear" */
+/* Turns this hull has run without full maintenance: 0 whenever its navy is */
+/* paid at least the bill. Each hull type has a few turns' grace before it */
+/* starts to lose health, and it never loses the last point to the budget */
+/* alone. 0 for a ship that does not exist. */
+/* gearbox:military.read "ship_wear" */
+/* `(i)i` */
+static int gbxlua_ship_wear(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    lua_pushinteger(L, (lua_Integer)gearbox_ship_wear((uint32_t)(a1)));
+    return 1;
+}
+
+/* gearbox:military.read "province_air_structure" */
+/* What air structure stands here: NONE, AIRFIELD or AA_SITE. A province */
+/* holds one or the other, never both, and it belongs to whoever owns the */
+/* province. */
+/* gearbox:military.read "province_air_structure" */
+/* `(i)i` */
+static int gbxlua_province_air_structure(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    lua_pushinteger(L, (lua_Integer)gearbox_province_air_structure((uint32_t)(a1)));
+    return 1;
+}
+
+/* gearbox:military.read "province_air_level" */
+/* The air structure's level, 1 to 3; 0 when there is none. An airfield */
+/* flies transports at 1, fighters at 2 and bombers at 3, and bases 12, 30 */
+/* or 60 aircraft. An AA site covers its own province at 1, one ring of */
+/* neighbours at 2 and two at 3. */
+/* gearbox:military.read "province_air_level" */
+/* `(i)i` */
+static int gbxlua_province_air_level(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    lua_pushinteger(L, (lua_Integer)gearbox_province_air_level((uint32_t)(a1)));
+    return 1;
+}
+
+/* gearbox:military.read "province_air_damage" */
+/* Damage to the air structure, in per-mille. At 500 or more it is out of */
+/* service: an airfield launches nothing and an AA site fires at nothing */
+/* until it is repaired. 0 when there is none. */
+/* gearbox:military.read "province_air_damage" */
+/* `(i)i` */
+static int gbxlua_province_air_damage(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    lua_pushinteger(L, (lua_Integer)gearbox_province_air_damage((uint32_t)(a1)));
+    return 1;
+}
+
+/* gearbox:military.read "province_aircraft" */
+/* Aircraft based here, of every design and owner. Aircraft only ever exist */
+/* parked at an airfield; there are none in the air between turns. */
+/* gearbox:military.read "province_aircraft" */
+/* `(i)i` */
+static int gbxlua_province_aircraft(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    lua_pushinteger(L, (lua_Integer)gearbox_province_aircraft((uint32_t)(a1)));
+    return 1;
+}
+
+/* gearbox:military.read "country_aircraft" */
+/* Every aircraft this country has, at all of its airfields. Aircraft on */
+/* order are not counted until they are delivered. */
+/* gearbox:military.read "country_aircraft" */
+/* `(i)I` */
+static int gbxlua_country_aircraft(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    lua_pushinteger(L, (lua_Integer)gearbox_country_aircraft((uint32_t)(a1)));
+    return 1;
+}
 #endif /* GBX_WITH_MILITARY_READ */
 
-/* ---- Military.Write (5) ---- */
+/* ---- Military.Write (9) ---- */
 #if GBX_WITH_MILITARY_WRITE
 
 /* gearbox:military.write "order_army_move" */
@@ -2438,6 +2538,81 @@ static int gbxlua_order_withdraw(lua_State *L) {
     lua_Integer a1 = luaL_checkinteger(L, 1);
     lua_Integer a2 = luaL_checkinteger(L, 2);
     lua_pushboolean(L, (int)gearbox_order_withdraw((uint32_t)(a1), (uint32_t)(a2)));
+    return 1;
+}
+
+/* gearbox:military.write "set_country_military_budget" */
+/* Set how much of the branch's bill the country pays, 500 to 1500 */
+/* per-mille, as the Army screen's slider does; values between steps snap */
+/* to the nearest 50. Out of range is REFUSED, not clamped: the range is a */
+/* rule of the game, and a mod asking for 3000 should learn it cannot have */
+/* it. Underpaying the army costs deserters and unrest, underpaying the */
+/* navy wears hulls, and underpaying the air force wears its structures; */
+/* paying over the bill buys the opposite. At exactly 1000 nothing happens. */
+/* gearbox:military.write "set_country_military_budget" */
+/* `(iii)i` */
+static int gbxlua_set_country_military_budget(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    lua_Integer a2 = luaL_checkinteger(L, 2);
+    lua_Integer a3 = luaL_checkinteger(L, 3);
+    lua_pushboolean(L, (int)gearbox_set_country_military_budget((uint32_t)(a1), (uint32_t)(a2), (uint32_t)(a3)));
+    return 1;
+}
+
+/* gearbox:military.write "build_air_structure" */
+/* Start building, or raising one level, an AIRFIELD or AA_SITE in a */
+/* province the country owns. QUEUES A BUILD through the same upgrade queue */
+/* as the province panel's button: it is priced and paid now, takes turns, */
+/* and needs the research for the next level. Refused where the other kind */
+/* already stands or is being built, at level 3, or without the money. */
+/* gearbox:military.write "build_air_structure" */
+/* `(iii)i` */
+static int gbxlua_build_air_structure(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    lua_Integer a2 = luaL_checkinteger(L, 2);
+    lua_Integer a3 = luaL_checkinteger(L, 3);
+    lua_pushboolean(L, (int)gearbox_build_air_structure((uint32_t)(a1), (uint32_t)(a2), (uint32_t)(a3)));
+    return 1;
+}
+
+/* gearbox:military.write "order_aircraft" */
+/* Order aircraft for a role at one of the country's airfields. The design */
+/* is the country's "<Role> Mk 1" -- the best its research allows for that */
+/* role, made by the same exhaustive search as the designer's Suggest */
+/* button and saved the first time it is needed, which is also how a map's */
+/* starting air force is equipped. Paid in full now and delivered after the */
+/* build time, through the same production queue as the Army screen. */
+/* Returns the order's id, or 0 if refused: not an airfield of this */
+/* country, a level too low for the design, no room, no money, or no */
+/* research that builds anything for the role. */
+/* gearbox:military.write "order_aircraft" */
+/* `(iiii)i` */
+static int gbxlua_order_aircraft(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    lua_Integer a2 = luaL_checkinteger(L, 2);
+    lua_Integer a3 = luaL_checkinteger(L, 3);
+    lua_Integer a4 = luaL_checkinteger(L, 4);
+    lua_pushinteger(L, (lua_Integer)gearbox_order_aircraft((uint32_t)(a1), (uint32_t)(a2), (uint32_t)(a3), (uint32_t)(a4)));
+    return 1;
+}
+
+/* gearbox:military.write "order_air_mission" */
+/* Fly a mission from one of the country's airfields with the aircraft */
+/* there that suit it -- the package the planning window proposes, without */
+/* escorts. `target` is a PROVINCE for every mission but SHIP_STRIKE, which */
+/* takes a SHIP id and flies at where that ship is now. QUEUES A MISSION: a */
+/* strike flies when the turn resolves and comes home, a patrol stays up */
+/* until it is recalled. Checked exactly as the player's is -- range there */
+/* and back, a target at war with the country, a package that can do the */
+/* job. Returns the mission's id, or 0 if refused. */
+/* gearbox:military.write "order_air_mission" */
+/* `(iiii)i` */
+static int gbxlua_order_air_mission(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    lua_Integer a2 = luaL_checkinteger(L, 2);
+    lua_Integer a3 = luaL_checkinteger(L, 3);
+    lua_Integer a4 = luaL_checkinteger(L, 4);
+    lua_pushinteger(L, (lua_Integer)gearbox_order_air_mission((uint32_t)(a1), (uint32_t)(a2), (uint32_t)(a3), (uint32_t)(a4)));
     return 1;
 }
 #endif /* GBX_WITH_MILITARY_WRITE */

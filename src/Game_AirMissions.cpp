@@ -604,29 +604,34 @@ void Game::beginAirPlanning(int basePid) {
     fillAirPlanPackage(bombs ? odair::M_BOMB : troops ? odair::M_PARADROP : odair::M_PATROL);
 }
 
-void Game::fillAirPlanPackage(odair::MissionType t) {
+std::vector<odair::Flight> Game::defaultAirPackage(int countryId, int basePid, odair::MissionType t) const {
     // THE AIRCRAFT THE MISSION IS FOR, and only those. Everything free was
     // the first version, and a package flies as far as its shortest-legged
     // aircraft: one interceptor in a bombing package cut its reach to a
     // quarter. Escorts are the player's to add with "+".
-    m_airPlan.type = t;
-    m_airPlan.flights.clear();
-    auto it = m_provinceAircraft.find(m_airPlan.basePid);
-    if (it == m_provinceAircraft.end()) return;
+    std::vector<odair::Flight> out;
+    auto it = m_provinceAircraft.find(basePid);
+    if (it == m_provinceAircraft.end()) return out;
     for (const odair::Squadron& s : it->second) {
-        if (s.countryId != m_playerCountryId) continue;
+        if (s.countryId != countryId) continue;
         const odair::Design* d = airDesign(s.countryId, s.designId);
-        const int free = aircraftAvailable(m_airPlan.basePid, m_playerCountryId, s.designId);
+        const int free = aircraftAvailable(basePid, countryId, s.designId);
         if (!d || free <= 0) continue;
         const odair::Stats st = odair::designStats(*d);
         const bool fits = t == odair::M_PATROL      ? st.attack > 0 && st.cls == odair::C_FIGHTER
                         : t == odair::M_PARADROP    ? st.capacity > 0
                         : t == odair::M_SHIP_STRIKE ? st.antiShip > 0 || st.bombload > 0
                                                     : st.bombload > 0;
-        if (fits && std::none_of(m_airPlan.flights.begin(), m_airPlan.flights.end(),
+        if (fits && std::none_of(out.begin(), out.end(),
                                  [&](const odair::Flight& f) { return f.designId == s.designId; }))
-            m_airPlan.flights.push_back({s.designId, free});
+            out.push_back({s.designId, free});
     }
+    return out;
+}
+
+void Game::fillAirPlanPackage(odair::MissionType t) {
+    m_airPlan.type = t;
+    m_airPlan.flights = defaultAirPackage(m_playerCountryId, m_airPlan.basePid, t);
 }
 
 bool Game::updateAirPlanning() {

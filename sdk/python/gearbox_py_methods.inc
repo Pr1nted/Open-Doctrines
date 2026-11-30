@@ -210,7 +210,7 @@
     {"editorSetLicense", gbxpy_editor_set_license, METH_VARARGS, "Set the licence recorded in the exported .odmap. Up to 96 bytes."},
 #endif /* GBX_WITH_MAPEDITOR */
 
-/* ---- Military.Read (22) ---- */
+/* ---- Military.Read (30) ---- */
 #if GBX_WITH_MILITARY_READ
     {"shipCount", gbxpy_ship_count, METH_NOARGS, "How many ships exist in the world, across all owners."},
     {"shipAt", gbxpy_ship_at, METH_VARARGS, "The ship id at `index` in 0..ship_count-1, or 0xFFFFFFFF past the end. Ids are stable within a turn and not across turns -- do not store one."},
@@ -234,15 +234,27 @@
     {"provinceTroopsOfType", gbxpy_province_troops_of_type, METH_VARARGS, "How many soldiers of that kind this country has standing in that province."},
     {"provinceCombatWidth", gbxpy_province_combat_width, METH_VARARGS, "How many men either side can bring to bear in one assault on this province: its frontage, from its area, narrowed by fortification. Beyond it, numbers add depth rather than strengt"},
     {"provinceBattleAttacker", gbxpy_province_battle_attacker, METH_VARARGS, "The country attacking this province in a standing battle, or 0 when there is none. If more than one country is attacking it, the first battle opened is the one reported."},
+    {"countryMilitaryBudget", gbxpy_country_military_budget, METH_VARARGS, "How much of this branch's bill the country pays, in per-mille: 500 to 1500, on steps of 50. 1000 is the bill exactly, and is also what a country that never touched its sliders read"},
+    {"countryMilitaryBill", gbxpy_country_military_bill, METH_VARARGS, "What the branch strictly needs a turn, before the budget scales it: the army's pay, the navy's upkeep, and for AIR the airfields, AA sites and aircraft together. The figure the Arm"},
+    {"shipWear", gbxpy_ship_wear, METH_VARARGS, "Turns this hull has run without full maintenance: 0 whenever its navy is paid at least the bill. Each hull type has a few turns' grace before it starts to lose health, and it never"},
+    {"provinceAirStructure", gbxpy_province_air_structure, METH_VARARGS, "What air structure stands here: NONE, AIRFIELD or AA_SITE. A province holds one or the other, never both, and it belongs to whoever owns the province."},
+    {"provinceAirLevel", gbxpy_province_air_level, METH_VARARGS, "The air structure's level, 1 to 3; 0 when there is none. An airfield flies transports at 1, fighters at 2 and bombers at 3, and bases 12, 30 or 60 aircraft. An AA site covers its o"},
+    {"provinceAirDamage", gbxpy_province_air_damage, METH_VARARGS, "Damage to the air structure, in per-mille. At 500 or more it is out of service: an airfield launches nothing and an AA site fires at nothing until it is repaired. 0 when there is n"},
+    {"provinceAircraft", gbxpy_province_aircraft, METH_VARARGS, "Aircraft based here, of every design and owner. Aircraft only ever exist parked at an airfield; there are none in the air between turns."},
+    {"countryAircraft", gbxpy_country_aircraft, METH_VARARGS, "Every aircraft this country has, at all of its airfields. Aircraft on order are not counted until they are delivered."},
 #endif /* GBX_WITH_MILITARY_READ */
 
-/* ---- Military.Write (5) ---- */
+/* ---- Military.Write (9) ---- */
 #if GBX_WITH_MILITARY_WRITE
     {"orderArmyMove", gbxpy_order_army_move, METH_VARARGS, "Move `percent` (0..100) of the troops in `from` into the adjacent province `to`. Into an enemy province this is an attack; into your own or an ally's it is a transfer. Non-adjacent"},
     {"orderShipMove", gbxpy_order_ship_move, METH_VARARGS, "Sail a ship toward (lon,lat). The resolver routes around land and clamps to ship_range, so a destination on land or beyond range moves the ship as far as it legally can rather than"},
     {"orderShipEngage", gbxpy_order_ship_engage, METH_VARARGS, "Attack another ship. Requires that you are at war with its owner and that it is within range; both are checked by the resolver. QUEUES AN ORDER; it does not move anything. It lands"},
     {"orderShipBombard", gbxpy_order_ship_bombard, METH_VARARGS, "Bombard a coastal province. `ammo` names the shell type; pass an empty string for the default. QUEUES AN ORDER; it does not move anything. It lands in the same queue the player's o"},
     {"orderWithdraw", gbxpy_order_withdraw, METH_VARARGS, "Withdraw `country`'s attack on `province` at the next resolution: the survivors go home if the country still holds the province they came from. The check the multiplayer host makes"},
+    {"setCountryMilitaryBudget", gbxpy_set_country_military_budget, METH_VARARGS, "Set how much of the branch's bill the country pays, 500 to 1500 per-mille, as the Army screen's slider does; values between steps snap to the nearest 50. Out of range is REFUSED, n"},
+    {"buildAirStructure", gbxpy_build_air_structure, METH_VARARGS, "Start building, or raising one level, an AIRFIELD or AA_SITE in a province the country owns. QUEUES A BUILD through the same upgrade queue as the province panel's button: it is pri"},
+    {"orderAircraft", gbxpy_order_aircraft, METH_VARARGS, "Order aircraft for a role at one of the country's airfields. The design is the country's \"<Role> Mk 1\" -- the best its research allows for that role, made by the same exhaustive "},
+    {"orderAirMission", gbxpy_order_air_mission, METH_VARARGS, "Fly a mission from one of the country's airfields with the aircraft there that suit it -- the package the planning window proposes, without escorts. `target` is a PROVINCE for ever"},
 #endif /* GBX_WITH_MILITARY_WRITE */
 
 /* ---- Net (7) ---- */

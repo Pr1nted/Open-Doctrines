@@ -26,8 +26,8 @@ into your memory after a call returns.
 - **Diplomacy** (`gearbox:diplomacy`): [at_war](#at-war), [allied](#allied), [non_aggression](#non-aggression), [guaranteed](#guaranteed), [propose_war](#propose-war), [propose_alliance](#propose-alliance), [break_alliance](#break-alliance), [propose_non_aggression](#propose-non-aggression), [break_non_aggression](#break-non-aggression), [propose_guarantee](#propose-guarantee), [break_guarantee](#break-guarantee), [propose_ceasefire](#propose-ceasefire), [propose_trade](#propose-trade), [country_claims_province](#country-claims-province), [grant_claim](#grant-claim), [revoke_claim](#revoke-claim)
 - **GameState.Write** (`gearbox:gamestate.write`): [set_country_treasury](#set-country-treasury), [add_country_treasury](#add-country-treasury), [set_province_owner](#set-province-owner), [set_province_population](#set-province-population)
 - **Neural** (`gearbox:neural`): [feature_count](#feature-count), [features](#features), [reward_count](#reward-count), [reward_mean](#reward-mean), [module_count](#module-count), [module_name](#module-name), [action_count](#action-count), [action_name](#action-name), [country_is_ai](#country-is-ai), [update_count](#update-count), [model_loaded](#model-loaded), [ai_version](#ai-version), [ai_arch](#ai-arch), [country_stance](#country-stance), [stance_name](#stance-name), [stance_count](#stance-count)
-- **Military.Read** (`gearbox:military.read`): [ship_count](#ship-count), [ship_at](#ship-at), [ship_exists](#ship-exists), [ship_owner](#ship-owner), [ship_type](#ship-type), [ship_lon](#ship-lon), [ship_lat](#ship-lat), [ship_health](#ship-health), [ship_crew](#ship-crew), [ship_range](#ship-range), [army_stack_count](#army-stack-count), [army_stack_owner](#army-stack-owner), [army_stack_size](#army-stack-size), [country_army](#country-army), [province_fortification](#province-fortification), [province_port_level](#province-port-level), [troop_type_count](#troop-type-count), [troop_type_id](#troop-type-id), [country_army_of_type](#country-army-of-type), [province_troops_of_type](#province-troops-of-type), [province_combat_width](#province-combat-width), [province_battle_attacker](#province-battle-attacker)
-- **Military.Write** (`gearbox:military.write`): [order_army_move](#order-army-move), [order_ship_move](#order-ship-move), [order_ship_engage](#order-ship-engage), [order_ship_bombard](#order-ship-bombard), [order_withdraw](#order-withdraw)
+- **Military.Read** (`gearbox:military.read`): [ship_count](#ship-count), [ship_at](#ship-at), [ship_exists](#ship-exists), [ship_owner](#ship-owner), [ship_type](#ship-type), [ship_lon](#ship-lon), [ship_lat](#ship-lat), [ship_health](#ship-health), [ship_crew](#ship-crew), [ship_range](#ship-range), [army_stack_count](#army-stack-count), [army_stack_owner](#army-stack-owner), [army_stack_size](#army-stack-size), [country_army](#country-army), [province_fortification](#province-fortification), [province_port_level](#province-port-level), [troop_type_count](#troop-type-count), [troop_type_id](#troop-type-id), [country_army_of_type](#country-army-of-type), [province_troops_of_type](#province-troops-of-type), [province_combat_width](#province-combat-width), [province_battle_attacker](#province-battle-attacker), [country_military_budget](#country-military-budget), [country_military_bill](#country-military-bill), [ship_wear](#ship-wear), [province_air_structure](#province-air-structure), [province_air_level](#province-air-level), [province_air_damage](#province-air-damage), [province_aircraft](#province-aircraft), [country_aircraft](#country-aircraft)
+- **Military.Write** (`gearbox:military.write`): [order_army_move](#order-army-move), [order_ship_move](#order-ship-move), [order_ship_engage](#order-ship-engage), [order_ship_bombard](#order-ship-bombard), [order_withdraw](#order-withdraw), [set_country_military_budget](#set-country-military-budget), [build_air_structure](#build-air-structure), [order_aircraft](#order-aircraft), [order_air_mission](#order-air-mission)
 - **Research.Read** (`gearbox:research.read`): [node_count](#node-count), [node_id](#node-id), [node_name](#node-name), [node_category](#node-category), [node_cost](#node-cost), [country_has_researched](#country-has-researched), [country_funding](#country-funding), [country_research_groups](#country-research-groups)
 - **Research.Write** (`gearbox:research.write`): [set_country_funding](#set-country-funding), [set_country_research_groups](#set-country-research-groups)
 - **Politics.Read** (`gearbox:politics.read`): [country_compass_econ](#country-compass-econ), [country_compass_social](#country-compass-social), [province_unrest](#province-unrest), [policy_count](#policy-count), [policy_id](#policy-id), [policy_name](#policy-name), [country_has_policy](#country-has-policy), [province_minority_count](#province-minority-count), [province_minority_name](#province-minority-name), [province_minority_share](#province-minority-share), [country_district_count](#country-district-count), [country_district_name](#country-district-name), [country_district_share](#country-district-share), [country_district_province_count](#country-district-province-count), [country_district_province](#country-district-province), [country_district_law_count](#country-district-law-count), [country_district_law](#country-district-law), [district_law_count](#district-law-count), [district_law_id](#district-law-id), [district_law_name](#district-law-name), [country_discloses](#country-discloses), [country_party_count](#country-party-count), [country_party_name](#country-party-name), [country_party_short_name](#country-party-short-name), [country_party_support](#country-party-support), [country_party_compass_econ](#country-party-compass-econ), [country_party_compass_social](#country-party-compass-social), [country_party_is_historical](#country-party-is-historical), [country_ruling_party](#country-ruling-party)
@@ -2806,6 +2806,120 @@ How many men either side can bring to bear in one assault on this province: its 
 
 The country attacking this province in a standing battle, or 0 when there is none. If more than one country is attacking it, the first battle opened is the one reported.
 
+### country_military_budget
+
+```wat
+(import "gearbox:military.read" "country_military_budget" (func (param i32 i32) (result i32)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `country` | `i32` |  |
+| `branch` | `i32` |  |
+
+**Returns:** `i32`
+
+How much of this branch's bill the country pays, in per-mille: 500 to 1500, on steps of 50. 1000 is the bill exactly, and is also what a country that never touched its sliders reads. 0 for an unknown country or branch.
+
+### country_military_bill
+
+```wat
+(import "gearbox:military.read" "country_military_bill" (func (param i32 i32) (result f64)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `country` | `i32` |  |
+| `branch` | `i32` |  |
+
+**Returns:** `f64`
+
+What the branch strictly needs a turn, before the budget scales it: the army's pay, the navy's upkeep, and for AIR the airfields, AA sites and aircraft together. The figure the Army screen shows as "Required". 0 for an unknown country or branch.
+
+### ship_wear
+
+```wat
+(import "gearbox:military.read" "ship_wear" (func (param i32) (result i32)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `ship` | `i32` |  |
+
+**Returns:** `i32`
+
+Turns this hull has run without full maintenance: 0 whenever its navy is paid at least the bill. Each hull type has a few turns' grace before it starts to lose health, and it never loses the last point to the budget alone. 0 for a ship that does not exist.
+
+### province_air_structure
+
+```wat
+(import "gearbox:military.read" "province_air_structure" (func (param i32) (result i32)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `province` | `i32` |  |
+
+**Returns:** `i32`
+
+What air structure stands here: NONE, AIRFIELD or AA_SITE. A province holds one or the other, never both, and it belongs to whoever owns the province.
+
+### province_air_level
+
+```wat
+(import "gearbox:military.read" "province_air_level" (func (param i32) (result i32)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `province` | `i32` |  |
+
+**Returns:** `i32`
+
+The air structure's level, 1 to 3; 0 when there is none. An airfield flies transports at 1, fighters at 2 and bombers at 3, and bases 12, 30 or 60 aircraft. An AA site covers its own province at 1, one ring of neighbours at 2 and two at 3.
+
+### province_air_damage
+
+```wat
+(import "gearbox:military.read" "province_air_damage" (func (param i32) (result i32)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `province` | `i32` |  |
+
+**Returns:** `i32`
+
+Damage to the air structure, in per-mille. At 500 or more it is out of service: an airfield launches nothing and an AA site fires at nothing until it is repaired. 0 when there is none.
+
+### province_aircraft
+
+```wat
+(import "gearbox:military.read" "province_aircraft" (func (param i32) (result i32)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `province` | `i32` |  |
+
+**Returns:** `i32`
+
+Aircraft based here, of every design and owner. Aircraft only ever exist parked at an airfield; there are none in the air between turns.
+
+### country_aircraft
+
+```wat
+(import "gearbox:military.read" "country_aircraft" (func (param i32) (result i64)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `country` | `i32` |  |
+
+**Returns:** `i64`
+
+Every aircraft this country has, at all of its airfields. Aircraft on order are not counted until they are delivered.
+
 ## Military.Write
 
 Import module `gearbox:military.write`. Requires the `Military.Write` capability in your manifest.
@@ -2888,6 +3002,72 @@ Bombard a coastal province. `ammo` names the shell type; pass an empty string fo
 **Returns:** `i32`
 
 Withdraw `country`'s attack on `province` at the next resolution: the survivors go home if the country still holds the province they came from. The check the multiplayer host makes of a player's order: refused (0) unless a battle of THIS country's stands there. Ordering it twice is the same as once.
+
+### set_country_military_budget
+
+```wat
+(import "gearbox:military.write" "set_country_military_budget" (func (param i32 i32 i32) (result i32)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `country` | `i32` |  |
+| `branch` | `i32` |  |
+| `permille` | `i32` |  |
+
+**Returns:** `i32`
+
+Set how much of the branch's bill the country pays, 500 to 1500 per-mille, as the Army screen's slider does; values between steps snap to the nearest 50. Out of range is REFUSED, not clamped: the range is a rule of the game, and a mod asking for 3000 should learn it cannot have it. Underpaying the army costs deserters and unrest, underpaying the navy wears hulls, and underpaying the air force wears its structures; paying over the bill buys the opposite. At exactly 1000 nothing happens.
+
+### build_air_structure
+
+```wat
+(import "gearbox:military.write" "build_air_structure" (func (param i32 i32 i32) (result i32)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `country` | `i32` |  |
+| `province` | `i32` |  |
+| `kind` | `i32` |  |
+
+**Returns:** `i32`
+
+Start building, or raising one level, an AIRFIELD or AA_SITE in a province the country owns. QUEUES A BUILD through the same upgrade queue as the province panel's button: it is priced and paid now, takes turns, and needs the research for the next level. Refused where the other kind already stands or is being built, at level 3, or without the money.
+
+### order_aircraft
+
+```wat
+(import "gearbox:military.write" "order_aircraft" (func (param i32 i32 i32 i32) (result i32)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `country` | `i32` |  |
+| `role` | `i32` |  |
+| `airfield` | `i32` |  |
+| `quantity` | `i32` |  |
+
+**Returns:** `i32`
+
+Order aircraft for a role at one of the country's airfields. The design is the country's "<Role> Mk 1" -- the best its research allows for that role, made by the same exhaustive search as the designer's Suggest button and saved the first time it is needed, which is also how a map's starting air force is equipped. Paid in full now and delivered after the build time, through the same production queue as the Army screen. Returns the order's id, or 0 if refused: not an airfield of this country, a level too low for the design, no room, no money, or no research that builds anything for the role.
+
+### order_air_mission
+
+```wat
+(import "gearbox:military.write" "order_air_mission" (func (param i32 i32 i32 i32) (result i32)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `country` | `i32` |  |
+| `mission` | `i32` |  |
+| `airfield` | `i32` |  |
+| `target` | `i32` |  |
+
+**Returns:** `i32`
+
+Fly a mission from one of the country's airfields with the aircraft there that suit it -- the package the planning window proposes, without escorts. `target` is a PROVINCE for every mission but SHIP_STRIKE, which takes a SHIP id and flies at where that ship is now. QUEUES A MISSION: a strike flies when the turn resolves and comes home, a patrol stays up until it is recalled. Checked exactly as the player's is -- range there and back, a target at war with the country, a package that can do the job. Returns the mission's id, or 0 if refused.
 
 ## Research.Read
 
@@ -5171,3 +5351,11 @@ that many bytes, so an older mod is safe against a newer host.
 **`shader_target`** — `$comment`=Appended to, never reordered: a mod passes the index. There is no entry for the interface layer, by design -- see the Shaders note above., `MAP`=0, `PANEL`=1, `SCREEN`=2
 
 **`shader_effect`** — `$comment`=Appended to, never reordered. Mirrors odeffect::Effect in src/ModEffectLayer.h., `HUE_ROTATE`=0, `SATURATION`=1, `VIGNETTE`=2, `GRAIN`=3, `HUE_CYCLE`=4, `WOBBLE`=5
+
+**`military_branch`** — `$comment`=Mirrors odmil::Branch in src/MilitaryBudget.h., `ARMY`=0, `NAVY`=1, `AIR`=2
+
+**`air_structure`** — `$comment`=Mirrors odair::Kind in src/AirStructures.h., `NONE`=0, `AIRFIELD`=1, `AA_SITE`=2
+
+**`air_role`** — `$comment`=Appended to, never reordered. Mirrors odair::Role in src/AirParts.h., `INTERCEPT`=0, `ESCORT`=1, `BOMBING`=2, `SHIP_STRIKE`=3, `PARADROP`=4
+
+**`air_mission`** — `$comment`=Appended to, never reordered. Mirrors odair::MissionType in src/AirMissions.h., `PATROL`=0, `BOMB`=1, `PARADROP`=2, `SHIP_STRIKE`=3, `MONUMENT`=4

@@ -2052,6 +2052,24 @@ public:
     bool        modSetCountryClaim(int cid, int pid, bool on);
     bool        modOrderWithdraw(int cid, int pid);
 
+    // ABI 1.7, Military: the budget, hull wear, and the air force. Each write
+    // goes through the function the player's own control calls, so it is
+    // validated, priced and (on a multiplayer client) sent to the host the
+    // same way. Branches are odmil::Branch, kinds odair::Kind, roles
+    // odair::Role, missions odair::MissionType -- the abi.json enums mirror them.
+    int         modCountryMilitaryBudget(int cid, int branch) const;   // per-mille, 0 = unknown
+    double      modCountryMilitaryBill(int cid, int branch) const;
+    bool        modSetCountryMilitaryBudget(int cid, int branch, int permille);
+    int         modShipWear(int sid) const;
+    int         modProvinceAirStructure(int pid) const;
+    int         modProvinceAirLevel(int pid) const;
+    int         modProvinceAirDamage(int pid) const;                   // per-mille
+    int         modProvinceAircraft(int pid) const;
+    long long   modCountryAircraft(int cid) const;
+    bool        modBuildAirStructure(int cid, int pid, int kind);
+    int         modOrderAircraft(int cid, int role, int pid, int qty); // order id, 0 = refused
+    int         modOrderAirMission(int cid, int type, int basePid, int targetPid); // mission id, 0 = refused
+
     // Backing for GameState.Write. Every one of these goes through the same
     // code the game itself uses, so a mod cannot reach a state the game could
     // not; each validates and returns false rather than trapping.
@@ -6755,6 +6773,11 @@ private:
     bool  deleteAirDesign(int countryId, int designId);
     /** On a client, write a saved design down for the host. */
     void  recordMpAirDesign(int countryId, const odair::Design& d);
+    /** This country's design for a role: the one named "<Role> Mk 1" if it
+     *  exists, else made by odair::autoDesign from its research and saved.
+     *  0 when its research builds nothing for the role. Used by the maps'
+     *  starting air forces and the mod ABI, so they make the same aircraft. */
+    int   airDesignForRole(int countryId, odair::Role r);
     /** Aircraft based at `pid`, and on order for it. */
     int   aircraftBasedAt(int pid) const;
     int   aircraftOrderedFor(int pid) const;
@@ -6785,6 +6808,9 @@ private:
     std::string missionProblem(const odair::Mission& m) const;
     int   shipNearForStrike(const odair::Mission& m) const;
     bool  queueAirMission(odair::Mission m);
+    /** The free aircraft at `basePid` that suit mission type `t`, one flight
+     *  per design: what the planner proposes, and what a mod's mission flies. */
+    std::vector<odair::Flight> defaultAirPackage(int countryId, int basePid, odair::MissionType t) const;
     bool  cancelAirMission(int countryId, int missionId);
     std::vector<int> patrolCover(const odair::Mission& m) const;
     std::unordered_map<int, std::vector<int>> patrolsByProvince() const;

@@ -3829,7 +3829,6 @@ bool Game::loadGameDataStep2() {
                         const odair::Structure* st = airStructureAt(pid);
                         if (!p || p->countryId <= 0 || !st || st->kind != odair::AIRFIELD || !arr.is_array()) continue;
                         const int cid = p->countryId;
-                        auto has = [&](const std::string& r) { return airResearchHas(cid, r); };
                         for (const auto& e : arr) {
                             if (!e.is_object()) continue;
                             const std::string role = e.value("role", std::string());
@@ -3839,16 +3838,8 @@ bool Game::loadGameDataStep2() {
                             if (r < 0 || n <= 0) continue;
                             // One design per role per country, made once and
                             // reused by every airfield that lists the role.
-                            int designId = 0;
-                            const std::string name = std::string(odair::roleNoun((odair::Role)r)) + " Mk 1";
-                            if (auto dit = m_countryAirDesigns.find(cid); dit != m_countryAirDesigns.end())
-                                for (const odair::Design& d : dit->second) if (d.name == name) designId = d.id;
-                            if (designId == 0) {
-                                odair::Design d;
-                                if (!odair::autoDesign((odair::Role)r, has, d)) continue;
-                                d.name = name;
-                                if (!saveAirDesign(cid, d, &designId).empty()) continue;
-                            }
+                            const int designId = airDesignForRole(cid, (odair::Role)r);
+                            if (designId == 0) continue;
                             // Never past what the field holds.
                             const int room = odair::airfieldCapacity(st->level) - aircraftBasedAt(pid);
                             const int k = std::min(n, room);

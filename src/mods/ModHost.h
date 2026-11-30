@@ -490,6 +490,19 @@ struct ModGameAccess {
     virtual bool     setCountryClaim(uint32_t cid, uint32_t pid, bool on) = 0;
     // ABI 1.4 Military.Write
     virtual bool     orderWithdraw(uint32_t cid, uint32_t pid) = 0;
+    // ABI 1.7 Military: the budget, hull wear and the air force.
+    virtual int32_t  countryMilitaryBudget(uint32_t cid, int32_t branch) = 0;   // per-mille
+    virtual double   countryMilitaryBill(uint32_t cid, int32_t branch) = 0;
+    virtual bool     setCountryMilitaryBudget(uint32_t cid, int32_t branch, int32_t permille) = 0;
+    virtual int32_t  shipWear(uint32_t sid) = 0;
+    virtual int32_t  provinceAirStructure(uint32_t pid) = 0;
+    virtual int32_t  provinceAirLevel(uint32_t pid) = 0;
+    virtual int32_t  provinceAirDamage(uint32_t pid) = 0;                       // per-mille
+    virtual int32_t  provinceAircraft(uint32_t pid) = 0;
+    virtual int64_t  countryAircraft(uint32_t cid) = 0;
+    virtual bool     buildAirStructure(uint32_t cid, uint32_t pid, int32_t kind) = 0;
+    virtual uint32_t orderAircraft(uint32_t cid, int32_t role, uint32_t pid, int32_t qty) = 0;
+    virtual uint32_t orderAirMission(uint32_t cid, int32_t type, uint32_t base, uint32_t target) = 0;
 
     // ── Map, beyond the geometry the 1.0 module already exposes ──────────────
     virtual bool     provinceIsCoastal(uint32_t pid) = 0;

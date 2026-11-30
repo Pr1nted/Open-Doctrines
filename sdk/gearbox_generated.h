@@ -2637,6 +2637,133 @@ uint32_t gearbox_revoke_claim(uint32_t country, uint32_t province);
 GEARBOX_IMPORT("military.write", "order_withdraw")
 uint32_t gearbox_order_withdraw(uint32_t country, uint32_t province);
 
+/* How much of this branch's bill the country pays, in per-mille: 500 to
+ * 1500, on steps of 50. 1000 is the bill exactly, and is also what a
+ * country that never touched its sliders reads. 0 for an unknown country
+ * or branch.
+ * gearbox:military.read "country_military_budget"
+ * `(ii)i`
+ */
+GEARBOX_IMPORT("military.read", "country_military_budget")
+uint32_t gearbox_country_military_budget(uint32_t country, uint32_t branch);
+
+/* What the branch strictly needs a turn, before the budget scales it: the
+ * army's pay, the navy's upkeep, and for AIR the airfields, AA sites and
+ * aircraft together. The figure the Army screen shows as "Required". 0 for
+ * an unknown country or branch.
+ * gearbox:military.read "country_military_bill"
+ * `(ii)F`
+ */
+GEARBOX_IMPORT("military.read", "country_military_bill")
+double gearbox_country_military_bill(uint32_t country, uint32_t branch);
+
+/* Turns this hull has run without full maintenance: 0 whenever its navy is
+ * paid at least the bill. Each hull type has a few turns' grace before it
+ * starts to lose health, and it never loses the last point to the budget
+ * alone. 0 for a ship that does not exist.
+ * gearbox:military.read "ship_wear"
+ * `(i)i`
+ */
+GEARBOX_IMPORT("military.read", "ship_wear")
+uint32_t gearbox_ship_wear(uint32_t ship);
+
+/* What air structure stands here: NONE, AIRFIELD or AA_SITE. A province
+ * holds one or the other, never both, and it belongs to whoever owns the
+ * province.
+ * gearbox:military.read "province_air_structure"
+ * `(i)i`
+ */
+GEARBOX_IMPORT("military.read", "province_air_structure")
+uint32_t gearbox_province_air_structure(uint32_t province);
+
+/* The air structure's level, 1 to 3; 0 when there is none. An airfield
+ * flies transports at 1, fighters at 2 and bombers at 3, and bases 12, 30
+ * or 60 aircraft. An AA site covers its own province at 1, one ring of
+ * neighbours at 2 and two at 3.
+ * gearbox:military.read "province_air_level"
+ * `(i)i`
+ */
+GEARBOX_IMPORT("military.read", "province_air_level")
+uint32_t gearbox_province_air_level(uint32_t province);
+
+/* Damage to the air structure, in per-mille. At 500 or more it is out of
+ * service: an airfield launches nothing and an AA site fires at nothing
+ * until it is repaired. 0 when there is none.
+ * gearbox:military.read "province_air_damage"
+ * `(i)i`
+ */
+GEARBOX_IMPORT("military.read", "province_air_damage")
+uint32_t gearbox_province_air_damage(uint32_t province);
+
+/* Aircraft based here, of every design and owner. Aircraft only ever exist
+ * parked at an airfield; there are none in the air between turns.
+ * gearbox:military.read "province_aircraft"
+ * `(i)i`
+ */
+GEARBOX_IMPORT("military.read", "province_aircraft")
+uint32_t gearbox_province_aircraft(uint32_t province);
+
+/* Every aircraft this country has, at all of its airfields. Aircraft on
+ * order are not counted until they are delivered.
+ * gearbox:military.read "country_aircraft"
+ * `(i)I`
+ */
+GEARBOX_IMPORT("military.read", "country_aircraft")
+int64_t gearbox_country_aircraft(uint32_t country);
+
+/* Set how much of the branch's bill the country pays, 500 to 1500
+ * per-mille, as the Army screen's slider does; values between steps snap
+ * to the nearest 50. Out of range is REFUSED, not clamped: the range is a
+ * rule of the game, and a mod asking for 3000 should learn it cannot have
+ * it. Underpaying the army costs deserters and unrest, underpaying the
+ * navy wears hulls, and underpaying the air force wears its structures;
+ * paying over the bill buys the opposite. At exactly 1000 nothing happens.
+ * gearbox:military.write "set_country_military_budget"
+ * `(iii)i`
+ */
+GEARBOX_IMPORT("military.write", "set_country_military_budget")
+uint32_t gearbox_set_country_military_budget(uint32_t country, uint32_t branch, uint32_t permille);
+
+/* Start building, or raising one level, an AIRFIELD or AA_SITE in a
+ * province the country owns. QUEUES A BUILD through the same upgrade queue
+ * as the province panel's button: it is priced and paid now, takes turns,
+ * and needs the research for the next level. Refused where the other kind
+ * already stands or is being built, at level 3, or without the money.
+ * gearbox:military.write "build_air_structure"
+ * `(iii)i`
+ */
+GEARBOX_IMPORT("military.write", "build_air_structure")
+uint32_t gearbox_build_air_structure(uint32_t country, uint32_t province, uint32_t kind);
+
+/* Order aircraft for a role at one of the country's airfields. The design
+ * is the country's "<Role> Mk 1" -- the best its research allows for that
+ * role, made by the same exhaustive search as the designer's Suggest
+ * button and saved the first time it is needed, which is also how a map's
+ * starting air force is equipped. Paid in full now and delivered after the
+ * build time, through the same production queue as the Army screen.
+ * Returns the order's id, or 0 if refused: not an airfield of this
+ * country, a level too low for the design, no room, no money, or no
+ * research that builds anything for the role.
+ * gearbox:military.write "order_aircraft"
+ * `(iiii)i`
+ */
+GEARBOX_IMPORT("military.write", "order_aircraft")
+uint32_t gearbox_order_aircraft(uint32_t country, uint32_t role, uint32_t airfield, uint32_t quantity);
+
+/* Fly a mission from one of the country's airfields with the aircraft
+ * there that suit it -- the package the planning window proposes, without
+ * escorts. `target` is a PROVINCE for every mission but SHIP_STRIKE, which
+ * takes a SHIP id and flies at where that ship is now. QUEUES A MISSION: a
+ * strike flies when the turn resolves and comes home, a patrol stays up
+ * until it is recalled. Checked exactly as the player's is -- range there
+ * and back, a target at war with the country, a package that can do the
+ * job. Returns the mission's id, or 0 if refused.
+ * gearbox:military.write "order_air_mission"
+ * `(iiii)i`
+ */
+GEARBOX_IMPORT("military.write", "order_air_mission")
+uint32_t gearbox_order_air_mission(uint32_t country, uint32_t mission, uint32_t airfield, uint32_t target);
+
 /* --------------------------------------------------- exports -- */
 
 /* Called once when your mod is enabled, before anything else. Return 0 to

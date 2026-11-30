@@ -111,6 +111,18 @@ public:
     bool countryClaimsProvince(uint32_t c, uint32_t p) override { return m_game->modCountryClaimsProvince((int)c, (int)p); }
     bool setCountryClaim(uint32_t c, uint32_t p, bool on) override { return m_game->modSetCountryClaim((int)c, (int)p, on); }
     bool orderWithdraw(uint32_t c, uint32_t p) override { return m_game->modOrderWithdraw((int)c, (int)p); }
+    int32_t countryMilitaryBudget(uint32_t c, int32_t b) override { return m_game->modCountryMilitaryBudget((int)c, b); }
+    double countryMilitaryBill(uint32_t c, int32_t b) override { return m_game->modCountryMilitaryBill((int)c, b); }
+    bool setCountryMilitaryBudget(uint32_t c, int32_t b, int32_t pm) override { return m_game->modSetCountryMilitaryBudget((int)c, b, pm); }
+    int32_t shipWear(uint32_t s) override { return m_game->modShipWear((int)s); }
+    int32_t provinceAirStructure(uint32_t p) override { return m_game->modProvinceAirStructure((int)p); }
+    int32_t provinceAirLevel(uint32_t p) override { return m_game->modProvinceAirLevel((int)p); }
+    int32_t provinceAirDamage(uint32_t p) override { return m_game->modProvinceAirDamage((int)p); }
+    int32_t provinceAircraft(uint32_t p) override { return m_game->modProvinceAircraft((int)p); }
+    int64_t countryAircraft(uint32_t c) override { return m_game->modCountryAircraft((int)c); }
+    bool buildAirStructure(uint32_t c, uint32_t p, int32_t k) override { return m_game->modBuildAirStructure((int)c, (int)p, k); }
+    uint32_t orderAircraft(uint32_t c, int32_t r, uint32_t p, int32_t q) override { return (uint32_t)m_game->modOrderAircraft((int)c, r, (int)p, q); }
+    uint32_t orderAirMission(uint32_t c, int32_t t, uint32_t b, uint32_t tg) override { return (uint32_t)m_game->modOrderAirMission((int)c, t, (int)b, (int)tg); }
 
 private:
     Game* m_game;
@@ -1029,6 +1041,114 @@ bool Game::modSetCountryClaim(int cid, int pid, bool on) {
 bool Game::modOrderWithdraw(int cid, int pid) {
     if (!m_countries.getCountry(cid)) return false;
     return orderWithdraw(cid, pid);
+}
+
+// ------------------------------------------------- Military, ABI 1.7 ----
+//
+// The budget, hull wear and the air force. Reads answer 0 for anything that
+// does not exist. Writes go through the function the player's own control
+// calls -- setMilitaryFunding, queueUpgrade, queueAirOrder, queueAirMission
+// -- so they are priced, research-gated and range-checked exactly as a click
+// is, and a mod cannot build, buy or fly anything the player could not.
+
+namespace {
+bool validBranch(int b) { return b >= 0 && b < odmil::BRANCH_COUNT; }
+}  // namespace
+
+int Game::modCountryMilitaryBudget(int cid, int branch) const {
+    if (!validBranch(branch) || !m_countries.getCountry(cid)) return 0;
+    return (int)std::lround(militaryFunding(cid, branch) * 1000.0f);
+}
+
+double Game::modCountryMilitaryBill(int cid, int branch) const {
+    if (!validBranch(branch) || !m_countries.getCountry(cid)) return 0.0;
+    const CountryIncomeSnapshot cs = computeCountryIncome(cid);
+    return branch == odmil::BRANCH_ARMY ? cs.armyRequired
+         : branch == odmil::BRANCH_NAVY ? cs.navyRequired
+                                        : cs.airRequired;
+}
+
+bool Game::modSetCountryMilitaryBudget(int cid, int branch, int permille) {
+    if (!validBranch(branch) || cid >= SPC_CID || !m_countries.getCountry(cid)) return false;
+    // Out of range is REFUSED, not clamped: the slider's range is a rule of
+    // the game, and a mod asking for 300% should learn that it cannot have it
+    // rather than silently get 150%. Off-step values snap, as the slider does.
+    const float f = (float)permille / 1000.0f;
+    if (!(f >= odmil::kFundingMin && f <= odmil::kFundingMax)) return false;
+    setMilitaryFunding(cid, branch, f);
+    return true;
+}
+
+int Game::modShipWear(int sid) const {
+    return modShipExists(sid) ? m_ships[sid].turnsUnmaintained : 0;
+}
+
+int Game::modProvinceAirStructure(int pid) const {
+    const odair::Structure* st = airStructureAt(pid);
+    return st ? (int)st->kind : 0;
+}
+
+int Game::modProvinceAirLevel(int pid) const {
+    const odair::Structure* st = airStructureAt(pid);
+    return st ? st->level : 0;
+}
+
+int Game::modProvinceAirDamage(int pid) const {
+    const odair::Structure* st = airStructureAt(pid);
+    return st ? (int)std::lround(std::clamp(st->damage, 0.0f, 1.0f) * 1000.0f) : 0;
+}
+
+int Game::modProvinceAircraft(int pid) const {
+    return m_provinces.getProvinceById(pid) ? aircraftBasedAt(pid) : 0;
+}
+
+long long Game::modCountryAircraft(int cid) const {
+    long long n = 0;
+    for (const auto& [pid, sq] : m_provinceAircraft)
+        for (const odair::Squadron& s : sq)
+            if (s.countryId == cid) n += s.count;
+    return n;
+}
+
+bool Game::modBuildAirStructure(int cid, int pid, int kind) {
+    if (cid >= SPC_CID || !m_countries.getCountry(cid)) return false;
+    const char* type = kind == odair::AIRFIELD ? "airfield" : kind == odair::AA ? "aa" : nullptr;
+    return type && queueUpgrade(pid, type, cid);
+}
+
+int Game::modOrderAircraft(int cid, int role, int pid, int qty) {
+    if (cid >= SPC_CID || !m_countries.getCountry(cid)) return 0;
+    if (role < 0 || role >= odair::R_COUNT || qty <= 0) return 0;
+    // Refuse before designing: airDesignForRole SAVES a design, and a mod
+    // probing roles at a field it cannot use should not leave one behind.
+    const Province* p = m_provinces.getProvinceById(pid);
+    const odair::Structure* st = airStructureAt(pid);
+    if (!p || p->countryId != cid || !st || st->kind != odair::AIRFIELD) return 0;
+    const int designId = airDesignForRole(cid, (odair::Role)role);
+    if (designId == 0 || !queueAirOrder(cid, designId, qty, pid)) return 0;
+    return m_nextAirOrderId - 1;
+}
+
+int Game::modOrderAirMission(int cid, int type, int basePid, int target) {
+    if (cid >= SPC_CID || !m_countries.getCountry(cid)) return 0;
+    if (type < 0 || type >= odair::M_TYPE_COUNT) return 0;
+    odair::Mission m;
+    m.countryId = cid;
+    m.type = (odair::MissionType)type;
+    m.basePid = basePid;
+    if (m.type == odair::M_SHIP_STRIKE) {
+        // A ship, by handle: the strike flies at where it is now and hits
+        // whatever enemy hull is nearest that point when it arrives, as the
+        // player's own ship strike does.
+        if (!modShipExists(target)) return 0;
+        m.shipLon = (float)m_ships[target].lon;
+        m.shipLat = (float)m_ships[target].lat;
+    } else {
+        m.targetPid = target;
+    }
+    m.flights = defaultAirPackage(cid, basePid, m.type);
+    if (m.flights.empty() || !queueAirMission(m)) return 0;
+    return m_nextAirMissionId - 1;
 }
 
 // ----------------------------------------------------- GameState.Write ----

@@ -2834,6 +2834,120 @@ How many men either side can bring to bear in one assault on this province: its 
 
 The country attacking this province in a standing battle, or 0 when there is none. If more than one country is attacking it, the first battle opened is the one reported.
 
+#### `country_military_budget`
+
+```wat
+(import "gearbox:military.read" "country_military_budget" (func $x (param i32 i32) (result i32)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `country` | `i32` | — |
+| `branch` | `i32` | see [military_branch](#enums) |
+
+**Returns** `i32`.
+
+How much of this branch's bill the country pays, in per-mille: 500 to 1500, on steps of 50. 1000 is the bill exactly, and is also what a country that never touched its sliders reads. 0 for an unknown country or branch.
+
+#### `country_military_bill`
+
+```wat
+(import "gearbox:military.read" "country_military_bill" (func $x (param i32 i32) (result f64)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `country` | `i32` | — |
+| `branch` | `i32` | see [military_branch](#enums) |
+
+**Returns** `f64`.
+
+What the branch strictly needs a turn, before the budget scales it: the army's pay, the navy's upkeep, and for AIR the airfields, AA sites and aircraft together. The figure the Army screen shows as "Required". 0 for an unknown country or branch.
+
+#### `ship_wear`
+
+```wat
+(import "gearbox:military.read" "ship_wear" (func $x (param i32) (result i32)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `ship` | `i32` | — |
+
+**Returns** `i32`.
+
+Turns this hull has run without full maintenance: 0 whenever its navy is paid at least the bill. Each hull type has a few turns' grace before it starts to lose health, and it never loses the last point to the budget alone. 0 for a ship that does not exist.
+
+#### `province_air_structure`
+
+```wat
+(import "gearbox:military.read" "province_air_structure" (func $x (param i32) (result i32)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `province` | `i32` | — |
+
+**Returns** `i32` — see [air_structure](#enums).
+
+What air structure stands here: NONE, AIRFIELD or AA_SITE. A province holds one or the other, never both, and it belongs to whoever owns the province.
+
+#### `province_air_level`
+
+```wat
+(import "gearbox:military.read" "province_air_level" (func $x (param i32) (result i32)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `province` | `i32` | — |
+
+**Returns** `i32`.
+
+The air structure's level, 1 to 3; 0 when there is none. An airfield flies transports at 1, fighters at 2 and bombers at 3, and bases 12, 30 or 60 aircraft. An AA site covers its own province at 1, one ring of neighbours at 2 and two at 3.
+
+#### `province_air_damage`
+
+```wat
+(import "gearbox:military.read" "province_air_damage" (func $x (param i32) (result i32)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `province` | `i32` | — |
+
+**Returns** `i32`.
+
+Damage to the air structure, in per-mille. At 500 or more it is out of service: an airfield launches nothing and an AA site fires at nothing until it is repaired. 0 when there is none.
+
+#### `province_aircraft`
+
+```wat
+(import "gearbox:military.read" "province_aircraft" (func $x (param i32) (result i32)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `province` | `i32` | — |
+
+**Returns** `i32`.
+
+Aircraft based here, of every design and owner. Aircraft only ever exist parked at an airfield; there are none in the air between turns.
+
+#### `country_aircraft`
+
+```wat
+(import "gearbox:military.read" "country_aircraft" (func $x (param i32) (result i64)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `country` | `i32` | — |
+
+**Returns** `i64`.
+
+Every aircraft this country has, at all of its airfields. Aircraft on order are not counted until they are delivered.
+
 ### `gearbox:military.write`
 
 Requires the **Military.Write** capability.
@@ -2916,6 +3030,72 @@ Bombard a coastal province. `ammo` names the shell type; pass an empty string fo
 **Returns** `i32` — 0 or 1.
 
 Withdraw `country`'s attack on `province` at the next resolution: the survivors go home if the country still holds the province they came from. The check the multiplayer host makes of a player's order: refused (0) unless a battle of THIS country's stands there. Ordering it twice is the same as once.
+
+#### `set_country_military_budget`
+
+```wat
+(import "gearbox:military.write" "set_country_military_budget" (func $x (param i32 i32 i32) (result i32)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `country` | `i32` | — |
+| `branch` | `i32` | see [military_branch](#enums) |
+| `permille` | `i32` | — |
+
+**Returns** `i32` — 0 or 1.
+
+Set how much of the branch's bill the country pays, 500 to 1500 per-mille, as the Army screen's slider does; values between steps snap to the nearest 50. Out of range is REFUSED, not clamped: the range is a rule of the game, and a mod asking for 3000 should learn it cannot have it. Underpaying the army costs deserters and unrest, underpaying the navy wears hulls, and underpaying the air force wears its structures; paying over the bill buys the opposite. At exactly 1000 nothing happens.
+
+#### `build_air_structure`
+
+```wat
+(import "gearbox:military.write" "build_air_structure" (func $x (param i32 i32 i32) (result i32)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `country` | `i32` | — |
+| `province` | `i32` | — |
+| `kind` | `i32` | see [air_structure](#enums) |
+
+**Returns** `i32` — 0 or 1.
+
+Start building, or raising one level, an AIRFIELD or AA_SITE in a province the country owns. QUEUES A BUILD through the same upgrade queue as the province panel's button: it is priced and paid now, takes turns, and needs the research for the next level. Refused where the other kind already stands or is being built, at level 3, or without the money.
+
+#### `order_aircraft`
+
+```wat
+(import "gearbox:military.write" "order_aircraft" (func $x (param i32 i32 i32 i32) (result i32)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `country` | `i32` | — |
+| `role` | `i32` | see [air_role](#enums) |
+| `airfield` | `i32` | — |
+| `quantity` | `i32` | — |
+
+**Returns** `i32`.
+
+Order aircraft for a role at one of the country's airfields. The design is the country's "<Role> Mk 1" -- the best its research allows for that role, made by the same exhaustive search as the designer's Suggest button and saved the first time it is needed, which is also how a map's starting air force is equipped. Paid in full now and delivered after the build time, through the same production queue as the Army screen. Returns the order's id, or 0 if refused: not an airfield of this country, a level too low for the design, no room, no money, or no research that builds anything for the role.
+
+#### `order_air_mission`
+
+```wat
+(import "gearbox:military.write" "order_air_mission" (func $x (param i32 i32 i32 i32) (result i32)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `country` | `i32` | — |
+| `mission` | `i32` | see [air_mission](#enums) |
+| `airfield` | `i32` | — |
+| `target` | `i32` | — |
+
+**Returns** `i32`.
+
+Fly a mission from one of the country's airfields with the aircraft there that suit it -- the package the planning window proposes, without escorts. `target` is a PROVINCE for every mission but SHIP_STRIKE, which takes a SHIP id and flies at where that ship is now. QUEUES A MISSION: a strike flies when the turn resolves and comes home, a patrol stays up until it is recalled. Checked exactly as the player's is -- range there and back, a target at war with the country, a package that can do the job. Returns the mission's id, or 0 if refused.
 
 ### `gearbox:research.read`
 
@@ -5222,6 +5402,14 @@ struct is safe against a newer host that has appended fields.
 **`shader_target`** — `$comment` = Appended to, never reordered: a mod passes the index. There is no entry for the interface layer, by design -- see the Shaders note above., `MAP` = 0, `PANEL` = 1, `SCREEN` = 2
 
 **`shader_effect`** — `$comment` = Appended to, never reordered. Mirrors odeffect::Effect in src/ModEffectLayer.h., `HUE_ROTATE` = 0, `SATURATION` = 1, `VIGNETTE` = 2, `GRAIN` = 3, `HUE_CYCLE` = 4, `WOBBLE` = 5
+
+**`military_branch`** — `$comment` = Mirrors odmil::Branch in src/MilitaryBudget.h., `ARMY` = 0, `NAVY` = 1, `AIR` = 2
+
+**`air_structure`** — `$comment` = Mirrors odair::Kind in src/AirStructures.h., `NONE` = 0, `AIRFIELD` = 1, `AA_SITE` = 2
+
+**`air_role`** — `$comment` = Appended to, never reordered. Mirrors odair::Role in src/AirParts.h., `INTERCEPT` = 0, `ESCORT` = 1, `BOMBING` = 2, `SHIP_STRIKE` = 3, `PARADROP` = 4
+
+**`air_mission`** — `$comment` = Appended to, never reordered. Mirrors odair::MissionType in src/AirMissions.h., `PATROL` = 0, `BOMB` = 1, `PARADROP` = 2, `SHIP_STRIKE` = 3, `MONUMENT` = 4
 
 ## Constants
 

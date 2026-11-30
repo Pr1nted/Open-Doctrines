@@ -1912,6 +1912,45 @@ uint32_t milw_order_withdraw(ExecEnv e, uint32_t c, uint32_t p) {
     MOD_GUARD(MODULE_MILITARY_WRITE, 0) return g_modGame->orderWithdraw(c, p) ? 1u : 0u;
 }
 
+// ---- military, 1.7 additions: the budget, hull wear, the air force ----
+int32_t mil_country_military_budget(ExecEnv e, uint32_t c, uint32_t b) {
+    MOD_GUARD(MODULE_MILITARY_READ, 0) return g_modGame->countryMilitaryBudget(c, (int32_t)b);
+}
+double mil_country_military_bill(ExecEnv e, uint32_t c, uint32_t b) {
+    MOD_GUARD(MODULE_MILITARY_READ, 0.0) return g_modGame->countryMilitaryBill(c, (int32_t)b);
+}
+int32_t mil_ship_wear(ExecEnv e, uint32_t s) {
+    MOD_GUARD(MODULE_MILITARY_READ, 0) return g_modGame->shipWear(s);
+}
+int32_t mil_province_air_structure(ExecEnv e, uint32_t p) {
+    MOD_GUARD(MODULE_MILITARY_READ, 0) return g_modGame->provinceAirStructure(p);
+}
+int32_t mil_province_air_level(ExecEnv e, uint32_t p) {
+    MOD_GUARD(MODULE_MILITARY_READ, 0) return g_modGame->provinceAirLevel(p);
+}
+int32_t mil_province_air_damage(ExecEnv e, uint32_t p) {
+    MOD_GUARD(MODULE_MILITARY_READ, 0) return g_modGame->provinceAirDamage(p);
+}
+int32_t mil_province_aircraft(ExecEnv e, uint32_t p) {
+    MOD_GUARD(MODULE_MILITARY_READ, 0) return g_modGame->provinceAircraft(p);
+}
+int64_t mil_country_aircraft(ExecEnv e, uint32_t c) {
+    MOD_GUARD(MODULE_MILITARY_READ, 0) return g_modGame->countryAircraft(c);
+}
+uint32_t milw_set_country_military_budget(ExecEnv e, uint32_t c, uint32_t b, uint32_t pm) {
+    MOD_GUARD(MODULE_MILITARY_WRITE, 0)
+    return g_modGame->setCountryMilitaryBudget(c, (int32_t)b, (int32_t)pm) ? 1u : 0u;
+}
+uint32_t milw_build_air_structure(ExecEnv e, uint32_t c, uint32_t p, uint32_t k) {
+    MOD_GUARD(MODULE_MILITARY_WRITE, 0) return g_modGame->buildAirStructure(c, p, (int32_t)k) ? 1u : 0u;
+}
+uint32_t milw_order_aircraft(ExecEnv e, uint32_t c, uint32_t r, uint32_t p, uint32_t q) {
+    MOD_GUARD(MODULE_MILITARY_WRITE, 0) return g_modGame->orderAircraft(c, (int32_t)r, p, (int32_t)q);
+}
+uint32_t milw_order_air_mission(ExecEnv e, uint32_t c, uint32_t t, uint32_t b, uint32_t tg) {
+    MOD_GUARD(MODULE_MILITARY_WRITE, 0) return g_modGame->orderAirMission(c, (int32_t)t, b, tg);
+}
+
 // ---- diplomacy, 1.4 additions ----
 #define OD_TREATY_THUNK(fn, action)                                            \
     uint32_t fn(ExecEnv e, uint32_t a, uint32_t b) {                            \
@@ -2483,6 +2522,18 @@ const ModHostFn kHostFunctions[] = {
     {"gearbox:military.read", "province_combat_width",         "(i)I",    (void*)mil_province_combat_width,          MODULE_MILITARY_READ},
     {"gearbox:military.read", "province_battle_attacker",      "(i)i",    (void*)mil_province_battle_attacker,       MODULE_MILITARY_READ},
     {"gearbox:military.write", "order_withdraw",               "(ii)i",   (void*)milw_order_withdraw,                MODULE_MILITARY_WRITE},
+    {"gearbox:military.read",  "country_military_budget",      "(ii)i",   (void*)mil_country_military_budget,        MODULE_MILITARY_READ},
+    {"gearbox:military.read",  "country_military_bill",        "(ii)F",   (void*)mil_country_military_bill,          MODULE_MILITARY_READ},
+    {"gearbox:military.read",  "ship_wear",                    "(i)i",    (void*)mil_ship_wear,                      MODULE_MILITARY_READ},
+    {"gearbox:military.read",  "province_air_structure",       "(i)i",    (void*)mil_province_air_structure,         MODULE_MILITARY_READ},
+    {"gearbox:military.read",  "province_air_level",           "(i)i",    (void*)mil_province_air_level,             MODULE_MILITARY_READ},
+    {"gearbox:military.read",  "province_air_damage",          "(i)i",    (void*)mil_province_air_damage,            MODULE_MILITARY_READ},
+    {"gearbox:military.read",  "province_aircraft",            "(i)i",    (void*)mil_province_aircraft,              MODULE_MILITARY_READ},
+    {"gearbox:military.read",  "country_aircraft",             "(i)I",    (void*)mil_country_aircraft,               MODULE_MILITARY_READ},
+    {"gearbox:military.write", "set_country_military_budget",  "(iii)i",  (void*)milw_set_country_military_budget,   MODULE_MILITARY_WRITE},
+    {"gearbox:military.write", "build_air_structure",          "(iii)i",  (void*)milw_build_air_structure,           MODULE_MILITARY_WRITE},
+    {"gearbox:military.write", "order_aircraft",               "(iiii)i", (void*)milw_order_aircraft,                MODULE_MILITARY_WRITE},
+    {"gearbox:military.write", "order_air_mission",            "(iiii)i", (void*)milw_order_air_mission,             MODULE_MILITARY_WRITE},
     // ABI 1.4: the rest of diplomacy.
     {"gearbox:diplomacy", "propose_alliance",                  "(ii)i",   (void*)dip_propose_alliance,               MODULE_DIPLOMACY},
     {"gearbox:diplomacy", "break_alliance",                    "(ii)i",   (void*)dip_break_alliance,                 MODULE_DIPLOMACY},

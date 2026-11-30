@@ -365,6 +365,20 @@ std::string Game::airOrderProblem(int countryId, int designId, int qty, int pid,
     return "";
 }
 
+int Game::airDesignForRole(int countryId, odair::Role r) {
+    if (r >= odair::R_COUNT || !m_countries.getCountry(countryId)) return 0;
+    const std::string name = std::string(odair::roleNoun(r)) + " Mk 1";
+    if (auto it = m_countryAirDesigns.find(countryId); it != m_countryAirDesigns.end())
+        for (const odair::Design& d : it->second)
+            if (d.name == name) return d.id;
+    odair::Design d;
+    auto has = [&](const std::string& rid) { return airResearchHas(countryId, rid); };
+    if (!odair::autoDesign(r, has, d)) return 0;
+    d.name = name;
+    int id = 0;
+    return saveAirDesign(countryId, d, &id).empty() ? id : 0;
+}
+
 bool Game::queueAirOrder(int countryId, int designId, int qty, int pid) {
     float cost = 0.0f;
     if (!airOrderProblem(countryId, designId, qty, pid, &cost).empty()) return false;

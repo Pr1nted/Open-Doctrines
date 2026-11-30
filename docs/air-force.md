@@ -150,6 +150,17 @@ They load only with `OD_AI_AIR` set, or with `OD_MAP_AIR=1` to look at them.
 Until a retrained model flies them, they would be upkeep the AI pays for
 nothing.
 
+## Mods (Gearbox 1.7)
+
+`gearbox:military.read` and `gearbox:military.write` gained the budget, hull
+wear and the air force: `country_military_budget`, `country_military_bill`,
+`set_country_military_budget`, `ship_wear`, `province_air_structure` / `_level`
+/ `_damage`, `province_aircraft`, `country_aircraft`, `build_air_structure`,
+`order_aircraft` (by role, auto-designed) and `order_air_mission` (with the
+planner's default package). Every write calls the function the player's own
+control does, so it is priced, research-gated and range-checked the same way.
+Reference: `docs/gearbox-abi.md`. They first ship in `gearbox-v1.7`.
+
 ## Multiplayer and fog
 
 - **Multiplayer.** Designs, orders and missions travel as acts, re-checked

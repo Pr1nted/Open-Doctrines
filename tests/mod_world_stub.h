@@ -246,4 +246,16 @@ struct StubWorld : ModGameAccess {
     bool countryClaimsProvince(uint32_t, uint32_t) override { return false; }
     bool setCountryClaim(uint32_t, uint32_t, bool) override { return false; }
     bool orderWithdraw(uint32_t, uint32_t) override { return false; }
+    int32_t countryMilitaryBudget(uint32_t, int32_t) override { return 0; }
+    double countryMilitaryBill(uint32_t, int32_t) override { return 0.0; }
+    bool setCountryMilitaryBudget(uint32_t, int32_t, int32_t) override { return false; }
+    int32_t shipWear(uint32_t) override { return 0; }
+    int32_t provinceAirStructure(uint32_t) override { return 0; }
+    int32_t provinceAirLevel(uint32_t) override { return 0; }
+    int32_t provinceAirDamage(uint32_t) override { return 0; }
+    int32_t provinceAircraft(uint32_t) override { return 0; }
+    int64_t countryAircraft(uint32_t) override { return 0; }
+    bool buildAirStructure(uint32_t, uint32_t, int32_t) override { return false; }
+    uint32_t orderAircraft(uint32_t, int32_t, uint32_t, int32_t) override { return 0; }
+    uint32_t orderAirMission(uint32_t, int32_t, uint32_t, uint32_t) override { return 0; }
 };

@@ -166,7 +166,7 @@ struct ModApiFuzz {
 
     // ── one random ABI call ──
     void step() {
-        switch (rng.pick(26)) {
+        switch (rng.pick(30)) {
             // Mutators -- the "gain something" surface.
             case 0: game.modSetCountryTreasury(anyCountryId(), anyDouble()); break;
             case 1: game.modAddCountryTreasury(anyCountryId(), anyDouble()); break;
@@ -214,6 +214,23 @@ struct ModApiFuzz {
                 game.modProvinceNeighborAt(p, anyIndex());
                 break;
             }
+            // ABI 1.7: the budget and the air force.
+            case 26: game.modSetCountryMilitaryBudget(anyCountryId(), anyIndex(), anyIndex() * 50 + 1000); break;
+            case 27: game.modBuildAirStructure(anyCountryId(), anyProvinceId(), anyIndex()); break;
+            case 28: game.modOrderAircraft(anyCountryId(), anyIndex(), anyProvinceId(), anyIndex()); break;
+            case 29: {
+                const int c = anyCountryId(), p = anyProvinceId();
+                game.modOrderAirMission(c, anyIndex(), p, rng.coin() ? anyProvinceId() : anyIndex());
+                game.modCountryMilitaryBudget(c, anyIndex());
+                game.modCountryMilitaryBill(c, anyIndex());
+                game.modShipWear(anyIndex());
+                game.modProvinceAirStructure(p);
+                game.modProvinceAirLevel(p);
+                game.modProvinceAirDamage(p);
+                game.modProvinceAircraft(p);
+                game.modCountryAircraft(c);
+                break;
+            }
             case 25: {
                 const int c = anyCountryId();
                 game.modCountryDistrictName(c, anyIndex());
@@ -225,6 +242,98 @@ struct ModApiFuzz {
                 break;
             }
         }
+    }
+
+    // ── ABI 1.7, military: each write once, to SUCCESS ──
+    //
+    // 1914 has no air research, so left to the pools every air write below
+    // would be refused at its first check and the fuzzer would only ever test
+    // refusal. So first one country is given the research, an airfield and
+    // aircraft, and each write is driven to the answer an honest mod gets --
+    // which both checks the writes work and leaves a world with live air
+    // forces for the hostile calls that follow to hammer.
+    bool military17() {
+        const int before = failures;
+        int cid = 0, pid = 0;
+        for (int c : cids) {
+            for (int p : pids) {
+                const Province* pr = game.m_provinces.getProvinceById(p);
+                if (pr && pr->countryId == c) { cid = c; pid = p; break; }
+            }
+            if (cid) break;
+        }
+        if (!cid) { fail("military 1.7: no country owns a province"); return false; }
+        auto expect = [&](bool ok, const std::string& what) { if (!ok) fail("military 1.7: " + what); };
+
+        // The budget: read the default, write, read back; refuse out of range.
+        expect(game.modCountryMilitaryBudget(cid, 2) == 1000, "an untouched budget reads 1000");
+        expect(game.modSetCountryMilitaryBudget(cid, 2, 1200), "set the air budget to 1200");
+        expect(game.modCountryMilitaryBudget(cid, 2) == 1200, "the air budget reads back 1200");
+        expect(game.modSetCountryMilitaryBudget(cid, 0, 1230) && game.modCountryMilitaryBudget(cid, 0) == 1250,
+               "an off-step budget snaps to the slider's 50s");
+        expect(!game.modSetCountryMilitaryBudget(cid, 1, 3000), "300% is refused, not clamped");
+        expect(!game.modSetCountryMilitaryBudget(cid, 3, 1000), "a fourth branch is refused");
+        expect(game.modCountryMilitaryBudget(cid, 1) == 1000, "a refused write left the navy alone");
+        expect(std::isfinite(game.modCountryMilitaryBill(cid, 0)) && game.modCountryMilitaryBill(cid, 0) >= 0.0,
+               "the army's bill is a finite, non-negative number");
+        game.modSetCountryMilitaryBudget(cid, 0, 1000);
+
+        // An airfield, research and money, then aircraft by role.
+        for (const char* r : {"air1", "air2", "air3", "aa1", "ap_trainer", "ap_fighter1", "ap_bomber1",
+                              "ap_engine1", "ap_engine2", "ap_tank1", "ap_tank2", "ap_armour1",
+                              "ap_gun1", "ap_rack1", "ap_rack2"})
+            game.grantResearch(cid, r);
+        game.modSetCountryTreasury(cid, 1e6);
+        expect(game.modProvinceAirStructure(pid) == 0, "no air structure before one is placed");
+        game.m_provinceAir[pid] = odair::Structure{odair::AIRFIELD, 3, 0.0f};
+        expect(game.modProvinceAirStructure(pid) == 1 && game.modProvinceAirLevel(pid) == 3 &&
+               game.modProvinceAirDamage(pid) == 0, "the airfield reads as AIRFIELD, level 3, undamaged");
+        const double before$ = game.m_countries.getCountry(cid)->treasury;
+        const int order = game.modOrderAircraft(cid, 0, pid, 4);
+        expect(order > 0, "order four interceptors at our own airfield");
+        expect(game.m_countries.getCountry(cid)->treasury < before$, "the order was paid for");
+        expect(game.modOrderAircraft(cid, 0, pid, 0) == 0, "an order for none is refused");
+        expect(game.modOrderAircraft(cid, 9, pid, 1) == 0, "a role past the end is refused");
+        int other = 0;
+        for (int p : pids) {
+            const Province* pr = game.m_provinces.getProvinceById(p);
+            if (pr && pr->countryId != cid && pr->countryId > 0) { other = p; break; }
+        }
+        if (other) {
+            game.m_provinceAir[other] = odair::Structure{odair::AIRFIELD, 3, 0.0f};
+            expect(game.modOrderAircraft(cid, 0, other, 1) == 0, "an order at someone else's airfield is refused");
+            game.m_provinceAir.erase(other);
+        }
+
+        // Based aircraft, a patrol over our own airfield, and the totals. A
+        // headless load has no province centres -- they come out of the
+        // renderer's buildProvinceData -- and without one every distance reads
+        // as unreachable, so the airfield is given the centre a renderer would.
+        if (!game.m_provinceCenters.count(pid)) game.m_provinceCenters[pid] = Vector2{400.0f, 300.0f};
+        const int fighter = game.airDesignForRole(cid, odair::R_INTERCEPT);
+        expect(fighter > 0, "the research granted designs an interceptor");
+        game.m_provinceAircraft[pid].push_back({cid, fighter, 10});
+        expect(game.modProvinceAircraft(pid) == 10 && game.modCountryAircraft(cid) == 10,
+               "ten based aircraft are counted at the field and for the country");
+        if (game.modOrderAirMission(cid, 0, pid, pid) <= 0) {
+            odair::Mission m;
+            m.countryId = cid; m.type = odair::M_PATROL; m.basePid = pid; m.targetPid = pid;
+            m.flights = game.defaultAirPackage(cid, pid, odair::M_PATROL);
+            fail("military 1.7: a patrol over our own airfield was refused -- \"" +
+                 game.missionProblem(m) + "\", " + std::to_string(m.flights.size()) + " flight(s)");
+        }
+        expect(game.modOrderAirMission(cid, 1, pid, pid) == 0, "bombing ourselves is refused");
+        expect(game.modOrderAirMission(cid, 7, pid, pid) == 0, "a mission past the end is refused");
+
+        // Structures go through the upgrade queue: raising a level-3 field is refused.
+        expect(!game.modBuildAirStructure(cid, pid, 1), "a level-3 airfield cannot be raised");
+        expect(!game.modBuildAirStructure(cid, pid, 2), "an AA site where an airfield stands is refused");
+        expect(!game.modBuildAirStructure(cid, pid, 0), "building NONE is refused");
+
+        expect(game.modShipWear(-1) == 0 && game.modShipWear(1 << 30) == 0, "an unknown ship has no wear");
+
+        if (failures == before) printf("  military 1.7: every write reached its success and its refusals\n");
+        return failures == before;
     }
 
     // ── what no mod may ever make false ──
@@ -283,6 +392,26 @@ struct ModApiFuzz {
                      "destination (" + std::to_string(o.destLon) + "," +
                      std::to_string(o.destLat) + ")");
 
+        // The military budget stays on the slider: 50%..150%, finite.
+        for (const auto& [cid, b] : game.m_countryMilitaryBudget)
+            for (float f : {b.army, b.navy, b.air})
+                if (!(f >= 0.5f && f <= 1.5f))
+                    fail(std::string(when) + ": military budget of " + std::to_string(cid) +
+                         " left 50..150% (" + std::to_string(f) + ")");
+        // An air structure is a real kind at a real level; aircraft and orders
+        // are positive counts, at an airfield, for a country that exists.
+        for (const auto& [pid, st] : game.m_provinceAir)
+            if (st.kind > odair::AA || st.level < 0 || st.level > odair::kMaxLevel ||
+                !(st.damage >= 0.0f && st.damage <= 1.0f))
+                fail(std::string(when) + ": air structure at " + std::to_string(pid) + " is malformed");
+        for (const odair::Order& o : game.m_airOrders)
+            if (o.quantity <= 0 || !game.m_countries.getCountry(o.countryId) ||
+                !(std::isfinite(o.paid) && o.paid >= 0.0f))
+                fail(std::string(when) + ": air order " + std::to_string(o.id) + " is malformed");
+        for (const odair::Mission& m : game.m_airMissions)
+            if (m.type >= odair::M_TYPE_COUNT || !game.m_countries.getCountry(m.countryId) || m.flights.empty())
+                fail(std::string(when) + ": air mission " + std::to_string(m.id) + " is malformed");
+
         return failures == before;
     }
 
@@ -297,6 +426,7 @@ struct ModApiFuzz {
             return;
         }
         printf("  baseline world is clean\n");
+        military17();
 
         for (long long i = 0; i < iters; ++i) {
             step();
