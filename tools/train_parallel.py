@@ -418,6 +418,25 @@ def _vs_exploit(model, binary, variant=3, turns=200, seeds=(20260801, 4242)):
     return sum(vals) / len(vals) if vals else None
 
 
+def _copy_model(src, dst):
+    """Copy a model AND the air brain beside it, `<model>.air`.
+
+    With OD_AI_AIR the trainer writes the air brain to its own file next to the
+    model (src/ai/AirBrain.cpp), and every copy here used to move the model
+    alone: a rejected merge restored the old network next to the NEW air brain,
+    the .rejected copy had no air brain at all, and a PBT worker inherited the
+    winner's weights while keeping its own. The pair is one model. When the
+    source has no .air, a stale one at the destination is removed rather than
+    left to be paired with the wrong network.
+    """
+    shutil.copy2(src, dst)
+    sa, da = src + ".air", dst + ".air"
+    if os.path.exists(sa):
+        shutil.copy2(sa, da)
+    elif os.path.exists(da):
+        os.remove(da)
+
+
 def _keep_the_winner(shared, backup, binary):
     """Bench the merge against what the run STARTED from, and keep the better.
 
@@ -455,8 +474,8 @@ def _keep_the_winner(shared, backup, binary):
     # worth reverting for, or an unlucky wash costs an hour of genuine progress.
     if merged_share < 0.47:
         rejected = shared + ".rejected"
-        shutil.copy2(shared, rejected)
-        shutil.copy2(backup, shared)
+        _copy_model(shared, rejected)
+        _copy_model(backup, shared)
         print(f"[POOL] REGRESSION: the merge lost to its own starting point. "
               f"Restored it; the merge is kept at {rejected}")
         return
@@ -486,8 +505,8 @@ def _keep_the_winner(shared, backup, binary):
         print("[POOL] the merge holds up; keeping it")
         return
     rejected = shared + ".rejected"
-    shutil.copy2(shared, rejected)
-    shutil.copy2(backup, shared)
+    _copy_model(shared, rejected)
+    _copy_model(backup, shared)
     print(f"[POOL] REGRESSION: the merge beat its predecessor head-to-head but "
           f"lost {(before-after)*100:.1f} points against a rusher. "
           f"Restored it; the merge is kept at {rejected}")
@@ -638,8 +657,8 @@ def main():
                 if procs[worst].poll() is None:
                     procs[worst].kill()
             try:
-                shutil.copy2(os.path.join(DATA, f"model.w{best}.bin"),
-                             os.path.join(DATA, f"model.w{worst}.bin"))
+                _copy_model(os.path.join(DATA, f"model.w{best}.bin"),
+                            os.path.join(DATA, f"model.w{worst}.bin"))
             except OSError as e:
                 print(f"[PBT]  copy failed ({e}); leaving worker {worst} as it was")
                 continue
@@ -727,7 +746,7 @@ def main():
     backup = None
     if os.path.exists(shared):
         backup = shared + ".prev"
-        shutil.copy2(shared, backup)
+        _copy_model(shared, backup)
         print(f"[POOL] previous model kept at {backup}")
 
     print(f"[POOL] merging {len(models)} model(s) into {shared}")
