@@ -711,6 +711,8 @@ void Game::processTurn() {
     // mid-game. See AISystem::endTurn.
     AISystem::s_readOnlyModel = !m_config.aiLearning;
     resolveTurnCore(drawFrame);
+    static const bool popAudit = OD_ENV("OD_POP_AUDIT") != nullptr;
+    if (popAudit) auditPopulation();
     auto t7 = std::chrono::steady_clock::now();
     drawFrame(0.62f, "Generating political map...");
     // Self-play training never looks at the map: skip the full-raster texture
@@ -8729,6 +8731,116 @@ void Game::processUpgrades() {
 }
 
 // === processPopulation ===
+// === auditPopulation (OD_POP_AUDIT) ===
+//
+// AGENTS.md "Verify turn 5+ stability": the crash half was settled by 25
+// simulated turns, the arithmetic half never was -- nothing asserted that a
+// migration wave cannot overflow a province, drive one negative or pour a
+// country into one runaway sink. So, after every turn's rules have run:
+//
+//   * every province holds 0..MAX_PROVINCE_POP people;
+//   * every minority share is finite, 0..100, and a province's shares sum to
+//     at most 100 (they partition it; see the minorities rule);
+//   * a province that more than doubles in one turn (from 10,000 or more) is
+//     REPORTED as a surge, with where the people came from -- but is not a
+//     failure. The first run found dozens on 1939, every one matched by
+//     losses within two steps: the refugee surge after a conquest (x15
+//     emigration, up to half a province in a turn, AGENTS.md "Refugee surge
+//     mechanic") doing what it was written to do. How large a wave should be
+//     is a balance question, not an arithmetic one;
+//   * the world does not GROW by more than 5% in one turn. Falls are allowed:
+//     wars, famine and the worst artillery all kill, and the AI uses them.
+//
+// A violation prints "[POPAUDIT] FAIL" with the turn and the province, a surge
+// "[POPAUDIT] SURGE"; every tenth turn prints a summary, so a run that never
+// reached this function is told apart from one that passed
+// (tests/pop_audit_test.sh requires the summaries and refuses any FAIL).
+void Game::auditPopulation() {
+    const int turn = m_turnNumber;
+    auto fail = [&](const std::string& what) {
+        ++m_popAuditFailures;
+        if (m_popAuditFailures <= 40) printf("[POPAUDIT] FAIL turn %d: %s\n", turn, what.c_str());
+    };
+    long long world = 0, biggest = 0;
+    int biggestPid = 0;
+    double worstGrowth = 0.0;
+    int worstPid = 0;
+    for (const auto& [pid, pop] : m_provincePopulations) {
+        if (pop < 0 || pop > MAX_PROVINCE_POP) {
+            fail("province " + std::to_string(pid) + " holds " + std::to_string(pop));
+            continue;
+        }
+        world += pop;
+        if (pop > biggest) { biggest = pop; biggestPid = pid; }
+        auto pv = m_popAuditPrev.find(pid);
+        if (pv != m_popAuditPrev.end() && pv->second >= 10000) {
+            const double g = (double)pop / (double)pv->second;
+            if (g > worstGrowth) { worstGrowth = g; worstPid = pid; }
+            if (g > 2.0) {
+                // Where the people came from: the owner, whether it changed
+                // hands this turn, and the nearby provinces that lost most --
+                // two steps is as far as migration reaches.
+                const Province* pr = m_provinces.getProvinceById(pid);
+                std::string why = " (owner " + std::to_string(pr ? pr->countryId : 0);
+                auto ct = m_provinceConquestTurn.find(pid);
+                if (ct != m_provinceConquestTurn.end()) why += ", conquered turn " + std::to_string(ct->second);
+                std::vector<std::pair<long long, int>> losers;
+                for (int q : provincesWithin(pid, 2)) {
+                    if (q == pid) continue;
+                    auto qp = m_popAuditPrev.find(q);
+                    auto qn = m_provincePopulations.find(q);
+                    if (qp == m_popAuditPrev.end() || qn == m_provincePopulations.end()) continue;
+                    if (qn->second < qp->second) losers.push_back({qp->second - qn->second, q});
+                }
+                std::sort(losers.rbegin(), losers.rend());
+                long long lost = 0;
+                for (const auto& l : losers) lost += l.first;
+                why += "; nearby lost " + std::to_string(lost);
+                for (size_t i = 0; i < losers.size() && i < 3; ++i)
+                    why += ", " + std::to_string(losers[i].second) + " -" + std::to_string(losers[i].first);
+                why += ")";
+                if (++m_popAuditSurges <= 40)
+                    printf("[POPAUDIT] SURGE turn %d: province %d went %lld -> %lld in one turn%s\n",
+                           turn, pid, pv->second, pop, why.c_str());
+            }
+        }
+    }
+    for (const auto& [pid, groups] : m_provinceMinorities) {
+        double sum = 0.0;
+        for (const MinorityGroup& g : groups) {
+            if (!std::isfinite(g.pct) || g.pct < 0.0f || g.pct > 100.0f) {
+                fail("province " + std::to_string(pid) + ": minority " + g.name + " share " +
+                     std::to_string(g.pct));
+                continue;
+            }
+            sum += g.pct;
+        }
+        if (sum > 100.5)
+            fail("province " + std::to_string(pid) + ": minority shares sum to " + std::to_string(sum));
+    }
+    if (m_popAuditPrevWorld > 0 && (double)world > (double)m_popAuditPrevWorld * 1.05)
+        fail("the world grew " + std::to_string(m_popAuditPrevWorld) + " -> " + std::to_string(world));
+    // THE SLOW SINK. A province that only ever grows by less than double a
+    // turn never trips SURGE, and can still end up holding a country's worth
+    // of people: so the summary names the province that has gained most since
+    // the audit began, absolute, with where it started.
+    if (m_popAuditStart.empty()) m_popAuditStart = m_provincePopulations;
+    long long gain = 0, gainFrom = 0;
+    int gainPid = 0;
+    for (const auto& [pid, pop] : m_provincePopulations) {
+        auto st = m_popAuditStart.find(pid);
+        const long long from = st != m_popAuditStart.end() ? st->second : 0;
+        if (pop - from > gain) { gain = pop - from; gainFrom = from; gainPid = pid; }
+    }
+    if (turn % 10 == 0)
+        printf("[POPAUDIT] turn %d: world %lld, largest province %d at %lld, most gained: province %d %lld -> %lld, "
+               "fastest growth x%.3f (province %d), %d surge(s), %d failure(s)\n",
+               turn, world, biggestPid, biggest, gainPid, gainFrom, gainFrom + gain, worstGrowth, worstPid,
+               m_popAuditSurges, m_popAuditFailures);
+    m_popAuditPrev = m_provincePopulations;
+    m_popAuditPrevWorld = world;
+}
+
 void Game::processPopulation() {
     // Phase 1: compute unrest per province (border proximity + claims)
     std::unordered_map<int, float> provinceUnrest;

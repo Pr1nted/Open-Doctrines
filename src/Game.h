@@ -8428,6 +8428,14 @@ private:
     void applyBankruptcyPenalties(int countryId, float shortfall,
                                   const CountryIncomeSnapshot& cs);
     void processPopulation();
+    /** OD_POP_AUDIT: after every turn, assert what no turn may do to the
+     *  population -- see Game_TurnLogic.cpp. Off, it is one branch. */
+    void auditPopulation();
+    std::unordered_map<int, long long> m_popAuditPrev;   ///< pid -> last turn's population
+    long long m_popAuditPrevWorld = -1;
+    int m_popAuditFailures = 0;
+    int m_popAuditSurges = 0;
+    std::unordered_map<int, long long> m_popAuditStart;  ///< pid -> population when the audit began
     std::string saveStateJson();
     void loadStateJson(const std::string& json);
     void loadStateJsonBody(const std::string& json);

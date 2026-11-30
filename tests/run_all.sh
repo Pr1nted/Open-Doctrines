@@ -418,6 +418,10 @@ run "freertos edition plays its game" "$root/tests/freertos_test.sh"
 run "plan9 edition plays its game" "$root/tests/plan9_test.sh"
 run "a damaged save is refused" "$root/tests/save_corrupt_test.sh" "$build"
 run "map scripts reach the mechanics" "$root/tests/script_mechanics_test.sh" "$build"
+# Population arithmetic over 40 turns of three shipped worlds: no province out
+# of bounds, no malformed minority shares, no people from nowhere. See
+# Game::auditPopulation.
+run "population stays sane over a long game" "$root/tests/pop_audit_test.sh" "$build"
 run "neural net gradients" "$bin/NeuralNetTest"
 run "order codec"   "$bin/OrderCodecTest"
 # The model container, against the shipped model when it is there: the file
