@@ -76,6 +76,7 @@ struct OrderApplier;
 struct NetMail;
 
 namespace odmenu { class ThemeSet; class Runtime; }
+struct MenuEditorState;
 
 class Game {
 public:
@@ -945,6 +946,41 @@ private:
     void menuThemeTick(float dt);
     long long m_menuThemeStamp = 0;
     float m_menuThemeCheck = 0.0f;
+
+    // The Menu style button and its drawer (Game_MenuDrawer.cpp): the one
+    // control no theme can move or hide.
+    Rectangle menuStyleButtonRect() const;
+    /** The main menu's Tutorial button, bottom right (Game_Menus.cpp). */
+    Rectangle tutorialButtonRect() const;
+    void  drawMenuStyleButton();
+    bool  updateMenuStyleButton();
+    void  openMenuDrawer();
+    void  menuDrawerNote(const std::string& msg, bool bad);
+    Rectangle menuDrawerRect() const;
+    void  drawMenuDrawer();
+    bool  updateMenuDrawer();
+    bool  m_menuDrawerOpen = false;
+    float m_menuDrawerT = 0.0f;            ///< 0 shut .. 1 open, for the slide
+    float m_menuDrawerScroll = 0.0f;
+    float m_menuDrawerListTop = 88.0f;      ///< where the list starts, as last drawn
+    std::string m_menuDrawerConfirmDelete;  ///< the theme whose Delete was clicked once
+    bool  m_menuDrawerNaming = false;
+    std::string m_menuDrawerName;
+    std::string m_menuDrawerMsg;
+    bool  m_menuDrawerMsgBad = false;
+    float m_menuDrawerMsgT = 0.0f;
+
+    // The visual editor (Game_MenuEditor.cpp). Its state is private to that file.
+    std::unique_ptr<MenuEditorState> m_menuEd;
+    bool  m_menuEditorOpen = false;
+    void  openMenuEditor();
+    void  closeMenuEditor();
+    void  drawMenuEditor();
+    bool  updateMenuEditor();
+    bool  menuEditorSave();
+    void  menuEditorSnapshot();
+    void  menuEditorStep(int dir);
+    void  menuEditorNote(const std::string& m, bool bad);
     void drawAccountMenu();
     void drawAccountField(int x, int y, int w, int h);
     void drawAccountProviders(int centerX, int y, const struct AccountInfo& info);

@@ -6,6 +6,7 @@
 #include "DevLink.h"
 #include "Game.h"
 #include "menu/MenuRuntime.h"   // complete types for ~Game
+#include "menu/MenuEditorState.h"
 #include "Access.h"
 #include "DateSystems.h"
 #include "renderer/EffectPass.h"

@@ -1,4 +1,6 @@
 #include "Game.h"
+#include "menu/MenuRuntime.h"
+#include "menu/MenuEditorState.h"
 #include "Palette.h"
 #include "net/Host.h"
 #include "net/Lobby.h"
@@ -353,6 +355,11 @@ const Shot SHOTS[] = {
     // in a fresh world rather than the tour's save, which predates them.
     // Taken only with OD_MAP_AIR=1, since without it the map loads none.
     {"air-world",         60, false},
+    // The Menu style drawer, and the visual editor it opens
+    // (Game_MenuDrawer.cpp, Game_MenuEditor.cpp). The editor shot makes a
+    // theme in data/themes/ to edit, so run the tour on a scratch data dir.
+    {"menu-drawer",       30, false},
+    {"menu-editor",       40, false},
 };
 const int SHOT_COUNT = (int)(sizeof(SHOTS) / sizeof(SHOTS[0]));
 
@@ -771,6 +778,40 @@ bool Game::tickScreenshotTour() {
                     m_renderer->setViewMode(MapRenderer::ViewMode::Flat);
                     m_renderer->flyTo(cit->second.x, cit->second.y,
                                       m_renderer->getMinZoom() * 3.0f, 1000.0f);
+                }
+            }
+        } else if (name == "menu-drawer") {
+            m_currentScreen = SCREEN_MENU;
+            m_inSettings = false;
+            m_menuEditorOpen = false;
+            openMenuDrawer();
+            m_menuDrawerT = 1.0f;
+        } else if (name == "menu-editor") {
+            m_currentScreen = SCREEN_MENU;
+            m_menuDrawerOpen = false;
+            m_menuDrawerT = 0.0f;
+            if (m_menuThemes) {
+                std::string err;
+                if (!m_menuThemes->find("Tour Theme")) m_menuThemes->create("Tour Theme", "Classic", err);
+                applyMenuTheme("Tour Theme");
+                openMenuEditor();
+                if (m_menuEd && m_menuRt) {
+                    odmenu::Screen& sc = m_menuRt->themeMut().screens["main"];
+                    sc.id = "main";
+                    if (!odmenu::findElement(sc, "main.tour")) {
+                        odmenu::Element e;
+                        e.id = "main.tour"; e.tmpl = odmenu::Template::Button;
+                        e.text = "{account.nickname}"; e.action = "open:account";
+                        e.style = "primary"; e.anchor = odmenu::Anchor::Center;
+                        e.w = odmenu::Len::pt(320); e.h = odmenu::Len::pt(50);
+                        sc.elements.push_back(e);
+                        odmenu::Element t;
+                        t.id = "main.tour.title"; t.tmpl = odmenu::Template::Label;
+                        t.text = "My menu"; t.style = "title"; t.anchor = odmenu::Anchor::Top; t.y = odmenu::Len::pt(90);
+                        sc.elements.push_back(t);
+                    }
+                    m_menuEd->sel = "main.tour";
+                    m_menuRt->relayout();
                 }
             }
         } else if (name == "main-menu") {

@@ -97,15 +97,16 @@ bool Game::runMenuAction(const std::string& a) {
         m_running = false;
         return true;
     }
-    // "theme:drawer" and "url:<address>" arrive with the drawer (plan Phase
-    // 2): a URL is opened only after the player has said yes to it.
+    if (a == "theme:drawer") { openMenuDrawer(); return true; }
+    // "url:<address>" opens only after the player has said yes to it; the
+    // confirmation arrives with the screens that can carry one (Phase 3).
     return false;
 }
 
 bool Game::menuActionEnabled(const std::string& a) const {
     if (a == "quit") return kCanQuit;
     if (a == "open:dev_reports") return isDeveloper();
-    if (a.rfind("url:", 0) == 0 || a == "theme:drawer") return false;   // Phase 2
+    if (a.rfind("url:", 0) == 0) return false;   // see runMenuAction
     return true;
 }
 

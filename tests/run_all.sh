@@ -181,6 +181,7 @@ run "military budget"  "$bin/MilitaryBudgetTest"
 run "air structures"   "$bin/AirStructuresTest"
 run "air parts"        "$bin/AirPartsTest"
 run "menu themes (.odmenu)" "$bin/MenuModelTest"
+check "menu themes keep the tutorial's targets" $PY "$root/tools/odmenu_check.py" --check
 run "air missions"     "$bin/AirMissionsTest"
 # High contrast: the colour transform keeps its contrast and idempotence
 # promises across the whole colour cube. See src/Theme.h.

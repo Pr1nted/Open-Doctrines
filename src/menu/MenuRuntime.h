@@ -65,6 +65,10 @@ public:
     /// Swap the theme. Textures of the old one are released.
     void setTheme(Theme t, Assets a);
     const Theme& theme() const { return m_theme; }
+    /// The visual editor changes the theme in place; call relayout() after.
+    Theme& themeMut() { return m_theme; }
+    /// Restart the current screen's enter animations (the editor's Preview).
+    void replay() { m_ms = 0; }
     bool hasScreen(const std::string& id) const { return m_theme.screen(id) != nullptr; }
 
     /// Show a screen: its enter animations start now.

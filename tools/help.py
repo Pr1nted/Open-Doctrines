@@ -338,7 +338,7 @@ GROUPS = [
         # translation against the English it came from. A .oddlg is prose
         # wrapped around machinery -- page breaks, :: directives, choice keys --
         # and the machinery has to survive translation intact.
-        "dialog_check.py",
+        "dialog_check.py", "odmenu_check.py",
     ]),
     ("Licensing and provenance", [
         "gen_notices.py", "audit_flag_licenses.py", "check_data_licences.py",

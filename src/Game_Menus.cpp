@@ -880,8 +880,16 @@ void Game::drawCommunityMenu() {
 // ────────────────────────────────────────────────────────────────────────────
 // drawMainMenu
 // ────────────────────────────────────────────────────────────────────────────
+Rectangle Game::tutorialButtonRect() const { return menuTutorialRect(m_screenW, m_screenH); }
+
 void Game::drawMainMenu() {
-    if (menuPreviewFrame()) return;   // OD_MENU_PREVIEW; see Game_MenuTheme.cpp
+    // The visual editor takes the whole screen while it is open.
+    if (m_menuEditorOpen) { drawMenuEditor(); return; }
+    if (menuPreviewFrame()) {   // OD_MENU_PREVIEW; see Game_MenuTheme.cpp
+        drawMenuStyleButton();
+        drawMenuDrawer();
+        return;
+    }
     int centerX = m_screenW / 2;
     int fontSize = 30;
     int itemH = 50;
@@ -1441,6 +1449,10 @@ void Game::drawMainMenu() {
         DrawText(m_menuFeedback.c_str(), centerX - fbW / 2, m_screenH - 80, 16, ColorAlpha(hexToColor(m_config.accent()), std::min(1.0f, m_menuFeedbackTimer)));
     }
 
+    // The one control no theme can take away, and the drawer it opens.
+    drawMenuStyleButton();
+    drawMenuDrawer();
+
     if (m_updatePanel) drawUpdatePanel();
     // Above the menu and below the state prompt: it is modal, and the thing it
     // is modal over is the menu.
@@ -1774,6 +1786,11 @@ bool Game::updatePanelClick(Vector2 mouse) {
 
 void Game::updateMainMenu() {
     if (isMouseOverConsole()) return;
+    // The editor, then the drawer, are modal while open; then the one button
+    // no theme can take away (Game_MenuDrawer.cpp).
+    if (m_menuEditorOpen) { updateMenuEditor(); return; }
+    if (updateMenuDrawer()) return;
+    if (updateMenuStyleButton()) return;
     // The preview takes its own input, in drawMainMenu.
     if (OD_ENV("OD_MENU_PREVIEW") && m_menuRt && !m_menuRt->current().empty()) return;
 
