@@ -827,7 +827,15 @@ const char* tr(const char* english) {
         if (it != g_table.end()) return it->second;
     }
     // Untranslated, or English: draw the text, never the note.
-    if (const char* bar = std::strchr(english, '|')) return stripContext(english, bar);
+    //
+    // A NOTE'S BAR SITS BETWEEN TWO WORDS: "Port|the harbour". A bar on its
+    // own, or with a space either side, is text -- a text field's caret is
+    // drawn as "|", and "Active: x  |  Implementing: y" is a separator. Both
+    // used to be read as notes, so the caret was drawn as nothing and the
+    // line stopped at its first separator.
+    if (const char* bar = std::strchr(english, '|'))
+        if (bar > english && bar[-1] != ' ' && bar[1] != '\0' && bar[1] != ' ')
+            return stripContext(english, bar);
     return english;
 }
 

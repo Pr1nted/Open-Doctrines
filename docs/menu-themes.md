@@ -62,6 +62,7 @@ Styles are inherited one field at a time.
 | `achievements` | Achievements |
 | `hud` | the in-game HUD: the bottom bar, the sidebar, the province panel, Process Turn and the side panels (over the world: no background) |
 | `hud_top` | what sits over the HUD: notifications, the country finder, hints and the ceasefire screen |
+| `map_editor` | the Map Editor's project screens: its start menu, Open, Create and Import (not the editor itself) |
 
 A theme that leaves a screen out shows Classic's version of it.
 
@@ -101,7 +102,10 @@ drawn. Hiding a part removes it and its clicks.
 | `native:country_select_body` | the country picker |
 | `native:achievements_body` | the achievements |
 | `native:main_continue` | your most recently played world, with its map: click to carry on. With no saves, a New World card with Quick Start and Tutorial |
+| `native:world_preview` | the save under the pointer in Load World (or the selected one), with its map: click to play it |
 | `native:main_news` | the announcement board, filling its rectangle (nothing when there is no news) |
+| `native:map_editor_dialog` | the Map Editor's project screens |
+| `native:settings_tabs` | the settings' categories as a column of buttons. Place it on `settings` or `settings_ingame` and the panel drops its own tab bar and draws its rows as a ledger |
 | `native:menu_background_dimmed` | the scrolling world, darkened (Settings, Mods, Multiplayer) |
 | `native:hud_bottom_panel` | the bottom bar: the date, the view tabs and the toolbar row |
 | `native:hud_bulk` | the bulk brushes and their confirm panel |
@@ -125,9 +129,30 @@ the game's list. `stack.gap` sets the space between buttons, and `-1` joins
 their borders into single lines. Left- or right-aligned buttons fill the width
 the theme gives the list.
 
+The pause list works the same way: give `pause.body` a style (and a
+`stack.gap`) and its items draw as those buttons.
+
+Settings can be a ledger. Put `native:settings_tabs` on the settings screen,
+styled like the menu list, and the categories become a column of buttons. The
+panel then drops its tab bar and draws every setting as a full-width row, with
+the name on the leading side, the value on the trailing side and a reset arrow
+at the end. `{settings.tab}` names the open category, for a heading over it.
+New Doctrine does this in both the menu's and the game's settings.
+
 Give `main.header` a style for the title: `fontSize` is the logo's size and
 `align` with `padding` holds it to one side. The splash line still hangs off
 the title's end, so give the header room beside it.
+
+A screen can carry its own `"textScale"` (0.8 to 1.5), on top of the theme's:
+the game's text on that screen only, at that size. New Doctrine sets 1.15 on
+`multiplayer`, whose pages were drawn at 11 to 13 points.
+
+Two more `chrome` keys: `"corners": 0` squares every rounded box the game
+draws inside the theme's parts, and `"lists": "ledger"` draws the saves and
+mods lists as ruled rows instead of a box.
+
+A theme that puts its own `open:account` button on the main screen takes
+Account out of the list, as long as one of those buttons is showing.
 
 Without a style, both look as they always have.
 
@@ -152,6 +177,7 @@ its own buttons and displays to either.
 | `start:quickstart` | Quick Start |
 | `start:tutorial` | the tutorial |
 | `open:singleplayer` | the Singleplayer screen |
+| `open:load_world` | Load World: your saves |
 | `open:campaigns` | the Campaigns screen |
 | `open:multiplayer` | the Multiplayer screen |
 | `open:lfg` | the "Looking for a Game" board |
@@ -173,6 +199,7 @@ its own buttons and displays to either.
 | Key | Shows |
 |---|---|
 | `version` | the game's version |
+| `settings.tab` | the open settings category |
 | `account.nickname` | your nickname when signed in, otherwise nothing |
 | `account.status` | Signed in / Signed out |
 | `language` | the current language |

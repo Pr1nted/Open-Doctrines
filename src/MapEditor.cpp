@@ -10,6 +10,7 @@
 #define STB_IMAGE_STATIC
 #define STB_IMAGE_WRITE_STATIC
 #include "MapEditor.h"
+#include "rlgl.h"
 #include "achievements/Achievements.h"
 // ── THE SAME INPUT EVERY OTHER SCREEN SEES ──
 //
@@ -187,7 +188,7 @@ void MapEditor::resize(int screenW, int screenH) {
 // ════════════════════════════════════════════════════════════════
 
 bool MapEditor::drawButtonCol(const char* label, Rectangle rect, Color accent, bool selected, int fontSize) {
-    Vector2 mouse = GetMousePosition();
+    Vector2 mouse = uiMouse();
     bool hover = CheckCollisionPointRec(mouse, rect);
     Color bg = hover ? Color{255,255,255,20} : (selected ? ColorAlpha(accent, 0.15f) : BLANK);
     Color border = selected ? accent : (hover ? Color{255,255,255,80} : Color{255,255,255,30});
@@ -227,7 +228,7 @@ bool MapEditor::drawButton(const char* label, Rectangle rect, bool selected, int
 // ════════════════════════════════════════════════════════════════
 
 void MapEditor::drawStartupDialog() {
-    ClearBackground(Color{15, 15, 20, 255});
+    if (!m_dialogInPanel) ClearBackground(Color{15, 15, 20, 255});
     float cx = m_screenW / 2.0f, cy = m_screenH / 2.0f - 80.0f;
 
     int titleW = MeasureText(T("Map Editor"), 40);
@@ -287,7 +288,7 @@ void MapEditor::drawStartupDialog() {
 }
 
 void MapEditor::drawOpenDialog() {
-    ClearBackground(Color{15, 15, 20, 255});
+    if (!m_dialogInPanel) ClearBackground(Color{15, 15, 20, 255});
     float cx = m_screenW / 2.0f, cy = m_screenH / 2.0f - 120.0f;
     DrawText(T("Open Project"), cx - 80, cy - 40, 28, WHITE);
 
@@ -304,7 +305,7 @@ void MapEditor::drawOpenDialog() {
             int idx = i + m_projScroll;
             Rectangle item = {listRect.x+5, listRect.y+5+i*itemH, listRect.width-10-70, (float)(itemH-2)};
             bool sel = (idx == m_projChoice);
-            bool hov = CheckCollisionPointRec(GetMousePosition(), item);
+            bool hov = CheckCollisionPointRec(uiMouse(), item);
             DrawRectangleRounded(item, 0.1f, 4, sel ? ColorAlpha(ACCENT,0.2f) : (hov ? Color{255,255,255,16} : BLANK));
             DrawText(m_projFiles[idx].c_str(), (int)item.x+10, (int)item.y+6, 14, sel ? ACCENT : (hov ? WHITE : LIGHTGRAY));
             if (hov && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) { m_projChoice = idx; m_projDeleteArm = -1; }
@@ -354,7 +355,7 @@ void MapEditor::drawOpenDialog() {
 }
 
 void MapEditor::drawCreateDialog() {
-    ClearBackground(Color{15, 15, 20, 255});
+    if (!m_dialogInPanel) ClearBackground(Color{15, 15, 20, 255});
     float cx = m_screenW / 2.0f, cy = m_screenH / 2.0f - 100.0f;
     int titleW = MeasureText(T("Create New Map"), 32);
     DrawText(T("Create New Map"), cx - titleW/2, cy - 60, 32, ACCENT);
@@ -479,7 +480,7 @@ void MapEditor::scanImportableMaps() {
 }
 
 void MapEditor::drawImportDialog() {
-    ClearBackground(Color{15, 15, 20, 255});
+    if (!m_dialogInPanel) ClearBackground(Color{15, 15, 20, 255});
     float cx = m_screenW / 2.0f, cy = m_screenH / 2.0f - 160.0f;
     DrawText(T("Based on Existing Map"), cx - 130, cy - 40, 26, ACCENT);
     DrawText(T("Loads that map's terrain, provinces and countries as a starting point."), cx - 240, cy - 8, 12, GRAY);
@@ -495,7 +496,7 @@ void MapEditor::drawImportDialog() {
     } else {
         const int itemH = 26;
         int visible = (int)listRect.height / itemH;
-        Vector2 mouse = GetMousePosition();
+        Vector2 mouse = uiMouse();
         if (CheckCollisionPointRec(mouse, listRect)) m_importScroll -= (int)GetMouseWheelMove();
         m_importScroll = std::max(0, std::min(m_importScroll, std::max(0, (int)m_importEntries.size() - visible)));
         for (int i = m_importScroll; i < (int)m_importEntries.size() && i < m_importScroll + visible; ++i) {
@@ -3908,6 +3909,26 @@ void MapEditor::update(float dt) {
         return;
     }
     updateEdit(dt);
+}
+
+void MapEditor::drawDialogIn(Rectangle r) {
+    // The project dialogs drawn into a theme's panel, as if it were the
+    // screen: the size swapped, the origin moved by the matrix and taken off
+    // the mouse (uiMouse), and no full-window clear over the theme's world.
+    const int sw = m_screenW, sh = m_screenH;
+    m_screenW = (int)r.width; m_screenH = (int)r.height;
+    m_uiOrigin = {r.x, r.y};
+    m_dialogInPanel = true;
+    rlPushMatrix();
+    rlTranslatef(r.x, r.y, 0);
+    if (m_projectState == PROJ_STARTUP) drawStartupDialog();
+    else if (m_projectState == PROJ_OPEN) drawOpenDialog();
+    else if (m_projectState == PROJ_CREATE) drawCreateDialog();
+    else if (m_projectState == PROJ_IMPORT) drawImportDialog();
+    rlPopMatrix();
+    m_dialogInPanel = false;
+    m_uiOrigin = {0, 0};
+    m_screenW = sw; m_screenH = sh;
 }
 
 void MapEditor::draw() {

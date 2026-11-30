@@ -5,6 +5,7 @@
 // rules"), so everything that can start or stop a mod lives in this file.
 
 #include "Game.h"
+#include "Theme.h"   // chromeLedger (force-included in the client, not the server)
 #include "map/RasterScale.h"
 #include "TextInput.h"
 #include "Audio.h"
@@ -2475,9 +2476,18 @@ void Game::drawModsMenuBody() {
         else if (e.state == ModState::Failed)   bg = Color{120, 40, 40, 60};
         else if (selected)                      bg = Color{60, 70, 100, 60};
         else if (hovered)                       bg = Color{255, 255, 255, 18};
+        if (odTheme::chromeLedger()) {
+            // Ruled rows: the gap closed, the borders overlapping into one line.
+            const Rectangle ruled{row.x, row.y, row.width, (float)itemH + 1};
+            if (bg.a > 10) DrawRectangleRec(ruled, bg);
+            DrawRectangleLinesEx(ruled, 1, (selected || e.state == ModState::PendingReload) ? accent
+                                           : hovered ? Color{200, 210, 224, 255} : Color{46, 53, 66, 255});
+            if (selected) DrawRectangleRec({ruled.x + 2, ruled.y + 4, 4, ruled.height - 8}, accent);
+        } else {
         DrawRectangleRounded(row, 0.08f, 8, bg);
         if (e.state == ModState::PendingReload)
             DrawRectangleRoundedLines(row, 0.08f, 8, accent);
+        }
 
         // Thumbnail, decoded lazily and cached until the list is rescanned.
         float tx = row.x + 10, ty = row.y + 10;

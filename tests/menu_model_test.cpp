@@ -206,13 +206,15 @@ int main(int argc, char** argv) {
     section("chrome");
     {
         json j = classic();
-        j["chrome"] = {{"tint", "#2a4a70"}, {"tintAmount", 0.4}, {"panelOpacity", 1.7}, {"textLift", 0.4}};
+        j["chrome"] = {{"tint", "#2a4a70"}, {"tintAmount", 0.4}, {"panelOpacity", 1.7}, {"textLift", 0.4}, {"corners", 0}, {"lists", "ledger"}};
         Theme t; Problems p;
         ok(parse(j, t, p), "a theme with chrome parses");
         ok(t.chrome.tint && t.chrome.tint->b == 0x70 && t.chrome.tintAmount && near(*t.chrome.tintAmount, 0.4f),
            "its fields");
         ok(t.chrome.panelOpacity && near(*t.chrome.panelOpacity, 1.0f) && !p.warnings.empty(),
            "out of range is clamped, with a warning");
+        ok(t.chrome.corners && *t.chrome.corners == 0.0f, "corners: 0 squares the game's own boxes");
+        ok(t.chrome.ledgerLists && *t.chrome.ledgerLists, "lists: ledger");
         ok(!t.chrome.textScale, "a field it does not set stays unset");
         Theme back; Problems p2;
         ok(parse(write(t), back, p2) && write(back) == write(t), "and round-trips");
@@ -441,12 +443,23 @@ int main(int argc, char** argv) {
                 ok(!t.chrome.empty(), "\"New Doctrine\" has chrome");
                 ok(t.screen("main") && t.screen("hud") && t.screen("settings"),
                    "\"New Doctrine\" has every screen, from Classic where it changes nothing");
+                // Settings as a ledger: the categories in a column of their own,
+                // in the menu and in a game, or the panel keeps its tab bar.
+                for (const char* sid : {"settings", "settings_ingame"}) {
+                    bool tabs = false, body = false;
+                    if (const Screen* sc = t.screen(sid))
+                        forEach(sc->elements, [&](const Element& el) {
+                            if (el.tmpl == Template::Native && el.native == "settings_tabs") tabs = true;
+                            if (el.tmpl == Template::Native && el.native == "settings_body") body = true;
+                        });
+                    ok(tabs && body, std::string("\"New Doctrine\" ") + sid + " has the tabs column and the body");
+                }
             }
             if (e.name == "Classic")
                 for (const char* sid : {"main", "singleplayer", "campaigns", "credits", "community", "pause",
                                          "settings", "settings_ingame", "multiplayer", "account", "mods",
                                          "world_browser", "file_browser", "map_browser", "country_select",
-                                         "achievements", "hud", "hud_top"})
+                                         "achievements", "hud", "hud_top", "map_editor"})
                     ok(t.screen(sid) != nullptr, std::string("Classic has the \"") + sid + "\" screen");
         }
         std::error_code ec;

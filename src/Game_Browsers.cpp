@@ -1,4 +1,5 @@
 #include "Game.h"
+#include "Theme.h"   // chromeLedger (force-included in the client, not the server)
 #include "Access.h"
 #include "util/LoadLog.h"
 #include "TextInput.h"
@@ -625,7 +626,8 @@ void Game::drawWorldBrowserBody() {
     m_fileScroll = std::clamp(m_fileScroll, 0, maxScroll);
 
     int visibleCount = std::min(count - m_fileScroll, maxVisible);
-    DrawRectangle(20, startY - 8, m_screenW - 40, std::max(0, visibleCount) * itemH + 16, {0, 0, 0, 100});
+    const bool ledger = odTheme::chromeLedger();
+    if (!ledger) DrawRectangle(20, startY - 8, m_screenW - 40, std::max(0, visibleCount) * itemH + 16, {0, 0, 0, 100});
 
     Vector2 mouse = getMouse();
 
@@ -643,17 +645,27 @@ void Game::drawWorldBrowserBody() {
                  sortHov ? WHITE : Color{200, 200, 210, 255});
     }
 
+    m_worldHover = -1;
     for (int i = 0; i < count; ++i) {
         int y = startY + (i - m_fileScroll) * itemH;
-        if (y + itemH < 0 || y > m_screenH) continue;
+        // Only the rows the box holds: the one below it used to be drawn too,
+        // half under "< Back", and took that button's clicks.
+        if (i < m_fileScroll || i >= m_fileScroll + maxVisible) continue;
 
         auto& wi = m_worldInfos[i];
         bool isSelected = (i == m_fileIndex);
         bool isHovered = CheckCollisionPointRec(mouse, {(float)20, (float)y, (float)(m_screenW - 40), (float)itemH});
+        if (isHovered) m_worldHover = i;
 
         // Row background
         Color bg = isSelected ? Color{60, 70, 100, 40} : (isHovered ? Color{255, 255, 255, 10} : Color{0, 0, 0, 0});
         DrawRectangleRounded({20, (float)y, (float)(m_screenW - 40), (float)itemH}, 0.08f, 8, bg);
+        if (ledger) {   // ruled rows, their borders overlapping into one line
+            const Color acc = hexToColor(m_config.accent());
+            DrawRectangleLinesEx({20, (float)y, (float)(m_screenW - 40), (float)itemH + 1}, 1,
+                                 isSelected ? acc : isHovered ? Color{200, 210, 224, 255} : Color{46, 53, 66, 255});
+            if (isSelected) DrawRectangleRec({22, (float)y + 4, 4, (float)itemH - 7}, acc);
+        }
 
         // Campaign flame badge, left of the name, so a campaign save reads
         // apart from an ordinary world at a glance.
@@ -667,13 +679,18 @@ void Game::drawWorldBrowserBody() {
         DrawText(wi.worldName.c_str(), nameX, y + 6, 22, WHITE);
 
         // Date line
-        std::string dates = "v" + wi.version + "  |  Played: " + wi.lastPlayed;
+        // No '|' in it: drawText reads one as the start of a translator's note
+        // (Locale.cpp, stripContext) and drew nothing after the version.
+        std::string dates;
+        if (!wi.version.empty() && wi.version != "unknown") dates = "v" + wi.version + "    ";
+        if (!wi.lastPlayed.empty() && wi.lastPlayed != "unknown")
+            dates += std::string(T("Last played")) + " " + prettyPlayedAt(wi.lastPlayed);
         DrawText(dates.c_str(), nameX, y + 34, 13, Color{160, 160, 170, 255});
 
         // Turn count
         std::string turns = std::to_string(wi.turnCount) + " turn" + (wi.turnCount == 1 ? "" : "s");
         int turnW = MeasureText(turns.c_str(), 13);
-        DrawText(turns.c_str(), nameX + MeasureText(dates.c_str(), 13) + 20, y + 34, 13, ColorAlpha(hexToColor(m_config.accent()), 200.0f/255.0f));
+        DrawText(turns.c_str(), nameX + (dates.empty() ? 0 : MeasureText(dates.c_str(), 13) + 20), y + 34, 13, ColorAlpha(hexToColor(m_config.accent()), 200.0f/255.0f));
 
         // Gear button
         int btnSize = 32;
@@ -721,7 +738,7 @@ void Game::drawWorldBrowserBody() {
         }
 
         // Selection highlight underline
-        if (isSelected) {
+        if (isSelected && !ledger) {
             int nameW = MeasureText(wi.worldName.c_str(), 22);
             DrawRectangle(nameX, y + 30, nameW, 2, ColorAlpha(hexToColor(m_config.accent()), 200.0f/255.0f));
         }
@@ -1035,7 +1052,7 @@ void Game::updateWorldBrowser() {
     int clickRow = -1;
     for (int i = 0; i < count; ++i) {
         int y = startY + (i - m_fileScroll) * itemH;
-        if (y + itemH < 0 || y > m_screenH) continue;
+        if (i < m_fileScroll || i >= m_fileScroll + maxVisible) continue;   // as drawn
 
         int gearX = m_screenW - 50 - btnSize - 10;
         int gearY = y + (itemH - btnSize) / 2;

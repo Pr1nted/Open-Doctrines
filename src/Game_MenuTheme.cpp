@@ -80,6 +80,7 @@ bool Game::runMenuAction(const std::string& a) {
         return true;
     }
     if (a == "open:account") { openAccountMenu(); return true; }
+    if (a == "open:load_world") { openLoadWorld(); return true; }
     if (a == "open:credits") {
         if (!m_creditsLoaded) loadCredits();
         m_creditsScroll = 0.0f;
@@ -133,6 +134,10 @@ bool Game::menuDisplay(const std::string& key, std::string& out) const {
         return true;
     }
     if (key == "language") { out = od::i18n::current().endonym; return true; }
+    if (key == "settings.tab") {
+        out = (m_settingsTab >= 0 && m_settingsTab < TAB_COUNT) ? od::i18n::tr(TAB_NAMES[m_settingsTab]) : "";
+        return true;
+    }
     if (key == "theme.name") { out = m_menuRt ? m_menuRt->theme().name : std::string(); return true; }
     if (key == "date") {
         const std::time_t t = std::time(nullptr);
@@ -191,6 +196,9 @@ void Game::initMenuThemes() {
             if (w == name) { drawMainMenuParts(r, part); return; }
         if (w == "main_continue") { drawContinueCard(r, e); return; }
         if (w == "main_news") { drawNewsCard(r); return; }
+        if (w == "world_preview") { drawWorldPreview(r, e); return; }
+        if (w == "settings_tabs") { drawSettingsTabs(r, e); return; }
+        if (w == "map_editor_dialog") { if (m_mapEditor) m_mapEditor->drawDialogIn(r); return; }
         drawMenuScreenNative(w, r);
     };
     // 1: the game's UI scale (odUi) already magnifies everything drawn in its
@@ -301,11 +309,24 @@ void Game::drawContinueCard(Rectangle r, const odmenu::Element& e) {
         m_continueThumbOf = m_continue.file;
     }
     offerUiTarget("main.continue", r);
+    if (drawWorldCard(r, e, m_continueThumb, T("Continue"), m_continue.name, m_continue.turn, m_continue.when,
+                      m_mainMenuInputLive && m_menuIntro >= 1.0f)) {
+        Audio::get().playSfx("click");
+        startLoadedGame(m_continue.file);
+    }
+}
 
+std::string Game::prettyPlayedAt(const std::string& iso) {
+    std::string when = iso.substr(0, 16);
+    if (when.size() > 10 && when[10] == 'T') when[10] = ' ';
+    return when;
+}
+
+bool Game::drawWorldCard(Rectangle r, const odmenu::Element& e, const Texture2D& thumb, const char* kicker,
+                         const std::string& name, int turn, const std::string& when, bool live) {
     const odmenu::Style st = odmenu::resolveStyle(m_menuRt->theme(), e);
     const Color accent = hexToColor(m_config.accent());
     const Vector2 m = getMouse();
-    const bool live = m_mainMenuInputLive && m_menuIntro >= 1.0f;
     const bool hov = live && CheckCollisionPointRec(m, r);
     const float rad = std::min(1.0f, *st.radius) * 0.25f;
     const Color fill = styleColor(hov ? st.fillHover : st.fill, accent, Color{20, 22, 30, 230});
@@ -319,13 +340,13 @@ void Game::drawContinueCard(Rectangle r, const odmenu::Element& e) {
     // The world itself, as large as the card allows at its own shape.
     const float band = std::min(118.0f, r.height * 0.45f);
     const Rectangle pic{r.x + bw, r.y + bw, r.width - 2 * bw, r.height - 2 * bw};
-    if (m_continueThumb.id) {
-        const float tw = (float)m_continueThumb.width, th = (float)m_continueThumb.height;
+    if (thumb.id) {
+        const float tw = (float)thumb.width, th = (float)thumb.height;
         // Cover the card: crop the thumbnail to the card's shape, centred.
         float sw = tw, sh = tw * pic.height / pic.width;
         if (sh > th) { sh = th; sw = th * pic.width / pic.height; }
         const Rectangle src{(tw - sw) / 2, (th - sh) / 2, sw, sh};
-        DrawTexturePro(m_continueThumb, src, pic, {0, 0}, 0, hov ? WHITE : Color{215, 215, 220, 255});
+        DrawTexturePro(thumb, src, pic, {0, 0}, 0, hov ? WHITE : Color{215, 215, 220, 255});
     }
     // Words over the picture need ground under them.
     DrawRectangleGradientV((int)pic.x, (int)(pic.y + pic.height - band - 40), (int)pic.width, 40,
@@ -345,17 +366,41 @@ void Game::drawContinueCard(Rectangle r, const odmenu::Element& e) {
         return fs;
     };
     int y = (int)(pic.y + pic.height - band) + 16;
-    y += line(T("Continue"), y, 15, accent) + 8;
-    y += line(m_continue.name, y, 28, WHITE) + 10;
-    char turn[64];
-    snprintf(turn, sizeof turn, T("Turn %d"), m_continue.turn);
-    std::string when = m_continue.when.substr(0, 16);
-    if (when.size() > 10 && when[10] == 'T') when[10] = ' ';
-    line(std::string(turn) + "   " + T("Last played") + " " + when, y, 15, Color{175, 182, 194, 255});
+    y += line(kicker, y, 15, accent) + 8;
+    y += line(name, y, 28, WHITE) + 10;
+    char turnS[64];
+    snprintf(turnS, sizeof turnS, T("Turn %d"), turn);
+    std::string meta = turnS;
+    if (!when.empty() && when != "unknown") meta += std::string("   ") + T("Last played") + " " + prettyPlayedAt(when);
+    line(meta, y, 15, Color{175, 182, 194, 255});
+    return hov && clickReleasedHere();
+}
 
-    if (hov && clickReleasedHere()) {
+void Game::drawWorldPreview(Rectangle r, const odmenu::Element& e) {
+    // Not while the list has a dialog up (delete, settings, rename): that is
+    // what the player is looking at, and the card would take its clicks.
+    if (m_showDeleteConfirm || m_showWorldSettings || m_showRenameDialog) return;
+    // The row last pointed at, so the card stays put while the pointer
+    // travels to it; a keyboard move of the selection takes it over.
+    if (m_fileIndex != m_worldPreviewSel) { m_worldPreviewSel = m_fileIndex; m_worldPreview = m_fileIndex; }
+    if (m_worldHover >= 0) m_worldPreview = m_worldHover;
+    const int idx = m_worldPreview;
+    if (idx < 0 || idx >= (int)m_worldInfos.size()) return;
+    const SaveWorldInfo& wi = m_worldInfos[idx];
+    auto it = m_saveThumbs.find(wi.filename);
+    if (it == m_saveThumbs.end()) {
+        if (m_saveThumbs.size() >= 24) {   // a long list hovered end to end
+            for (auto& [f, t] : m_saveThumbs) if (t.id) UnloadTexture(t);
+            m_saveThumbs.clear();
+        }
+        it = m_saveThumbs.emplace(wi.filename, thumbFromSave(m_dataDir + "saves/" + wi.filename)).first;
+    }
+    offerUiTarget("world_browser.preview", r);
+    if (drawWorldCard(r, e, it->second, T("Load World"), wi.worldName, wi.turnCount,
+                      wi.lastPlayed, true)) {
         Audio::get().playSfx("click");
-        startLoadedGame(m_continue.file);
+        SaveManager::updateLastPlayed(m_dataDir + "saves/" + wi.filename);
+        startLoadedGame(wi.filename);
     }
 }
 
@@ -454,11 +499,85 @@ void Game::applyMainItemSkin() {
             m_mainHeaderSkin.pad = (int)std::lround(*st.padding);
         }
     }
-    const odmenu::Element* e = sc ? odmenu::findElement(*sc, "main.items") : nullptr;
-    if (!e) return;
+    m_mainItemSkin = itemSkinFor("main", "main.items");
+    // The theme's own Account buttons, so the list need not carry one too.
+    m_themeAccountConds.clear();
+    if (sc)
+        odmenu::forEach(sc->elements, [&](const odmenu::Element& el) {
+            if (!el.hidden && el.action == "open:account") m_themeAccountConds.push_back(el.visible);
+        });
+    m_pauseItemSkin = itemSkinFor("pause", "pause.body");
+    // Settings' categories as their own column, when a screen places one.
+    m_settingsTabSkin = MainItemSkin{};
+    const char* kSettings[2] = {"settings", "settings_ingame"};
+    for (int i = 0; i < 2; ++i) {
+        m_settingsTabsOutside[i] = false;
+        const odmenu::Screen* ss = m_menuRt->theme().screen(kSettings[i]);
+        if (!ss) continue;
+        odmenu::forEach(ss->elements, [&](const odmenu::Element& el) {
+            if (el.tmpl != odmenu::Template::Native || el.native != "settings_tabs" || el.hidden) return;
+            m_settingsTabsOutside[i] = true;
+            if (!m_settingsTabSkin.on) m_settingsTabSkin = itemSkinFor(kSettings[i], el.id.c_str());
+        });
+    }
+}
+
+bool Game::settingsTabsOutside() const {
+    if (!m_menuRt) return false;
+    const std::string& cur = m_menuRt->current();
+    if (cur == "settings") return m_settingsTabsOutside[0];
+    if (cur == "settings_ingame") return m_settingsTabsOutside[1];
+    return false;
+}
+
+void Game::selectSettingsTab(int t) {
+    if (t == m_settingsTab) return;
+    m_settingsTab = t;
+    m_settingsIndex = 0;
+    m_settingsScroll = 0;
+    m_keybindFilter.clear();
+    m_keybindFilterActive = false;
+    Audio::get().playSfx("click_light");
+}
+
+Game::MainItemSkin Game::settingsRowSkin() const {
+    MainItemSkin k = m_settingsTabSkin;
+    if (!k.on) {   // unstyled: plain rows, so the column is never empty
+        k.on = true;
+        k.fill = BLANK; k.fillHover = Color{255, 255, 255, 18}; k.fillSel = Color{255, 255, 255, 26};
+        k.border = Color{60, 66, 78, 255}; k.borderHover = Color{200, 210, 224, 255};
+        k.text = Color{220, 225, 232, 255}; k.textHover = WHITE;
+        k.radius = 0; k.borderW = 1; k.fontSize = 20; k.pad = 11; k.gap = -1; k.align = 1;
+    }
+    return k;
+}
+
+void Game::drawSettingsTabs(Rectangle r, const odmenu::Element&) {
+    const MainItemSkin k = settingsRowSkin();
+    const Vector2 m = getMouse();
+    const bool busy = m_editingValue || m_waitingForKey;
+    const int h = k.fontSize + 2 * k.pad;
+    int row = 0;
+    for (int t = 0; t < TAB_COUNT; ++t) {
+        if (t == 4 && !m_config.debugMode) continue;   // Advanced: developers only
+        const Rectangle b{r.x + 32, r.y + (float)(row * (h + k.gap)), r.width - 64, (float)h};
+        ++row;
+        if (b.y + b.height > r.y + r.height) break;
+        const bool hov = !busy && CheckCollisionPointRec(m, b);
+        offerUiTarget(std::string("settings.tab.") + std::to_string(t), b);
+        drawSkinnedItem(k, b, T(TAB_NAMES[t]), k.fontSize, t == m_settingsTab, hov);
+        if (hov && clickReleasedHere()) selectSettingsTab(t);
+    }
+}
+
+Game::MainItemSkin Game::itemSkinFor(const char* screen, const char* id) const {
+    MainItemSkin k;
+    const odmenu::Screen* sc = m_menuRt->theme().screen(screen);
+    const odmenu::Element* e = sc ? odmenu::findElement(*sc, id) : nullptr;
+    if (!e) return k;
     const odmenu::Style& o = e->styleOver;
     const bool inline_ = o.fill || o.border || o.text || o.fontSize || o.padding || o.radius;
-    if (e->style.empty() && !inline_) return;   // Classic: the words, as always
+    if (e->style.empty() && !inline_) return k;   // Classic: the words, as always
     const odmenu::Style st = odmenu::resolveStyle(m_menuRt->theme(), *e);
     const Color acc = hexToColor(m_config.accent());
     auto col = [&](const std::optional<odmenu::Rgba>& c) {
@@ -466,7 +585,6 @@ void Game::applyMainItemSkin() {
         if (c->accent) return Color{acc.r, acc.g, acc.b, c->a};
         return Color{c->r, c->g, c->b, c->a};
     };
-    MainItemSkin k;
     k.on = true;
     k.fill = col(st.fill); k.fillHover = col(st.fillHover); k.fillSel = col(st.fillPress);
     k.border = col(st.border); k.borderHover = col(st.borderHover);
@@ -480,7 +598,33 @@ void Game::applyMainItemSkin() {
     if (e->stack.on) k.gap = std::max(-2, (int)std::lround(e->stack.gap));
     const std::string al = *st.align;
     k.align = al == "left" ? 1 : al == "right" ? 2 : 0;
-    m_mainItemSkin = k;
+    return k;
+}
+
+void Game::drawSkinnedItem(const MainItemSkin& k, Rectangle r, const char* label, int fontSize,
+                           bool sel, bool hov, float alpha) const {
+    auto fade = [&](Color c) { return ColorAlpha(c, alpha * (c.a / 255.0f)); };
+    const Color accent = hexToColor(m_config.accent());
+    const bool rtl = menuMirrored();
+    const float rad = std::min(1.0f, k.radius);
+    if (k.shadow.a > 0 && k.shadowOff > 0)
+        DrawRectangleRounded({r.x + k.shadowOff, r.y + k.shadowOff, r.width, r.height}, rad, 8, fade(k.shadow));
+    DrawRectangleRounded(r, rad, 8, fade(sel ? k.fillSel : hov ? k.fillHover : k.fill));
+    if (k.borderW > 0)
+        DrawRectangleRoundedLinesEx(r, rad, 8, k.borderW, fade(sel ? accent : hov ? k.borderHover : k.border));
+    if (sel) {   // the leading edge, in the reading direction
+        const float bw = 4.0f, inset = std::max(4.0f, r.height * rad * 0.5f);
+        DrawRectangleRec({rtl ? r.x + r.width - bw - 2 : r.x + 2, r.y + inset, bw, r.height - 2 * inset},
+                         fade(accent));
+    }
+    const int tw = MeasureText(label, fontSize);
+    int align = k.align;
+    if (rtl && align != 0) align = 3 - align;
+    const int tx = align == 1 ? (int)r.x + k.pad + 8
+                 : align == 2 ? (int)(r.x + r.width) - k.pad - 8 - tw
+                              : (int)(r.x + (r.width - tw) / 2);
+    DrawText(label, tx, (int)(r.y + (r.height - fontSize) / 2), fontSize,
+             fade(sel ? WHITE : hov ? k.textHover : k.text));
 }
 
 // The theme's chrome (theme.json "chrome") into the draw-call transform
@@ -496,6 +640,8 @@ void Game::applyMenuChrome() {
     p.tintAmount = c.tintAmount.value_or(c.tint ? 1.0f : 0.0f);
     p.panelAlpha = (unsigned char)std::lround(255.0f * c.panelOpacity.value_or(0.0f));
     p.textLift = c.textLift.value_or(0.0f);
+    p.corners = c.corners.value_or(1.0f);
+    p.ledger = c.ledgerLists.value_or(false);
     odTheme::g_chrome = p;
     odAccess::g_themeTextScale = c.textScale.value_or(1.0f);
 }
@@ -583,7 +729,13 @@ bool Game::drawThemedScreen(const std::string& id) {
     if (m_menuRt->current() != id) m_menuRt->enter(id);
     m_menuRt->update(GetFrameTime(), getMouse(), IsMouseButtonPressed(MOUSE_BUTTON_LEFT),
                      IsMouseButtonDown(MOUSE_BUTTON_LEFT), clickReleasedHere());
+    // The screen's own text size (screen "textScale"), for everything it
+    // draws; MenuInputScope applies the same to its clicks.
+    const float oldScale = odAccess::g_themeTextScale;
+    if (const odmenu::Screen* sc = m_menuRt->theme().screen(id); sc && sc->textScale)
+        odAccess::g_themeTextScale = oldScale * *sc->textScale;
     m_menuRt->draw();
+    odAccess::g_themeTextScale = oldScale;
     return true;
 }
 
@@ -620,9 +772,15 @@ void Game::drawMenuScreenNative(const std::string& name, Rectangle r) {
     for (const auto& [n, fn] : kBodies) {
         if (name != n) continue;
         m_menuBodyArea[name] = r;
+        const bool oldInPanel = m_bodyInPanel;
+        m_bodyInPanel = r.width < (float)m_screenW - 1.0f;
         // Drawn as if `r` were the screen: the size for the call, the origin
         // by the matrix. Classic gives the whole window, which changes nothing.
         ScreenScope scope(this, r);
+        // A veil is a fill over most of the area the part was GIVEN: a screen
+        // body that dims its own panel is not a panel to make opaque.
+        const float oldArea = odTheme::g_chrome.screenArea;
+        odTheme::g_chrome.screenArea = r.width * r.height;
         const Vector2 oldOrigin = m_inputOrigin;
         m_inputOrigin = Vector2{oldOrigin.x + r.x, oldOrigin.y + r.y};   // hover tests inside the body
         rlPushMatrix();
@@ -630,6 +788,8 @@ void Game::drawMenuScreenNative(const std::string& name, Rectangle r) {
         (this->*fn)();
         rlPopMatrix();
         m_inputOrigin = oldOrigin;
+        odTheme::g_chrome.screenArea = oldArea;
+        m_bodyInPanel = oldInPanel;
         return;
     }
 }
@@ -646,6 +806,9 @@ Game::MenuInputScope::MenuInputScope(Game* game, const std::string& screenId, co
         return;
     }
     moved = true;
+    oldTextScale = odAccess::g_themeTextScale;
+    if (const odmenu::Screen* sc = g->m_menuRt->theme().screen(screenId); sc && sc->textScale)
+        odAccess::g_themeTextScale = oldTextScale * *sc->textScale;
     oldOrigin = g->m_inputOrigin;
     ow = g->m_screenW;
     oh = g->m_screenH;
@@ -657,6 +820,7 @@ Game::MenuInputScope::MenuInputScope(Game* game, const std::string& screenId, co
 
 Game::MenuInputScope::~MenuInputScope() {
     if (!moved) return;
+    odAccess::g_themeTextScale = oldTextScale;
     g->m_inputOrigin = oldOrigin;
     g->m_screenW = ow;
     g->m_screenH = oh;

@@ -161,6 +161,7 @@ struct Transition {
 struct Screen {
     std::string id;             // "main", "singleplayer", "settings", "ingame.sidepanel", ...
     std::string background;     // "" none; "native:menu_background"; an asset image; "#rrggbbaa"
+    std::optional<float> textScale;   // this screen's text, times this (0.8..1.5), on top of the theme's
     Transition in, out;
     std::vector<Element> elements;
 };
@@ -179,7 +180,9 @@ struct Chrome {
     std::optional<float> panelOpacity; // 0..1: the least a dark panel lets the map through
     std::optional<float> textLift;     // 0..1: grey text moved this far toward white
     std::optional<float> textScale;    // every font size, times this (with the player's own text size)
-    bool empty() const { return !tint && !tintAmount && !panelOpacity && !textLift && !textScale; }
+    std::optional<float> corners;      // 0..1: rounded corners' radius, times this (0 = square)
+    std::optional<bool> ledgerLists;   // "lists": "ledger" -- the game's lists as hairline-ruled rows
+    bool empty() const { return !tint && !tintAmount && !panelOpacity && !textLift && !textScale && !corners && !ledgerLists; }
 };
 
 struct Theme {

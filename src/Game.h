@@ -969,6 +969,7 @@ private:
     struct MainMenuLayout {
         int fontSize = 30, itemH = 50, count = 0, startY = 0, centerX = 0;
         int itemW = 0;   // every button's width, when the theme draws them as buttons
+        std::vector<int> items;   // row -> index into MAIN_MENU_ITEMS (mainMenuRows)
     };
     /** The main menu's list drawn as BUTTONS, from the style a theme gives the
      *  main.items element (Game_MenuTheme.cpp). Off -- Classic -- is the list
@@ -981,6 +982,50 @@ private:
         int align = 0;   // 0 centre, 1 left, 2 right (before right-to-left mirroring)
     };
     MainItemSkin m_mainItemSkin;
+    /** The rows the main menu shows, as indices into MAIN_MENU_ITEMS: Admin
+     *  only for developers, and Account only when the theme has no Account
+     *  button of its own on the screen (m_themeAccountConds). */
+    std::vector<int> mainMenuRows() const;
+    std::vector<std::string> m_themeAccountConds;   // "visible" of each open:account button on main
+    /** pause.body's style: the pause list as the same buttons (Game.cpp). */
+    MainItemSkin m_pauseItemSkin;
+    /** A list element's style as a MainItemSkin; off when the theme gives it none. */
+    MainItemSkin itemSkinFor(const char* screen, const char* id) const;
+    /** One skinned list button: fill, border, the selected bar, the label. */
+    void drawSkinnedItem(const MainItemSkin& k, Rectangle r, const char* label, int fontSize,
+                         bool sel, bool hov, float alpha = 1.0f) const;
+    /** native:settings_tabs -- the settings' categories as a column of
+     *  buttons. Where a theme places it, the panel drops its own tab bar. */
+    void drawSettingsTabs(Rectangle r, const odmenu::Element& e);
+    MainItemSkin m_settingsTabSkin;
+    bool m_settingsTabsOutside[2] = {false, false};   // "settings", "settings_ingame"
+    bool settingsTabsOutside() const;
+    void selectSettingsTab(int t);
+    void openLoadWorld();
+    /** "2026-11-30T19:36:12" as "2026-11-30 19:36"; anything else unchanged. */
+    static std::string prettyPlayedAt(const std::string& iso);
+    int m_worldHover = -1;            // the saves-list row under the pointer (drawWorldBrowserBody)
+    int m_worldPreview = -1, m_worldPreviewSel = -1;   // the row the preview shows; the selection it last saw
+    /** native:world_preview -- the save under the pointer (or the selected
+     *  one) as a card with its map: click to play it. */
+    void drawWorldPreview(Rectangle r, const odmenu::Element& e);
+    /** The card drawWorldPreview and the main menu's Continue share. True
+     *  when it was clicked. */
+    bool drawWorldCard(Rectangle r, const odmenu::Element& e, const Texture2D& thumb, const char* kicker,
+                       const std::string& name, int turn, const std::string& when, bool live);
+    std::map<std::string, Texture2D> m_saveThumbs;   // save file -> its map's thumbnail
+    /** Settings rows as a ledger -- full-width rows, the name on one side and
+     *  the value on the other -- when the theme lists the tabs in a column. */
+    bool settingsLedger() const { return settingsTabsOutside(); }
+    /** Row i's rectangle, and its reset button's, for drawing and clicking
+     *  alike. `tw` is the label's width at 30pt (only the centred list uses it). */
+    Rectangle settingsRowRect(int i, int y, int tw, int itemH) const;
+    Rectangle settingsResetRect(int i, int y, int tw) const;
+    MainItemSkin settingsRowSkin() const;
+    void drawSettingsLedgerRow(int i, int y, int itemH, const std::string& label, bool sel, bool hov,
+                               bool editing, bool reset, bool resetHov, bool slider);
+    /** Pause item i's rectangle, for drawing and for clicking alike. */
+    Rectangle pauseItemRect(int i) const;
     /** The title block (main.header) as a theme styles it: its size, and set
      *  to one side rather than centred. Off is Classic's centred 60pt title. */
     struct MainHeaderSkin { bool on = false; int titleSize = 60; int align = 0; int pad = 32; };
@@ -1025,6 +1070,9 @@ private:
         }
         ~ScreenScope() { w = ow; h = oh; }
     };
+    /** A screen body is being drawn into a theme's panel narrower than the
+     *  window: the panel is its ground, so it does not dim itself. */
+    bool m_bodyInPanel = false;
 
     // ── THEMED SCREENS (Phase 3): a screen the theme describes, whose body is
     // the game's own drawing placed where the theme says. ──
@@ -1041,6 +1089,7 @@ private:
         bool live = true, moved = false;
         Vector2 oldOrigin{};
         int ow = 0, oh = 0;
+        float oldTextScale = 1.0f;   // the screen's textScale applies to its clicks too
         MenuInputScope(Game* game, const std::string& screenId, const std::string& body);
         ~MenuInputScope();
     };

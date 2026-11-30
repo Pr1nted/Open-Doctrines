@@ -47,6 +47,26 @@
       "h": "100%"
     },
     {
+      "id": "nd.title",
+      "template": "label",
+      "style": "heading",
+      "text": "Menu",
+      "before": "pause.body",
+      "x": 32,
+      "y": 64,
+      "anim": {
+        "enter": {
+          "from": {
+            "x": -30,
+            "alpha": 0
+          },
+          "ms": 260,
+          "ease": "out-cubic",
+          "delay": 40
+        }
+      }
+    },
+    {
       "id": "pause.body",
       "w": 520,
       "anim": {
@@ -58,6 +78,11 @@
           "ease": "out-cubic",
           "delay": 40
         }
+      },
+      "style": "rows",
+      "stack": {
+        "dir": "v",
+        "gap": -1
       }
     }
   ]

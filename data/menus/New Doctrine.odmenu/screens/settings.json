@@ -1,0 +1,151 @@
+{
+  "elements": [
+    {
+      "id": "nd.column",
+      "template": "panel",
+      "style": "column",
+      "before": "settings.body",
+      "w": 360,
+      "h": "100%",
+      "anim": {
+        "enter": {
+          "from": {
+            "x": -60,
+            "alpha": 0
+          },
+          "ms": 260,
+          "ease": "out-cubic",
+          "delay": 0
+        }
+      }
+    },
+    {
+      "id": "nd.edge",
+      "template": "panel",
+      "style": "edge",
+      "before": "settings.body",
+      "x": 360,
+      "w": 2,
+      "h": "100%"
+    },
+    {
+      "id": "nd.ledger",
+      "template": "panel",
+      "style": "ledger",
+      "before": "settings.body",
+      "x": 362,
+      "w": 760,
+      "h": "100%",
+      "anim": {
+        "enter": {
+          "from": {
+            "x": -40,
+            "alpha": 0
+          },
+          "ms": 260,
+          "ease": "out-cubic",
+          "delay": 60
+        }
+      }
+    },
+    {
+      "id": "nd.ledger.edge",
+      "template": "panel",
+      "style": "edge",
+      "before": "settings.body",
+      "x": 1122,
+      "w": 2,
+      "h": "100%",
+      "anim": {
+        "enter": {
+          "from": {
+            "x": -40,
+            "alpha": 0
+          },
+          "ms": 260,
+          "ease": "out-cubic",
+          "delay": 60
+        }
+      }
+    },
+    {
+      "id": "nd.title",
+      "template": "label",
+      "style": "heading",
+      "text": "Settings",
+      "before": "settings.body",
+      "x": 32,
+      "y": 64,
+      "anim": {
+        "enter": {
+          "from": {
+            "x": -30,
+            "alpha": 0
+          },
+          "ms": 260,
+          "ease": "out-cubic",
+          "delay": 40
+        }
+      }
+    },
+    {
+      "id": "nd.crumb",
+      "template": "display",
+      "style": "heading",
+      "text": "{settings.tab}",
+      "before": "settings.body",
+      "x": 394,
+      "y": 64,
+      "anim": {
+        "enter": {
+          "from": {
+            "x": -20,
+            "alpha": 0
+          },
+          "ms": 260,
+          "ease": "out-cubic",
+          "delay": 90
+        }
+      }
+    },
+    {
+      "id": "nd.tabs",
+      "template": "native:settings_tabs",
+      "style": "rows",
+      "before": "settings.body",
+      "y": 170,
+      "w": 360,
+      "h": "75%",
+      "stack": {
+        "dir": "v",
+        "gap": -1
+      },
+      "anim": {
+        "enter": {
+          "from": {
+            "x": -30,
+            "alpha": 0
+          },
+          "ms": 260,
+          "ease": "out-cubic",
+          "delay": 40
+        }
+      }
+    },
+    {
+      "id": "settings.body",
+      "x": 362,
+      "w": 760,
+      "anim": {
+        "enter": {
+          "from": {
+            "x": -30
+          },
+          "ms": 260,
+          "ease": "out-cubic",
+          "delay": 80
+        }
+      }
+    }
+  ]
+}

@@ -370,6 +370,17 @@ const Shot SHOTS[] = {
     {"campaigns-menu",    30, false},
     {"credits-menu",      30, false},
     {"pause-menu",        30, true},
+    {"settings-menu",     30, false},
+    {"settings-ingame",   30, true},
+    {"settings-audio",    30, false},
+    {"settings-keybinds", 30, false},
+    {"settings-ar",       30, false},
+    {"account-menu",      30, false},
+    {"mp-join",           30, false},
+    {"mp-host",           30, false},
+    {"mp-board",          30, false},
+    {"load-world",        30, false},
+    {"new-world",         30, false},
 };
 const int SHOT_COUNT = (int)(sizeof(SHOTS) / sizeof(SHOTS[0]));
 
@@ -530,6 +541,7 @@ bool Game::tickScreenshotTour() {
         // Back to the tour's own language unless this shot is one of the ones
         // whose whole point is a different one. See m_shotBaseLang.
         const bool ownsLanguage = (shot.name == std::string("language-uk")) ||
+                                  (shot.name == std::string("settings-ar")) ||
                                   (std::string(shot.name).rfind("menu-", 0) == 0 &&
                                    std::string(shot.name).size() == 7);
         if (!ownsLanguage && od::i18n::language() != m_shotBaseLang)
@@ -808,6 +820,16 @@ bool Game::tickScreenshotTour() {
             m_paused = true;
             m_inSettings = false;
             m_menuIndex = 0;
+        } else if (name.rfind("settings-", 0) == 0) {
+            // Settings from the menu (Display, Audio, Keybinds, and Display in
+            // Arabic, which mirrors) and from a game.
+            if (name == "settings-ar") applyLanguageForShot("ar");
+            m_currentScreen = name == "settings-ingame" ? SCREEN_PLAYING : SCREEN_MENU;
+            m_paused = name == "settings-ingame";
+            m_inSettings = true;
+            m_settingsTab = name == "settings-audio" ? 2 : name == "settings-keybinds" ? 3 : 0;
+            m_settingsIndex = 0;
+            m_settingsScroll = 0;
         } else if (name == "menu-drawer") {
             m_currentScreen = SCREEN_MENU;
             m_inSettings = false;
@@ -1047,6 +1069,20 @@ bool Game::tickScreenshotTour() {
             }
         } else if (name == "multiplayer") {
             openMultiplayerMenu();
+        } else if (name == "load-world") {
+            m_currentScreen = SCREEN_MENU;
+            openLoadWorld();
+        } else if (name == "new-world") {
+            loadMapEntries();
+            m_mapTabIndex = 0;
+            m_mapIndex = 0;
+            m_mapScroll = 0;
+            m_currentScreen = SCREEN_MAP_SELECT;
+        } else if (name == "account-menu") {
+            openAccountMenu();
+        } else if (name == "mp-join" || name == "mp-host" || name == "mp-board") {
+            openMultiplayerMenu();
+            m_mpPage = name == "mp-join" ? MpPage::Join : name == "mp-host" ? MpPage::HostSetup : MpPage::Board;
         } else if (name == "map-editor") {
             if (!m_mapEditor) {
                 // Loads synchronously on this thread, exactly as the menu does.

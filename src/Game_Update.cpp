@@ -133,20 +133,11 @@ void Game::handlePauseMenu() {
         if (IsKeyPressed(KEY_ESCAPE)) m_paused = false;
         return;
     }
-    int count = MENU_COUNT;
-    int itemH = 50;
-    int centerX = m_screenW / 2;
-    int centerY = m_screenH / 2;
-    int startY = centerY - (count * itemH) / 2;
-
+    const int count = MENU_COUNT;
     Vector2 mouse = getMouse();
     int hovered = -1;
-    for (int i = 0; i < count; ++i) {
-        int y = startY + i * itemH;
-        int tw = MeasureText(T(MENU_ITEMS[i]), 30);
-        if (CheckCollisionPointRec(mouse, { (float)(centerX - tw/2 - 20), (float)(y - 5), (float)(tw + 40), (float)(itemH - 10) }))
-            { hovered = i; break; }
-    }
+    for (int i = 0; i < count; ++i)
+        if (CheckCollisionPointRec(mouse, pauseItemRect(i))) { hovered = i; break; }
 
     if (IsKeyPressed(KEY_UP) || odPad::navUp()) m_menuIndex = (m_menuIndex + count - 1) % count;
     if (IsKeyPressed(KEY_DOWN) || odPad::navDown()) m_menuIndex = (m_menuIndex + 1) % count;
@@ -1635,8 +1626,8 @@ void Game::update(float dt) {
 
         Vector2 mouse = getMouse();
 
-        // Tab click detection
-        if (IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
+        // Tab click detection (not when the theme lists the tabs in a column)
+        if (IsMouseButtonReleased(MOUSE_BUTTON_LEFT) && !settingsTabsOutside()) {
             int tabIdx = 0;
             for (int t = 0; t < TAB_COUNT; ++t) {
                 if (t == 4 && !m_config.debugMode) continue;
@@ -1720,19 +1711,9 @@ void Game::update(float dt) {
             if (!settingsRowOnScreen(y, startY, m_screenH)) continue;
             std::string label = makeSettingLabel(m_settingsTab, i, m_config);
             int tw = MeasureText(label.c_str(), fontSize);
-            if (m_settingsTab == 0 && i == 5) {
-                if (CheckCollisionPointRec(mouse, { (float)(centerX - 180), (float)(y - 5), 360, (float)(itemH - 10) }))
-                    { hovered = i; }
-            } else {
-                if (CheckCollisionPointRec(mouse, { (float)(centerX - tw/2 - 20), (float)(y - 5), (float)(tw + 40), (float)(itemH - 10) }))
-                    { hovered = i; }
-            }
+            if (CheckCollisionPointRec(mouse, settingsRowRect(i, y, tw, itemH))) hovered = i;
             if (i < count && (items[i].isValue || (m_settingsTab == 0 && i <= 9) || (m_settingsTab == 3 && items[i].actionId >= 0) || (m_settingsTab == 4 && i < 3) || isVolumeSetting(m_settingsTab, i))) {
-                const char* resetLabel = "R";
-                int rw = MeasureText(resetLabel, smFont);
-                float rx = (m_settingsTab == 0 && i == 5) ? (centerX + 175) : (centerX + tw / 2 + 14);
-                Rectangle resetRect = { rx, (float)(y + 5), (float)(rw + 16), (float)(smFont + 8) };
-                if (CheckCollisionPointRec(mouse, resetRect))
+                if (CheckCollisionPointRec(mouse, settingsResetRect(i, y, tw)))
                     { resetHovered = i; }
             }
         }

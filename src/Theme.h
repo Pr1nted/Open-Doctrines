@@ -159,10 +159,16 @@ struct ChromeParams {
     unsigned char panelAlpha = 0;          // least alpha for a dark panel
     float textLift = 0.0f;
     float screenArea = 0.0f;               // the window, in the units fills arrive in
+    float corners = 1.0f;                  // rounded corners' radius, times this (0 = square)
+    bool ledger = false;                   // lists drawn as hairline-ruled rows
 };
 inline ChromeParams g_chrome;
 inline int g_chromeDepth = 0;
 inline bool chromeActive() { return g_chrome.on && g_chromeDepth > 0; }
+/// A rounded rectangle's roundness under the theme's chrome (0 squares it).
+inline float chromeRound(float r) { return chromeActive() ? r * g_chrome.corners : r; }
+/// The game's lists drawn as a ledger: hairline-ruled rows, no box behind them.
+inline bool chromeLedger() { return chromeActive() && g_chrome.ledger; }
 /// While alive, the game's drawing takes the theme's chrome.
 struct ChromeScope {
     ChromeScope() { ++g_chromeDepth; }
@@ -267,9 +273,9 @@ inline void odDrawRectangleV(Vector2 p, Vector2 s, Color c) { ::DrawRectangleV(p
 inline void odDrawRectanglePro(Rectangle r, Vector2 o, float rot, Color c) { ::DrawRectanglePro(r, o, rot, odTheme::hcFill(c, r.width, r.height)); }
 inline void odDrawRectangleLines(int x, int y, int w, int h, Color c) { ::DrawRectangleLines(x, y, w, h, odTheme::hc(c)); }
 inline void odDrawRectangleLinesEx(Rectangle r, float t, Color c) { ::DrawRectangleLinesEx(r, t, odTheme::hc(c)); }
-inline void odDrawRectangleRounded(Rectangle r, float rd, int seg, Color c) { ::DrawRectangleRounded(r, rd, seg, odTheme::hcFill(c, r.width, r.height)); }
-inline void odDrawRectangleRoundedLines(Rectangle r, float rd, int seg, Color c) { ::DrawRectangleRoundedLines(r, rd, seg, odTheme::hc(c)); }
-inline void odDrawRectangleRoundedLinesEx(Rectangle r, float rd, int seg, float t, Color c) { ::DrawRectangleRoundedLinesEx(r, rd, seg, t, odTheme::hc(c)); }
+inline void odDrawRectangleRounded(Rectangle r, float rd, int seg, Color c) { ::DrawRectangleRounded(r, odTheme::chromeRound(rd), seg, odTheme::hcFill(c, r.width, r.height)); }
+inline void odDrawRectangleRoundedLines(Rectangle r, float rd, int seg, Color c) { ::DrawRectangleRoundedLines(r, odTheme::chromeRound(rd), seg, odTheme::hc(c)); }
+inline void odDrawRectangleRoundedLinesEx(Rectangle r, float rd, int seg, float t, Color c) { ::DrawRectangleRoundedLinesEx(r, odTheme::chromeRound(rd), seg, t, odTheme::hc(c)); }
 inline void odDrawRectangleGradientV(int x, int y, int w, int h, Color a, Color b) { ::DrawRectangleGradientV(x, y, w, h, odTheme::hcFill(a, (float)w, (float)h), odTheme::hcFill(b, (float)w, (float)h)); }
 inline void odDrawRectangleGradientH(int x, int y, int w, int h, Color a, Color b) { ::DrawRectangleGradientH(x, y, w, h, odTheme::hcFill(a, (float)w, (float)h), odTheme::hcFill(b, (float)w, (float)h)); }
 inline void odDrawLine(int x1, int y1, int x2, int y2, Color c) { ::DrawLine(x1, y1, x2, y2, odTheme::hc(c)); }

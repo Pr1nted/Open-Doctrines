@@ -2752,8 +2752,13 @@ void Game::drawMpCountryPicker(Vector2 mouse, bool click) {
 }
 
 void Game::drawMpLobby(Vector2 mouse, bool click) {
-    const int centerX = m_screenW / 2;
     const int panelW = 620;
+    int centerX = m_screenW / 2;
+    // The chat runs down the right-hand side, 300 wide (drawMultiplayerMenuBody).
+    // Where the screen is too narrow for both centred -- a small window, or a
+    // menu theme's side panel -- the roster moves left to clear it.
+    if ((m_netHost || m_netSession) && m_chatShown)
+        centerX = std::max(panelW / 2 + 16, std::min(centerX, m_screenW - 24 - 300 - 16 - panelW / 2));
     int y = 120;
 
     const bool hosting = m_netHost != nullptr;
@@ -2845,7 +2850,11 @@ void Game::drawMpLobby(Vector2 mouse, bool click) {
         // Copy, and "can anyone actually get here". Both are things a host
         // otherwise has to guess at.
         {
-            const int bw = 150, bh = 28;
+            // As wide as the longer label needs, in this language: "Can others
+            // reach me?" ran past a fixed 150 even in English.
+            const int bw = std::max(150, std::max(MeasureText(T("Copy invite"), 15),
+                                                  MeasureText(T("Can others reach me?"), 15)) + 24);
+            const int bh = 28;
             const MpButton copy = buttonAt((float)(centerX - bw - 6), (float)y,
                                            (float)bw, (float)bh, mouse);
             drawButton(copy, T("Copy invite"), 15, Color{40, 52, 68, 230},

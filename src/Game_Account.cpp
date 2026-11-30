@@ -482,7 +482,7 @@ void Game::drawAccountMenu() {
 }
 
 void Game::drawAccountMenuBody() {
-    DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 170});
+    if (!m_bodyInPanel) DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 170});
 
     AccountClient& client = AccountClient::get();
     const Vector2 mouse = getMouse();

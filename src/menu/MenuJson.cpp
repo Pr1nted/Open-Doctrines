@@ -255,8 +255,13 @@ struct Ctx {
 
     void screen(const json& j, Screen& s, const std::string& path) {
         if (!j.is_object()) { err(path, "expected an object"); return; }
-        unknownKeys(j, path, {"id", "background", "transition", "elements"});
+        unknownKeys(j, path, {"id", "background", "textScale", "transition", "elements"});
         str(j, "background", s.background, path);
+        fnum(j, "textScale", s.textScale, path);
+        if (s.textScale && (*s.textScale < 0.8f || *s.textScale > 1.5f)) {
+            warn(path + ".textScale", "kept between 0.8 and 1.5");
+            s.textScale = std::clamp(*s.textScale, 0.8f, 1.5f);
+        }
         if (j.contains("transition")) {
             const json& t = j["transition"];
             if (t.is_object()) {
@@ -311,7 +316,7 @@ bool parse(const json& j, Theme& out, Problems& p) {
         const json& ch = j["chrome"];
         if (!ch.is_object()) c.err("theme.chrome", "expected an object");
         else {
-            c.unknownKeys(ch, "chrome", {"tint", "tintAmount", "panelOpacity", "textLift", "textScale"});
+            c.unknownKeys(ch, "chrome", {"tint", "tintAmount", "panelOpacity", "textLift", "textScale", "corners", "lists"});
             c.color(ch, "tint", out.chrome.tint, "chrome");
             // Out of range is clamped, with a line: a theme should still load.
             auto ranged = [&](const char* k, std::optional<float>& v, float lo, float hi) {
@@ -326,6 +331,13 @@ bool parse(const json& j, Theme& out, Problems& p) {
             ranged("panelOpacity", out.chrome.panelOpacity, 0.0f, 1.0f);
             ranged("textLift", out.chrome.textLift, 0.0f, 1.0f);
             ranged("textScale", out.chrome.textScale, 0.8f, 1.5f);
+            ranged("corners", out.chrome.corners, 0.0f, 1.0f);
+            std::string lists;
+            if (c.str(ch, "lists", lists, "chrome")) {
+                if (lists == "ledger") out.chrome.ledgerLists = true;
+                else if (lists == "boxed") out.chrome.ledgerLists = false;
+                else c.err("chrome.lists", "\"" + lists + "\" is not \"ledger\" or \"boxed\"");
+            }
         }
     }
     if (j.contains("screens")) {
@@ -453,6 +465,7 @@ json writeElement(const Element& e) {
 json writeScreen(const Screen& s) {
     json j = json::object();
     if (!s.background.empty()) j["background"] = s.background;
+    if (s.textScale) j["textScale"] = *s.textScale;
     if (s.in.ms > 0 || s.out.ms > 0) {
         j["transition"]["in"] = transitionJson(s.in);
         j["transition"]["out"] = transitionJson(s.out);
@@ -485,6 +498,8 @@ json write(const Theme& t) {
         if (t.chrome.panelOpacity) ch["panelOpacity"] = *t.chrome.panelOpacity;
         if (t.chrome.textLift) ch["textLift"] = *t.chrome.textLift;
         if (t.chrome.textScale) ch["textScale"] = *t.chrome.textScale;
+        if (t.chrome.corners) ch["corners"] = *t.chrome.corners;
+        if (t.chrome.ledgerLists) ch["lists"] = *t.chrome.ledgerLists ? "ledger" : "boxed";
         j["chrome"] = ch;
     }
     if (!t.screens.empty()) {

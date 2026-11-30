@@ -1,0 +1,11 @@
+{
+  "background": "#0f0f14ff",
+  "elements": [
+    {
+      "id": "map_editor.body",
+      "template": "native:map_editor_dialog",
+      "w": "100%",
+      "h": "100%"
+    }
+  ]
+}

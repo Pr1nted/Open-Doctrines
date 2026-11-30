@@ -5001,8 +5001,100 @@ void Game::drawPauseMenu() {
     drawPauseBody();
 }
 
+Rectangle Game::settingsRowRect(int i, int y, int tw, int itemH) const {
+    // The ledger: every row the panel's width, its borders overlapping the
+    // next one's into a single line.
+    if (settingsLedger()) return {32.0f, (float)(y - 10), (float)(m_screenW - 64), (float)(itemH + 1)};
+    const int cx = m_screenW / 2;
+    if (m_settingsTab == 0 && i == 5) return {(float)(cx - 180), (float)(y - 5), 360.0f, (float)(itemH - 10)};
+    return {(float)(cx - tw / 2 - 20), (float)(y - 5), (float)(tw + 40), (float)(itemH - 10)};
+}
+
+Rectangle Game::settingsResetRect(int i, int y, int tw) const {
+    if (settingsLedger()) {
+        // At the row's far end, in the reading direction, centred on the row.
+        const float x = menuMirrored() ? 32.0f + 12.0f : (float)m_screenW - 32.0f - 12.0f - 32.0f;
+        return {x, (float)(y + 14), 32.0f, 32.0f};
+    }
+    const int cx = m_screenW / 2;
+    const float rx = (m_settingsTab == 0 && i == 5) ? (float)(cx + 175) : (float)(cx + tw / 2 + 14);
+    return {rx, (float)(y + 5), (float)(MeasureText("R", 24) + 16), 32.0f};
+}
+
+void Game::drawSettingsLedgerRow(int i, int y, int itemH, const std::string& label, bool sel, bool hov,
+                                 bool editing, bool reset, bool resetHov, bool slider) {
+    const MainItemSkin k = settingsRowSkin();
+    const Color accent = hexToColor(m_config.accent());
+    const bool rtl = menuMirrored();
+    const Rectangle r = settingsRowRect(i, y, 0, itemH);
+    DrawRectangleRec(r, (sel || editing) ? k.fillSel : hov ? k.fillHover : k.fill);
+    if (k.borderW > 0) DrawRectangleLinesEx(r, k.borderW, sel ? accent : hov ? k.borderHover : k.border);
+    if (sel) DrawRectangleRec({rtl ? r.x + r.width - 6 : r.x + 2, r.y + 4, 4, r.height - 8}, accent);
+
+    // "Name: value" -> the name on the leading side, the value on the trailing.
+    std::string name = label, value;
+    const size_t c = label.find(": ");
+    if (c != std::string::npos) {
+        name = label.substr(0, c);
+        value = label.substr(c + 2);
+        while (!name.empty() && name.back() == ' ') name.pop_back();   // "Nom : valeur"
+    }
+    const int fs = k.fontSize;
+    const int ty = slider ? y + 2 : (int)(r.y + (r.height - fs) / 2);
+    const int pad = k.pad + 12;
+    const int nw = MeasureText(name.c_str(), fs);
+    DrawText(name.c_str(), rtl ? (int)(r.x + r.width) - pad - nw : (int)r.x + pad, ty, fs,
+             sel ? WHITE : hov ? k.textHover : k.text);
+
+    const Rectangle rr = settingsResetRect(i, y, 0);
+    int vEdge = rtl ? (reset ? (int)(rr.x + rr.width) + 14 : (int)r.x + pad)
+                    : (reset ? (int)rr.x - 14 : (int)(r.x + r.width) - pad);
+    if (!value.empty()) {
+        const int vw = MeasureText(value.c_str(), fs);
+        const int vx = rtl ? vEdge : vEdge - vw;
+        DrawText(value.c_str(), vx, ty, fs, sel || editing ? accent : hov ? k.textHover : Color{160, 170, 184, 255});
+        if (m_settingsTab == 0 && i == 6) {   // the accent colour, as a swatch beside its hex
+            const float sw = (float)fs;
+            const float sx = rtl ? (float)(vx + vw + 10) : (float)(vx - 10) - sw;
+            DrawRectangleRec({sx, (float)ty, sw, sw}, accent);
+            DrawRectangleLinesEx({sx, (float)ty, sw, sw}, 1, Color{200, 210, 224, 255});
+        }
+    }
+    if (reset) {
+        // A circular arrow rather than an "R": the same in every language.
+        const Color rc = resetHov ? accent : Color{150, 160, 174, 255};
+        if (resetHov) DrawRectangleRec(rr, Color{255, 255, 255, 18});
+        DrawRectangleLinesEx(rr, 1, resetHov ? accent : Color{60, 66, 78, 255});
+        const Vector2 o{rr.x + rr.width / 2, rr.y + rr.height / 2};
+        DrawRing(o, 6.0f, 8.0f, 60.0f, 360.0f, 24, rc);
+        const Vector2 tip{o.x + 7.0f * cosf(60.0f * DEG2RAD), o.y + 7.0f * sinf(60.0f * DEG2RAD)};
+        DrawTriangle({tip.x + 5, tip.y - 3}, {tip.x - 5, tip.y - 3}, {tip.x, tip.y + 4}, rc);
+    }
+}
+
+Rectangle Game::pauseItemRect(int i) const {
+    const MainItemSkin& k = m_pauseItemSkin;
+    if (!k.on) {   // Classic: the word, centred, 30pt in 50pt rows
+        const int itemH = 50, y = m_screenH / 2 - (MENU_COUNT * itemH) / 2 + i * itemH;
+        const int tw = MeasureText(T(MENU_ITEMS[i]), 30);
+        return {(float)(m_screenW / 2 - tw / 2 - 20), (float)(y - 5), (float)(tw + 40), (float)(itemH - 10)};
+    }
+    // As buttons: the same geometry rules as the main menu's (mainMenuLayout).
+    int widest = 0;
+    for (int j = 0; j < MENU_COUNT; ++j) widest = std::max(widest, MeasureText(T(MENU_ITEMS[j]), k.fontSize));
+    const int itemH = k.fontSize + 2 * k.pad + k.gap;
+    const int fill = k.align != 0 ? m_screenW - 64 : 0;
+    const int itemW = std::min(std::max({widest + 2 * k.pad + 12, k.minW, fill}), std::max(80, m_screenW - 32));
+    const int y = m_screenH / 2 - (MENU_COUNT * itemH) / 2 + i * itemH;
+    int align = k.align;
+    if (menuMirrored() && align != 0) align = 3 - align;
+    const int x = align == 1 ? 32 : align == 2 ? m_screenW - 32 - itemW : m_screenW / 2 - itemW / 2;
+    return {(float)x, (float)y, (float)itemW, (float)(itemH - k.gap)};
+}
+
 void Game::drawPauseBody() {
-    DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 160});
+    // A theme that styles the list brings its own veil (its screen's panels).
+    if (m_inSettings ? !settingsLedger() : !m_pauseItemSkin.on) DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 160});
 
     int centerX = m_screenW / 2;
     int centerY = m_screenH / 2;
@@ -5031,7 +5123,7 @@ void Game::drawPauseBody() {
         }
         int tabStartX = centerX - (visibleTabs * tabSpacing) / 2 + tabSpacing / 2;
         int tabIdx = 0;
-        for (int t = 0; t < TAB_COUNT; ++t) {
+        for (int t = 0; t < TAB_COUNT && !settingsTabsOutside(); ++t) {
             if (t == 4 && !m_config.debugMode) continue;
             int tx = tabStartX + tabIdx * tabSpacing;
             bool active = (t == m_settingsTab);
@@ -5144,7 +5236,7 @@ void Game::drawPauseBody() {
             }
             int hoverFont = (isHeader && m_settingsTab == 3) ? 16 : fontSize;
             int tw = MeasureText(label.c_str(), hoverFont);
-            Rectangle rect = { (float)(centerX - tw / 2 - 20), (float)(y - 5), (float)(tw + 40), (float)(itemH - 10) };
+            Rectangle rect = settingsRowRect(i, y, tw, itemH);
             if (CheckCollisionPointRec(mouse, rect)) { hovered = i; }
             // Reset button hover
             if (!m_editingValue && (TAB_ITEMS[m_settingsTab][i].isValue || 
@@ -5158,12 +5250,7 @@ void Game::drawPauseBody() {
                 strcmp(TAB_ITEMS[m_settingsTab][i].label, "Map Atmosphere") == 0 ||
                 isVolumeSetting(m_settingsTab, i) ||
                 (m_settingsTab == 3 && TAB_ITEMS[m_settingsTab][i].actionId >= 0))) {
-                int smFont = 24;
-                const char* rl = "R";
-                int rw = MeasureText(rl, smFont);
-                float rrx = (m_settingsTab == 0 && i == 5) ? (float)(centerX + 175) : (float)(centerX + tw/2 + 14);
-                Rectangle rr = { rrx, (float)(y + 5), (float)(rw + 16), (float)(smFont + 8) };
-                if (CheckCollisionPointRec(mouse, rr)) resetHovered = i;
+                if (CheckCollisionPointRec(mouse, settingsResetRect(i, y, tw))) resetHovered = i;
             }
         }
 
@@ -5184,8 +5271,14 @@ void Game::drawPauseBody() {
                 if (head.size() > 3 && head.compare(head.size() - 3, 3, " --") == 0)
                     head.erase(head.size() - 3);
                 std::string headerLabel = std::string(arrow) + " " + head;
+                if (settingsLedger()) {   // a section caption over its rows
+                    const Color hc = hovered == i ? WHITE : Color{150, 160, 174, 255};
+                    const int hw = MeasureText(headerLabel.c_str(), 16);
+                    DrawText(headerLabel.c_str(), menuMirrored() ? m_screenW - 44 - hw : 44, y + 34, 16, hc);
+                } else {
                 DrawText(headerLabel.c_str(), centerX - MeasureText(headerLabel.c_str(), 16) / 2, y + 6, 16, Color{180, 180, 200, 180});
                 DrawLine(centerX - 260, y + itemH - 2, centerX + 260, y + itemH - 2, Color{180, 180, 200, 40});
+                }
                 if (IsMouseButtonReleased(MOUSE_BUTTON_LEFT) && hovered == i) {
                     if (collapsed) m_collapsedSections.erase(i);
                     else m_collapsedSections.insert(i);
@@ -5216,12 +5309,34 @@ void Game::drawPauseBody() {
             }
 
             int tw = MeasureText(label.c_str(), fontSize);
-            Rectangle rect;
-            if (m_settingsTab == 0 && i == 5) {
-                rect = { (float)(centerX - 180), (float)(y - 5), 360, (float)(itemH - 10) };
+            const bool hasReset = !isEditing && (items[i].isValue ||
+                strcmp(items[i].label, "Fullscreen") == 0 ||
+                strcmp(items[i].label, "Show Actual Flags") == 0 ||
+                strcmp(items[i].label, "Debug Mode") == 0 ||
+                strcmp(items[i].label, "UI Scale") == 0 ||
+                strcmp(items[i].label, "Colourblind Colours") == 0 ||
+                strcmp(items[i].label, "Accent Color") == 0 ||
+                strcmp(items[i].label, "Display FPS") == 0 ||
+                strcmp(items[i].label, "Display Zoom") == 0 ||
+                strcmp(items[i].label, "Console Window") == 0 ||
+                strcmp(items[i].label, "AI Debug") == 0 ||
+                strcmp(items[i].label, "AI Learning") == 0 ||
+                strcmp(items[i].label, "Risky RAM") == 0 ||
+                strcmp(items[i].label, "Fog of War worlds") == 0 ||
+                strcmp(items[i].label, "AI Difficulty") == 0 ||
+                strcmp(items[i].label, "Resolution") == 0 ||
+                strcmp(items[i].label, "FPS") == 0 ||
+                strcmp(items[i].label, "Now Playing Toast") == 0 ||
+                strcmp(items[i].label, "Map Atmosphere") == 0 ||
+                isVolumeSetting(m_settingsTab, i) ||
+                (m_settingsTab == 3 && items[i].actionId >= 0));
+            if (settingsLedger()) {
+                const bool slider = isVolumeSetting(m_settingsTab, i) || (m_settingsTab == 0 && i == 5);
+                drawSettingsLedgerRow(i, y, itemH, label, isSelected, isHovered, isEditing, hasReset,
+                                      resetHovered == i, slider);
+                if (isVolumeSetting(m_settingsTab, i)) drawVolumeSlider(i, y, centerX, isSelected);
             } else {
-                rect = { (float)(centerX - tw / 2 - 20), (float)(y - 5), (float)(tw + 40), (float)(itemH - 10) };
-            }
+            const Rectangle rect = settingsRowRect(i, y, tw, itemH);
             DrawRectangleRounded(rect, 0.1f, 8, bgColor);
             DrawText(label.c_str(), centerX - tw / 2, y, fontSize, textColor);
             // The volume rows get a bar instead of the selection underline --
@@ -5245,36 +5360,16 @@ void Game::drawPauseBody() {
             }
 
             // Draw reset button for value/toggle items
-            if (!isEditing && (items[i].isValue ||
-                strcmp(items[i].label, "Fullscreen") == 0 ||
-                strcmp(items[i].label, "Show Actual Flags") == 0 ||
-                strcmp(items[i].label, "Debug Mode") == 0 ||
-                strcmp(items[i].label, "UI Scale") == 0 ||
-                strcmp(items[i].label, "Colourblind Colours") == 0 ||
-                strcmp(items[i].label, "Accent Color") == 0 ||
-                strcmp(items[i].label, "Display FPS") == 0 ||
-                strcmp(items[i].label, "Display Zoom") == 0 ||
-                strcmp(items[i].label, "Console Window") == 0 ||
-                strcmp(items[i].label, "AI Debug") == 0 ||
-                strcmp(items[i].label, "AI Learning") == 0 ||
-                strcmp(items[i].label, "Risky RAM") == 0 ||
-                strcmp(items[i].label, "Fog of War worlds") == 0 ||
-                strcmp(items[i].label, "AI Difficulty") == 0 ||
-                strcmp(items[i].label, "Resolution") == 0 ||
-                strcmp(items[i].label, "FPS") == 0 ||
-                strcmp(items[i].label, "Now Playing Toast") == 0 ||
-                strcmp(items[i].label, "Map Atmosphere") == 0 ||
-                isVolumeSetting(m_settingsTab, i) ||
-                (m_settingsTab == 3 && items[i].actionId >= 0))) {
+            if (hasReset) {
                 int smFont = 24;
                 const char* rl = "R";
-                int rw = MeasureText(rl, smFont);
-                float rx = (m_settingsTab == 0 && i == 5) ? (centerX + 175) : (centerX + tw / 2 + 14);
-                float ry = (float)(y + 5);
                 Color rc = (resetHovered == i) ? hexToColor(m_config.accent()) : Color{180, 180, 180, 255};
-                Rectangle rr = { rx, ry, (float)(rw + 16), (float)(smFont + 8) };
+                const Rectangle rr = settingsResetRect(i, y, tw);
+                const float rx = rr.x, ry = rr.y;
                 DrawRectangleRounded(rr, 0.2f, 6, Color{255, 255, 255, 12});
                 DrawText(rl, (int)(rx + 5), (int)(ry + 2), smFont, rc);
+            }
+
             }
 
             // FPS slider -- the same widget as the volumes, stepped rather
@@ -5288,10 +5383,17 @@ void Game::drawPauseBody() {
                                  m_settingsIndex == i || m_draggingFpsSlider,
                                  FPS_STEPS);
                 const int lbl = 14;
+                if (settingsLedger()) {   // either side of the bar: under it is the row's edge
+                    const int ly = (int)(bar.y + bar.height / 2) - lbl / 2;
+                    DrawText(T("Unlimited"), (int)bar.x - 14 - MeasureText(T("Unlimited"), lbl), ly, lbl,
+                             Color{180, 180, 180, 200});
+                    DrawText(T("VSync"), (int)(bar.x + bar.width) + 14, ly, lbl, Color{180, 180, 180, 200});
+                } else {
                 const int ly = (int)(bar.y + bar.height) + 16;
                 DrawText(T("Unlimited"), (int)bar.x, ly, lbl, Color{180, 180, 180, 200});
                 DrawText(T("VSync"), (int)(bar.x + bar.width) - MeasureText(T("VSync"), lbl),
                          ly, lbl, Color{180, 180, 180, 200});
+                }
             }
 
         }
@@ -5330,28 +5432,26 @@ void Game::drawPauseBody() {
         }
     } else {
         // Main pause menu
-        int count = MENU_COUNT;
-        int itemH = 50;
-        int startY = m_screenH / 2 - (count * itemH) / 2;
-
+        const int count = MENU_COUNT;
         Vector2 mouse = getMouse();
         int hovered = -1;
-        for (int i = 0; i < count; ++i) {
-            int y = startY + i * itemH;
-            int tw = MeasureText(T(MENU_ITEMS[i]), fontSize);
-            Rectangle rect = { (float)(centerX - tw / 2 - 20), (float)(y - 5), (float)(tw + 40), (float)(itemH - 10) };
-            if (CheckCollisionPointRec(mouse, rect)) { hovered = i; break; }
-        }
+        for (int i = 0; i < count; ++i)
+            if (CheckCollisionPointRec(mouse, pauseItemRect(i))) { hovered = i; break; }
 
         for (int i = 0; i < count; ++i) {
-            int y = startY + i * itemH;
+            const Rectangle rect = pauseItemRect(i);
             bool isSelected = (i == m_menuIndex);
             bool isHovered = (i == hovered);
+            if (m_pauseItemSkin.on) {
+                drawSkinnedItem(m_pauseItemSkin, rect, T(MENU_ITEMS[i]), m_pauseItemSkin.fontSize,
+                                isSelected, isHovered);
+                continue;
+            }
+            const int y = (int)rect.y + 5;
             Color textColor = isSelected ? hexToColor(m_config.accent()) : (isHovered ? WHITE : LIGHTGRAY);
             Color bgColor = isHovered ? Color{255, 255, 255, 16} : BLANK;
 
             int tw = MeasureText(T(MENU_ITEMS[i]), fontSize);
-            Rectangle rect = { (float)(centerX - tw / 2 - 20), (float)(y - 5), (float)(tw + 40), (float)(itemH - 10) };
             DrawRectangleRounded(rect, 0.1f, 8, bgColor);
             DrawText(T(MENU_ITEMS[i]), centerX - tw / 2, y, fontSize, textColor);
 

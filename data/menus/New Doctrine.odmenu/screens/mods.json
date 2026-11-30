@@ -1,0 +1,57 @@
+{
+  "elements": [
+    {
+      "id": "nd.column",
+      "template": "panel",
+      "style": "column",
+      "before": "mods.body",
+      "w": 1040,
+      "h": "100%",
+      "anim": {
+        "enter": {
+          "from": {
+            "x": -60,
+            "alpha": 0
+          },
+          "ms": 260,
+          "ease": "out-cubic",
+          "delay": 0
+        }
+      }
+    },
+    {
+      "id": "nd.edge",
+      "template": "panel",
+      "style": "edge",
+      "before": "mods.body",
+      "x": 1040,
+      "w": 2,
+      "h": "100%",
+      "anim": {
+        "enter": {
+          "from": {
+            "x": -60,
+            "alpha": 0
+          },
+          "ms": 260,
+          "ease": "out-cubic",
+          "delay": 0
+        }
+      }
+    },
+    {
+      "id": "mods.body",
+      "w": 1040,
+      "anim": {
+        "enter": {
+          "from": {
+            "x": -30
+          },
+          "ms": 260,
+          "ease": "out-cubic",
+          "delay": 40
+        }
+      }
+    }
+  ]
+}

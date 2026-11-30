@@ -960,10 +960,27 @@ bool Game::mainMenuPartArea(unsigned part, Rectangle& out) const {
     return true;
 }
 
+std::vector<int> Game::mainMenuRows() const {
+    // Account is row 8; a theme that puts an Account button on the screen
+    // (New Doctrine's, at the foot of the column) takes it out of the list,
+    // as long as one of those buttons is showing right now.
+    bool themeAccount = false;
+    for (const std::string& c : m_themeAccountConds)
+        if (c.empty() || menuCondition(c)) { themeAccount = true; break; }
+    std::vector<int> rows;
+    for (int i = 0; i < MAIN_MENU_COUNT; ++i) {
+        if (i == MAIN_MENU_COUNT - 1 && !isDeveloper()) continue;   // Admin: the developer queue
+        if (i == 8 && themeAccount) continue;
+        rows.push_back(i);
+    }
+    return rows;
+}
+
 Game::MainMenuLayout Game::mainMenuLayout() const {
     MainMenuLayout L;
     if (m_mainItemSkin.on) L.fontSize = m_mainItemSkin.fontSize;
-    L.count = MAIN_MENU_COUNT - (isDeveloper() ? 0 : 1);
+    L.items = mainMenuRows();
+    L.count = (int)L.items.size();
     L.centerX = m_screenW / 2;
     // ── NARROW SCREENS ───────────────────────────────────────────────────
     //
@@ -983,14 +1000,14 @@ Game::MainMenuLayout Game::mainMenuLayout() const {
     // ones and a tap landed on the wrong item.
     int widest = 0;
     for (int i = 0; i < L.count; ++i)
-        widest = std::max(widest, MeasureText(T(MAIN_MENU_ITEMS[i]), L.fontSize));
+        widest = std::max(widest, MeasureText(T(MAIN_MENU_ITEMS[L.items[i]]), L.fontSize));
     // 16 is the floor. Below that the list stops being a menu and starts
     // being a paragraph, and the answer is to turn the phone sideways.
     while (L.fontSize > 16 && widest > m_screenW - 32) {
         L.fontSize -= 2;
         widest = 0;
         for (int i = 0; i < L.count; ++i)
-            widest = std::max(widest, MeasureText(T(MAIN_MENU_ITEMS[i]), L.fontSize));
+            widest = std::max(widest, MeasureText(T(MAIN_MENU_ITEMS[L.items[i]]), L.fontSize));
     }
     // The row height follows the type, or a 16pt list keeps 50pt gaps and
     // walks off the bottom of the screen.
@@ -1011,7 +1028,7 @@ Game::MainMenuLayout Game::mainMenuLayout() const {
 Rectangle Game::mainMenuItemRect(const MainMenuLayout& L, int i) const {
     const int y = L.startY + i * L.itemH;
     if (!m_mainItemSkin.on) {
-        const int tw = MeasureText(T(MAIN_MENU_ITEMS[i]), L.fontSize);
+        const int tw = MeasureText(T(MAIN_MENU_ITEMS[L.items[i]]), L.fontSize);
         return {(float)(L.centerX - tw / 2 - 20), (float)(y - 5), (float)(tw + 40), (float)(L.itemH - 10)};
     }
     int align = m_mainItemSkin.align;
@@ -1101,7 +1118,7 @@ void Game::drawMainMenuParts(Rectangle area, unsigned parts) {
                            fade({0, 0, 0, 200}), {0, 0, 0, 0});
     // Dark gradient behind buttons (center area)
     int btnStartY = startY - 20;
-    int btnEndY = btnStartY + (MAIN_MENU_COUNT - (isDeveloper() ? 0 : 1)) * itemH + 40;
+    int btnEndY = btnStartY + ML.count * itemH + 40;
     DrawRectangleGradientV(0, btnStartY, m_screenW, btnEndY - btnStartY, fade({0, 0, 0, 180}), {0, 0, 0, 0});
     DrawRectangleGradientV(0, btnStartY, m_screenW, btnEndY - btnStartY, {0, 0, 0, 0}, fade({0, 0, 0, 180}));
     // Solid dark strip for readability
@@ -1277,9 +1294,9 @@ void Game::drawMainMenuParts(Rectangle area, unsigned parts) {
     }
 
     // Buttons
-    // The last row is the developer queue; without the badge it is simply
-    // not counted, which hides it without renumbering anything above it.
-    const int count = MAIN_MENU_COUNT - (isDeveloper() ? 0 : 1);
+    // The rows shown (mainMenuRows): Admin and, under some themes, Account
+    // are left out without renumbering the actions behind the others.
+    const int count = ML.count;
 
     Vector2 mouse = getMouse();
     mouse.x -= aoX;
@@ -1311,35 +1328,12 @@ void Game::drawMainMenuParts(Rectangle area, unsigned parts) {
 
     if ((parts & MMP_ITEMS) && m_mainItemSkin.on) {
         // ── AS BUTTONS (a theme's style; see MainItemSkin) ──
-        const MainItemSkin& k = m_mainItemSkin;
-        const Color accent = hexToColor(m_config.accent());
-        const bool rtl = menuMirrored();
         for (int i = 0; i < count; ++i) {
             Rectangle r = mainMenuItemRect(ML, i);
             r.x += (float)btnDX;
-            const bool sel = (i == m_menuIndex), hov = (i == hovered);
-            offerUiTarget("menu." + std::to_string(i), Rectangle{r.x + aoX, r.y + aoY, r.width, r.height});
-            const float rad = std::min(1.0f, k.radius);
-            if (k.shadow.a > 0 && k.shadowOff > 0)
-                DrawRectangleRounded({r.x + k.shadowOff, r.y + k.shadowOff, r.width, r.height}, rad, 8, fade(k.shadow));
-            DrawRectangleRounded(r, rad, 8, fade(sel ? k.fillSel : hov ? k.fillHover : k.fill));
-            if (k.borderW > 0)
-                DrawRectangleRoundedLinesEx(r, rad, 8, k.borderW,
-                                            fade(sel ? accent : hov ? k.borderHover : k.border));
-            if (sel) {   // the leading edge, in the reading direction
-                const float bw = 4.0f, inset = std::max(4.0f, r.height * rad * 0.5f);
-                DrawRectangleRec({rtl ? r.x + r.width - bw - 2 : r.x + 2, r.y + inset, bw, r.height - 2 * inset},
-                                 fade(accent));
-            }
-            const char* label = T(MAIN_MENU_ITEMS[i]);
-            const int tw = MeasureText(label, fontSize);
-            int align = k.align;
-            if (rtl && align != 0) align = 3 - align;
-            const int tx = align == 1 ? (int)r.x + k.pad + 8
-                         : align == 2 ? (int)(r.x + r.width) - k.pad - 8 - tw
-                                      : (int)(r.x + (r.width - tw) / 2);
-            DrawText(label, tx, (int)(r.y + (r.height - fontSize) / 2), fontSize,
-                     fade(sel ? WHITE : hov ? k.textHover : k.text));
+            offerUiTarget("menu." + std::to_string(ML.items[i]), Rectangle{r.x + aoX, r.y + aoY, r.width, r.height});
+            drawSkinnedItem(m_mainItemSkin, r, T(MAIN_MENU_ITEMS[ML.items[i]]), fontSize,
+                            i == m_menuIndex, i == hovered, a);
         }
     }
 
@@ -1351,14 +1345,14 @@ void Game::drawMainMenuParts(Rectangle area, unsigned parts) {
         Color textColor = isSelected ? hexToColor(m_config.accent()) : (isHovered ? WHITE : LIGHTGRAY);
         Color bgColor = isHovered ? Color{255, 255, 255, 16} : BLANK;
 
-        int tw = MeasureText(T(MAIN_MENU_ITEMS[i]), fontSize);
+        int tw = MeasureText(T(MAIN_MENU_ITEMS[ML.items[i]]), fontSize);
         Rectangle rect = { (float)(centerX - tw / 2 - 20 + btnDX), (float)(y - 5), (float)(tw + 40), (float)(itemH - 10) };
         // Offered to the tutorial by INDEX, not by label: the words are what
         // the player reads and may be translated, the position is what the
         // entry is. "menu.1" is Load/Singleplayer wherever it says that.
-        offerUiTarget("menu." + std::to_string(i), Rectangle{rect.x + aoX, rect.y + aoY, rect.width, rect.height});
+        offerUiTarget("menu." + std::to_string(ML.items[i]), Rectangle{rect.x + aoX, rect.y + aoY, rect.width, rect.height});
         DrawRectangleRounded(rect, 0.1f, 8, fade(bgColor));
-        DrawText(T(MAIN_MENU_ITEMS[i]), centerX - tw / 2 + btnDX, y, fontSize, fade(textColor));
+        DrawText(T(MAIN_MENU_ITEMS[ML.items[i]]), centerX - tw / 2 + btnDX, y, fontSize, fade(textColor));
 
         if (isSelected) {
             int underlineW = tw + 20;
@@ -2022,9 +2016,10 @@ void Game::updateMainMenu() {
     // frame too (drawMainMenu reads this).
     m_mainMenuInputLive = true;
 
-    // The last row is the developer queue; without the badge it is simply
-    // not counted, which hides it without renumbering anything above it.
-    const int count = MAIN_MENU_COUNT - (isDeveloper() ? 0 : 1);
+    // The rows shown (mainMenuRows): Admin and, under some themes, Account
+    // are left out without renumbering the actions behind the others.
+    const std::vector<int> rows = mainMenuRows();
+    const int count = (int)rows.size();
 
     if (m_menuFeedbackTimer > 0) {
         m_menuFeedbackTimer -= GetFrameTime();
@@ -2105,8 +2100,9 @@ void Game::updateMainMenu() {
             "start:quickstart", "open:singleplayer", "open:campaigns", "open:multiplayer",
             "open:lfg", "open:map_editor", "open:mods", "open:community", "open:account",
             "open:credits", "odstate:save", "odstate:load", "open:dev_reports"};
-        if (m_menuIndex == 1) m_menuIndex = 0;   // Singleplayer opens on its first row
-        runMenuAction(kItemAction[m_menuIndex]);
+        const int item = rows[m_menuIndex];
+        if (item == 1) m_menuIndex = 0;   // Singleplayer opens on its first row
+        runMenuAction(kItemAction[item]);
     }
 
     // Top-right icon actions (mouse-only)
@@ -2517,37 +2513,43 @@ void Game::updateSingleplayerMenu() {
                 m_currentScreen = SCREEN_MAP_SELECT;
                 break;
             case 1: // Load World
-                scanDirectory(m_dataDir + "saves", ".odsv", m_fileItems);
-                if (m_fileItems.empty()) {
-                    m_menuFeedback = "No worlds found in data/saves/. Start a new game and save first!";
-                    m_menuFeedbackTimer = 3.0f;
-                } else {
-                    m_worldInfos.clear();
-                    for (auto& fn : m_fileItems) {
-                        std::string path = m_dataDir + "saves/" + fn;
-                        auto meta = SaveManager::readMetadata(path);
-                        SaveWorldInfo wi;
-                        wi.filename = fn;
-                        wi.worldName = meta.saveName.empty() ? fn : meta.saveName;
-                        wi.version = meta.version.empty() ? "unknown" : meta.version;
-                        wi.lastPlayed = meta.lastPlayed.empty() ? "unknown" : meta.lastPlayed;
-                        wi.turnCount = meta.turnCount;
-                        wi.campaign = !meta.campaignId.empty();
-                        wi.pinned = std::find(m_config.pinnedSaves.begin(),
-                                              m_config.pinnedSaves.end(), fn)
-                                    != m_config.pinnedSaves.end();
-                        m_worldInfos.push_back(wi);
-                    }
-                    sortWorldInfos();
-                    m_browsingSaves = true;
-                    m_fileIndex = 0;
-                    m_fileScroll = 0;
-                    m_showDeleteConfirm = false;
-                    m_showWorldSettings = false;
-                    m_currentScreen = SCREEN_FILE_BROWSER;
-                }
+                openLoadWorld();
                 break;
         }
+    }
+}
+
+// Load World: the saves list. Says so on the menu when there is nothing to load.
+void Game::openLoadWorld() {
+    m_worldPreview = m_worldPreviewSel = -1;
+    scanDirectory(m_dataDir + "saves", ".odsv", m_fileItems);
+    if (m_fileItems.empty()) {
+        m_menuFeedback = "No worlds found in data/saves/. Start a new game and save first!";
+        m_menuFeedbackTimer = 3.0f;
+    } else {
+        m_worldInfos.clear();
+        for (auto& fn : m_fileItems) {
+            std::string path = m_dataDir + "saves/" + fn;
+            auto meta = SaveManager::readMetadata(path);
+            SaveWorldInfo wi;
+            wi.filename = fn;
+            wi.worldName = meta.saveName.empty() ? fn : meta.saveName;
+            wi.version = meta.version.empty() ? "unknown" : meta.version;
+            wi.lastPlayed = meta.lastPlayed.empty() ? "unknown" : meta.lastPlayed;
+            wi.turnCount = meta.turnCount;
+            wi.campaign = !meta.campaignId.empty();
+            wi.pinned = std::find(m_config.pinnedSaves.begin(),
+                                  m_config.pinnedSaves.end(), fn)
+                        != m_config.pinnedSaves.end();
+            m_worldInfos.push_back(wi);
+        }
+        sortWorldInfos();
+        m_browsingSaves = true;
+        m_fileIndex = 0;
+        m_fileScroll = 0;
+        m_showDeleteConfirm = false;
+        m_showWorldSettings = false;
+        m_currentScreen = SCREEN_FILE_BROWSER;
     }
 }
 
@@ -3526,8 +3528,8 @@ void Game::updateSettingsFromMenu() {
     int tabSpacing = 200;
     int tabStartX = centerX - (TAB_COUNT * tabSpacing) / 2 + tabSpacing / 2;
 
-    // Tab click detection
-    if (clickReleasedHere()) {
+    // Tab click detection (not when the theme lists the tabs in a column)
+    if (clickReleasedHere() && !settingsTabsOutside()) {
         int visibleTabs = 0;
         for (int t = 0; t < TAB_COUNT; ++t) {
             if (t == 4 && !m_config.debugMode) continue;
@@ -3615,15 +3617,11 @@ void Game::updateSettingsFromMenu() {
         if (!settingsRowOnScreen(y, startY, m_screenH)) continue;
         std::string label = makeSettingLabel(m_settingsTab, i, m_config);
         int tw = MeasureText(label.c_str(), 30);
-        if (CheckCollisionPointRec(mouse, { (float)(centerX - tw/2 - 20), (float)(y - 5), (float)(tw + 40), (float)(itemH - 10) }))
+        if (CheckCollisionPointRec(mouse, settingsRowRect(i, y, tw, itemH)))
             { hovered = i; }
         // Reset button
         if (items[i].isValue || (m_settingsTab == 0 && i <= 9) || (m_settingsTab == 3 && items[i].actionId >= 0) || (m_settingsTab == 4 && i < 6) || (m_settingsTab == 5 && (i < 2 || i == 3)) || isVolumeSetting(m_settingsTab, i)) {
-            const char* rl = "R";
-            int rw = MeasureText(rl, 24);
-            float rx = (m_settingsTab == 0 && i == 5) ? (centerX + 175) : (float)(centerX + tw/2 + 14);
-            Rectangle rr = { rx, (float)(y + 5), (float)(rw + 16), (float)(24 + 8) };
-            if (CheckCollisionPointRec(mouse, rr)) resetHovered = i;
+            if (CheckCollisionPointRec(mouse, settingsResetRect(i, y, tw))) resetHovered = i;
         }
     }
 

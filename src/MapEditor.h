@@ -84,6 +84,11 @@ public:
     void setDirty(bool d) { m_dirty = d; }
     void trackChange() { m_dirty = true; }
     bool isInProjectDialog() const { return m_projectState != PROJ_EDITING; }
+    /** The project dialogs (startup, open, create, import) drawn inside `r`
+     *  rather than over the whole window: a menu theme's panel. */
+    void drawDialogIn(Rectangle r);
+    /** The generator's two-frame loading message is on screen. */
+    bool generating() const { return m_genPending != 0; }
     bool consumeExitRequest() { bool v = m_wantsExit; m_wantsExit = false; return v; }
     /// A mapmaker hitting a bug in the editor should not have to leave it to
     /// say so. Game owns the report form and draws it over the editor, the same
@@ -227,6 +232,9 @@ private:
 
     // Project flow
     ProjectState m_projectState = PROJ_STARTUP;
+    Vector2 m_uiOrigin{0, 0};       // where drawDialogIn put the dialogs
+    bool m_dialogInPanel = false;
+    Vector2 uiMouse() const { const Vector2 m = GetMousePosition(); return {m.x - m_uiOrigin.x, m.y - m_uiOrigin.y}; }
     int m_projChoice = 0;
     int m_projScroll = 0;
     int m_projDeleteArm = -1;      // index armed for delete confirmation (click "Delete" once, then "Confirm?")

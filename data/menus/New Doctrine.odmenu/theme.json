@@ -7,7 +7,9 @@
   "description": "Square edges and solid panels: the menu in a column, the world you were playing beside it.",
   "chrome": {
     "panelOpacity": 0.95,
-    "textLift": 0.45
+    "textLift": 0.45,
+    "corners": 0,
+    "lists": "ledger"
   },
   "styles": {
     "column": {
@@ -74,6 +76,20 @@
       "fill": "#00000000",
       "borderWidth": 0,
       "fontSize": 13,
+      "padding": 0
+    },
+    "heading": {
+      "text": "#eef2f7",
+      "fill": "#00000000",
+      "borderWidth": 0,
+      "fontSize": 32,
+      "padding": 0,
+      "align": "left"
+    },
+    "ledger": {
+      "fill": "#11151cf2",
+      "borderWidth": 0,
+      "radius": 0,
       "padding": 0
     }
   }

@@ -122,6 +122,9 @@ int main() {
             if (!same(odTheme::hc(c), c) || !same(odTheme::hcFill(c, 300, 200), c)) any = true;
         }
         check("chrome outside a theme's part leaves every colour alone", !any);
+        odTheme::g_chrome.corners = 0.0f;
+        check("and every corner alone", odTheme::chromeRound(0.3f) == 0.3f);
+        odTheme::g_chrome.corners = 1.0f;
     }
     {
         odTheme::ChromeScope in;
@@ -143,6 +146,9 @@ int main() {
             odTheme::ChromeSuspend off;
             check("ChromeSuspend turns it off", same(odTheme::hc(panelC), panelC));
         }
+        odTheme::g_chrome.corners = 0.0f;
+        check("corners: 0 squares a rounded box", odTheme::chromeRound(0.3f) == 0.0f);
+        odTheme::g_chrome.corners = 1.0f;
         odTheme::setHighContrast(true);
         check("high contrast still wins over chrome", same(odTheme::hcFill(panelC, 400, 300), black));
         odTheme::setHighContrast(false);

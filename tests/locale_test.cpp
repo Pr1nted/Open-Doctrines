@@ -228,6 +228,10 @@ int main(int argc, char** argv) {
         eq(od::i18n::tr(kHarbour), "Port", "English draws the text, not the note");
         eq(od::i18n::tr(kSocket), "Port", "and for the other meaning too");
         eq(od::i18n::tr("Economy"), "Economy", "an ordinary key is untouched");
+        // A bar that is not between two words is text, not a note.
+        eq(od::i18n::tr("|"), "|", "a text field's caret is drawn");
+        eq(od::i18n::tr("Active: 2  |  Implementing: 1"), "Active: 2  |  Implementing: 1",
+           "a spaced separator keeps the rest of the line");
     }
 
     section("an ethnic group is a name, and mostly a known one");
