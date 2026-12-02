@@ -7,6 +7,7 @@
 // ledger lists, or a window too small for a sheet, keeps the old panel.
 
 #include "Game.h"
+#include "Sheet.h"
 #include "Access.h"
 #include "Theme.h"   // force-included in the client, not the server
 #include "GameInternals.h"
@@ -17,12 +18,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace {
-const Color kGround{12, 15, 20, 255}, kBand{20, 26, 34, 255}, kRule{46, 53, 66, 255}, kEdge{74, 85, 102, 255};
-const Color kInk{232, 237, 243, 255}, kDim{146, 156, 171, 255};
-
-void right(const char* s, float x, float y, int fs, Color c) { DrawText(s, (int)x - MeasureText(s, fs), (int)y, fs, c); }
-}  // namespace
+using namespace odSheet;
 
 bool Game::sheetsOn() const {
     return odTheme::g_chrome.on && odTheme::g_chrome.ledger && m_screenW >= 1000 && m_screenH >= 640;
@@ -91,6 +87,30 @@ Game::GameSheet Game::drawGameSheet(const char* title, const std::vector<const c
     }
     s.content = {40, ty + th + 28, w - 80, h - (ty + th + 28) - 28};
     return s;
+}
+
+// The wheel over a list, its bounds, and the bar beside it.
+void Game::sheetScroll(Rectangle list, float contentH, int& scroll, float step) {
+    const float most = std::max(0.0f, contentH - list.height);
+    if (!m_paused && most > 0 && CheckCollisionPointRec(getMouse(), list)) scroll -= (int)(odMouseWheel() * step);
+    scroll = std::clamp(scroll, 0, (int)most);
+    if (most <= 0) return;
+    const float bh = std::max(30.0f, list.height * list.height / contentH);
+    DrawRectangleRec({list.x + list.width - 6, list.y, 6, list.height}, kBand);
+    DrawRectangleRec({list.x + list.width - 6, list.y + (list.height - bh) * scroll / most, 6, bh}, kEdge);
+}
+
+// A square button. `on` is the chosen one of a set; a disabled one never answers.
+bool Game::sheetButton(Rectangle r, const char* label, bool enabled, bool on, int fs, const Rectangle* within) {
+    const Color accent = hexToColor(m_config.accent());
+    const bool hov = enabled && !m_paused && CheckCollisionPointRec(getMouse(), r) &&
+                     (!within || CheckCollisionPointRec(getMouse(), *within));
+    DrawRectangleRec(r, on ? accent : hov ? Color{40, 49, 62, 255} : enabled ? kBand : kGround);
+    DrawRectangleLinesEx(r, 1, on || hov ? accent : enabled ? kEdge : kRule);
+    const std::string t = odText::fitToWidth(label, (int)r.width - 12, fs, 10);
+    DrawText(t.c_str(), (int)(r.x + (r.width - MeasureText(t.c_str(), fs)) / 2), (int)(r.y + (r.height - fs) / 2), fs,
+             on ? inkOn(accent) : !enabled ? Color{92, 100, 114, 255} : hov ? WHITE : kInk);
+    return hov && clickReleasedHere();
 }
 
 // ─── Economy ────────────────────────────────────────────────────────────────

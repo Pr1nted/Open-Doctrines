@@ -48,6 +48,86 @@ static bool airButton(Rectangle r, const char* label, bool enabled, Vector2 mous
     return hov && click;
 }
 
+// The parts this country can put in each slot, in catalogue order. False when
+// there are not enough to build anything that flies.
+bool Game::airPartsAvailable(std::vector<const odair::Part*> (&avail)[odair::P_KIND_COUNT]) const {
+    for (const odair::Part& p : odair::kParts)
+        if (airResearchHas(m_playerCountryId, p.research)) avail[p.kind].push_back(&p);
+    return !avail[odair::P_BODY].empty() && !avail[odair::P_ENGINE].empty() && !avail[odair::P_TANK].empty();
+}
+
+// A fresh draft: the best interceptor the parts allow, so the page opens on a
+// working aircraft rather than five empty pickers.
+void Game::ensureAirDraft(const std::vector<const odair::Part*> (&avail)[odair::P_KIND_COUNT]) {
+    if (!m_airDraft.body.empty()) return;
+    auto has = [&](const std::string& r) { return airResearchHas(m_playerCountryId, r); };
+    odair::Design d;
+    if (!odair::autoDesign(odair::R_INTERCEPT, has, d) && !odair::autoDesign(odair::R_PARADROP, has, d)) {
+        d.body = avail[odair::P_BODY][0]->id;
+        d.engine = avail[odair::P_ENGINE][0]->id;
+        d.tank = avail[odair::P_TANK][0]->id;
+    }
+    m_airDraft = d;
+    m_airDraftFrom = 0;
+}
+
+// The best design for a role out of the parts this country has. Every
+// combination is tried, which is far too much to do five times a frame, so the
+// answers are kept until the parts change.
+const odair::Design* Game::airSuggestion(int role) {
+    std::string parts = std::to_string(m_playerCountryId);
+    for (const odair::Part& p : odair::kParts)
+        parts += airResearchHas(m_playerCountryId, p.research) ? '1' : '0';
+    if (parts != m_airSuggestParts) {
+        m_airSuggestParts = parts;
+        auto has = [&](const std::string& r) { return airResearchHas(m_playerCountryId, r); };
+        for (int r = 0; r < odair::R_COUNT; ++r) {
+            m_airSuggest[r] = odair::Design{};
+            m_airSuggestOk[r] = odair::autoDesign((odair::Role)r, has, m_airSuggest[r]);
+        }
+    }
+    return m_airSuggestOk[role] ? &m_airSuggest[role] : nullptr;
+}
+
+void Game::suggestAirDraft(int role, odair::Design d) {
+    int next = 1;
+    if (auto it = m_countryAirDesigns.find(m_playerCountryId); it != m_countryAirDesigns.end())
+        for (const odair::Design& e : it->second) next = std::max(next, e.id + 1);
+    d.name = std::string(odair::roleNoun((odair::Role)role)) + " " + std::to_string(next);
+    m_airDraft = d;
+    m_airDraftFrom = 0;
+    m_airDesignMsg.clear();
+    Audio::get().playSfx("tab_switch");
+}
+
+void Game::saveAirDraft(bool asNew) {
+    const int cid = m_playerCountryId;
+    odair::Design d = m_airDraft;
+    if (!asNew) {
+        d.id = m_airDraftFrom;
+        const std::string err = saveAirDesign(cid, d);
+        m_airDesignMsg = err.empty() ? std::string(T("Saved.")) : std::string(T(err.c_str()));
+        return;
+    }
+    d.id = 0;
+    if (m_airDraftFrom > 0 && d.name == (airDesign(cid, m_airDraftFrom) ? airDesign(cid, m_airDraftFrom)->name : ""))
+        d.name.clear();   // a copy gets its own name, not its parent's
+    int id = 0;
+    const std::string err = saveAirDesign(cid, d, &id);
+    if (!err.empty()) { m_airDesignMsg = T(err.c_str()); return; }
+    m_airDraftFrom = id;
+    if (const odair::Design* nd = airDesign(cid, id)) m_airDraft = *nd;
+    m_airDesignMsg = T("Saved.");
+    Audio::get().playSfx("confirm");
+}
+
+void Game::deleteAirDraft() {
+    if (!deleteAirDesign(m_playerCountryId, m_airDraftFrom)) return;
+    m_airDraft = odair::Design{};
+    m_airDraftFrom = 0;
+    m_airDesignMsg = T("Deleted.");
+}
+
 int Game::drawAirDesignPage(int x0, int y, int panelW, int clipTop) {
     const int cid = m_playerCountryId;
     const Color accent = hexToColor(m_config.accent());
@@ -55,12 +135,8 @@ int Game::drawAirDesignPage(int x0, int y, int panelW, int clipTop) {
     const bool click = IsMouseButtonReleased(MOUSE_BUTTON_LEFT);
     auto has = [&](const std::string& r) { return airResearchHas(cid, r); };
 
-    // What this country can put in each slot, in catalogue order.
     std::vector<const odair::Part*> avail[odair::P_KIND_COUNT];
-    for (const odair::Part& p : odair::kParts)
-        if (has(p.research)) avail[p.kind].push_back(&p);
-    const bool canDesign = !avail[odair::P_BODY].empty() && !avail[odair::P_ENGINE].empty() &&
-                           !avail[odair::P_TANK].empty();
+    const bool canDesign = airPartsAvailable(avail);
     if (!canDesign) {
         DrawText(T("To design an aircraft, research an airframe, an engine and a fuel tank."), x0, y, 16, kBody);
         y += 22;
@@ -68,18 +144,7 @@ int Game::drawAirDesignPage(int x0, int y, int panelW, int clipTop) {
         return y + 30;
     }
 
-    // A fresh draft: the best interceptor the parts allow, so the page opens
-    // on a working aircraft rather than five empty pickers.
-    if (m_airDraft.body.empty()) {
-        odair::Design d;
-        if (!odair::autoDesign(odair::R_INTERCEPT, has, d) && !odair::autoDesign(odair::R_PARADROP, has, d)) {
-            d.body = avail[odair::P_BODY][0]->id;
-            d.engine = avail[odair::P_ENGINE][0]->id;
-            d.tank = avail[odair::P_TANK][0]->id;
-        }
-        m_airDraft = d;
-        m_airDraftFrom = 0;
-    }
+    ensureAirDraft(avail);
 
     // ═══ LEFT: SAVED DESIGNS ════════════════════════════════════════════════
     const int listW = 240;
@@ -119,18 +184,11 @@ int Game::drawAirDesignPage(int x0, int y, int panelW, int clipTop) {
     DrawText(T("Suggest the best design for:"), x0, ly, 14, kDim);
     ly += 20;
     for (int r = 0; r < odair::R_COUNT; ++r) {
-        odair::Design d;
-        const bool can = odair::autoDesign((odair::Role)r, has, d);
+        const odair::Design* best = airSuggestion(r);
+        const bool can = best != nullptr;
         if (airButton({(float)x0, (float)ly, (float)listW - 10, 24}, T(odair::roleName((odair::Role)r)), can, mouse,
                       click, clipTop, accent, 14)) {
-            int next = 1;
-            if (dit != m_countryAirDesigns.end())
-                for (const odair::Design& e : dit->second) next = std::max(next, e.id + 1);
-            d.name = std::string(odair::roleNoun((odair::Role)r)) + " " + std::to_string(next);
-            m_airDraft = d;
-            m_airDraftFrom = 0;
-            m_airDesignMsg.clear();
-            Audio::get().playSfx("tab_switch");
+            suggestAirDraft(r, *best);
         }
         ly += 28;
     }
@@ -251,37 +309,17 @@ int Game::drawAirDesignPage(int x0, int y, int panelW, int clipTop) {
     const bool inUse = m_airDraftFrom > 0 && airDesignInUse(cid, m_airDraftFrom);
     float bx = (float)ex;
     if (airButton({bx, (float)ey, 170, 28}, T("Save as new design"), why.empty(), mouse, click, clipTop, accent)) {
-        odair::Design d = D;
-        d.id = 0;
-        if (m_airDraftFrom > 0 && d.name == (airDesign(cid, m_airDraftFrom) ? airDesign(cid, m_airDraftFrom)->name : ""))
-            d.name.clear();   // a copy gets its own name, not its parent's
-        int id = 0;
-        const std::string err = saveAirDesign(cid, d, &id);
-        if (err.empty()) {
-            m_airDraftFrom = id;
-            if (const odair::Design* nd = airDesign(cid, id)) D = *nd;
-            m_airDesignMsg = T("Saved.");
-            Audio::get().playSfx("confirm");
-        } else {
-            m_airDesignMsg = T(err.c_str());
-        }
+        saveAirDraft(true);
     }
     bx += 180;
     if (m_airDraftFrom > 0) {
         if (airButton({bx, (float)ey, 150, 28}, T("Save changes"), why.empty() && !inUse, mouse, click, clipTop,
                       accent)) {
-            odair::Design d = D;
-            d.id = m_airDraftFrom;
-            const std::string err = saveAirDesign(cid, d);
-            m_airDesignMsg = err.empty() ? std::string(T("Saved.")) : std::string(T(err.c_str()));
+            saveAirDraft(false);
         }
         bx += 160;
         if (airButton({bx, (float)ey, 100, 28}, T("Delete"), !inUse, mouse, click, clipTop, accent)) {
-            if (deleteAirDesign(cid, m_airDraftFrom)) {
-                m_airDraft = odair::Design{};
-                m_airDraftFrom = 0;
-                m_airDesignMsg = T("Deleted.");
-            }
+            deleteAirDraft();
         }
     }
     ey += 36;

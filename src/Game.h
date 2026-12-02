@@ -837,11 +837,34 @@ private:
     // ── In-game screens as solid sheets (Game_Sheet.cpp) ──
     struct GameSheet { Rectangle content{}; int tab = -1; bool closed = false; };
     bool sheetsOn() const;
+    bool sheetOpen() const { return (m_inEconomy || m_inResearch || m_inArmyPanel) && sheetsOn(); }
     /** The sheet's ground, header, tabs and close button; what was clicked. */
     GameSheet drawGameSheet(const char* title, const std::vector<const char*>& tabs, int active);
     bool sidebarClickedPastSheet();
     void closeEconomy();
     void drawEconomySheet();
+    void sheetScroll(Rectangle list, float contentH, int& scroll, float step = 72);
+    bool sheetButton(Rectangle r, const char* label, bool enabled = true, bool on = false, int fs = 17,
+                     const Rectangle* within = nullptr);   // the scrolled list it is in
+    int  m_sheetScroll[3] = {};          ///< the lists of whichever sheet is open
+    // Research (Game_SheetResearch.cpp)
+    void closeResearch();
+    void drawResearchSheet();
+    void drawResearchTree(Rectangle area, const char* category);
+    void drawResearchRail(Rectangle rail);
+    void startResearchNode(int idx);
+    void toggleResearchAuto(int group);
+    std::string researchGroupLockReason(int group) const;
+    int  m_researchFitKey = -1;          ///< the tree and width the view was last fitted to
+    int  m_researchShareDrag = -1;
+    Vector2 m_researchPress{-1, -1};     ///< where a press on the tree began
+    // Army (Game_SheetArmy.cpp)
+    void closeArmyPanel();
+    void drawArmySheet();
+    void drawArmyBudgetSheet(Rectangle c);
+    void drawAirDesignSheet(Rectangle c);
+    void drawAirProductionSheet(Rectangle c);
+    void sheetFunding(float x, float y, float w, int branch, const char* label);
     void drawEconomyRanking(Rectangle c);
     void drawEconomyBooks(Rectangle c);
     int m_economySort = 0;   // the ranking's column: gross, expenses, net
@@ -7171,6 +7194,15 @@ private:
     /** Open the Army panel on an air page (2 production, 1 designer) with this airfield chosen. */
     void  openAirProductionFor(int pid, int page = 2);
     /** The Army panel's air pages. Each draws from y and returns where it stopped. */
+    bool  airPartsAvailable(std::vector<const odair::Part*> (&avail)[odair::P_KIND_COUNT]) const;
+    void  ensureAirDraft(const std::vector<const odair::Part*> (&avail)[odair::P_KIND_COUNT]);
+    void  suggestAirDraft(int role, odair::Design d);
+    const odair::Design* airSuggestion(int role);
+    odair::Design m_airSuggest[odair::R_COUNT];
+    bool  m_airSuggestOk[odair::R_COUNT] = {};
+    std::string m_airSuggestParts;   ///< the country and parts those were worked out from
+    void  saveAirDraft(bool asNew);
+    void  deleteAirDraft();
     int   drawAirDesignPage(int x0, int y, int panelW, int clipTop);
     int   drawAirProductionPage(int x0, int y, int panelW, int clipTop);
     int   monumentOwnerOf(int pid) const;

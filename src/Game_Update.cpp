@@ -351,10 +351,7 @@ void Game::update(float dt) {
 
     // Handle ESC in research panel overlay
     if (m_inResearch && IsKeyPressed(KEY_ESCAPE)) {
-        m_inResearch = false;
-        m_inPolitics = false;
-        m_activeSidebarTab = 0;
-        if (m_renderer) m_renderer->setPaused(false);
+        closeResearch();
         return;
     }
 
@@ -367,10 +364,7 @@ void Game::update(float dt) {
         return;
     }
     if (m_inArmyPanel && IsKeyPressed(KEY_ESCAPE)) {
-        m_inArmyPanel = false;
-        m_armyBudgetDrag = -1;
-        m_activeSidebarTab = 0;
-        if (m_renderer) m_renderer->setPaused(false);
+        closeArmyPanel();
         return;
     }
 
@@ -515,9 +509,12 @@ void Game::update(float dt) {
 
     // Beside a sheet the sidebar still answers: this one closes and the click
     // goes on to open the other. Its own button just closes it.
-    if (m_inEconomy && sidebarClickedPastSheet()) {
-        const bool own = CheckCollisionPointRec(getMouse(), sidebarTabRect(1));
-        closeEconomy();
+    if (sheetOpen() && sidebarClickedPastSheet()) {
+        const int slot = m_inEconomy ? 1 : m_inResearch ? 3 : 5;
+        const bool own = CheckCollisionPointRec(getMouse(), sidebarTabRect(slot));
+        if (m_inEconomy) closeEconomy();
+        else if (m_inResearch) closeResearch();
+        else closeArmyPanel();
         if (m_renderer) m_renderer->setPaused(false);
         if (own) return;
     }

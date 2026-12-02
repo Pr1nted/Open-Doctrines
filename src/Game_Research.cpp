@@ -1592,8 +1592,6 @@ bool Game::canCountryEnactPolicy(int countryId, const Policy& p) const {
     return policyBlockReason(countryId, p).empty();
 }
 
-namespace {
-
 /// What a research branch is CALLED, as against what the data calls it.
 ///
 /// The tree draws node.subcategory straight from the definition -- lowercase
@@ -1602,7 +1600,7 @@ namespace {
 /// grounds that a bare lowercase word is usually an id. It usually is. So the
 /// id stays an id and the heading is a heading.
 /// The display name of a tree, for naming the one a prerequisite lives in.
-const char* categoryLabel(const std::string& id) {
+const char* researchTreeLabel(const std::string& id) {
     if (id == "buildings")  return "Buildings";
     if (id == "efficiency") return "Efficiency";
     if (id == "army")       return "Army";
@@ -1615,7 +1613,7 @@ const char* categoryLabel(const std::string& id) {
     return id.c_str();
 }
 
-const char* subcategoryLabel(const std::string& id) {
+const char* researchBranchLabel(const std::string& id) {
     if (id == "army")           return T("Army");
     if (id == "navy")           return T("Navy");
     if (id == "artillery")      return T("Artillery");
@@ -1642,10 +1640,53 @@ const char* subcategoryLabel(const std::string& id) {
     return T(id);
 }
 
-}  // namespace
+// Puts node `idx` into the selected group, replacing whatever that was working
+// on -- or says why not, by its sound.
+void Game::startResearchNode(int idx) {
+    if (idx < 0 || idx >= (int)m_researchNodes.size()) return;
+    auto& node = m_researchNodes[idx];
+    if (!node.researched && !node.inProgress && node.isAvailable(m_researchNodes)) {
+        ResearchGroup& grp = m_researchGroups[std::clamp(m_researchGroupSel, 0, RESEARCH_GROUPS_MAX - 1)];
+        if (grp.activeNode >= 0) m_researchNodes[grp.activeNode].inProgress = false;
+        node.inProgress = true;
+        grp.activeNode = idx;
+        grp.lastNode = idx;
+        Audio::get().playSfx("research_start");
+    } else if (node.researched || node.inProgress) {
+        // Clicking something already done or already running is inspecting
+        // it, not being refused -- only a locked node is a refusal.
+        Audio::get().playSfx("research_select");
+    } else {
+        Audio::get().playSfx("deny");
+    }
+}
 
+// A group's "carry on down this branch" switch. Turned on while idle, it starts
+// now rather than waiting for a project to finish first.
+void Game::toggleResearchAuto(int g) {
+    ResearchGroup& grp = m_researchGroups[g];
+    grp.autoAdvance = !grp.autoAdvance;
+    Audio::get().playSfx("click_soft");
+    if (!grp.autoAdvance || grp.activeNode >= 0) return;
+    const int next = researchAutoNext(g, m_playerCountryId);
+    if (next < 0) return;
+    grp.activeNode = next;
+    m_researchNodes[next].inProgress = true;
+}
+
+// Why a group is locked, with the number that would unlock it.
+std::string Game::researchGroupLockReason(int g) const {
+    const float medHead = researchMedianPerMillion(), medGross = researchMedianGross();
+    const float perX = medHead > 0.0f ? researchIncomePerMillion(m_playerCountryId) / medHead : 0.0f;
+    const float grossX = medGross > 0.0f ? researchGross(m_playerCountryId) / medGross : 0.0f;
+    return perX < RGROUP_POVERTY_MULT
+        ? std::string(TextFormat(T("income per head %.2fx, needs %.2fx"), perX, RGROUP_POVERTY_MULT))
+        : std::string(TextFormat(T("economy %.1fx, needs %.0fx"), grossX,
+                                 g == 1 ? RGROUP2_GROSS_MULT : RGROUP3_GROSS_MULT));
+}
 
 void Game::drawResearchTab() {
+    if (sheetsOn()) { drawResearchSheet(); return; }
     DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 200});
     Vector2 mouse = getMouse();
 
@@ -1764,7 +1805,7 @@ void Game::drawResearchTab() {
             lastSubcat = node.subcategory;
             int lx = (int)(node.posX * m_researchZoom + m_researchCamX);
             int ly = (int)(node.posY * m_researchZoom + m_researchCamY);
-            DrawText(subcategoryLabel(node.subcategory),
+            DrawText(researchBranchLabel(node.subcategory),
                      lx, ly - (int)(26 * m_researchZoom), (int)(14 * m_researchZoom), {180, 180, 200, 200});
         }
     }
@@ -1904,7 +1945,7 @@ void Game::drawResearchTab() {
                 if (pn.id == req && pn.category == node.category && pn.subcategory != node.subcategory) {
                     if (!builtOn.empty()) builtOn += ", ";
                     builtOn += T(pn.name);
-                    builtOn += std::string(" (") + subcategoryLabel(pn.subcategory) + ")";
+                    builtOn += std::string(" (") + researchBranchLabel(pn.subcategory) + ")";
                 }
         std::string needs;
         if (!node.researched && !node.inProgress) {
@@ -1914,7 +1955,7 @@ void Game::drawResearchTab() {
                     if (!needs.empty()) needs += ", ";
                     needs += T(pn.name);
                     if (pn.category != node.category)
-                        needs += std::string(" (") + categoryLabel(pn.category) + ")";
+                        needs += std::string(" (") + researchTreeLabel(pn.category) + ")";
                     break;
                 }
             }
@@ -1946,23 +1987,7 @@ void Game::drawResearchTab() {
 
     // ─── Click to start research ───
     if (!m_researchDragging && m_researchHoveredNode >= 0 && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
-        auto& node = m_researchNodes[m_researchHoveredNode];
-        if (!node.researched && !node.inProgress && node.isAvailable(m_researchNodes)) {
-            // Into the SELECTED group, replacing whatever it was working on.
-            ResearchGroup& grp = m_researchGroups[std::clamp(m_researchGroupSel, 0,
-                                                             RESEARCH_GROUPS_MAX - 1)];
-            if (grp.activeNode >= 0) m_researchNodes[grp.activeNode].inProgress = false;
-            node.inProgress = true;
-            grp.activeNode = m_researchHoveredNode;
-            grp.lastNode = m_researchHoveredNode;
-            Audio::get().playSfx("research_start");
-        } else if (node.researched || node.inProgress) {
-            // Clicking something already done or already running is inspecting
-            // it, not being refused -- only a locked node is a refusal.
-            Audio::get().playSfx("research_select");
-        } else {
-            Audio::get().playSfx("deny");
-        }
+        startResearchNode(m_researchHoveredNode);
     }
 
     // ─── Bottom bar: research points + allocation + currently researching ───
@@ -2047,19 +2072,8 @@ void Game::drawResearchTab() {
                          (int)card.x + 10, (int)card.y + 8, 13, Color{95, 98, 112, 255});
                 DrawText(T("locked"), (int)card.x + 10, (int)card.y + 26, 11,
                          Color{120, 100, 70, 255});
-                const float medHead  = researchMedianPerMillion();
-                const float medGross = researchMedianGross();
-                const float perX  = medHead  > 0.0f
-                    ? researchIncomePerMillion(m_playerCountryId) / medHead : 0.0f;
-                const float grossX = medGross > 0.0f
-                    ? researchGross(m_playerCountryId) / medGross : 0.0f;
                 int lfs = 11;
-                const std::string why = perX < RGROUP_POVERTY_MULT
-                    ? std::string(TextFormat(T("income per head %.2fx, needs %.2fx"),
-                                             perX, RGROUP_POVERTY_MULT))
-                    : std::string(TextFormat(T("economy %.1fx, needs %.0fx"), grossX,
-                                             (g == 1) ? RGROUP2_GROSS_MULT
-                                                      : RGROUP3_GROSS_MULT));
+                const std::string why = researchGroupLockReason(g);
                 const std::string fit = odText::fitToWidth(why, cardW - 20, lfs, 8);
                 DrawText(fit.c_str(), (int)card.x + 10, (int)card.y + 42, lfs,
                          Color{105, 108, 122, 255});
@@ -2149,17 +2163,7 @@ void Game::drawResearchTab() {
 
             if (IsMouseButtonReleased(MOUSE_BUTTON_LEFT) && !m_paused) {
                 if (ah) {
-                    grp.autoAdvance = !grp.autoAdvance;
-                    Audio::get().playSfx("click_soft");
-                    // Turned on while idle, it should start now rather than
-                    // wait for a project to finish first.
-                    if (grp.autoAdvance && grp.activeNode < 0) {
-                        const int next = researchAutoNext(g, m_playerCountryId);
-                        if (next >= 0) {
-                            grp.activeNode = next;
-                            m_researchNodes[next].inProgress = true;
-                        }
-                    }
+                    toggleResearchAuto(g);
                 } else if (hov && m_researchGroupSel != g) {
                     m_researchGroupSel = g;
                     Audio::get().playSfx("tab_switch");

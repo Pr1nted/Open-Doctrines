@@ -54,6 +54,9 @@ void drawFieldText(Rectangle box, const std::string& text, int fontSize,
                    int pad, int lineH, Color color, bool caret);
 
 Color hexToColor(int hex);
+// What a research tree, and a branch of one, is called (Game_Research.cpp).
+const char* researchTreeLabel(const std::string& id);
+const char* researchBranchLabel(const std::string& id);
 std::string formatPop(long long pop);
 std::string formatTroops(long long men);
 // FlagPattern -> the JSON shape CountryMap::parseFlag() reads back.

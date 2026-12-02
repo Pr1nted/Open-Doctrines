@@ -195,6 +195,7 @@ std::string Game::shownMapDate() const {
 // modifier lives beside it.
 
 void Game::drawBottomPanel() {
+    if (sheetOpen()) return;   // under the sheet, and a click on it would reach this
     const bool compact = compactHud();
     const int barW = std::min(880, m_screenW - 32);
     // Without the words under them the icons need half the height, which is
@@ -5510,7 +5511,7 @@ void Game::drawInner() {
         }
     }
     // ─── Stub buttons click handler (horizontal, lowered) ───
-    if (!m_paused && m_turnState == TURN_NORMAL && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
+    if (!m_paused && !sheetOpen() && m_turnState == TURN_NORMAL && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
         Vector2 sm = getMouse();
         int sbBtnW = kBottomLeftStubW, sbBtnH = 36, sbGap = 8;
         // From the same helper the panels clamp themselves against, so the
@@ -8191,6 +8192,7 @@ int Game::landProvinceNear(int px, int py, float screenRadius) const {
 // that condition here, so a theme places them whether or not they are up.
 
 void Game::drawHudBulk() {
+    if (sheetOpen()) return;
     // In the same toolbar row as the resource picker and the navy filters,
     // drawn after the bar so it sits above it rather than under.
     drawBulkPaintStrip();
@@ -8198,11 +8200,13 @@ void Game::drawHudBulk() {
 }
 
 void Game::drawHudCountryPanel() {
+    if (sheetOpen()) return;
     if (m_renderer->getSelectedProvinceId() > 0 || !m_selectedShipIndices.empty()) drawCountryPanel();
 }
 
 // Process Turn, Show orders, and in multiplayer the turn panel.
 void Game::drawTurnControls() {
+    if (sheetOpen()) return;   // or a click on the sheet could end the turn
     // ─── Bottom-left stub buttons (only when not processing turn) ───
     if ((!m_mapDate.empty() || m_playerCountryId == SPC_CID) && m_turnState == TURN_NORMAL) {
         int sbBtnW = kBottomLeftStubW, sbBtnH = 36, sbGap = 8;

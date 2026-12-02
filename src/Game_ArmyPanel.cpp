@@ -33,6 +33,7 @@ constexpr int kTrackH = 10;
 
 void Game::drawArmyPanel() {
     if (!m_inArmyPanel) return;
+    if (sheetsOn()) { drawArmySheet(); return; }
     const int cid = m_playerCountryId;
     const Color accent = hexToColor(m_config.accent());
     const Vector2 mouse = getMouse();
