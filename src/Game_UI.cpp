@@ -872,6 +872,7 @@ void Game::updateCeasefireTermsMap(Rectangle slot) {
 }
 
 void Game::drawCeasefireScreen() {
+    if (sheetsOn()) { drawDealSheet(); return; }
     // Full-screen ceasefire/peace negotiation UI
     DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 220});
 
@@ -940,20 +941,7 @@ void Game::drawCeasefireScreen() {
     addClaims(targetC->isoA3);
 
     int minPx = 0, maxPx = mapTexW - 1, minPy = 0, maxPy = mapTexH - 1;
-    bool hasBounds = false;
-    for (int pid : relevantPids) {
-        auto ppIt = m_provincePixels.find(pid);
-        if (ppIt == m_provincePixels.end() || ppIt->second.empty()) continue;
-        for (int idx : ppIt->second) {
-            int px = idx % mapTexW;
-            int py = idx / mapTexW;
-            if (!hasBounds) { minPx = maxPx = px; minPy = maxPy = py; hasBounds = true; }
-            else {
-                if (px < minPx) minPx = px; if (px > maxPx) maxPx = px;
-                if (py < minPy) minPy = py; if (py > maxPy) maxPy = py;
-            }
-        }
-    }
+    const bool hasBounds = boundsOfProvinces({relevantPids.begin(), relevantPids.end()}, minPx, minPy, maxPx, maxPy);
 
     int padX = hasBounds ? std::max((maxPx - minPx) / 6, 50) : 0;
     int padY = hasBounds ? std::max((maxPy - minPy) / 6, 50) : 0;
@@ -1011,9 +999,9 @@ void Game::drawCeasefireScreen() {
         m_ceasefireOverlayBuf.assign(mapTexW * mapTexH, Color{0, 0, 0, 0});
         auto paintStripes = [&](const std::vector<int>& pids, Color col, int phaseMod) {
             for (int pid : pids) {
-                auto ppIt = m_provincePixels.find(pid);
-                if (ppIt == m_provincePixels.end()) continue;
-                for (int idx : ppIt->second) {
+                // Not m_provincePixels: until the first turn it is empty, and
+                // nothing picked here was ever striped.
+                for (int idx : pixelsOfProvince(pid)) {
                     int px = idx % mapTexW;
                     int py = idx / mapTexW;
                     if (((px + py + phaseMod) % 10) < 5) m_ceasefireOverlayBuf[idx] = col;
@@ -1022,9 +1010,7 @@ void Game::drawCeasefireScreen() {
         };
         // Paint locked provinces grey
         for (int pid : lockedPids) {
-            auto ppIt = m_provincePixels.find(pid);
-            if (ppIt == m_provincePixels.end()) continue;
-            for (int idx : ppIt->second)
+            for (int idx : pixelsOfProvince(pid))
                 m_ceasefireOverlayBuf[idx] = Color{80, 80, 80, 160};
         }
         // Cede our province: blue stripes (we lose territory)
@@ -1242,10 +1228,10 @@ void Game::updateCeasefireScreen() {
     MenuInputScope inBody(this, "hud_top", "hud_ceasefire");
     if (!inBody.live && !IsKeyPressed(KEY_ESCAPE)) return;
     if (IsKeyPressed(KEY_ESCAPE)) {
-        m_inCeasefireScreen = false;
-        m_ceasefireSelectMode = 0;
+        closeDeal();
         return;
     }
+    if (sheetsOn()) return;   // drawDealSheet answers its own clicks
     Vector2 mouse = getMouse();
 
     // Layout must match drawCeasefireScreen exactly
@@ -1269,8 +1255,7 @@ void Game::updateCeasefireScreen() {
     // Close (X) button
     Rectangle closeBtn = {(float)(panelX + panelW - 44), (float)(panelY + 4), 36, 36};
     if (CheckCollisionPointRec(mouse, closeBtn) && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
-        m_inCeasefireScreen = false;
-        m_ceasefireSelectMode = 0;
+        closeDeal();
         return;
     }
 
@@ -1279,7 +1264,7 @@ void Game::updateCeasefireScreen() {
     const Country* targetC = !m_ceasefireTargetIso.empty() ? m_countries.getCountryByCode(m_ceasefireTargetIso) : nullptr;
     const Country* playerC = m_countries.getCountry(m_playerCountryId);
     if (!targetC || !playerC) {
-        m_inCeasefireScreen = false;
+        closeDeal();
         return;
     }
 
@@ -1288,7 +1273,7 @@ void Game::updateCeasefireScreen() {
         float z = m_ceasefireMapZoom;
         if (z < 1.0f) z = 1.0f; if (z > 5.0f) z = 5.0f;
         int srcW = mapTexW, srcH = mapTexH, baseSrcX = 0, baseSrcY = 0;
-        int minPx = 0, maxPx = mapTexW - 1, minPy = 0, maxPy = mapTexH - 1; bool hasBounds = false;
+        int minPx = 0, maxPx = mapTexW - 1, minPy = 0, maxPy = mapTexH - 1;
         std::unordered_set<int> relevantPids;
         for (auto& [pid, prov] : m_provinces.getAllProvinces()) {
             if (prov.countryId == m_playerCountryId) relevantPids.insert(pid);
@@ -1296,15 +1281,7 @@ void Game::updateCeasefireScreen() {
         }
         auto addCl = [&](const std::string& iso){ auto it = m_claims.find(iso); if (it != m_claims.end()) for (int pid : it->second) relevantPids.insert(pid); };
         addCl(playerC->isoA3); addCl(targetC->isoA3);
-        for (int pid : relevantPids) {
-            auto ppIt = m_provincePixels.find(pid);
-            if (ppIt == m_provincePixels.end()) continue;
-            for (int idx : ppIt->second) {
-                int px = idx % mapTexW; int py = idx / mapTexW;
-                if (!hasBounds) { minPx = maxPx = px; minPy = maxPy = py; hasBounds = true; }
-                else { if (px < minPx) minPx = px; if (px > maxPx) maxPx = px; if (py < minPy) minPy = py; if (py > maxPy) maxPy = py; }
-            }
-        }
+        const bool hasBounds = boundsOfProvinces({relevantPids.begin(), relevantPids.end()}, minPx, minPy, maxPx, maxPy);
         int padX = hasBounds ? std::max((maxPx - minPx) / 6, 50) : 0;
         int padY = hasBounds ? std::max((maxPy - minPy) / 6, 50) : 0;
         baseSrcX = hasBounds ? std::max(0, minPx - padX) : 0;
@@ -1407,64 +1384,11 @@ void Game::updateCeasefireScreen() {
     Rectangle cancelBtn = {(float)(sbX + 8), (float)(buttonY + 36), (float)(sidebarW - 16), 28};
 
     if (CheckCollisionPointRec(mouse, sendBtn) && click) {
-        // One thing at a time, and asked BEFORE the offer is paid for. The
-        // panel that opened this screen greys the button out for a pair with
-        // something pending, so this is the screen agreeing with the panel --
-        // but the money below leaves the treasury the moment the offer is
-        // sent, and an offer refused after that would be money burnt.
-        if (hasPendingDiplomacy(playerC->isoA3, targetC->isoA3)) {
-            addNotification(TextFormat(T("You already have an offer awaiting %s's answer"),
-                                       diploDisplayName(targetC->isoA3).c_str()),
-                            Color{220, 170, 90, 255}, 5.0f);
-            m_inCeasefireScreen = false;
-            m_ceasefireSelectMode = 0;
-            return;
-        }
-        CeasefireTerms terms;
-        terms.ourMoney = m_ceasefireOurMoney;
-        terms.theirMoney = m_ceasefireTheirMoney;
-        terms.ourProvs = m_ceasefireOurProvs;
-        terms.theirProvs = m_ceasefireTheirProvs;
-        terms.ourDropClaims = m_ceasefireOurDropClaims;
-        terms.theirDropClaims = m_ceasefireTheirDropClaims;
-        // Only if it is actually a nation. A half-picked release -- one
-        // province, or a set the player left in two pieces -- is dropped from
-        // the offer rather than sent to fail at resolution, where the other
-        // side would have agreed to something that could never happen.
-        {
-            std::string why;
-            if (!m_ceasefireOurReleaseTag.empty() &&
-                releaseSubsetOk(m_playerCountryId, m_ceasefireOurReleaseProvs, why)) {
-                terms.ourReleaseTag = m_ceasefireOurReleaseTag;
-                terms.ourReleaseProvs = m_ceasefireOurReleaseProvs;
-            }
-            if (!m_ceasefireTheirReleaseTag.empty() &&
-                releaseSubsetOk(targetC->id, m_ceasefireTheirReleaseProvs, why)) {
-                terms.theirReleaseTag = m_ceasefireTheirReleaseTag;
-                terms.theirReleaseProvs = m_ceasefireTheirReleaseProvs;
-            }
-        }
-        // Clamped, paid for and queued in one place, the one a mod's offer
-        // goes through too. The figures logged are what was actually sent.
-        submitDealOffer(m_playerCountryId, targetC->id, m_tradeMode, terms);
-        {
-            auto sent = m_pendingCeasefireTerms.find(playerC->isoA3 + "|" + targetC->isoA3);
-            if (sent != m_pendingCeasefireTerms.end()) {
-                m_ceasefireOurMoney = sent->second.ourMoney;
-                m_ceasefireTheirMoney = sent->second.theirMoney;
-            }
-        }
-        printf("[%s] Offer sent: %s -> %s (offer=$%d demand=$%d)\n",
-               m_tradeMode ? "TRADE" : "CEASEFIRE",
-               playerC->isoA3.c_str(), targetC->isoA3.c_str(),
-               m_ceasefireOurMoney, m_ceasefireTheirMoney);
-        m_inCeasefireScreen = false;
-        m_ceasefireSelectMode = 0;
+        sendDeal();
         return;
     }
     if (CheckCollisionPointRec(mouse, cancelBtn) && click) {
-        m_inCeasefireScreen = false;
-        m_ceasefireSelectMode = 0;
+        closeDeal();
         return;
     }
 
@@ -1481,81 +1405,7 @@ void Game::updateCeasefireScreen() {
         if (!pcProv) return;
         int pid = pcProv->id;
         if (pid <= 0) return;
-        Province* pp = m_provinces.getProvinceById(pid);
-        if (!pp) return;
-
-        // Check if province is locked by another pending ceasefire offer
-        bool locked = false;
-        for (auto& [key, terms] : m_pendingCeasefireTerms) {
-            if (key == playerC->isoA3 + "|" + targetC->isoA3) continue;
-            for (int lpid : terms.ourProvs) if (lpid == pid) { locked = true; break; }
-            for (int lpid : terms.theirProvs) if (lpid == pid) { locked = true; break; }
-            for (int lpid : terms.ourDropClaims) if (lpid == pid) { locked = true; break; }
-            for (int lpid : terms.theirDropClaims) if (lpid == pid) { locked = true; break; }
-            if (locked) break;
-        }
-        if (locked) return;
-
-        auto toggle = [](std::vector<int>& v, int id) {
-            auto it = std::find(v.begin(), v.end(), id);
-            if (it != v.end()) v.erase(it);
-            else v.push_back(id);
-        };
-
-        switch (m_ceasefireSelectMode) {
-            case 1:
-                if (pp->countryId == m_playerCountryId) { toggle(m_ceasefireOurProvs, pid); m_ceasefireOverlayDirty = true; }
-                break;
-            case 2: {
-                auto it = m_claims.find(playerC->isoA3);
-                if (it != m_claims.end() && std::find(it->second.begin(), it->second.end(), pid) != it->second.end()) {
-                    toggle(m_ceasefireOurDropClaims, pid); m_ceasefireOverlayDirty = true;
-                }
-                break;
-            }
-            case 3:
-                if (pp->countryId == targetC->id) { toggle(m_ceasefireTheirProvs, pid); m_ceasefireOverlayDirty = true; }
-                break;
-            case 4: {
-                auto it = m_claims.find(targetC->isoA3);
-                if (it != m_claims.end() && std::find(it->second.begin(), it->second.end(), pid) != it->second.end()) {
-                    toggle(m_ceasefireTheirDropClaims, pid); m_ceasefireOverlayDirty = true;
-                }
-                break;
-            }
-            case 5: case 6: {
-                // ── THE PEOPLE ARE DECIDED BY THE FIRST PROVINCE ──
-                //
-                // Only ground a releasable region already covers may be picked,
-                // and once one is taken every later pick must come from the
-                // SAME region. Without that a player could assemble a country
-                // out of two different peoples' land, which is not a nation
-                // anyone asked to be freed -- and releaseNation would refuse it
-                // at resolution, after both sides had agreed to it.
-                const int owner = (m_ceasefireSelectMode == 5) ? m_playerCountryId
-                                                               : targetC->id;
-                if (pp->countryId != owner) break;
-                std::string& tag = (m_ceasefireSelectMode == 5)
-                    ? m_ceasefireOurReleaseTag : m_ceasefireTheirReleaseTag;
-                std::vector<int>& picked = (m_ceasefireSelectMode == 5)
-                    ? m_ceasefireOurReleaseProvs : m_ceasefireTheirReleaseProvs;
-
-                const auto regions = releasableRegions(owner);
-                const ReleaseCandidate* home = nullptr;
-                for (const auto& r : regions) {
-                    if (!tag.empty() && r.minority != tag) continue;
-                    if (std::find(r.provinces.begin(), r.provinces.end(), pid)
-                        != r.provinces.end()) { home = &r; break; }
-                }
-                if (!home) break;
-                toggle(picked, pid);
-                if (picked.empty()) tag.clear();
-                else { tag = home->minority; std::sort(picked.begin(), picked.end()); }
-                m_ceasefireOverlayDirty = true;
-                break;
-            }
-            default: break;
-        }
+        toggleDealProvince(m_ceasefireSelectMode, pid);
     }
 }
 

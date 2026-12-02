@@ -333,8 +333,12 @@ void Game::update(float dt) {
 
     // Block updates and handle ESC when ceasefire screen is active
     if (m_inCeasefireScreen) {
-        updateCeasefireScreen();
-        return;
+        if (!sidebarClickedPastSheet()) {
+            if (m_renderer) { m_renderer->setPaused(true); m_renderer->update(dt); }
+            updateCeasefireScreen();
+            return;
+        }
+        closeDeal();   // and the click goes on to the sidebar
     }
 
     // Handle ESC in economy overlay
@@ -370,17 +374,7 @@ void Game::update(float dt) {
 
     // Handle ESC in claims panel overlay (before main ESC handler)
     if (m_inClaims && IsKeyPressed(KEY_ESCAPE)) {
-        m_inClaims = false;
-        m_activeSidebarTab = 0;
-        m_claimsEditMode = false;
-        m_claimsEditToAdd.clear();
-        m_claimsEditToDrop.clear();
-        m_showClaims = false;
-        if (m_renderer) {
-            m_renderer->setShowClaims(false);
-            m_renderer->setPaused(false);
-        }
-        clearClaimsOverlay();
+        closeClaims();
         return;
     }
 
@@ -500,11 +494,13 @@ void Game::update(float dt) {
     // Beside a sheet the sidebar still answers: this one closes and the click
     // goes on to open the other. Its own button just closes it.
     if (sheetOpen() && sidebarClickedPastSheet()) {
-        const int slot = m_inPolitics ? 0 : m_inEconomy ? 1 : m_inResearch ? 3 : 5;
+        const int slot = m_inPolitics ? 0 : m_inEconomy ? 1 : m_inResearch ? 3 : m_inArmyPanel ? 5
+                       : m_turnState == TURN_VIEWING_ORDERS ? 0 : 2;
         const bool own = CheckCollisionPointRec(getMouse(), sidebarTabRect(slot));
         if (m_inPolitics) closePolitics();
         else if (m_inEconomy) closeEconomy();
         else if (m_inResearch) closeResearch();
+        else if (m_inClaims) closeClaims();
         else closeArmyPanel();
         if (m_renderer) m_renderer->setPaused(false);
         if (own) return;
@@ -547,7 +543,7 @@ void Game::update(float dt) {
         }
         // Where the theme drew the panel (.odmenu phase 5).
         MenuInputScope inBody(this, "hud", "hud_tab_panel");
-        if (!inBody.live) return;
+        if (!inBody.live || sheetsOn()) return;   // drawClaimsSheet answers its own
         // Handle scroll wheel for the claims list
         float wheel = odMouseWheel();
         if (wheel != 0) {
@@ -856,58 +852,8 @@ void Game::update(float dt) {
                         if (m_renderer) m_renderer->setPaused(m_inArmyPanel);
                     } else if (tid == 3) {
                         // Claims — open/close claims panel
-                        if (m_inClaims) {
-                            // Close — keep pending claims alive until next turn
-                            m_inClaims = false;
-                            m_activeSidebarTab = 0;
-                            m_claimsEditMode = false;
-                            m_claimsEditToAdd.clear();
-                            m_claimsEditToDrop.clear();
-                            m_showClaims = false;
-                            if (m_renderer) {
-                                m_renderer->setShowClaims(false);
-                                m_renderer->setPaused(false);
-                            }
-                            clearClaimsOverlay();
-                        } else {
-                            // Open (close economy/policy first)
-                            m_inEconomy = false;
-                            m_inPolitics = false;
-                            m_inClaims = true;
-                            m_activeSidebarTab = 3;
-                            m_claimsOverlayDirty = true;
-                            if (m_renderer) m_renderer->setPaused(true);
-                            m_claimsEditMode = false;
-                            m_claimsEditToAdd.clear();
-                            m_claimsEditToDrop.clear();
-                            m_claimsPovList.clear();
-                            m_claimsPovIndex = 0;
-                            m_claimsMapSrcX = m_claimsMapSrcY = 0;
-                            m_claimsMapDragging = false;
-                            // Show claims on main map
-                            m_showClaims = true;
-                            m_renderer->setShowClaims(true);
-                            if (m_playerCountryId > 0 && m_playerCountryId != SPC_CID) {
-                                m_lastClaimsCountryId = m_playerCountryId;
-                                generateClaimsTexture();
-                            }
-                            // Build POV list: countries that have claims on the player
-                            if (m_playerCountryId > 0 && m_playerCountryId != SPC_CID) {
-                                const Country* pc = m_countries.getCountry(m_playerCountryId);
-                                if (pc) {
-                                    for (auto& [iso, pids] : m_claims) {
-                                        if (iso == pc->isoA3) continue;
-                                        for (int pid : pids) {
-                                            auto ppIt = m_provinces.getAllProvinces().find(pid);
-                                            if (ppIt != m_provinces.getAllProvinces().end() && ppIt->second.countryId == m_playerCountryId) {
-                                                m_claimsPovList.push_back(iso);
-                                                break;
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        if (m_inClaims) closeClaims();   // what is pending stays, for the turn
+                        else openClaims();
                     } else if (tid == 2) {
                         // Economy — open/close overlay (close claims first)
                         m_inClaims = false;

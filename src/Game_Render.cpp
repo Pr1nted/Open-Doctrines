@@ -1763,22 +1763,7 @@ void Game::drawCountryPanel() {
                         // Open the negotiation screen. Same screen for both:
                         // the terms are identical and only the wording, the
                         // queued action and whether a war ends differ.
-                        m_ceasefireTargetIso = targetC->isoA3;
-                        m_ceasefireOurMoney = 0;
-                        m_ceasefireTheirMoney = 0;
-                        m_ceasefireMoneyDrag = -1;
-                        m_ceasefireOurProvs.clear();
-                        m_ceasefireTheirProvs.clear();
-                        m_ceasefireOurDropClaims.clear();
-                        m_ceasefireTheirDropClaims.clear();
-                        m_ceasefireSelectMode = 0;
-                        m_ceasefireOurReleaseTag.clear();
-                        m_ceasefireOurReleaseProvs.clear();
-                        m_ceasefireTheirReleaseTag.clear();
-                        m_ceasefireTheirReleaseProvs.clear();
-                        m_ceasefireOverlayDirty = true;
-                        m_tradeMode = (ab.action == "propose_trade");
-                        m_inCeasefireScreen = true;
+                        openDeal(targetC->isoA3, ab.action == "propose_trade");
                     } else if (ab.action == "call_to_arms") {
                         // Not queued blind: this one can be refused for reasons
                         // the player cannot see from the panel (no war they

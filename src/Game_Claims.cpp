@@ -119,6 +119,7 @@ bool Game::isCountryInvolvedInClaims(int countryId, int claimantCid) {
 namespace { constexpr int kClaimsOverlayScale = 4; }
 
 void Game::drawClaimsTab() {
+    if (sheetsOn()) { drawClaimsSheet(); return; }
     // No m_provincePixels here: building that index walked the whole map on
     // the first open, a second's freeze on a large map. The box comes from
     // m_provinceBounds and the overlay from one quarter-resolution pass.
@@ -137,17 +138,7 @@ void Game::drawClaimsTab() {
     DrawText("X", (int)(closeBtn.x + closeBtn.width/2 - xw/2), 12, 20, {180, 180, 180, 200});
     if (CheckCollisionPointRec(mouse, closeBtn) && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
         Audio::get().playSfx("back");
-        m_inClaims = false;
-        m_activeSidebarTab = 0;
-        m_claimsEditMode = false;
-        m_claimsEditToAdd.clear();
-        m_claimsEditToDrop.clear();
-        m_showClaims = false;
-        if (m_renderer) {
-            m_renderer->setShowClaims(false);
-            m_renderer->setPaused(false);
-        }
-        clearClaimsOverlay();
+        closeClaims();
     }
     DrawText(T("ESC to close"), m_screenW - 140, 55, 14, Color{120, 120, 140, 150});
 

@@ -837,7 +837,9 @@ private:
     // ── In-game screens as solid sheets (Game_Sheet.cpp) ──
     struct GameSheet { Rectangle content{}; int tab = -1; bool closed = false; };
     bool sheetsOn() const;
-    bool sheetOpen() const { return (m_inEconomy || m_inPolitics || m_inResearch || m_inArmyPanel) && sheetsOn(); }
+    bool sheetOpen() const {
+        return (m_inEconomy || m_inPolitics || m_inResearch || m_inArmyPanel || m_inClaims || m_inCeasefireScreen) && sheetsOn();
+    }
     /** The sheet's ground, header, tabs and close button; what was clicked. */
     GameSheet drawGameSheet(const char* title, const std::vector<const char*>& tabs, int active);
     bool sidebarClickedPastSheet();
@@ -847,6 +849,55 @@ private:
     bool sheetButton(Rectangle r, const char* label, bool enabled = true, bool on = false, int fs = 17,
                      const Rectangle* within = nullptr);   // the scrolled list it is in
     int  m_sheetScroll[3] = {};          ///< the lists of whichever sheet is open
+    /** A map in a sheet: where it looks. Zoom 1 is the width of the world. */
+    struct SheetMap {
+        float x = 0, y = 0, zoom = 1;    ///< the map pixel at the top left
+        int   fitKey = -1;               ///< what it was last fitted to
+        bool  panning = false;
+        Vector2 from{}, press{-1, -1};
+    };
+    struct SheetMapHit { const Province* under = nullptr; bool over = false, clicked = false; float scale = 0; };
+    /** Fits it to `fit` when `key` changes (filling `fill` of it), pans, zooms,
+     *  and says what is under the pointer. `leftPans`: a left drag pans too,
+     *  and a left click that did not move is `clicked`. */
+    SheetMapHit sheetMapInput(Rectangle map, SheetMap& v, int key, const std::vector<int>& fit, float fill, bool leftPans);
+    void sheetMapDraw(Rectangle map, const SheetMap& v, float dim);   ///< how far the rest steps back
+    void sheetMapGoTo(Rectangle map, SheetMap& v, int pid);
+    /** What the overlay over a sheet's map shows on one province. */
+    struct ProvincePaint {
+        Color fill{}, stripe{};
+        int   band = 0;                  ///< the stripes' width in overlay pixels; 0 for none
+        bool operator==(const ProvincePaint& o) const {
+            auto k = [](Color c) { return c.r << 24 | c.g << 16 | c.b << 8 | c.a; };
+            return k(fill) == k(o.fill) && band == o.band && (!band || k(stripe) == k(o.stripe));
+        }
+    };
+    using SheetPaint = std::unordered_map<int, ProvincePaint>;
+    /** Both lots of ground, unless together they go round the world: then `small`. */
+    std::vector<int> sheetMapFit(const std::vector<int>& all, const std::vector<int>& small, float& fill) const;
+    /** The country under the pointer shows its provinces, and the one it is on. */
+    void paintUnderPointer(SheetPaint& want, const SheetMapHit& hit) const;
+    void paintSheetOverlay(SheetPaint want);   ///< repaints only the provinces that differ
+    static int stripeBand(float scale);        ///< for stripes of about the same width at any zoom
+    std::vector<Color> m_sheetOverlayBuf;
+    SheetPaint m_sheetPainted;           ///< what is in it now; one sheet is open at a time
+    Texture2D m_sheetOverlayTex{};       ///< the whole map, DISTRICT_OVERLAY_DIV smaller
+    SheetMap  m_districtMap, m_claimsMap, m_dealMap;
+    // Claims and the trade or peace offer (Game_SheetTerritory.cpp)
+    void openClaims();
+    void closeClaims();
+    void drawClaimsSheet();
+    void toggleClaim(int pid);           ///< staked or dropped when the turn is processed
+    std::vector<std::string> claimantsOnPlayer() const;
+    void openDeal(const std::string& iso, bool trade);
+    void closeDeal();
+    void sendDeal();
+    void drawDealSheet();
+    /** `mode` as m_ceasefireSelectMode. False when that province is no such term. */
+    bool toggleDealProvince(int mode, int pid);
+    int  m_dealTab = 0;                  ///< what a click on the map means: land, claims, nations
+    bool m_dealRegionsReady = false;
+    std::vector<ReleaseCandidate> m_dealRegions[2];   ///< what each side could free
     // Research (Game_SheetResearch.cpp)
     void closeResearch();
     void drawResearchSheet();
@@ -871,7 +922,6 @@ private:
     std::string m_peopleSel;             ///< the people whose policies are open
     int  m_analysisGoTo = 0;             ///< a province asked for; updatePoliciesTab goes there
     int  m_districtShareDrag = -1;
-    int  m_districtFitKey = -1;          ///< the country and width the map was last fitted to
     bool m_districtPainting = false;
     bool policySearchTyping();           ///< takes typed keys into the search; true if it changed
     /** A province of the player's likely to rebel, and the larger of its reasons. */
@@ -5475,17 +5525,9 @@ public:
      */
     int  m_districtLawScroll = 0;
     bool m_districtPaint = false;  ///< dragging across the map to assign
-    /// Pan/zoom of the districts map, in the same shape the claims map uses.
-    float m_districtMapZoom = 1.0f;
-    float m_districtMapSrcX = 0.0f, m_districtMapSrcY = 0.0f;
-    bool  m_districtMapDragging = false;
-    Vector2 m_districtMapDragFrom{0, 0};
-    std::vector<Color> m_districtOverlayBuf;
     bool m_districtOverlayDirty = true;
     int  m_districtOverlayTurn = -1;
-    std::unordered_map<int, Color> m_districtPainted;   ///< province -> the colour it has in the overlay
     int  m_districtOverlayCid = -1;   ///< which country the overlay holds
-    Texture2D m_districtOverlayTex{};   ///< full-map, painted by district
 
     // ─── War weariness ────────────────────────────
     //

@@ -3497,42 +3497,42 @@ void Game::drawDistrictsTab() {
     if (texW > 0 && texH > 0 && m_politicalTex.id > 0) {
         rebuildDistrictOverlay(m_playerCountryId, texW, texH);
 
-        const float srcW = texW / m_districtMapZoom, srcH = texH / m_districtMapZoom;
-        m_districtMapSrcX = std::clamp(m_districtMapSrcX, 0.0f, std::max(0.0f, texW - srcW));
-        m_districtMapSrcY = std::clamp(m_districtMapSrcY, 0.0f, std::max(0.0f, texH - srcH));
-        const Rectangle src = {m_districtMapSrcX, m_districtMapSrcY, srcW, srcH};
+        const float srcW = texW / m_districtMap.zoom, srcH = texH / m_districtMap.zoom;
+        m_districtMap.x = std::clamp(m_districtMap.x, 0.0f, std::max(0.0f, texW - srcW));
+        m_districtMap.y = std::clamp(m_districtMap.y, 0.0f, std::max(0.0f, texH - srcH));
+        const Rectangle src = {m_districtMap.x, m_districtMap.y, srcW, srcH};
         const Rectangle dst = {(float)mapX, (float)mapY, (float)mapW, (float)mapH};
         DrawTexturePro(m_politicalTex, polSrc(src), dst, {0, 0}, 0, WHITE);
         // The overlay is a quarter of the political map's size, so its source
         // rectangle is halved in each direction. See rebuildDistrictOverlay.
         const Rectangle ovSrc = {src.x / DISTRICT_OVERLAY_DIV, src.y / DISTRICT_OVERLAY_DIV,
                                  src.width / DISTRICT_OVERLAY_DIV, src.height / DISTRICT_OVERLAY_DIV};
-        DrawTexturePro(m_districtOverlayTex, ovSrc, dst, {0, 0}, 0, WHITE);
+        DrawTexturePro(m_sheetOverlayTex, ovSrc, dst, {0, 0}, 0, WHITE);
         DrawRectangleLines(mapX, mapY, mapW, mapH, {80, 80, 120, 180});
 
         const bool over = CheckCollisionPointRec(mouse, dst);
         if (over) {
             const float wheel = odMouseWheel();
             if (wheel != 0.0f) {
-                const float before = m_districtMapZoom;
-                m_districtMapZoom = std::clamp(m_districtMapZoom * (wheel > 0 ? 1.2f : 1.0f / 1.2f),
+                const float before = m_districtMap.zoom;
+                m_districtMap.zoom = std::clamp(m_districtMap.zoom * (wheel > 0 ? 1.2f : 1.0f / 1.2f),
                                                1.0f, 12.0f);
                 // Zoom toward the cursor, or the map crawls away from what the
                 // player is pointing at.
                 const float fx = (mouse.x - dst.x) / dst.width, fy = (mouse.y - dst.y) / dst.height;
-                m_districtMapSrcX += texW * fx * (1.0f / before - 1.0f / m_districtMapZoom);
-                m_districtMapSrcY += texH * fy * (1.0f / before - 1.0f / m_districtMapZoom);
+                m_districtMap.x += texW * fx * (1.0f / before - 1.0f / m_districtMap.zoom);
+                m_districtMap.y += texH * fy * (1.0f / before - 1.0f / m_districtMap.zoom);
             }
             if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) {
-                m_districtMapDragging = true; m_districtMapDragFrom = mouse;
+                m_districtMap.panning = true; m_districtMap.from = mouse;
             }
         }
-        if (m_districtMapDragging) {
+        if (m_districtMap.panning) {
             if (IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) {
-                m_districtMapSrcX -= (mouse.x - m_districtMapDragFrom.x) * (srcW / dst.width);
-                m_districtMapSrcY -= (mouse.y - m_districtMapDragFrom.y) * (srcH / dst.height);
-                m_districtMapDragFrom = mouse;
-            } else m_districtMapDragging = false;
+                m_districtMap.x -= (mouse.x - m_districtMap.from.x) * (srcW / dst.width);
+                m_districtMap.y -= (mouse.y - m_districtMap.from.y) * (srcH / dst.height);
+                m_districtMap.from = mouse;
+            } else m_districtMap.panning = false;
         }
 
         // ── ASSIGNING GROUND, BY PAINTING IT ──
@@ -3540,7 +3540,7 @@ void Game::drawDistrictsTab() {
         // Held rather than clicked: redrawing a district is a shape, and asking
         // for one click per province would make a twenty-province district
         // twenty decisions. Right mouse pans, so the left one is free to paint.
-        if (over && !m_districtMapDragging && IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
+        if (over && !m_districtMap.panning && IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
             const float fx = (mouse.x - dst.x) / dst.width, fy = (mouse.y - dst.y) / dst.height;
             const int px = (int)std::clamp(src.x + fx * srcW, 0.0f, (float)(texW - 1));
             const int py = (int)std::clamp(src.y + fy * srcH, 0.0f, (float)(texH - 1));
@@ -4085,23 +4085,17 @@ std::string Game::uniqueDistrictName(int countryId, const std::string& base,
 // Brings the district overlay up to date with one country's districts.
 void Game::rebuildDistrictOverlay(int cid, int texW, int texH) {
     if (texW <= 0 || texH <= 0 || cid <= 0) return;
-    const auto t0 = std::chrono::steady_clock::now();
-
     // ── AND AT HALF RESOLUTION ──
     //
     // The overlay is drawn into a panel a few hundred pixels wide. Holding it
     // at the map's full resolution cost 134 MB to clear, copy and upload, and
     // bought detail nothing could see.
-    const int ovW = std::max(1, texW / DISTRICT_OVERLAY_DIV);
-    const int ovH = std::max(1, texH / DISTRICT_OVERLAY_DIV);
-    const bool sized = m_districtOverlayBuf.size() == (size_t)ovW * ovH && m_districtOverlayTex.id > 0;
-    if (!m_districtOverlayDirty && sized && m_districtOverlayCid == cid && m_districtOverlayTurn == m_turnNumber) return;
-    m_districtOverlayDirty = false;
+    if (!m_districtOverlayDirty && m_sheetOverlayTex.id > 0 && !m_sheetOverlayBuf.empty() &&
+        m_districtOverlayCid == cid && m_districtOverlayTurn == m_turnNumber) return;
     m_districtOverlayTurn = m_turnNumber;   // a turn can move provinces between countries
     m_districtOverlayCid = cid;
 
-    // What every province should be, against what it was painted last time.
-    std::unordered_map<int, Color> want;
+    SheetPaint want;
     if (auto it = m_districts.find(cid); it != m_districts.end())
         for (size_t di = 0; di < it->second.size(); ++di) {
             const District& d = it->second[di];
@@ -4110,69 +4104,10 @@ void Game::rebuildDistrictOverlay(int cid, int texW, int texH) {
             // in the list is the only legend there is. The selected district is
             // brighter still, so the map answers "which am I editing" too.
             const unsigned char a = ((int)di == m_districtSel && cid == m_playerCountryId) ? 255 : sheetsOn() ? 190 : 232;
-            for (int pid : d.provinces) want[pid] = Color{d.r, d.g, d.b, a};
+            for (int pid : d.provinces) want[pid].fill = Color{d.r, d.g, d.b, a};
         }
-
-    // ── ONLY THE PROVINCES THAT CHANGED ──
-    //
-    // This used to walk every pixel the country owns and upload the rectangle
-    // round all of them -- for an empire, the whole world -- so choosing a
-    // district or painting one province stalled the game. A province is its
-    // own small rectangle, and a stroke of the brush changes one.
-    const bool fresh = !sized;
-    if (fresh) {
-        m_districtOverlayBuf.assign((size_t)ovW * ovH, Color{0, 0, 0, 0});
-        m_districtPainted.clear();
-    }
-    const Color* prov = (const Color*)m_provinces.getImage().data;
-    std::vector<Color> rect;
-    int painted = 0;
-    auto paint = [&](int pid, Color c) {
-        if (pid <= 0 || (size_t)pid >= m_provinceBounds.size()) return;
-        const PixelBox& b = m_provinceBounds[(size_t)pid];
-        if (b.x1 < b.x0) return;
-        const int x0 = std::max(0, b.x0 / DISTRICT_OVERLAY_DIV), x1 = std::min(ovW - 1, b.x1 / DISTRICT_OVERLAY_DIV);
-        const int y0 = std::max(0, b.y0 / DISTRICT_OVERLAY_DIV), y1 = std::min(ovH - 1, b.y1 / DISTRICT_OVERLAY_DIV);
-        if (x1 < x0 || y1 < y0) return;
-        for (int y = y0; y <= y1; ++y) {
-            const size_t row = (size_t)y * DISTRICT_OVERLAY_DIV * texW;
-            for (int x = x0; x <= x1; ++x) {
-                const size_t i = row + (size_t)x * DISTRICT_OVERLAY_DIV;
-                // prov is null when the image was freed (Risky RAM); idAt reads
-                // the same province id from the compact form.
-                const int at = prov ? Province::colorToId(prov[i].r, prov[i].g, prov[i].b) : m_provinces.idAt(i);
-                if (at == pid) m_districtOverlayBuf[(size_t)y * ovW + x] = c;
-            }
-        }
-        ++painted;
-        if (fresh) return;                     // the whole texture goes up at the end
-        const int rw = x1 - x0 + 1, rh = y1 - y0 + 1;
-        rect.resize((size_t)rw * rh);
-        for (int y = 0; y < rh; ++y)
-            memcpy(&rect[(size_t)y * rw], &m_districtOverlayBuf[(size_t)(y0 + y) * ovW + x0], (size_t)rw * sizeof(Color));
-        UpdateTextureRec(m_districtOverlayTex, {(float)x0, (float)y0, (float)rw, (float)rh}, rect.data());
-    };
-    for (const auto& [pid, c] : m_districtPainted)
-        if (!want.count(pid)) paint(pid, Color{0, 0, 0, 0});   // another country's, or lost since
-    for (const auto& [pid, c] : want) {
-        const auto was = m_districtPainted.find(pid);
-        if (was == m_districtPainted.end() || was->second.r != c.r || was->second.g != c.g ||
-            was->second.b != c.b || was->second.a != c.a)
-            paint(pid, c);
-    }
-    m_districtPainted = std::move(want);
-
-    if (fresh) {
-        if (m_districtOverlayTex.id > 0) UnloadTexture(m_districtOverlayTex);
-        Image img{};
-        img.data = m_districtOverlayBuf.data();
-        img.width = ovW; img.height = ovH; img.mipmaps = 1;
-        img.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
-        m_districtOverlayTex = LoadTextureFromImage(img);
-    }
-    if (OD_ENV("OD_TIME_PIXELS"))
-        printf("[TIME] district overlay: %.1f ms, %d provinces\n",
-               std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(), painted);
+    paintSheetOverlay(std::move(want));
+    m_districtOverlayDirty = false;
 }
 
 // ─── Country profile ────────────────────────────────────────────────────────
@@ -4735,7 +4670,7 @@ void Game::drawCountryProfile() {
                                                  src.y / DISTRICT_OVERLAY_DIV,
                                                  src.width / DISTRICT_OVERLAY_DIV,
                                                  src.height / DISTRICT_OVERLAY_DIV};
-                        DrawTexturePro(m_districtOverlayTex, ovSrc, dst, {0, 0}, 0, WHITE);
+                        DrawTexturePro(m_sheetOverlayTex, ovSrc, dst, {0, 0}, 0, WHITE);
                         EndScissorMode();
                     }
                 }

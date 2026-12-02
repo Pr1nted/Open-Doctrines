@@ -154,6 +154,7 @@ const Shot SHOTS[] = {
     // because the claims screen had no shot at all -- so it gets one, and it
     // gets one in Ukrainian, where the two long labels are what break it.
     {"claims-uk",     25, true},
+    {"claims",        25, true},
     // The Districts tab: an inline map painted by district, the budget they
     // divide, and the shares. Photographed because it is a new screen and
     // because every layout fault this session was found in a screenshot.
@@ -1038,11 +1039,21 @@ bool Game::tickScreenshotTour() {
                 splitDistrictSharesEqually(m_playerCountryId);
                 m_districtOverlayDirty = true;
             }
-        } else if (name == "claims-uk") {
-            applyLanguageForShot("uk");
-            m_activeSidebarTab = 3;
-            m_inClaims = true;
-            m_claimsTab = 0;
+        } else if (name == "claims-uk" || name == "claims") {
+            applyLanguageForShot(name == "claims" ? "en" : "uk");
+            openClaims();
+            // OD_SHOT_CLAIMS_TAB=<0-2>: mine, on me, disputed.
+            m_claimsTab = std::getenv("OD_SHOT_CLAIMS_TAB") ? std::atoi(std::getenv("OD_SHOT_CLAIMS_TAB")) : 0;
+            // One claim being staked and one being dropped, which is the page.
+            m_claimsPendingAdd.clear();
+            m_claimsPendingDrop.clear();
+            if (const Country* me = m_countries.getCountry(m_playerCountryId); me && m_claims.count(me->isoA3)) {
+                const auto& held = m_claims[me->isoA3];
+                m_claimsPendingDrop.push_back(held.front());
+                const Province* f = m_provinces.getProvinceById(held.front());
+                if (f) for (int pid : provincesOf(f->countryId))
+                    if (std::find(held.begin(), held.end(), pid) == held.end()) { m_claimsPendingAdd.push_back(pid); break; }
+            }
         } else if (name == "language-uk") {
             m_currentScreen = SCREEN_MENU;
             m_inSettings = false;
@@ -1440,21 +1451,22 @@ bool Game::tickScreenshotTour() {
                 // What the relations panel's button does, as a trade: a trade
                 // is offered whether or not the two are at war, and it is the
                 // same table.
-                m_ceasefireTargetIso = tc->isoA3;
-                m_ceasefireOurMoney = m_ceasefireTheirMoney = 0;
-                m_ceasefireMoneyDrag = -1;
-                m_ceasefireOurProvs.clear();
-                m_ceasefireTheirProvs.clear();
-                m_ceasefireOurDropClaims.clear();
-                m_ceasefireTheirDropClaims.clear();
-                m_ceasefireSelectMode = 0;
-                m_ceasefireOurReleaseTag.clear();
-                m_ceasefireOurReleaseProvs.clear();
-                m_ceasefireTheirReleaseTag.clear();
-                m_ceasefireTheirReleaseProvs.clear();
-                m_ceasefireOverlayDirty = true;
-                m_tradeMode = true;
-                m_inCeasefireScreen = true;
+                openDeal(tc->isoA3, true);
+                // An offer half made: the land either side of the border.
+                for (int pid : provincesOf(m_playerCountryId)) {
+                    auto nb = m_provinceNeighbors.find(pid);
+                    if (nb == m_provinceNeighbors.end() || m_ceasefireTheirProvs.size() >= 3) continue;
+                    for (int n : nb->second)
+                        if (const Province* np = m_provinces.getProvinceById(n); np && np->countryId == tcid) {
+                            if (m_ceasefireOurProvs.empty()) toggleDealProvince(1, pid);
+                            if (std::find(m_ceasefireTheirProvs.begin(), m_ceasefireTheirProvs.end(), n) == m_ceasefireTheirProvs.end())
+                                toggleDealProvince(3, n);
+                        }
+                }
+                if (m_ceasefireTheirProvs.empty() && !provincesOf(tcid).empty()) toggleDealProvince(3, provincesOf(tcid).front());
+                m_ceasefireOurMoney = (int)(std::max(0.0, (double)m_countries.getCountry(m_playerCountryId)->treasury) / 4);
+                // OD_SHOT_DEAL_TAB=<0-2>: provinces, claims, nations.
+                m_dealTab = std::getenv("OD_SHOT_DEAL_TAB") ? std::atoi(std::getenv("OD_SHOT_DEAL_TAB")) : 0;
             }
         } else if (name == "world-map") {
             m_activeViewTab = 0;          // no panel: this shot is the map itself

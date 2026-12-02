@@ -19,16 +19,12 @@
 using namespace odSheet;
 
 namespace {
-const Color kTrack{34, 41, 52, 255}, kWarn{226, 176, 92, 255}, kFaint{112, 121, 136, 255};
+const Color kFaint{112, 121, 136, 255};
 
 std::string count(long long n) {
     if (n >= 1000000) return TextFormat("%.2fM", (double)n / 1e6);
     if (n >= 10000)   return TextFormat("%.0fk", (double)n / 1e3);
     return TextFormat("%lld", n);
-}
-void fitted(const std::string& s, float x, float y, float w, int fs, Color c, int least = 11) {
-    const std::string t = odText::fitToWidth(s, (int)w, fs, least);
-    DrawText(t.c_str(), (int)x, (int)y, fs, c);
 }
 }  // namespace
 

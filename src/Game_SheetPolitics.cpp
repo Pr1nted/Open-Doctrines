@@ -18,16 +18,12 @@
 using namespace odSheet;
 
 namespace {
-const Color kTrack{34, 41, 52, 255}, kWarn{226, 176, 92, 255}, kFaint{130, 140, 156, 255};
+const Color kFaint{130, 140, 156, 255};
 const char* kFolders[] = {"Left", "Right", "Authoritarian", "Libertarian", "Military", "Miscellaneous"};
 
 std::string folderOf(const Policy& p) { return p.folder.empty() ? "Miscellaneous" : p.folder; }
 Color alignColor(float a) {
     return odPalette::of(a < 30 ? odPalette::Role::Bad : a < 60 ? odPalette::Role::Warning : odPalette::Role::Good);
-}
-void fitted(const std::string& s, float x, float y, float w, int fs, Color c, int least = 11) {
-    const std::string t = odText::fitToWidth(s, (int)w, fs, least);
-    DrawText(t.c_str(), (int)x, (int)y, fs, c);
 }
 void head(const char* s, float x, float y, float w) {
     fitted(s, x, y, w, 22, WHITE, 13);
@@ -44,7 +40,7 @@ void Game::closePolitics() {
     m_policySearchFocus = false;
     m_draggingPacification = false;
     m_districtShareDrag = -1;
-    m_districtPainting = m_districtMapDragging = false;
+    m_districtPainting = m_districtMap.panning = false;
 }
 
 void Game::drawPoliticsSheet() {
@@ -578,55 +574,12 @@ void Game::drawDistrictsSheet(Rectangle area) {
     const float tw = (float)m_provinces.getWidth(), th = (float)m_provinces.getHeight();
     if (tw > 0 && th > 0 && m_politicalTex.id > 0) {
         rebuildDistrictOverlay(cid, (int)tw, (int)th);
-        const float unit = map.width / tw;     // zoom 1 is the width of the world
-        if (const int key = cid * 10000 + (int)map.width; key != m_districtFitKey) {
-            m_districtFitKey = key;            // open on the country
-            m_districtMapZoom = 1;
-            m_districtMapSrcX = m_districtMapSrcY = 0;
-            int bx0, by0, bx1, by1;
-            if (boundsOfProvinces(provincesOf(cid), bx0, by0, bx1, by1)) {
-                const float bw = bx1 - bx0 + 1.0f, bh = by1 - by0 + 1.0f;
-                m_districtMapZoom = std::clamp(std::min(map.width / bw, map.height / bh) * 0.88f / unit, 1.0f, 16.0f);
-                const float s = unit * m_districtMapZoom;
-                m_districtMapSrcX = (bx0 + bx1) / 2.0f - map.width / s / 2;
-                m_districtMapSrcY = (by0 + by1) / 2.0f - map.height / s / 2;
-            }
-        }
-        const bool over = live && CheckCollisionPointRec(mouse, map);
-        if (const float wheel = over ? odMouseWheel() : 0.0f; wheel != 0) {
-            const float was = unit * m_districtMapZoom;
-            m_districtMapZoom = std::clamp(m_districtMapZoom * (wheel > 0 ? 1.2f : 1 / 1.2f), 1.0f, 16.0f);
-            const float now = unit * m_districtMapZoom;
-            m_districtMapSrcX += (mouse.x - map.x) * (1 / was - 1 / now);
-            m_districtMapSrcY += (mouse.y - map.y) * (1 / was - 1 / now);
-        }
-        const float s = unit * m_districtMapZoom;
-        if (over && IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) { m_districtMapDragging = true; m_districtMapDragFrom = mouse; }
-        if (!IsMouseButtonDown(MOUSE_BUTTON_RIGHT)) m_districtMapDragging = false;
-        if (m_districtMapDragging) {
-            m_districtMapSrcX -= (mouse.x - m_districtMapDragFrom.x) / s;
-            m_districtMapSrcY -= (mouse.y - m_districtMapDragFrom.y) / s;
-            m_districtMapDragFrom = mouse;
-        }
-        auto hold = [](float at, float seen, float all) { return seen >= all ? (all - seen) / 2 : std::clamp(at, 0.0f, all - seen); };
-        m_districtMapSrcX = hold(m_districtMapSrcX, map.width / s, tw);
-        m_districtMapSrcY = hold(m_districtMapSrcY, map.height / s, th);
-        const Rectangle dst{map.x - m_districtMapSrcX * s, map.y - m_districtMapSrcY * s, tw * s, th * s};
-        BeginScissorMode((int)map.x, (int)map.y, (int)map.width, (int)map.height);
-        DrawTexturePro(m_politicalTex, polSrc({0, 0, tw, th}), dst, {0, 0}, 0, WHITE);
-        DrawRectangleRec(map, Fade(kGround, 0.5f));   // everyone else steps back
-        DrawTexturePro(m_districtOverlayTex, {0, 0, (float)m_districtOverlayTex.width, (float)m_districtOverlayTex.height}, dst, {0, 0}, 0, WHITE);
-        EndScissorMode();
-
+        const SheetMapHit hit = sheetMapInput(map, m_districtMap, cid, provincesOf(cid), 0.88f, false);
+        sheetMapDraw(map, m_districtMap, 0.5f);
         // Held, not clicked: a district is a shape, and it is painted.
-        if (over && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) m_districtPainting = true;
-        const Province* under = nullptr;
-        if (over) {
-            const int px = (int)(m_districtMapSrcX + (mouse.x - map.x) / s), py = (int)(m_districtMapSrcY + (mouse.y - map.y) / s);
-            if (px >= 0 && py >= 0 && px < (int)tw && py < (int)th) under = m_provinces.getProvince(px, py);
-            if (under && (under->id <= 0 || under->countryId != cid)) under = nullptr;
-        }
-        if (under && m_districtPainting && !m_districtMapDragging) paintDistrict(under->id);
+        if (hit.over && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) m_districtPainting = true;
+        const Province* under = hit.under && hit.under->countryId == cid ? hit.under : nullptr;
+        if (under && m_districtPainting && !m_districtMap.panning) paintDistrict(under->id);
         const Rectangle strip{map.x, map.y + map.height - 34, map.width, 34};
         DrawRectangleRec(strip, Fade(kGround, 0.88f));
         std::string tell = T("Hold left mouse to paint into the selected district | right-drag to pan");
