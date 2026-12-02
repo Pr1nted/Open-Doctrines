@@ -1872,6 +1872,7 @@ set(GAME_SOURCES
     src/menu/MenuRuntime.cpp
     src/Game_MenuTheme.cpp
     src/Game_Splash.cpp
+    src/Game_Sheet.cpp
     src/Game_MenuDrawer.cpp
     src/Game_MenuEditor.cpp
     src/Game_AirMissions.cpp

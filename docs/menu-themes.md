@@ -166,7 +166,9 @@ the game's text on that screen only, at that size. New Doctrine sets 1.15 on
 
 Two more `chrome` keys: `"corners": 0` squares every rounded box the game
 draws inside the theme's parts, and `"lists": "ledger"` draws the saves and
-mods lists as ruled rows instead of a box.
+mods lists as ruled rows instead of a box. It also turns the in-game screens
+into solid sheets with one header, beside the sidebar instead of over it
+(Economy so far; small windows keep the old panel).
 
 A theme that puts its own `open:account` button on the main screen takes
 Account out of the list, as long as one of those buttons is showing.

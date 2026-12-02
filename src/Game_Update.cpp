@@ -513,6 +513,15 @@ void Game::update(float dt) {
         return;
     }
 
+    // Beside a sheet the sidebar still answers: this one closes and the click
+    // goes on to open the other. Its own button just closes it.
+    if (m_inEconomy && sidebarClickedPastSheet()) {
+        const bool own = CheckCollisionPointRec(getMouse(), sidebarTabRect(1));
+        closeEconomy();
+        if (m_renderer) m_renderer->setPaused(false);
+        if (own) return;
+    }
+
     // Economy overlay: block map interaction
     if (m_inEconomy) {
         if (m_renderer) {

@@ -1,4 +1,5 @@
 #include "Game.h"
+#include "Theme.h"   // chromeLedger (force-included in the client, not the server)
 #include "util/OdEnv.h"
 #include "Palette.h"
 #include "GameInternals.h"
@@ -1901,6 +1902,7 @@ void Game::updateEconomy() {
         m_economyGrossScroll = 0;
         return;
     }
+    if (sheetsOn()) return;   // the sheet takes its clicks where it draws (Game_Sheet.cpp)
     int centerX = m_screenW / 2;
     int tabY = 100;
     int tabSpacing = 200;
@@ -1969,6 +1971,7 @@ void Game::updateEconomy() {
 }
 
 void Game::drawEconomy() {
+    if (sheetsOn()) { drawEconomySheet(); return; }
     DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 180});
     int centerX = m_screenW / 2;
     int tabY = 100;
@@ -2023,7 +2026,7 @@ void Game::drawEconomy() {
 // so what the player reads is what the economy did. Cover is the honest number:
 // not a one-turn flow dressed up as a surplus, but how many turns the pile
 // lasts at the current draw. It is the number the tutorial points at.
-void Game::drawEconomyGoods(int centerX, int startY) {
+void Game::drawEconomyGoods(int centerX, int startY, int maxW) {
     const int cid = m_playerCountryId;
     if (cid <= 0 || !m_countries.getCountry(cid)) return;
     const Color dim{150, 150, 165, 255};
@@ -2031,7 +2034,8 @@ void Game::drawEconomyGoods(int centerX, int startY) {
     const Color good = odPalette::of(odPalette::Role::Good);
     const Color bad  = odPalette::of(odPalette::Role::Bad);
 
-    const int panelW = std::min(980, m_screenW - 40);
+    const int panelW = std::min(maxW, m_screenW - 40);
+    const float f = panelW / 980.0f;   // the columns, spread over the width given
     const int x0 = centerX - panelW / 2;
     int y = startY - 30;
 
@@ -2060,7 +2064,8 @@ void Game::drawEconomyGoods(int centerX, int startY) {
     y += 34;
 
     // Column headers.
-    const int cName = x0, cHeld = x0 + 230, cNet = x0 + 360, cCover = x0 + 500, cUse = x0 + 620;
+    const int cName = x0, cHeld = x0 + (int)(230 * f), cNet = x0 + (int)(360 * f),
+              cCover = x0 + (int)(500 * f), cUse = x0 + (int)(620 * f);
     DrawText(T("Good"),     cName,  y, 15, dim);
     DrawText(T("Held"),     cHeld,  y, 15, dim);
     DrawText(T("Net/turn"), cNet,   y, 15, dim);
@@ -2132,6 +2137,11 @@ void Game::drawEconomyGoods(int centerX, int startY) {
                             pr.fuelBought, pr.fuelBought * FUEL_SHORTFALL_PRICE), x0, y, 15, bad);
         y += 22;
     }
+    if (pr.rawSold > 0.05f) {
+        DrawText(T("Surplus sold"), x0, y, 15, dim);
+        DrawText(TextFormat("+%.1f", pr.rawSold), x0 + 200, y, 15, good);
+        y += 22;
+    }
     if (pr.rawBought > 0.005f) {
         // The factories ran on bought-in ore. Named so the treasury drain has a
         // cause the player can act on — take the deposit and stop paying for it.
@@ -2148,7 +2158,7 @@ void Game::drawEconomyGoods(int centerX, int startY) {
 // rules are Game::specTax* (Game.h); this only shows and sets them, and every
 // figure on it comes from the same functions the income code calls, so the
 // screen cannot describe a different tax from the one charged.
-void Game::drawEconomySectors(int centerX, int startY) {
+void Game::drawEconomySectors(int centerX, int startY, int maxW) {
     const int cid = m_playerCountryId;
     if (cid <= 0 || !m_countries.getCountry(cid)) return;
     const Color accent = hexToColor(m_config.accent());
@@ -2156,7 +2166,8 @@ void Game::drawEconomySectors(int centerX, int startY) {
     const Vector2 mouse = getMouse();
     const bool click = IsMouseButtonReleased(MOUSE_BUTTON_LEFT);
 
-    const int panelW = std::min(980, m_screenW - 40);
+    const int panelW = std::min(maxW, m_screenW - 40);
+    const float f = panelW / 980.0f;   // the columns, spread over the width given
     const int x0 = centerX - panelW / 2;
     int y = startY - 30;
 
@@ -2195,8 +2206,9 @@ void Game::drawEconomySectors(int centerX, int startY) {
     y += 30;
 
     // Column positions.
-    const int cName = x0, cHeld = x0 + 150, cIncome = x0 + 320, cRate = x0 + 460,
-              cMoney = x0 + 640, cUpkeep = x0 + 760, cSwitch = x0 + 870;
+    const int cName = x0, cHeld = x0 + (int)(150 * f), cIncome = x0 + (int)(320 * f),
+              cRate = x0 + (int)(460 * f), cMoney = x0 + (int)(640 * f), cUpkeep = x0 + (int)(760 * f),
+              cSwitch = x0 + (int)(870 * f);
     DrawText(T("Specialisation"), cName, y, 14, dim);
     DrawText(T("Provinces (levels)"), cHeld, y, 14, dim);
     DrawText(T("Resource income"), cIncome, y, 14, dim);
@@ -2214,7 +2226,8 @@ void Game::drawEconomySectors(int centerX, int startY) {
         const float setPct = specTaxTargetPct(cid, r);   // what the buttons move
         const float rate = specTaxRate(cid, r);   // what is charged: in force, clamped now
         const Rectangle row{(float)x0 - 8, (float)y - 6, (float)panelW + 16, 40};
-        DrawRectangleRounded(row, 0.15f, 5, Color{30, 32, 44, 200});
+        if (odTheme::chromeLedger()) DrawRectangleRec({row.x + 8, row.y + 42, row.width - 16, 1}, Color{46, 53, 66, 255});
+        else DrawRectangleRounded(row, 0.15f, 5, Color{30, 32, 44, 200});
 
         DrawRectangle(cName, y + 4, 10, 10, resCol[r]);
         DrawText(od::i18n::tr(SPEC_RESOURCES[r]), cName + 16, y, 20, WHITE);
@@ -2243,7 +2256,9 @@ void Game::drawEconomySectors(int centerX, int startY) {
                                               : TextFormat(T("subsidy %.0f%%"), -shownPct);
         const Color rateCol = shownPct > 0.0f ? Color{230, 200, 90, 255}
                             : shownPct < 0.0f ? Color{150, 200, 120, 255} : dim;
-        DrawText(rateTxt, cRate + 80 - MeasureText(rateTxt, 18) / 2, y + 2, 18, rateCol);
+        int rfs = 18;   // between the two buttons, in any language and at any text size
+        while (rfs > 11 && MeasureText(rateTxt, rfs) > 98) --rfs;
+        DrawText(rateTxt, cRate + 80 - MeasureText(rateTxt, rfs) / 2, y + 2 + (18 - rfs) / 2, rfs, rateCol);
         // Still on its way: where it is heading, and how long until it gets there.
         if (const int left = specTaxTurnsLeft(cid, r); left > 0) {
             const float goal = std::clamp(setPct, -subRoom, taxRoom);

@@ -833,10 +833,21 @@ private:
     void updateEconomy();
     void drawEconomyGlobal(int centerX, int startY);
     void drawEconomyLocal(int centerX, int startY);
-    void drawEconomySectors(int centerX, int startY);
+    void drawEconomySectors(int centerX, int startY, int maxW = 980);
+    // ── In-game screens as solid sheets (Game_Sheet.cpp) ──
+    struct GameSheet { Rectangle content{}; int tab = -1; bool closed = false; };
+    bool sheetsOn() const;
+    /** The sheet's ground, header, tabs and close button; what was clicked. */
+    GameSheet drawGameSheet(const char* title, const std::vector<const char*>& tabs, int active);
+    bool sidebarClickedPastSheet();
+    void closeEconomy();
+    void drawEconomySheet();
+    void drawEconomyRanking(Rectangle c);
+    void drawEconomyBooks(Rectangle c);
+    int m_economySort = 0;   // the ranking's column: gross, expenses, net
     /// Goods tab: the four goods, their cover in turns, and what each feeds.
     /// Shown only in a goods world (m_goodsEconomy).
-    void drawEconomyGoods(int centerX, int startY);
+    void drawEconomyGoods(int centerX, int startY, int maxW = 980);
     int drawBreakdownRow(int x, int y, int valX, const char* label, const char* value, Color col, bool highlight);
     void recordIncomeSnapshot();
 
