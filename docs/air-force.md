@@ -148,9 +148,12 @@ trained with the rest of the model, rewarded by the war module's outcome.
 - **What they fly:** set by era.
 - **Designs:** made at load by the same auto-designer.
 
-They load only with `OD_AI_AIR` set, or with `OD_MAP_AIR=1` to look at them.
-Until a retrained model flies them, they would be upkeep the AI pays for
-nothing.
+They load in every world, for every country. Until a retrained model flies
+them (`OD_AI_AIR`), an AI country pays no upkeep for its airfields and planes,
+so they are not dead weight on its budget; a human player's are billed as
+usual. Each country's is cut at load to what 15% of its gross income pays
+for (`trimStartingAirForces`): levels come down first, then aircraft.
+`OD_AIR_AUDIT=1` prints what each one starts with. `OD_NO_MAP_AIR` leaves them out, as worlds were before.
 
 ## Mods (Gearbox 1.7)
 

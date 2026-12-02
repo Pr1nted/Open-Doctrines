@@ -162,6 +162,7 @@ struct Screen {
     std::string id;             // "main", "singleplayer", "settings", "ingame.sidepanel", ...
     std::string background;     // "" none; "native:menu_background"; an asset image; "#rrggbbaa"
     std::optional<float> textScale;   // this screen's text, times this (0.8..1.5), on top of the theme's
+    std::optional<float> durationMs;  // a screen that hands on by itself (the splash): how long it plays
     Transition in, out;
     std::vector<Element> elements;
 };

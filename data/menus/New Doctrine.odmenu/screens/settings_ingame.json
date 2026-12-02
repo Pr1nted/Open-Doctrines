@@ -12,7 +12,7 @@
           "from": {
             "alpha": 0
           },
-          "ms": 200,
+          "ms": 110,
           "ease": "out-cubic",
           "delay": 0
         }
@@ -31,7 +31,7 @@
             "x": -60,
             "alpha": 0
           },
-          "ms": 260,
+          "ms": 140,
           "ease": "out-cubic",
           "delay": 0
         }
@@ -60,9 +60,9 @@
             "x": -40,
             "alpha": 0
           },
-          "ms": 260,
+          "ms": 140,
           "ease": "out-cubic",
-          "delay": 60
+          "delay": 30
         }
       }
     },
@@ -80,9 +80,9 @@
             "x": -40,
             "alpha": 0
           },
-          "ms": 260,
+          "ms": 140,
           "ease": "out-cubic",
-          "delay": 60
+          "delay": 30
         }
       }
     },
@@ -100,9 +100,9 @@
             "x": -30,
             "alpha": 0
           },
-          "ms": 260,
+          "ms": 140,
           "ease": "out-cubic",
-          "delay": 40
+          "delay": 20
         }
       }
     },
@@ -120,9 +120,9 @@
             "x": -20,
             "alpha": 0
           },
-          "ms": 260,
+          "ms": 140,
           "ease": "out-cubic",
-          "delay": 90
+          "delay": 40
         }
       }
     },
@@ -144,9 +144,9 @@
             "x": -30,
             "alpha": 0
           },
-          "ms": 260,
+          "ms": 140,
           "ease": "out-cubic",
-          "delay": 40
+          "delay": 20
         }
       }
     },
@@ -159,9 +159,9 @@
           "from": {
             "x": -30
           },
-          "ms": 260,
+          "ms": 140,
           "ease": "out-cubic",
-          "delay": 80
+          "delay": 40
         }
       }
     }

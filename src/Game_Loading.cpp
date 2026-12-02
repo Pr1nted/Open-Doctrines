@@ -1,4 +1,5 @@
 #include "Game.h"
+#include "menu/MenuRuntime.h"
 #include "ai/AirBrain.h"
 #include "map/RasterScale.h"
 #include "map/SkyFile.h"
@@ -872,84 +873,36 @@ void Game::setLoadingProgress(float progress, const std::string& status) {
 
 void Game::drawLoadingScreen() {
     if (!m_showLoadingScreen) return;
+    drawLoadingContents();
+    EndDrawing();
+}
 
-    int centerX = m_screenW / 2;
-    int centerY = m_screenH / 2;
-
-    // Dark background
-    DrawRectangle(0, 0, m_screenW, m_screenH, {10, 10, 15, 255});
-
-    // Throbber - 8 squares in a square arrangement, scrolling clockwise with opacity fade
-    float time = GetTime();
-
-    // Layout: 3x3 grid, positions 0-7 as: 0 1 2 / 7 c 3 / 6 5 4
-    static const int s_offsets[8][2] = {
-        {-1, -1}, {0, -1}, {1, -1},  // top row: 0, 1, 2
-        {1, 0},                      // right: 3
-        {1, 1}, {0, 1}, {-1, 1},    // bottom row: 4, 5, 6
-        {-1, 0}                      // left: 7
-    };
-
-    float sqSize = 12.0f;
-    float gap = 4.0f;
-    float totalSize = sqSize * 3 + gap * 2;
-    float startX = centerX - totalSize / 2 + sqSize / 2;
-    float startY = centerY - totalSize / 2 + sqSize / 2;
-
-    float period = 1.2f;  // full rotation period in seconds
-
-    for (int i = 0; i < 8; ++i) {
-        // Current rotation phase: each square is at a different phase offset
-        float phase = (float)i / 8.0f;  // 0.0 to 0.875
-        float t = fmodf(time / period + phase, 1.0f);  // 0..1 for this square
-
-        // Opacity: peak at t=0, fades to 0 at t=1
-        float alpha = (1.0f - t) * 255.0f;
-        if (alpha < 0) alpha = 0;
-        if (alpha > 255) alpha = 255;
-
-        float px = startX + s_offsets[i][0] * (sqSize + gap);
-        float py = startY + s_offsets[i][1] * (sqSize + gap);
-
-        DrawRectangle((int)(px - sqSize/2), (int)(py - sqSize/2), (int)sqSize, (int)sqSize,
-                      ColorAlpha(hexToColor(m_config.accent()), alpha/255.0f));
-    }
-
-    // Status text
-    int statusW = MeasureText(m_loadingStatus.c_str(), 24);
-    DrawText(m_loadingStatus.c_str(), centerX - statusW / 2, centerY + 80, 24, WHITE);
-
-    // Percentage (bottom right)
-    float progress = m_loadingProgress;
-    int percent = (int)(progress * 100);
-    char percentStr[16];
-    snprintf(percentStr, sizeof(percentStr), "%d%%", percent);
-    int percentW = MeasureText(percentStr, 32);
-    DrawText(percentStr, m_screenW - percentW - 30, m_screenH - 50, 32, hexToColor(m_config.accent()));
-
-    // Progress bar (bottom center)
-    int barW = 400;
-    int barH = 8;
-    int barX = centerX - barW / 2;
-    int barY = m_screenH - 100;
-    DrawRectangleRounded({(float)barX, (float)barY, (float)barW, (float)barH}, 0.1f, 4, {40, 40, 50, 255});
-    DrawRectangleRounded({(float)barX, (float)barY, (float)(barW * progress), (float)barH}, 0.1f, 4, hexToColor(m_config.accent()));
-
-    // Tips (bottom left)
+// What the screen shows is the theme's: "turn" while a turn is processed, if
+// it has one, else "loading" (Game_MenuTheme.cpp has the parts).
+void Game::drawLoadingContents() {
     if (!m_loadingTips.empty()) {
-        // Update tip timer
         m_tipTimer += GetFrameTime();
-        if (m_tipTimer > 5.0f) { // Change tip every 5 seconds
+        if (m_tipTimer > 5.0f) {   // a new tip every 5 seconds
             m_tipTimer = 0;
             m_currentTipIndex = (m_currentTipIndex + 1) % m_loadingTips.size();
         }
-
-        const std::string& tip = m_loadingTips[m_currentTipIndex];
-        DrawText(T("Tip:"), 30, m_screenH - 50, 18, hexToColor(m_config.accent()));
-        DrawText(T(tip), 30, m_screenH - 25, 16, LIGHTGRAY);
     }
-
-    EndDrawing();
+    if (m_menuRt) {
+        const bool turn = m_currentScreen == SCREEN_PLAYING && m_menuRt->hasScreen("turn");
+        const char* id = turn ? "turn" : "loading";
+        // In its own layer, and with no pointer and no clicks: the game is in
+        // the middle of something, and a theme's button here must not start
+        // anything else.
+        if (m_menuRt->hasScreen(id) &&
+            m_menuRt->frameLayer(id, GetFrameTime(), Vector2{-1e6f, -1e6f}, false, false, false)) return;
+    }
+    // No theme, or one without the screen: something to look at all the same.
+    const float w = (float)m_screenW, h = (float)m_screenH;
+    DrawRectangle(0, 0, m_screenW, m_screenH, {10, 10, 15, 255});
+    drawLoadingThrobber({w / 2 - 22, h / 2 - 22, 44, 44}, hexToColor(m_config.accent()));
+    DrawText(m_loadingStatus.c_str(), (m_screenW - MeasureText(m_loadingStatus.c_str(), 24)) / 2,
+             m_screenH / 2 + 80, 24, WHITE);
+    drawLoadingBar({w / 2 - 200, h - 100, 400, 8}, Color{40, 40, 50, 255}, hexToColor(m_config.accent()));
 }
 
 // ─── THE INWARD SHADE EVERY COUNTRY CARRIES ───────────────────────────────
@@ -3792,12 +3745,12 @@ bool Game::loadGameDataStep2() {
     // Aircraft belong to whoever owns the airfield they are listed at, and are
     // dropped if it is not an airfield or the role has no buildable design.
     //
-    // GATED, for now: a map's air force costs upkeep, and the shipped model
-    // has no air brain to fly it -- every AI country would carry it as dead
-    // weight. So it loads only when the air brain is on (OD_AI_AIR) or when
-    // asked for outright (OD_MAP_AIR=1, to look at it). Becomes the default
-    // with the retrained model that uses it.
-    static const bool mapAir = AirBrain::enabled() || OD_ENV("OD_MAP_AIR");
+    // ON BY DEFAULT: the air force is the map's, for every country, from the
+    // first turn. The shipped model has no air brain to fly it yet, so while
+    // the brain is off an AI country's air force costs it nothing
+    // (airCostsFor) rather than being dead weight on its budget.
+    // OD_NO_MAP_AIR leaves it out, as every world did before.
+    static const bool mapAir = !OD_ENV("OD_NO_MAP_AIR");
     if (mapAir) {
         const std::string json = loadJson("air.json");
         if (!json.empty()) {
@@ -3848,6 +3801,7 @@ bool Game::loadGameDataStep2() {
                             planes += k;
                         }
                     }
+                trimStartingAirForces();
                 LoadLog() << "  Air: " << built << " structures, " << planes << " aircraft, "
                           << granted << " research grants" << std::endl;
             } catch (...) {
@@ -4897,7 +4851,7 @@ void Game::rebuildFlags() {
         // Stream mode overrides the preference rather than changing it: a
         // streamer turning the mode off later must get their setting back, not
         // whatever it was overwritten with.
-        const bool actual = m_config.showActualFlags && !m_config.streamSafe;
+        const bool actual = showsActualFlags();
         const FlagPattern& fp = actual ? c.flagActual : c.flagCensored;
         Texture2D tex = FlagRenderer::render(fp, 256, 128, m_dataDir, &m_odmJsonData);
         m_countryFlags[id] = tex;

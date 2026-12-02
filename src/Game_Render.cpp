@@ -180,6 +180,10 @@ std::string localisedDate(const std::string& raw, od::DateSystem sys) {
 
 }  // namespace
 
+std::string Game::shownMapDate() const {
+    return m_mapDate.empty() ? std::string() : localisedDate(m_mapDate, od::systemFromToken(m_config.dateSystem));
+}
+
 
 
 // What an upgrade costs and how long it takes.
@@ -1933,6 +1937,15 @@ void Game::drawCountryPanel() {
         int by = panelY + panelH - pad - btnH * 3 - btnGap * 2;
         const odair::Structure* here = airStructureAt(selPid);
         const Color dim{150, 158, 175, 255};
+        // Wrapped to the panel: these lines ran past its right edge at 13pt.
+        // Returns where the next line starts.
+        auto para = [&](const char* text, int y, int fs, Color c) {
+            for (const std::string& ln : wrapText(text, fs, panelW - pad * 2)) {
+                DrawText(ln.c_str(), panelX + pad, y, fs, c);
+                y += fs + 4;
+            }
+            return y + 2;
+        };
 
         auto pendingOf = [&](const char* type) -> const PendingUpgrade* {
             for (const PendingUpgrade& pu : m_pendingUpgrades)
@@ -1978,16 +1991,16 @@ void Game::drawCountryPanel() {
                      panelX + pad, panelY + 155, 18, RAYWHITE);
             const int dmg = (int)std::lround(here->damage * 100.0f);
             const bool ok = odair::usable(*here);
-            DrawText(ok ? TextFormat(T("Damage %d%%. In service."), dmg)
-                        : TextFormat(T("Damage %d%%. Out of service until repaired."), dmg),
-                     panelX + pad, panelY + 178, 14,
-                     ok ? (dmg > 0 ? Color{230, 190, 120, 255} : dim) : Color{230, 120, 110, 255});
-            DrawText(af ? T("Level 1 flies transports, level 2 fighters, level 3 bombers.")
-                        : TextFormat(T("Stops %.0f%% of air strikes on provinces in its cover."),
-                                     odair::aaInterceptChance(*here) * 100.0f),
-                     panelX + pad, panelY + 198, 13, dim);
-            DrawText(TextFormat(T("Upkeep %.1f a turn, before the air budget."), odair::upkeep(*here)),
-                     panelX + pad, panelY + 216, 13, dim);
+            int ty = para(ok ? TextFormat(T("Damage %d%%. In service."), dmg)
+                             : TextFormat(T("Damage %d%%. Out of service until repaired."), dmg),
+                          panelY + 178, 14,
+                          ok ? (dmg > 0 ? Color{230, 190, 120, 255} : dim) : Color{230, 120, 110, 255});
+            ty = para(af ? T("Level 1 flies transports, level 2 fighters, level 3 bombers.")
+                         : TextFormat(T("Stops %.0f%% of air strikes on provinces in its cover."),
+                                      odair::aaInterceptChance(*here) * 100.0f),
+                      ty, 13, dim);
+            ty = para(TextFormat(T("Upkeep %.1f a turn, before the air budget."), odair::upkeep(*here)),
+                      ty, 13, dim);
             const char* kind = odair::kindKey(here->kind);
             // The two refusals that are not about research say so: the quote
             // would refuse both, and its generic reason would be wrong.
@@ -2007,9 +2020,9 @@ void Game::drawCountryPanel() {
             // straight to the production page with this field chosen.
             if (af) {
                 const int based = aircraftBasedAt(selPid), ordered = aircraftOrderedFor(selPid);
-                DrawText(TextFormat(T("Aircraft: %d based, %d on order, room for %d."), based, ordered,
-                                    odair::airfieldCapacity(here->level)),
-                         panelX + pad, panelY + 234, 13, dim);
+                para(TextFormat(T("Aircraft: %d based, %d on order, room for %d."), based, ordered,
+                                odair::airfieldCapacity(here->level)),
+                     ty, 13, dim);
                 // Design, build, fly: the three things an airfield is for,
                 // in the order they are done. The designer lives in the Army
                 // panel, and this is the one place on the map that leads there.
@@ -2028,8 +2041,8 @@ void Game::drawCountryPanel() {
             }
         } else {
             DrawText(T("No airfield or AA site here."), panelX + pad, panelY + 155, 18, RAYWHITE);
-            DrawText(T("A province holds one: an airfield to fly from, or guns to shoot down what flies over."),
-                     panelX + pad, panelY + 178, 13, dim);
+            para(T("A province holds one: an airfield to fly from, or guns to shoot down what flies over."),
+                 panelY + 178, 13, dim);
             const int half = (panelW - pad * 2 - btnGap) / 2;
             offer("airfield", T("Build airfield"), by, half, panelX + pad);
             offer("aa", T("Build AA site"), by, half, panelX + pad + half + btnGap);

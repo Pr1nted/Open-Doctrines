@@ -12,7 +12,7 @@
           "from": {
             "alpha": 0
           },
-          "ms": 200,
+          "ms": 110,
           "ease": "out-cubic",
           "delay": 0
         }
@@ -23,7 +23,7 @@
       "template": "panel",
       "style": "column",
       "before": "pause.body",
-      "w": 520,
+      "w": "42%",
       "h": "100%",
       "anim": {
         "enter": {
@@ -31,7 +31,7 @@
             "x": -80,
             "alpha": 0
           },
-          "ms": 260,
+          "ms": 140,
           "ease": "out-cubic",
           "delay": 0
         }
@@ -42,7 +42,7 @@
       "template": "panel",
       "style": "edge",
       "after": "nd.column",
-      "x": 520,
+      "x": "42%",
       "w": 2,
       "h": "100%"
     },
@@ -52,7 +52,7 @@
       "style": "heading",
       "text": "Menu",
       "before": "pause.body",
-      "x": 32,
+      "x": 48,
       "y": 64,
       "anim": {
         "enter": {
@@ -60,23 +60,23 @@
             "x": -30,
             "alpha": 0
           },
-          "ms": 260,
+          "ms": 140,
           "ease": "out-cubic",
-          "delay": 40
+          "delay": 20
         }
       }
     },
     {
       "id": "pause.body",
-      "w": 520,
+      "w": "42%",
       "anim": {
         "enter": {
           "from": {
             "x": -30
           },
-          "ms": 260,
+          "ms": 140,
           "ease": "out-cubic",
-          "delay": 40
+          "delay": 20
         }
       },
       "style": "rows",

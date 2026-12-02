@@ -1,0 +1,11 @@
+{
+  "duration": 4000,
+  "elements": [
+    {
+      "id": "splash.body",
+      "template": "native:splash_od",
+      "w": "100%",
+      "h": "100%"
+    }
+  ]
+}

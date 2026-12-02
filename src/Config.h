@@ -98,7 +98,7 @@ struct Config {
     std::string streamChatChannel;
     /// The menu theme (.odmenu) in use: a theme name from data/menus/. Falls
     /// back to Classic when it is missing or does not load.
-    std::string menuTheme = "Classic";
+    std::string menuTheme = "New Doctrine";   // the default since 1.4; Classic stays one click away
     float       streamChatSeconds = 30.0f;
     /**
      * Which language the interface is in: "en", "uk", "ja", ... See

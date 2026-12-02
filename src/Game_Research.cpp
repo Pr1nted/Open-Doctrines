@@ -1777,6 +1777,26 @@ void Game::drawResearchTab() {
     if (nodeH < 14) nodeH = 14;
 
     // ─── Draw connection lines ───
+    //
+    // AS A TREE. These were straight lines from a parent's bottom to a child's
+    // top, so a fork drew a fan of diagonals through whatever sat between, and
+    // a prerequisite in another column (Piston Engine -> Monoplane Fighter)
+    // drew a wire across the whole tree. Now a connection drops out of the
+    // parent, runs along the gap under the parent's row and drops into the
+    // child: siblings share one branch. A prerequisite from another column is
+    // not wired at all -- the node carries a marker and the tooltip names it.
+    const float lineW = std::max(1.5f, 2.0f * m_researchZoom);
+    const int rowGap = std::max(6, (int)(24 * m_researchZoom));   // the space under a row
+    auto elbow = [&](int px, int py, int cx, int cy, Color col) {
+        const float x0 = (float)(px + nodeW / 2), y0 = (float)(py + nodeH);
+        const float x1 = (float)(cx + nodeW / 2), y1 = (float)cy;
+        if (std::fabs(x0 - x1) < 1.0f) { DrawLineEx({x0, y0}, {x1, y1}, lineW, col); return; }
+        const float bus = std::min(y1 - 2.0f, y0 + (float)rowGap * 0.5f);
+        DrawLineEx({x0, y0}, {x0, bus}, lineW, col);
+        DrawLineEx({x0, bus}, {x1, bus}, lineW, col);
+        DrawLineEx({x1, bus}, {x1, y1}, lineW, col);
+    };
+    std::unordered_map<int, int> crossDeps;   // node index -> prerequisites in another column
     for (int idx : catIndices) {
         auto& node = m_researchNodes[idx];
         int nx = (int)(node.posX * m_researchZoom + m_researchCamX);
@@ -1792,22 +1812,23 @@ void Game::drawResearchTab() {
                 if (pn.category != node.category) continue;
                 if (pn.id == req) {
                     depMutexGroup = pn.mutexGroup;
+                    if (pn.subcategory != node.subcategory) { ++crossDeps[idx]; break; }
                     int px = (int)(pn.posX * m_researchZoom + m_researchCamX);
                     int py = (int)(pn.posY * m_researchZoom + m_researchCamY);
-                    Color lineCol = (pn.researched) ? Color{100, 200, 100, 120} : Color{100, 100, 100, 80};
-                    DrawLine(px + nodeW / 2, py + nodeH, nx + nodeW / 2, ny, lineCol);
+                    Color lineCol = (pn.researched) ? Color{100, 200, 100, 170} : Color{120, 125, 140, 130};
+                    elbow(px, py, nx, ny, lineCol);
                     break;
                 }
             }
-            // Draw lines from all mutex siblings of the dependency too
+            // Lines from all mutex siblings of the dependency too
             if (depMutexGroup > 0) {
                 for (auto& sn : m_researchNodes) {
                     if (sn.id == req || sn.mutexGroup != depMutexGroup) continue;
-                    if (sn.category != node.category) continue;
+                    if (sn.category != node.category || sn.subcategory != node.subcategory) continue;
                     int sx = (int)(sn.posX * m_researchZoom + m_researchCamX);
                     int sy = (int)(sn.posY * m_researchZoom + m_researchCamY);
-                    Color sCol = sn.researched ? Color{100, 200, 100, 80} : Color{80, 80, 80, 60};
-                    DrawLine(sx + nodeW / 2, sy + nodeH, nx + nodeW / 2, ny, sCol);
+                    Color sCol = sn.researched ? Color{100, 200, 100, 120} : Color{100, 105, 120, 100};
+                    elbow(sx, sy, nx, ny, sCol);
                 }
             }
         }
@@ -1839,6 +1860,14 @@ void Game::drawResearchTab() {
 
         DrawRectangleRounded(r, 0.15f, 8, bg);
         DrawRectangleRoundedLines(r, 0.15f, 8, border);
+        // Built on something in another column: a small linked mark at the
+        // top-right, where a wire used to come in from across the tree.
+        if (auto cd = crossDeps.find(idx); cd != crossDeps.end()) {
+            const float mr = std::max(3.0f, 4.0f * m_researchZoom);
+            const Vector2 mc{(float)(nx + nodeW) - mr - 4.0f, (float)ny + mr + 4.0f};
+            DrawCircleLines((int)mc.x - (int)mr / 2, (int)mc.y, mr, Color{200, 180, 120, 220});
+            DrawCircleLines((int)mc.x + (int)mr / 2, (int)mc.y, mr, Color{200, 180, 120, 220});
+        }
         int fs = (int)(12 * m_researchZoom); if (fs < 7) fs = 7; if (fs > 20) fs = 20;
         int textW = MeasureText(T(node.name), fs);
         DrawText(T(node.name), nx + nodeW / 2 - textW / 2, ny + 4, fs, WHITE);
@@ -1867,6 +1896,16 @@ void Game::drawResearchTab() {
         // nothing on screen to point at -- the whole reason the line was there
         // in the first place. So the missing ones are named, and the tree they
         // are in is named with them, because that is where the player has to go.
+        // Built on, from another column of this tree: drawn as a mark, not a
+        // line, so it is said here whether or not it is done yet.
+        std::string builtOn;
+        for (const auto& req : node.deps)
+            for (const auto& pn : m_researchNodes)
+                if (pn.id == req && pn.category == node.category && pn.subcategory != node.subcategory) {
+                    if (!builtOn.empty()) builtOn += ", ";
+                    builtOn += T(pn.name);
+                    builtOn += std::string(" (") + subcategoryLabel(pn.subcategory) + ")";
+                }
         std::string needs;
         if (!node.researched && !node.inProgress) {
             for (const auto& req : node.deps) {
@@ -1882,13 +1921,15 @@ void Game::drawResearchTab() {
         }
         int tw0 = MeasureText(T(node.name), 14);
         int dw = MeasureText(T(node.desc), 11);
-        int nw = needs.empty() ? 0 : MeasureText(needs.c_str(), 11);
+        int nw = needs.empty() ? 0 : MeasureText(TextFormat(T("Needs: %s"), needs.c_str()), 11);
+        if (!builtOn.empty()) nw = std::max(nw, MeasureText(TextFormat(T("Built on: %s"), builtOn.c_str()), 11));
         int tipW = std::max(std::max(tw0, dw), nw) + 20;
         int tipX = (int)mouse.x + 16; if (tipX + tipW > m_screenW) tipX = m_screenW - tipW - 8;
         int tipY = (int)mouse.y + 16;
         int tipH = 48;
         if (!node.researched && !node.inProgress && !node.isAvailable(m_researchNodes)) tipH += 12;
         if (!needs.empty()) tipH += 14;
+        if (!builtOn.empty()) tipH += 14;
         DrawRectangle(tipX, tipY, tipW, tipH, {10, 10, 20, 220});
         DrawRectangleLines(tipX, tipY, tipW, tipH, {100, 100, 140, 200});
         DrawText(T(node.name), tipX + 10, tipY + 4, 14, WHITE);
@@ -1898,6 +1939,9 @@ void Game::drawResearchTab() {
         if (!needs.empty())
             DrawText(TextFormat(T("Needs: %s"), needs.c_str()), tipX + 10, tipY + 48, 11,
                      Color{200, 180, 120, 255});
+        if (!builtOn.empty())
+            DrawText(TextFormat(T("Built on: %s"), builtOn.c_str()), tipX + 10,
+                     tipY + 48 + (needs.empty() ? 0 : 14), 11, Color{170, 175, 190, 255});
     }
 
     // ─── Click to start research ───

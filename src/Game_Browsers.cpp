@@ -664,7 +664,6 @@ void Game::drawWorldBrowserBody() {
             const Color acc = hexToColor(m_config.accent());
             DrawRectangleLinesEx({20, (float)y, (float)(m_screenW - 40), (float)itemH + 1}, 1,
                                  isSelected ? acc : isHovered ? Color{200, 210, 224, 255} : Color{46, 53, 66, 255});
-            if (isSelected) DrawRectangleRec({22, (float)y + 4, 4, (float)itemH - 7}, acc);
         }
 
         // Campaign flame badge, left of the name, so a campaign save reads

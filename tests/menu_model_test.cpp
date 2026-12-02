@@ -459,7 +459,7 @@ int main(int argc, char** argv) {
                 for (const char* sid : {"main", "singleplayer", "campaigns", "credits", "community", "pause",
                                          "settings", "settings_ingame", "multiplayer", "account", "mods",
                                          "world_browser", "file_browser", "map_browser", "country_select",
-                                         "achievements", "hud", "hud_top", "map_editor"})
+                                         "achievements", "hud", "hud_top", "map_editor", "splash", "loading"})
                     ok(t.screen(sid) != nullptr, std::string("Classic has the \"") + sid + "\" screen");
         }
         std::error_code ec;

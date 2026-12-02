@@ -73,6 +73,9 @@ public:
      * Settings is visible without reopening anything.
      */
     static Color s_accent;
+    /** The game's loading screen, when there is a game round the editor: the
+     *  theme's, rather than the editor's own copy of the old one. */
+    static std::function<void(float, const std::string&)> s_loading;
     static void setAccent(Color c) { s_accent = c; }
 
     void init(int screenW, int screenH, const std::string& dataDir);

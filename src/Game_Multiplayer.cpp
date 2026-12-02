@@ -3973,7 +3973,7 @@ void Game::mpApplyHeldTurnState() {
     if (redrawAll) {
         rebuildFlags();
     } else if (!m_headless) {
-        const bool actual = m_config.showActualFlags && !m_config.streamSafe;
+        const bool actual = showsActualFlags();
         for (const auto& [cid, c] : m_countries.getAll()) {
             auto was = flagsBefore.find(cid);
             if (was != flagsBefore.end() && was->second == flagPatternToJsonString(c.flagActual))

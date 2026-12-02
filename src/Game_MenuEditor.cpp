@@ -37,7 +37,8 @@ namespace {
 
 // The screens a theme can describe. Phase 3 onward draws them from the theme;
 // until then the editor still lets a theme author lay them out.
-const char* kScreens[] = {"main", "singleplayer", "campaigns", "credits", "community", "pause"};
+const char* kScreens[] = {"main", "singleplayer", "campaigns", "credits", "community", "pause",
+                          "splash", "loading", "turn"};
 
 const char* kAnchorsCycle[] = {"top-left", "top", "top-right", "left", "center", "right",
                                "bottom-left", "bottom", "bottom-right"};

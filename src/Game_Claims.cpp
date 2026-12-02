@@ -89,6 +89,19 @@ void Game::revokeClaim(const std::string& claimantIso, int pid) {
     }
 }
 
+bool Game::boundsOfProvinces(const std::vector<int>& pids, int& x0, int& y0, int& x1, int& y1) const {
+    bool any = false;
+    for (int pid : pids) {
+        if (pid <= 0 || (size_t)pid >= m_provinceBounds.size()) continue;
+        const PixelBox& b = m_provinceBounds[(size_t)pid];
+        if (b.x0 > b.x1) continue;
+        if (!any) { x0 = b.x0; y0 = b.y0; x1 = b.x1; y1 = b.y1; any = true; continue; }
+        x0 = std::min(x0, b.x0); y0 = std::min(y0, b.y0);
+        x1 = std::max(x1, b.x1); y1 = std::max(y1, b.y1);
+    }
+    return any;
+}
+
 bool Game::isCountryInvolvedInClaims(int countryId, int claimantCid) {
     if (claimantCid <= 0) return false;
     if (countryId == claimantCid) return true;
@@ -103,9 +116,12 @@ bool Game::isCountryInvolvedInClaims(int countryId, int claimantCid) {
     return false;
 }
 
+namespace { constexpr int kClaimsOverlayScale = 4; }
+
 void Game::drawClaimsTab() {
-    // Reads m_provincePixels, which is built on demand.
-    ensureProvincePixels();
+    // No m_provincePixels here: building that index walked the whole map on
+    // the first open, a second's freeze on a large map. The box comes from
+    // m_provinceBounds and the overlay from one quarter-resolution pass.
     DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 180});
 
     const Country* pc = m_countries.getCountry(m_playerCountryId);
@@ -253,25 +269,7 @@ void Game::drawClaimsTab() {
 
     // ─── Compute bounding box for the inline map ───
     int minPx = 0, maxPx = mapTexW - 1, minPy = 0, maxPy = mapTexH - 1;
-    bool hasBounds = false;
-    for (int pid : relevantPids) {
-        auto ppIt = m_provincePixels.find(pid);
-        if (ppIt == m_provincePixels.end() || ppIt->second.empty()) continue;
-        for (int idx : ppIt->second) {
-            int px = idx % mapTexW;
-            int py = idx / mapTexW;
-            if (!hasBounds) {
-                minPx = maxPx = px;
-                minPy = maxPy = py;
-                hasBounds = true;
-            } else {
-                if (px < minPx) minPx = px;
-                if (px > maxPx) maxPx = px;
-                if (py < minPy) minPy = py;
-                if (py > maxPy) maxPy = py;
-            }
-        }
-    }
+    const bool hasBounds = boundsOfProvinces(relevantPids, minPx, minPy, maxPx, maxPy);
 
     int padX = hasBounds ? std::max((maxPx - minPx) / 6, 50) : 0;
     int padY = hasBounds ? std::max((maxPy - minPy) / 6, 50) : 0;
@@ -329,8 +327,6 @@ void Game::drawClaimsTab() {
         // Build full-map claims overlay buffer (only when dirty)
         if (m_claimsOverlayDirty) {
             m_claimsOverlayDirty = false;
-            int mapTexWLoc = mapTexW, mapTexHLoc = mapTexH;
-            std::vector<Color> overlayBuf(mapTexWLoc * mapTexHLoc, Color{0, 0, 0, 0});
 
         // Determine claimant and claimed provinces for the current tab
         int claimantCid = -1;
@@ -399,61 +395,59 @@ void Game::drawClaimsTab() {
                 involvedCids.insert(m_provinceCountryLookup[pid]);
         }
 
-        // Gray out involved countries (skip player's own in tab 0)
-        for (int cid : involvedCids) {
-            if (cid <= 0) continue;
+        // ── ONE PASS, AT A QUARTER OF THE MAP'S RESOLUTION ──
+        //
+        // This used to fill a full-size buffer (8192x4096 on the big maps,
+        // 134 MB) from per-province pixel lists, scan each involved country's
+        // whole box, and upload the lot: a second's freeze on opening Claims.
+        // The panel shows the map at about a fifth of its size, so a quarter
+        // loses nothing; what each pixel shows is decided per province first.
+        const int S = kClaimsOverlayScale;
+        const int ow = (mapTexW + S - 1) / S, oh = (mapTexH + S - 1) / S;
+        enum : uint8_t { R_NONE = 0, R_GRAY = 1, R_CLAIMANT = 2 };
+        enum : uint8_t { F_CLAIMED = 1, F_ADD = 2, F_DROP = 4 };
+        const size_t np = m_provinceCountryLookup.size();
+        std::vector<uint8_t> role(np, R_NONE), flags(np, 0);
+        for (size_t pid = 1; pid < np; ++pid) {
+            const int cid = m_provinceCountryLookup[pid];
+            if (cid <= 0 || !involvedCids.count(cid)) continue;
             if (m_claimsTab == 0 && cid == m_playerCountryId) continue;
-            const std::vector<int> pixels = pixelsOwnedBy(cid);
-            if (pixels.empty()) continue;
-            Color countryColor = (claimantCid > 0 && cid == claimantCid)
-                ? Color{0, 60, 180, 80} : Color{60, 60, 60, 180};
-            for (int idx : pixels)
-                overlayBuf[idx] = countryColor;
+            role[pid] = (claimantCid > 0 && cid == claimantCid) ? R_CLAIMANT : R_GRAY;
         }
-
-        // Orange stripes on claimed provinces
-        Color stripeCol{220, 140, 30, 210};
-        for (int pid : claimedPids) {
-            auto ppIt = m_provincePixels.find(pid);
-            if (ppIt == m_provincePixels.end()) continue;
-            for (int idx : ppIt->second) {
-                int px = idx % mapTexWLoc;
-                int py = idx / mapTexWLoc;
-                if (((px + py) % 10) < 5) overlayBuf[idx] = stripeCol;
+        auto mark = [&](const std::vector<int>& v, uint8_t f) {
+            for (int pid : v) if (pid > 0 && (size_t)pid < np) flags[(size_t)pid] |= f;
+        };
+        mark(claimedPids, F_CLAIMED);
+        mark(pendingAddPids, F_ADD);
+        mark(pendingDropPids, F_DROP);
+        std::vector<Color> overlayBuf((size_t)ow * oh, Color{0, 0, 0, 0});
+        const Color grayC{60, 60, 60, 180}, claimantC{0, 60, 180, 80};
+        const Color stripeCol{220, 140, 30, 210}, greenOverlay{0, 200, 80, 200}, redOverlay{200, 40, 40, 200};
+        for (int y = 0; y < oh; ++y) {
+            const int sy = std::min(mapTexH - 1, y * S + S / 2);
+            for (int x = 0; x < ow; ++x) {
+                const int pid = m_provinces.idAt(std::min(mapTexW - 1, x * S + S / 2), sy);
+                if (pid <= 0 || (size_t)pid >= np) continue;
+                Color c{0, 0, 0, 0};
+                if (role[(size_t)pid] == R_GRAY) c = grayC;
+                else if (role[(size_t)pid] == R_CLAIMANT) c = claimantC;
+                const uint8_t f = flags[(size_t)pid];
+                // Stripes 3 overlay pixels wide (12 map pixels): the old 5-of-10
+                // at full size, readable at the panel's scale.
+                if ((f & F_CLAIMED) && ((x + y) % 6) < 3) c = stripeCol;
+                if ((f & F_ADD) && ((x + y + 3) % 6) < 3) c = greenOverlay;
+                if ((f & F_DROP) && (((x - y) % 6 + 6) % 6) < 3) c = redOverlay;
+                overlayBuf[(size_t)y * ow + x] = c;
             }
         }
 
-        // Green stripes on pending-add provinces
-        Color greenOverlay{0, 200, 80, 200};
-        for (int pid : pendingAddPids) {
-            auto ppIt = m_provincePixels.find(pid);
-            if (ppIt == m_provincePixels.end()) continue;
-            for (int idx : ppIt->second) {
-                int px = idx % mapTexWLoc;
-                int py = idx / mapTexWLoc;
-                if (((px + py + 5) % 10) < 5) overlayBuf[idx] = greenOverlay;
-            }
-        }
-
-        // Red stripes on pending-drop provinces
-        Color redOverlay{200, 40, 40, 200};
-        for (int pid : pendingDropPids) {
-            auto ppIt = m_provincePixels.find(pid);
-            if (ppIt == m_provincePixels.end()) continue;
-            for (int idx : ppIt->second) {
-                int px = idx % mapTexWLoc;
-                int py = idx / mapTexWLoc;
-                if (((px - py) % 10) < 5) overlayBuf[idx] = redOverlay;
-            }
-        }
-
-        // Upload/update the full-map overlay texture
-        if (m_claimsPanelTex.id == 0 || m_claimsPanelTex.width != mapTexWLoc || m_claimsPanelTex.height != mapTexHLoc) {
+        // Upload/update the overlay texture
+        if (m_claimsPanelTex.id == 0 || m_claimsPanelTex.width != ow || m_claimsPanelTex.height != oh) {
             if (m_claimsPanelTex.id > 0) UnloadTexture(m_claimsPanelTex);
             Image img{};
             img.data = overlayBuf.data();
-            img.width = mapTexWLoc;
-            img.height = mapTexHLoc;
+            img.width = ow;
+            img.height = oh;
             img.mipmaps = 1;
             img.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
             m_claimsPanelTex = LoadTextureFromImage(img);
@@ -467,8 +461,9 @@ void Game::drawClaimsTab() {
             polSrc({(float)srcX, (float)srcY, (float)srcW, (float)srcH}),
             {dX, dYf, dW, dH},
             {0, 0}, 0, WHITE);
+        const float S = (float)kClaimsOverlayScale;   // the overlay is a quarter of the map
         DrawTexturePro(m_claimsPanelTex,
-            {(float)srcX, (float)srcY, (float)srcW, (float)srcH},
+            {(float)srcX / S, (float)srcY / S, (float)srcW / S, (float)srcH / S},
             {dX, dYf, dW, dH},
             {0, 0}, 0, WHITE);
     } else {

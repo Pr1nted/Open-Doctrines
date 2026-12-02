@@ -7,6 +7,10 @@ void Game::drawMapEditor() {
     // Every frame, because Settings can change it while the editor is open and
     // the editor has no Config of its own to ask.
     MapEditor::setAccent(hexToColor(m_config.accent()));
+    MapEditor::s_loading = [this](float progress, const std::string& status) {
+        setLoadingProgress(progress, status);
+        drawLoadingContents();
+    };
     // The project dialogs (startup, open, create, import) are the theme's
     // "map_editor" screen; the editor itself is never themed.
     if (m_mapEditor->isInProjectDialog() && !m_mapEditor->generating() && drawThemedScreen("map_editor")) return;

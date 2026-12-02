@@ -162,8 +162,8 @@ bool Config::load(const std::string& path) {
     discordAppId      = findConfigString(json, "discordAppId", bakedDiscordAppId());
     discordLargeImage = findConfigString(json, "discordLargeImage", "");
     streamChatChannel = findConfigString(json, "streamChatChannel", "");
-    menuTheme = findConfigString(json, "menuTheme", "Classic");
-    if (menuTheme.empty()) menuTheme = "Classic";
+    menuTheme = findConfigString(json, "menuTheme", "New Doctrine");
+    if (menuTheme.empty()) menuTheme = "New Doctrine";
     streamChatSeconds = findFloat(json, "streamChatSeconds", 30.0f);
     language = findConfigString(json, "language", "en");
     dateSystem = findConfigString(json, "date_system", "bc_ad");

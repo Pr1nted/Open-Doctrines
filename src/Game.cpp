@@ -727,6 +727,10 @@ std::string makeSettingLabel(int tab, int index, const Config& cfg) {
         label += onOff(cfg.fullscreen);
     } else if (tab == 0 && index == 1) {
         label += onOff(cfg.showActualFlags);
+        // Stream-safe mode censors flags whatever this says. The row used to
+        // read "On" over censored flags, with nothing to say why.
+        if (cfg.showActualFlags && cfg.streamSafe)
+            label += std::string(" (") + od::i18n::tr("Stream-safe mode") + ")";
     } else if (tab == 0 && index == 2) {
         label += onOff(cfg.debugMode);
     } else if (tab == 0 && index == 3) {
@@ -4478,6 +4482,14 @@ void Game::endFrame() {
     osk::draw();
     osk::endFrame();
 
+    if (m_shotLoading) {
+        if (m_currentScreen == SCREEN_PLAYING && m_popupBackdrop.id == 0) {
+            Image shot = LoadImageFromScreen();
+            if (shot.data) { m_popupBackdrop = LoadTextureFromImage(shot); UnloadImage(shot); }
+        }
+        drawLoadingContents();
+    }
+
     // A requested capture (the screenshot tour, the letter check): taken here,
     // over everything, while the back buffer still holds this frame. Flushed
     // first, since raylib only sends its batch to the framebuffer at EndDrawing.
@@ -5023,13 +5035,15 @@ Rectangle Game::settingsResetRect(int i, int y, int tw) const {
 
 void Game::drawSettingsLedgerRow(int i, int y, int itemH, const std::string& label, bool sel, bool hov,
                                  bool editing, bool reset, bool resetHov, bool slider) {
-    const MainItemSkin k = settingsRowSkin();
+    MainItemSkin k = settingsRowSkin();
+    // A value is being looked at here, not a page opened: the outline and the
+    // value in the accent colour are enough, whatever the tabs' selection is.
+    if (k.fillSel.a > 200) k.fillSel = Color{255, 255, 255, 20};
     const Color accent = hexToColor(m_config.accent());
     const bool rtl = menuMirrored();
     const Rectangle r = settingsRowRect(i, y, 0, itemH);
     DrawRectangleRec(r, (sel || editing) ? k.fillSel : hov ? k.fillHover : k.fill);
     if (k.borderW > 0) DrawRectangleLinesEx(r, k.borderW, sel ? accent : hov ? k.borderHover : k.border);
-    if (sel) DrawRectangleRec({rtl ? r.x + r.width - 6 : r.x + 2, r.y + 4, 4, r.height - 8}, accent);
 
     // "Name: value" -> the name on the leading side, the value on the trailing.
     std::string name = label, value;
@@ -5083,12 +5097,13 @@ Rectangle Game::pauseItemRect(int i) const {
     int widest = 0;
     for (int j = 0; j < MENU_COUNT; ++j) widest = std::max(widest, MeasureText(T(MENU_ITEMS[j]), k.fontSize));
     const int itemH = k.fontSize + 2 * k.pad + k.gap;
-    const int fill = k.align != 0 ? m_screenW - 64 : 0;
+    const int fill = k.align != 0 ? m_screenW - 2 * kSkinMargin : 0;
     const int itemW = std::min(std::max({widest + 2 * k.pad + 12, k.minW, fill}), std::max(80, m_screenW - 32));
-    const int y = m_screenH / 2 - (MENU_COUNT * itemH) / 2 + i * itemH;
+    // Leaving stands apart from everything that keeps you here.
+    const int y = m_screenH / 2 - (MENU_COUNT * itemH) / 2 + i * itemH + (i == MENU_COUNT - 1 ? k.pad + 8 : 0);
     int align = k.align;
     if (menuMirrored() && align != 0) align = 3 - align;
-    const int x = align == 1 ? 32 : align == 2 ? m_screenW - 32 - itemW : m_screenW / 2 - itemW / 2;
+    const int x = align == 1 ? kSkinMargin : align == 2 ? m_screenW - kSkinMargin - itemW : m_screenW / 2 - itemW / 2;
     return {(float)x, (float)y, (float)itemW, (float)(itemH - k.gap)};
 }
 

@@ -1,0 +1,105 @@
+{
+  "elements": [
+    {
+      "id": "loading.throbber",
+      "hidden": true
+    },
+    {
+      "id": "loading.status",
+      "hidden": true
+    },
+    {
+      "id": "loading.bar",
+      "hidden": true
+    },
+    {
+      "id": "loading.percent",
+      "hidden": true
+    },
+    {
+      "id": "loading.tip_label",
+      "hidden": true
+    },
+    {
+      "id": "loading.tip",
+      "hidden": true
+    },
+    {
+      "id": "nd.world",
+      "template": "native:loading_world",
+      "w": "100%",
+      "h": "100%"
+    },
+    {
+      "id": "nd.shade",
+      "template": "panel",
+      "style": "veil",
+      "w": "100%",
+      "h": "100%"
+    },
+    {
+      "id": "nd.strip",
+      "template": "panel",
+      "style": "column",
+      "anchor": "bottom-left",
+      "w": "100%",
+      "h": 172
+    },
+    {
+      "id": "nd.bar",
+      "template": "native:loading_bar",
+      "style": "meter",
+      "anchor": "bottom-left",
+      "y": -172,
+      "w": "100%",
+      "h": 10
+    },
+    {
+      "id": "nd.where",
+      "template": "display",
+      "style": "caption",
+      "styleOverride": {
+        "fontSize": 16
+      },
+      "text": "{loading.world}",
+      "anchor": "bottom-left",
+      "x": 48,
+      "y": -124
+    },
+    {
+      "id": "nd.status",
+      "template": "display",
+      "style": "heading",
+      "text": "{loading.status}",
+      "anchor": "bottom-left",
+      "x": 48,
+      "y": -80
+    },
+    {
+      "id": "nd.tip",
+      "template": "display",
+      "style": "caption",
+      "styleOverride": {
+        "fontSize": 16
+      },
+      "text": "{loading.tip}",
+      "anchor": "bottom-left",
+      "x": 48,
+      "y": -36
+    },
+    {
+      "id": "nd.percent",
+      "template": "display",
+      "style": "heading",
+      "styleOverride": {
+        "fontSize": 64,
+        "align": "right",
+        "text": "accent"
+      },
+      "text": "{loading.percent}",
+      "anchor": "bottom-right",
+      "x": -48,
+      "y": -56
+    }
+  ]
+}

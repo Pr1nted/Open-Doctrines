@@ -8,7 +8,7 @@ type and spacing, and how it moves. The design behind it is
 
 - **Built-in themes** are in `data/menus/` and cannot be deleted:
   - **Classic**, the menus as they have always looked. Every theme builds on it.
-  - **New Doctrine**, built on Classic, with square edges and solid panels:
+  - **New Doctrine** (the default), built on Classic, with square edges and solid panels:
     - the menu sits in a column of its own;
     - the world you were last playing sits beside it, one click from carrying
       on, or a New World card if you have no saves yet;
@@ -62,6 +62,9 @@ Styles are inherited one field at a time.
 | `achievements` | Achievements |
 | `hud` | the in-game HUD: the bottom bar, the sidebar, the province panel, Process Turn and the side panels (over the world: no background) |
 | `hud_top` | what sits over the HUD: notifications, the country finder, hints and the ceasefire screen |
+| `splash` | what plays before the main menu. Its `"duration"` (ms) is how long |
+| `loading` | opening a save or a new world, and the Map Editor's own loading |
+| `turn` | while a turn is processed. Without one, `loading` is used for both |
 | `map_editor` | the Map Editor's project screens: its start menu, Open, Create and Import (not the editor itself) |
 
 A theme that leaves a screen out shows Classic's version of it.
@@ -104,6 +107,11 @@ drawn. Hiding a part removes it and its clicks.
 | `native:main_continue` | your most recently played world, with its map: click to carry on. With no saves, a New World card with Quick Start and Tutorial |
 | `native:world_preview` | the save under the pointer in Load World (or the selected one), with its map: click to play it |
 | `native:main_news` | the announcement board, filling its rectangle (nothing when there is no news) |
+| `native:splash_presents` | "Pr1nted presents", with the hat and sunglasses (Classic's splash) |
+| `native:splash_od` | the mark, then O.D. opening into OpenDoctrines (New Doctrine's splash) |
+| `native:loading_bar` | the progress bar, filling its rectangle: `text` is the filled part, `fill` the track |
+| `native:loading_throbber` | the squares walking round: `text` is their colour |
+| `native:loading_world` | in `turn`, the map as it stood when the turn began; in `loading`, the preview of the world being opened |
 | `native:map_editor_dialog` | the Map Editor's project screens |
 | `native:settings_tabs` | the settings' categories as a column of buttons. Place it on `settings` or `settings_ingame` and the panel drops its own tab bar and draws its rows as a ledger |
 | `native:menu_background_dimmed` | the scrolling world, darkened (Settings, Mods, Multiplayer) |
@@ -138,6 +146,15 @@ panel then drops its tab bar and draws every setting as a full-width row, with
 the name on the leading side, the value on the trailing side and a reset arrow
 at the end. `{settings.tab}` names the open category, for a heading over it.
 New Doctrine does this in both the menu's and the game's settings.
+
+The list keeps its groups (playing, making, the people, the files) with air
+between them, and tightens on a short window so every row still fits. An
+opaque `fillPress` makes a solid selection, with dark or light text to suit;
+a faint one gets a mark on its leading edge.
+
+The loading screens are ordinary screens made of small parts, so move them,
+restyle them or put your own images between them. Nothing on them can be
+clicked: the game is busy.
 
 Give `main.header` a style for the title: `fontSize` is the logo's size and
 `align` with `padding` holds it to one side. The splash line still hangs off
@@ -200,6 +217,9 @@ its own buttons and displays to either.
 |---|---|
 | `version` | the game's version |
 | `settings.tab` | the open settings category |
+| `loading.status`, `loading.percent`, `loading.tip` | what is being loaded, how far along it is, and a tip |
+| `loading.world` | the world being opened |
+| `world.date` | the date in the world |
 | `account.nickname` | your nickname when signed in, otherwise nothing |
 | `account.status` | Signed in / Signed out |
 | `language` | the current language |

@@ -356,7 +356,7 @@ const Shot SHOTS[] = {
     {"air-resolve",       30, true},
     // The Modern Day map's own starting air forces (tools/generate_air.py),
     // in a fresh world rather than the tour's save, which predates them.
-    // Taken only with OD_MAP_AIR=1, since without it the map loads none.
+    // Skipped under OD_NO_MAP_AIR, which loads none.
     {"air-world",         60, false},
     // The Menu style drawer, and the visual editor it opens
     // (Game_MenuDrawer.cpp, Game_MenuEditor.cpp). The editor shot makes a
@@ -380,6 +380,14 @@ const Shot SHOTS[] = {
     {"mp-host",           30, false},
     {"mp-board",          30, false},
     {"load-world",        30, false},
+    // The loading screens, stopped part-way: opening a save, and a turn.
+    {"loading",           10, false},
+    {"turn-loading",      10, true},
+    // The splash, stopped at four moments of its animation (the theme's).
+    {"splash-1",           2, false},
+    {"splash-2",           2, false},
+    {"splash-3",           2, false},
+    {"splash-4",           2, false},
     {"new-world",         30, false},
 };
 const int SHOT_COUNT = (int)(sizeof(SHOTS) / sizeof(SHOTS[0]));
@@ -522,7 +530,7 @@ bool Game::tickScreenshotTour() {
         }
     }
 
-    if (shot.name == std::string("air-world") && !std::getenv("OD_MAP_AIR")) {
+    if (shot.name == std::string("air-world") && std::getenv("OD_NO_MAP_AIR")) {
         ++m_shotIndex;
         m_shotFrame = 0;
         return true;
@@ -540,6 +548,7 @@ bool Game::tickScreenshotTour() {
     if (m_shotFrame == 0) {
         // Back to the tour's own language unless this shot is one of the ones
         // whose whole point is a different one. See m_shotBaseLang.
+        m_shotLoading = false;
         const bool ownsLanguage = (shot.name == std::string("language-uk")) ||
                                   (shot.name == std::string("settings-ar")) ||
                                   (std::string(shot.name).rfind("menu-", 0) == 0 &&
@@ -730,10 +739,14 @@ bool Game::tickScreenshotTour() {
         }
 
         const std::string name = shot.name;
+        // OD_SHOT_SIZE=1280x720 takes the whole tour in another window.
+        int shotW = 1600, shotH = 900;
+        if (const char* sz = std::getenv("OD_SHOT_SIZE"))
+            if (std::sscanf(sz, "%dx%d", &shotW, &shotH) != 2) { shotW = 1600; shotH = 900; }
         if (name != "pointer-resized" && name != "menu-portrait" &&
             name != "world-portrait" && name != "orders-portrait" &&
-            (GetScreenWidth() != 1600 || GetScreenHeight() != 900))
-            SetWindowSize(1600, 900);   // undo the resize shot, for everyone after it
+            (GetScreenWidth() != shotW || GetScreenHeight() != shotH))
+            SetWindowSize(shotW, shotH);   // undo the resize shot, for everyone after it
         if (name == "tutorial-world") {
             // The tour photographs one save; this shot needs a different map
             // entirely, so it loads it the way the menu button does and then
@@ -1069,6 +1082,19 @@ bool Game::tickScreenshotTour() {
             }
         } else if (name == "multiplayer") {
             openMultiplayerMenu();
+        } else if (name.rfind("splash-", 0) == 0) {
+            static const float kAt[] = {0.55f, 1.45f, 2.35f, 3.1f};
+            m_currentScreen = SCREEN_SPLASH;
+            m_splashTimer = kAt[std::clamp(name.back() - '1', 0, 3)];
+        } else if (name == "loading" || name == "turn-loading") {
+            // Drawn over the frame by endFrame (m_shotLoading): the real one
+            // is on screen only while the game is busy.
+            m_shotLoading = true;
+            m_currentScreen = name == "loading" ? SCREEN_MENU : SCREEN_PLAYING;
+            m_loadingProgress = name == "loading" ? 0.45f : 0.62f;
+            m_loadingStatus = T(name == "loading" ? "Loading provinces and countries..." : "Processing turn...");
+            m_loadingSavePath = name == "loading" ? m_currentSavePath : std::string();
+            if (name == "loading" && m_loadingSavePath.empty()) m_loadingOdmPath = m_dataDir + "STDmaps/1939.odmap";
         } else if (name == "load-world") {
             m_currentScreen = SCREEN_MENU;
             openLoadWorld();

@@ -1697,7 +1697,7 @@ void Game::refreshIncomeCache() {
         cs.navyExpenses *= militaryFunding(cid, odmil::BRANCH_NAVY);
         {
             auto ai = airUpkeep.find(cid);
-            if (ai != airUpkeep.end()) {
+            if (ai != airUpkeep.end() && airCostsFor(cid)) {
                 cs.airRequired = ai->second;
                 cs.airExpenses = ai->second * militaryFunding(cid, odmil::BRANCH_AIR);
             }

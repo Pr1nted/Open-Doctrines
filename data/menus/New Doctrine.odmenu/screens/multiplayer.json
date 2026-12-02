@@ -14,7 +14,7 @@
             "x": -60,
             "alpha": 0
           },
-          "ms": 260,
+          "ms": 140,
           "ease": "out-cubic",
           "delay": 0
         }
@@ -34,7 +34,7 @@
             "x": -60,
             "alpha": 0
           },
-          "ms": 260,
+          "ms": 140,
           "ease": "out-cubic",
           "delay": 0
         }
@@ -48,9 +48,9 @@
           "from": {
             "x": -30
           },
-          "ms": 260,
+          "ms": 140,
           "ease": "out-cubic",
-          "delay": 40
+          "delay": 20
         }
       }
     }

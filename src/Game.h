@@ -681,6 +681,12 @@ private:
     // Startup splash ("Pr1nted presents" fade before the main menu)
     void updateSplashScreen(float dt);
     void drawSplashScreen();
+    // The splash's pieces (Game_Splash.cpp), placed by a theme's "splash" screen.
+    void drawPr1ntedMark(Vector2 c, float R, float alpha, float hatDrop, float glasses, float glint);
+    void drawSplashPresents(Rectangle r, float t, float total);   // native:splash_presents
+    void drawSplashOD(Rectangle r, float t, float total);         // native:splash_od
+    /** How long the splash plays: the theme's splash "duration", else 3 s. */
+    float splashTotal() const;
     float m_splashTimer = 0.0f;
     // Main-menu intro: 0 -> 1 slides/fades the UI in after the splash so the
     // menu eases in instead of popping. 1 = finished (normal drawing).
@@ -690,6 +696,20 @@ private:
 
     // Loading screen
     void drawLoadingScreen();
+    /** The theme's "turn" or "loading" screen, without ending the frame. */
+    void drawLoadingContents();
+    // Its parts (Game_MenuTheme.cpp).
+    void drawLoadingThrobber(Rectangle r, Color c) const;                  // native:loading_throbber
+    void drawLoadingBar(Rectangle r, Color track, Color fill) const;       // native:loading_bar
+    /** native:loading_world -- the map as it stood when the turn began, or the
+     *  map of the world being opened, covering the rectangle. */
+    void drawLoadingWorld(Rectangle r);
+    float loadingShown() const { return m_menuEditorOpen ? 0.62f : m_loadingProgress; }
+    Texture2D m_loadingWorldTex{};
+    /** The world's date in the player's calendar and language, or "". */
+    std::string shownMapDate() const;
+    bool m_shotLoading = false;   // the screenshot tour wants the loading screen over this frame
+    std::string m_loadingWorldTexOf;
     void setLoadingProgress(float progress, const std::string& status);
     void showLoadingScreen();
     void hideLoadingScreen();
@@ -968,6 +988,7 @@ private:
     };
     struct MainMenuLayout {
         int fontSize = 30, itemH = 50, count = 0, startY = 0, centerX = 0;
+        int groupGap = 0;   // the air between groups of buttons (mainMenuGroup)
         int itemW = 0;   // every button's width, when the theme draws them as buttons
         std::vector<int> items;   // row -> index into MAIN_MENU_ITEMS (mainMenuRows)
     };
@@ -982,10 +1003,16 @@ private:
         int align = 0;   // 0 centre, 1 left, 2 right (before right-to-left mirroring)
     };
     MainItemSkin m_mainItemSkin;
+    /** Near-black or white, whichever reads on `c`: text on a solid selection. */
+    static Color inkOn(Color c) {
+        return 0.299f * c.r + 0.587f * c.g + 0.114f * c.b > 140.0f ? Color{10, 12, 16, 255} : WHITE;
+    }
+    static constexpr int kSkinMargin = 48;   // from a side panel's edge to its buttons
     /** The rows the main menu shows, as indices into MAIN_MENU_ITEMS: Admin
      *  only for developers, and Account only when the theme has no Account
      *  button of its own on the screen (m_themeAccountConds). */
     std::vector<int> mainMenuRows() const;
+    static int mainMenuGroup(int item);
     std::vector<std::string> m_themeAccountConds;   // "visible" of each open:account button on main
     /** pause.body's style: the pause list as the same buttons (Game.cpp). */
     MainItemSkin m_pauseItemSkin;
@@ -1002,6 +1029,9 @@ private:
     bool settingsTabsOutside() const;
     void selectSettingsTab(int t);
     void openLoadWorld();
+    /** Real flags, not the censored ones: the player's preference, unless
+     *  stream-safe mode overrides it. The one place that decides. */
+    bool showsActualFlags() const { return m_config.showActualFlags && !m_config.streamSafe; }
     /** "2026-11-30T19:36:12" as "2026-11-30 19:36"; anything else unchanged. */
     static std::string prettyPlayedAt(const std::string& iso);
     int m_worldHover = -1;            // the saves-list row under the pointer (drawWorldBrowserBody)
@@ -1014,6 +1044,19 @@ private:
     bool drawWorldCard(Rectangle r, const odmenu::Element& e, const Texture2D& thumb, const char* kicker,
                        const std::string& name, int turn, const std::string& when, bool live);
     std::map<std::string, Texture2D> m_saveThumbs;   // save file -> its map's thumbnail
+    // ── SAVE HEADERS, READ ONCE ──
+    // Reading every save's metadata opens every zip: 0.6 s for 800 saves,
+    // which Load World paid on each click and the Continue card every 5 s.
+    // Kept by file and checked against its time and size, so a save written
+    // since is read again; filled a few ms a frame while the main menu idles.
+    struct CachedSaveMeta { long long mtime = 0; unsigned long long size = 0; SaveMetadata meta; };
+    std::unordered_map<std::string, CachedSaveMeta> m_saveMetaCache;
+    std::vector<std::string> m_saveMetaQueue;     // saves still to read, newest first
+    double m_saveMetaQueuedAt = -1e9;
+    /** A save's metadata, from the cache when the file has not changed. */
+    const SaveMetadata& saveMeta(const std::string& file);
+    /** Read queued saves into the cache for up to `budgetMs`. */
+    void warmSaveMetaCache(double budgetMs);
     /** Settings rows as a ledger -- full-width rows, the name on one side and
      *  the value on the other -- when the theme lists the tabs in a column. */
     bool settingsLedger() const { return settingsTabsOutside(); }
@@ -4315,6 +4358,9 @@ public:
     /// none). Filled in the load's full-map pass; 16 bytes a province.
     struct PixelBox { int x0 = INT32_MAX, y0 = INT32_MAX, x1 = -1, y1 = -1; };
     std::vector<PixelBox> m_provinceBounds;
+    /** The box round a set of provinces, from m_provinceBounds: no pixel is
+     *  visited. False when none of them has any pixels. */
+    bool boundsOfProvinces(const std::vector<int>& pids, int& x0, int& y0, int& x1, int& y1) const;
     /// One province's pixels in raster order -- m_provincePixels' entry when
     /// that index has been built, otherwise found by scanning the province's
     /// box. Game logic asks this, never m_provincePixels directly: the index is
@@ -6513,6 +6559,12 @@ private:
     bool humanHolds(int countryId) const {
         return countryId == m_playerCountryId || m_mpHumanCids.count(countryId) != 0;
     }
+    /** Whether a country's air force is billed. A human's always is; the AI's
+     *  only once the air brain flies it (OD_AI_AIR) -- until then the map's
+     *  airfields and planes are free to an AI that cannot use them. */
+    bool airCostsFor(int countryId) const;
+    /** Cut each country's starting air force to what it can pay for. */
+    void trimStartingAirForces();
 
     // ── Pending Actions (queued for processing on next turn) ──
     // Moved into m_world (REWORK_PLAN item 4); reference-alias.

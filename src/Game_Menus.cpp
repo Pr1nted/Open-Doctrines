@@ -976,6 +976,12 @@ std::vector<int> Game::mainMenuRows() const {
     return rows;
 }
 
+// Which group a main-menu item belongs to, when a theme draws the list as
+// buttons: 0 playing, 1 making, 2 the people behind it, 3 the files.
+int Game::mainMenuGroup(int item) {
+    return item <= 4 ? 0 : item <= 6 ? 1 : item <= 9 ? 2 : 3;
+}
+
 Game::MainMenuLayout Game::mainMenuLayout() const {
     MainMenuLayout L;
     if (m_mainItemSkin.on) L.fontSize = m_mainItemSkin.fontSize;
@@ -1015,25 +1021,42 @@ Game::MainMenuLayout Game::mainMenuLayout() const {
     if (m_mainItemSkin.on) {
         // Buttons: the type, the padding round it, and the air between.
         const MainItemSkin& k = m_mainItemSkin;
-        L.itemH = L.fontSize + 2 * k.pad + k.gap;
+        //
+        // ROOM BETWEEN THE GROUPS, not between every row: playing, making,
+        // the people, the files. The list is as airy as the theme asks where
+        // the window allows it and tightens where it does not, so a 720-line
+        // window still shows every row under the title.
+        const int groups = L.count > 0 ? mainMenuGroup(L.items.back()) : 0;
+        const int room = m_screenH - 210 - 140;
+        int pad = k.pad;
+        L.groupGap = k.pad + 8;
+        auto tall = [&] { return L.count * (L.fontSize + 2 * pad + k.gap) + groups * L.groupGap; };
+        while (tall() > room && L.groupGap > 6) --L.groupGap;
+        while (tall() > room && pad > 4) --pad;
+        L.itemH = L.fontSize + 2 * pad + k.gap;
         // Centred, every button is as wide as the widest label needs; set to
         // one side, they fill the column the theme gave them, edge to edge.
-        const int fill = k.align != 0 ? m_screenW - 64 : 0;
+        const int fill = k.align != 0 ? m_screenW - 2 * kSkinMargin : 0;
         L.itemW = std::min(std::max({widest + 2 * k.pad + 12, k.minW, fill}), std::max(80, m_screenW - 32));
     }
     L.startY = m_screenH / 2 - (L.count * L.itemH) / 2 + 30;
+    if (m_mainItemSkin.on) {
+        const int tall = L.count * L.itemH + (L.count > 0 ? mainMenuGroup(L.items.back()) : 0) * L.groupGap;
+        // Under the title rather than adrift in the middle of a tall window.
+        L.startY = 210 + std::clamp((m_screenH - 320 - tall) / 3, 0, 70);
+    }
     return L;
 }
 
 Rectangle Game::mainMenuItemRect(const MainMenuLayout& L, int i) const {
-    const int y = L.startY + i * L.itemH;
+    const int y = L.startY + i * L.itemH + (m_mainItemSkin.on ? mainMenuGroup(L.items[i]) * L.groupGap : 0);
     if (!m_mainItemSkin.on) {
         const int tw = MeasureText(T(MAIN_MENU_ITEMS[L.items[i]]), L.fontSize);
         return {(float)(L.centerX - tw / 2 - 20), (float)(y - 5), (float)(tw + 40), (float)(L.itemH - 10)};
     }
     int align = m_mainItemSkin.align;
     if (menuMirrored() && align != 0) align = 3 - align;   // left <-> right
-    const int x = align == 1 ? 32 : align == 2 ? m_screenW - 32 - L.itemW : L.centerX - L.itemW / 2;
+    const int x = align == 1 ? kSkinMargin : align == 2 ? m_screenW - kSkinMargin - L.itemW : L.centerX - L.itemW / 2;
     return {(float)x, (float)y, (float)L.itemW, (float)(L.itemH - m_mainItemSkin.gap)};
 }
 
@@ -1281,11 +1304,15 @@ void Game::drawMainMenuParts(Rectangle area, unsigned parts) {
     if (showSub) {
         const char* subtitle = T("A Grand Strategy Game");
         int subW = MeasureText(subtitle, subSize);
-        DrawText(subtitle, hcx - subW / 2 + titleDX, subY, subSize, fade(Color{160, 160, 170, 255}));
+        // Under the title's start when the title is held to one side.
+        const int al = !m_mainHeaderSkin.on || !m_mainHeaderSkin.align ? 0
+                       : menuMirrored() ? 3 - m_mainHeaderSkin.align : m_mainHeaderSkin.align;
+        const int sx = al == 1 ? hcx - titleW / 2 : al == 2 ? hcx + titleW / 2 - subW : hcx - subW / 2;
+        DrawText(subtitle, sx + titleDX, subY, subSize, fade(Color{160, 160, 170, 255}));
     }
 
     // Decorative line
-    if (showRule) {
+    if (showRule && !(m_mainHeaderSkin.on && m_mainHeaderSkin.align)) {
         int lineW = 300;
         DrawRectangle(hcx - lineW / 2 + titleDX, ruleY, lineW, 2, fade(ColorAlpha(hexToColor(m_config.accent()), 100.0f/255.0f)));
         DrawRectangle(hcx - lineW / 2 + 1 + titleDX, ruleY + 1, lineW - 2, 1, fade(Color{100, 90, 50, 60}));
@@ -1629,50 +1656,27 @@ void Game::drawMainMenuOverlays() {
 // Startup splash: "Pr1nted presents" fades in, holds, fades out, then hands
 // off to the main menu. Any key/click skips straight to the menu.
 // ────────────────────────────────────────────────────────────────────────────
-static const float SPLASH_FADE_IN = 0.6f;
-static const float SPLASH_HOLD = 1.6f;
-static const float SPLASH_FADE_OUT = 0.8f;
-static const float SPLASH_TOTAL = SPLASH_FADE_IN + SPLASH_HOLD + SPLASH_FADE_OUT;
 
 void Game::updateSplashScreen(float dt) {
     m_splashTimer += dt;
     updateMenuBackground(); // keep the menu bg animating so the fade-out reveals it in motion
     bool skip = IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_SPACE) || IsKeyPressed(KEY_ESCAPE) ||
                 IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
-    if (skip || m_splashTimer >= SPLASH_TOTAL) {
+    if (skip || m_splashTimer >= splashTotal()) {
         m_currentScreen = SCREEN_MENU;
         m_menuIntro = 0.0f; // play the menu's slide/fade-in instead of popping
     }
 }
 
 void Game::drawSplashScreen() {
-    float textAlpha, blackAlpha;
-    if (m_splashTimer < SPLASH_FADE_IN) {
-        textAlpha = m_splashTimer / SPLASH_FADE_IN;
-        blackAlpha = 1.0f;
-    } else if (m_splashTimer < SPLASH_FADE_IN + SPLASH_HOLD) {
-        textAlpha = 1.0f;
-        blackAlpha = 1.0f;
-    } else {
-        float t = (m_splashTimer - SPLASH_FADE_IN - SPLASH_HOLD) / SPLASH_FADE_OUT;
-        t = std::max(0.0f, std::min(1.0f, t));
-        textAlpha = 1.0f - t;
-        blackAlpha = 1.0f - t; // black bg fades out too, revealing the menu bg underneath
-    }
-    textAlpha = std::max(0.0f, std::min(1.0f, textAlpha));
-    blackAlpha = std::max(0.0f, std::min(1.0f, blackAlpha));
-
-    // Menu background sits underneath the whole time; the black overlay just
-    // uncovers it as it fades, so the splash crossfades into the real menu
-    // instead of hard-cutting.
+    // The menu background sits underneath the whole time; the splash fades
+    // its own ground away in its last moments, so it crossfades into the
+    // real menu instead of hard-cutting.
     drawMenuBackground(false);
-    DrawRectangle(0, 0, m_screenW, m_screenH, ColorAlpha(BLACK, blackAlpha));
-
-    const char* line = "Pr1nted presents";
-    int fontSize = std::max(20, m_screenW / 28);
-    int tw = MeasureText(line, fontSize);
-    Color col = ColorAlpha(WHITE, textAlpha);
-    DrawText(line, m_screenW / 2 - tw / 2, m_screenH / 2 - fontSize / 2, fontSize, col);
+    // The theme's "splash" screen (Classic: the presents card; New Doctrine:
+    // O.D.). A theme without one gets the presents card.
+    if (drawThemedScreen("splash")) return;
+    drawSplashPresents({0, 0, (float)m_screenW, (float)m_screenH}, m_splashTimer, splashTotal());
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -2015,6 +2019,9 @@ void Game::updateMainMenu() {
     // The list is live from here: a theme's own buttons may take clicks this
     // frame too (drawMainMenu reads this).
     m_mainMenuInputLive = true;
+
+    // Save headers for Load World and the Continue card, a little each frame.
+    warmSaveMetaCache(3.0);
 
     // The rows shown (mainMenuRows): Admin and, under some themes, Account
     // are left out without renumbering the actions behind the others.
@@ -2529,8 +2536,7 @@ void Game::openLoadWorld() {
     } else {
         m_worldInfos.clear();
         for (auto& fn : m_fileItems) {
-            std::string path = m_dataDir + "saves/" + fn;
-            auto meta = SaveManager::readMetadata(path);
+            const SaveMetadata& meta = saveMeta(fn);   // cached; see m_saveMetaCache
             SaveWorldInfo wi;
             wi.filename = fn;
             wi.worldName = meta.saveName.empty() ? fn : meta.saveName;
@@ -3905,12 +3911,17 @@ void Game::updateSettingsFromMenu() {
         } else if (strcmp(s.label, "Stream-safe mode") == 0) {
             m_config.streamSafe = !m_config.streamSafe;
             Audio::get().playSfx(m_config.streamSafe ? "toggle_on" : "toggle_off");
+            // The flags follow at once, like the Show Actual Flags toggle.
+            if (!m_countries.getAll().empty()) {
+                rebuildFlags();
+                if (m_renderer) m_renderer->setCountryFlags(&m_countryFlags);
+            }
             // Flags are baked when a world loads, so a world already open keeps
             // the ones it has. Said out loud rather than left as a surprise
             // halfway through a stream.
             m_menuFeedback = m_config.streamSafe
                 ? "On — codes, addresses, account ID and file paths are hidden, "
-                  "and flags are censored (reload a world to recolour it)"
+                  "and flags are censored"
                 : "Off — everything is shown again";
             m_menuFeedbackTimer = 5.0f;
         } else if (strcmp(s.label, "Chat plays my country") == 0) {

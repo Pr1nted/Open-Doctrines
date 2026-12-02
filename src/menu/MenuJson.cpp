@@ -255,9 +255,10 @@ struct Ctx {
 
     void screen(const json& j, Screen& s, const std::string& path) {
         if (!j.is_object()) { err(path, "expected an object"); return; }
-        unknownKeys(j, path, {"id", "background", "textScale", "transition", "elements"});
+        unknownKeys(j, path, {"id", "background", "textScale", "duration", "transition", "elements"});
         str(j, "background", s.background, path);
         fnum(j, "textScale", s.textScale, path);
+        fnum(j, "duration", s.durationMs, path);
         if (s.textScale && (*s.textScale < 0.8f || *s.textScale > 1.5f)) {
             warn(path + ".textScale", "kept between 0.8 and 1.5");
             s.textScale = std::clamp(*s.textScale, 0.8f, 1.5f);
@@ -466,6 +467,7 @@ json writeScreen(const Screen& s) {
     json j = json::object();
     if (!s.background.empty()) j["background"] = s.background;
     if (s.textScale) j["textScale"] = *s.textScale;
+    if (s.durationMs) j["duration"] = *s.durationMs;
     if (s.in.ms > 0 || s.out.ms > 0) {
         j["transition"]["in"] = transitionJson(s.in);
         j["transition"]["out"] = transitionJson(s.out);

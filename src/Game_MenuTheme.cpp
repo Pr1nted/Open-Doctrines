@@ -27,7 +27,10 @@
 #include "miniz.h"
 #include "miniz_zip.h"
 
+#include <algorithm>
 #include <ctime>
+#include <functional>
+#include <filesystem>
 #include <map>
 
 namespace {
@@ -134,6 +137,27 @@ bool Game::menuDisplay(const std::string& key, std::string& out) const {
         return true;
     }
     if (key == "language") { out = od::i18n::current().endonym; return true; }
+    // The loading screens' own (samples in the editor, where nothing loads).
+    if (key == "loading.status") {
+        out = m_menuEditorOpen ? std::string(od::i18n::tr("Processing turn...")) : m_loadingStatus;
+        return true;
+    }
+    if (key == "loading.percent") { out = std::to_string((int)(loadingShown() * 100.0f)) + "%"; return true; }
+    if (key == "loading.tip") {
+        out = m_loadingTips.empty() ? std::string()
+                                    : std::string(od::i18n::tr(m_loadingTips[m_currentTipIndex % m_loadingTips.size()]));
+        return true;
+    }
+    if (key == "loading.world") {
+        if (!m_loadingWorldName.empty()) out = m_loadingWorldName;
+        else if (!m_loadingSavePath.empty()) out = std::filesystem::path(m_loadingSavePath).stem().string();
+        else out.clear();
+        return true;
+    }
+    if (key == "world.date") {
+        out = m_menuEditorOpen && m_mapDate.empty() ? std::string("August 1940") : shownMapDate();
+        return true;
+    }
     if (key == "settings.tab") {
         out = (m_settingsTab >= 0 && m_settingsTab < TAB_COUNT) ? od::i18n::tr(TAB_NAMES[m_settingsTab]) : "";
         return true;
@@ -181,6 +205,31 @@ void Game::initMenuThemes() {
     h.native = [this](const std::string& w, Rectangle r, const odmenu::Element& e, bool) {
         if (w == "menu_background") { drawMenuBackground(); return; }
         if (w == "menu_background_dimmed") { drawMenuBackground(true); return; }
+        if (w == "loading_world") { drawLoadingWorld(r); return; }
+        // The splash: its own drawing, untouched by the chrome (a square
+        // corner on a pair of sunglasses is not a style).
+        if (w == "splash_presents" || w == "splash_od") {
+            // In the editor it plays round and round, or there is nothing to see.
+            const float total = splashTotal();
+            const float t = m_menuEditorOpen ? std::fmod((float)GetTime(), total) : m_splashTimer;
+            if (w == "splash_od") drawSplashOD(r, t, total); else drawSplashPresents(r, t, total);
+            return;
+        }
+        if (w == "loading_throbber" || w == "loading_bar") {
+            // `text` is the moving part, `fill` the bar's empty track.
+            const Color acc = hexToColor(m_config.accent());
+            Color on = acc, track{40, 40, 50, 255};
+            if (!e.style.empty() || e.styleOver.text || e.styleOver.fill) {
+                const odmenu::Style st = odmenu::resolveStyle(m_menuRt->theme(), e);
+                auto col = [&](const std::optional<odmenu::Rgba>& c, Color fb) {
+                    return !c ? fb : c->accent ? Color{acc.r, acc.g, acc.b, c->a} : Color{c->r, c->g, c->b, c->a};
+                };
+                on = col(st.text, on);
+                track = col(st.fill, track);
+            }
+            if (w == "loading_bar") drawLoadingBar(r, track, on); else drawLoadingThrobber(r, on);
+            return;
+        }
         // The game's own parts take the theme's chrome; the world behind them,
         // above, does not.
         odTheme::ChromeScope chromed;
@@ -287,19 +336,70 @@ Color styleColor(const std::optional<odmenu::Rgba>& c, Color acc, Color fallback
 }
 }  // namespace
 
+const SaveMetadata& Game::saveMeta(const std::string& file) {
+    namespace fs = std::filesystem;
+    const fs::path path = fs::path(m_dataDir) / "saves" / file;
+    std::error_code ec;
+    const long long mt = (long long)fs::last_write_time(path, ec).time_since_epoch().count();
+    const unsigned long long sz = ec ? 0 : (unsigned long long)fs::file_size(path, ec);
+    CachedSaveMeta& c = m_saveMetaCache[file];
+    if (c.mtime != mt || c.size != sz || (mt == 0 && sz == 0)) {
+        c.meta = SaveManager::readMetadata(path.string());
+        c.mtime = mt;
+        c.size = sz;
+    }
+    return c.meta;
+}
+
+void Game::warmSaveMetaCache(double budgetMs) {
+    namespace fs = std::filesystem;
+    // The queue is refilled at most every 10 s: listing the folder is cheap,
+    // reading what is in it is what the budget is for.
+    if (m_saveMetaQueue.empty() && GetTime() - m_saveMetaQueuedAt > 10.0) {
+        m_saveMetaQueuedAt = GetTime();
+        std::vector<std::string> files;
+        scanDirectory(m_dataDir + "saves", ".odsv", files);
+        for (const std::string& f : files) {
+            auto it = m_saveMetaCache.find(f);
+            std::error_code ec;
+            const auto mt = (long long)fs::last_write_time(fs::path(m_dataDir) / "saves" / f, ec)
+                                .time_since_epoch().count();
+            if (it == m_saveMetaCache.end() || it->second.mtime != mt) m_saveMetaQueue.push_back(f);
+        }
+    }
+    const double until = GetTime() + budgetMs / 1000.0;
+    while (!m_saveMetaQueue.empty() && GetTime() < until) {
+        saveMeta(m_saveMetaQueue.back());
+        m_saveMetaQueue.pop_back();
+    }
+}
+
 void Game::drawContinueCard(Rectangle r, const odmenu::Element& e) {
-    // The newest save, by the date the save itself records. Looked at again
-    // every few seconds rather than every frame: it reads each save's header.
+    // The newest save, by the file's own time -- a stat per save, not a zip:
+    // opening all 800 to compare the dates inside them was a half-second
+    // stall on the main menu every 5 s. Only the newest is then read.
     if (GetTime() - m_continueScanAt > 5.0) {
+        namespace fs = std::filesystem;
         m_continueScanAt = GetTime();
         m_continue = ContinueInfo{};
         std::vector<std::string> files;
         scanDirectory(m_dataDir + "saves", ".odsv", files);
+        std::vector<std::pair<long long, std::string>> byTime;
         for (const std::string& fn : files) {
-            const auto meta = SaveManager::readMetadata(m_dataDir + "saves/" + fn);
-            if (meta.lastPlayed.empty()) continue;
+            std::error_code ec;
+            const long long t = (long long)fs::last_write_time(fs::path(m_dataDir) / "saves" / fn, ec)
+                                    .time_since_epoch().count();
+            if (!ec) byTime.push_back({t, fn});
+        }
+        // A copied or synced save has a new file time and an old game in it,
+        // so the last few files are asked when they were really played.
+        const size_t n = std::min<size_t>(5, byTime.size());
+        std::partial_sort(byTime.begin(), byTime.begin() + n, byTime.end(), std::greater<>());
+        for (size_t i = 0; i < n; ++i) {
+            const SaveMetadata& meta = saveMeta(byTime[i].second);
             if (m_continue.has && meta.lastPlayed <= m_continue.when) continue;
-            m_continue = {true, fn, meta.saveName.empty() ? fn : meta.saveName, meta.lastPlayed, meta.turnCount};
+            m_continue = {true, byTime[i].second, meta.saveName.empty() ? byTime[i].second : meta.saveName,
+                          meta.lastPlayed, meta.turnCount};
         }
     }
     if (!m_continue.has) { drawFirstWorldCard(r, e); return; }
@@ -374,6 +474,55 @@ bool Game::drawWorldCard(Rectangle r, const odmenu::Element& e, const Texture2D&
     if (!when.empty() && when != "unknown") meta += std::string("   ") + T("Last played") + " " + prettyPlayedAt(when);
     line(meta, y, 15, Color{175, 182, 194, 255});
     return hov && clickReleasedHere();
+}
+
+void Game::drawLoadingThrobber(Rectangle r, Color c) const {
+    // Eight squares round a ring, the bright one walking clockwise.
+    static const int at[8][2] = {{-1, -1}, {0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}};
+    const float u = std::min(r.width, r.height) / 44.0f, sq = 12.0f * u, step = 16.0f * u;
+    const float cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+    for (int i = 0; i < 8; ++i) {
+        const float t = std::fmod((float)GetTime() / 1.2f + (float)i / 8.0f, 1.0f);
+        DrawRectangleRec({cx + at[i][0] * step - sq / 2, cy + at[i][1] * step - sq / 2, sq, sq},
+                         ColorAlpha(c, (1.0f - t) * (c.a / 255.0f)));
+    }
+}
+
+void Game::drawLoadingBar(Rectangle r, Color track, Color fill) const {
+    DrawRectangleRec(r, track);
+    const float w = r.width * std::clamp(loadingShown(), 0.0f, 1.0f);
+    DrawRectangleRec({menuMirrored() ? r.x + r.width - w : r.x, r.y, w, r.height}, fill);
+}
+
+void Game::drawLoadingWorld(Rectangle r) {
+    Texture2D tex{};
+    if (m_currentScreen == SCREEN_PLAYING) {
+        tex = m_popupBackdrop;   // the frame as it was when Process Turn was pressed
+    } else {
+        const std::string& of = !m_loadingSavePath.empty() ? m_loadingSavePath : m_loadingOdmPath;
+        if (!of.empty() && m_loadingWorldTexOf != of) {
+            if (m_loadingWorldTex.id) UnloadTexture(m_loadingWorldTex);
+            m_loadingWorldTex = Texture2D{};
+            m_loadingWorldTexOf = of;
+            // The preview is read out of the whole file, so not out of a huge
+            // one: this is the screen that should make a load feel shorter.
+            std::error_code ec;
+            const auto size = std::filesystem::file_size(of, ec);
+            if (!ec && size < 48u * 1024u * 1024u)
+                m_loadingWorldTex = !m_loadingSavePath.empty() ? thumbFromSave(of) : thumbFromOdmap(of);
+        }
+        tex = m_loadingWorldTex;
+    }
+    if (!tex.id) {   // a map with no preview: the menu's world, if it is still loaded
+        DrawRectangleRec(r, Color{10, 10, 15, 255});
+        drawMenuBackground();
+        return;
+    }
+    // Cover the rectangle, centred.
+    const float tw = (float)tex.width, th = (float)tex.height;
+    float sw = tw, sh = tw * r.height / r.width;
+    if (sh > th) { sh = th; sw = th * r.width / r.height; }
+    DrawTexturePro(tex, {(tw - sw) / 2, (th - sh) / 2, sw, sh}, r, {0, 0}, 0, WHITE);
 }
 
 void Game::drawWorldPreview(Rectangle r, const odmenu::Element& e) {
@@ -612,7 +761,10 @@ void Game::drawSkinnedItem(const MainItemSkin& k, Rectangle r, const char* label
     DrawRectangleRounded(r, rad, 8, fade(sel ? k.fillSel : hov ? k.fillHover : k.fill));
     if (k.borderW > 0)
         DrawRectangleRoundedLinesEx(r, rad, 8, k.borderW, fade(sel ? accent : hov ? k.borderHover : k.border));
-    if (sel) {   // the leading edge, in the reading direction
+    // A solid selection says it by itself, in ink that reads on it. A faint
+    // one gets a mark on its leading edge, in the reading direction.
+    const bool solid = sel && k.fillSel.a > 200;
+    if (sel && !solid) {
         const float bw = 4.0f, inset = std::max(4.0f, r.height * rad * 0.5f);
         DrawRectangleRec({rtl ? r.x + r.width - bw - 2 : r.x + 2, r.y + inset, bw, r.height - 2 * inset},
                          fade(accent));
@@ -624,7 +776,7 @@ void Game::drawSkinnedItem(const MainItemSkin& k, Rectangle r, const char* label
                  : align == 2 ? (int)(r.x + r.width) - k.pad - 8 - tw
                               : (int)(r.x + (r.width - tw) / 2);
     DrawText(label, tx, (int)(r.y + (r.height - fontSize) / 2), fontSize,
-             fade(sel ? WHITE : hov ? k.textHover : k.text));
+             fade(solid ? inkOn(k.fillSel) : sel ? WHITE : hov ? k.textHover : k.text));
 }
 
 // The theme's chrome (theme.json "chrome") into the draw-call transform

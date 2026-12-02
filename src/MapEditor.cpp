@@ -96,9 +96,12 @@ static const Color& ACCENT = MapEditor::s_accent;
 // progress bar) for the editor's own blocking save/load/import operations.
 // Self-contained BeginDrawing/EndDrawing since it's called synchronously
 // mid-function, outside the normal per-frame draw pass.
+std::function<void(float, const std::string&)> MapEditor::s_loading;
+
 void MapEditor::drawMiniLoadingScreen(float progress, const std::string& status) {
     BeginDrawing();
     ClearBackground(Color{10, 10, 15, 255});
+    if (s_loading) { s_loading(progress, status); EndDrawing(); return; }
     int centerX = m_screenW / 2, centerY = m_screenH / 2;
 
     static const int offsets[8][2] = {

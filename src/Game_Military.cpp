@@ -13,8 +13,11 @@
 #include "Game.h"
 #include "GameInternals.h"
 #include "json.hpp"
+#include "util/OdEnv.h"
+#include "ai/AirBrain.h"
 
 #include <algorithm>
+#include <map>
 #include <cmath>
 
 bool Game::shipInFriendlyYard(const NavyShip& s, int& portLevel, int& portOwner) const {
@@ -72,7 +75,113 @@ float Game::aaShieldAt(int countryId, int pid) const {
     return shield;
 }
 
+// ── NOBODY STARTS WITH AN AIR FORCE THAT BANKRUPTS THEM ──
+//
+// The map's air forces are sized from armies and industry, not from money, so
+// Estonia and Mexico began with the same forty-odd aircraft France's fields
+// hold. A human there was overdrawn within a dozen turns, and the bankruptcy
+// rules then cut their research and repealed their doctrines -- for a force
+// they never asked for. Capped at 15% of gross income. Every country alike, so a
+// player is not the only one who was cut.
+void Game::trimStartingAirForces() {
+    constexpr float kShare = 0.15f;
+    std::map<int, std::vector<int>> byCountry;   // sorted, so every machine cuts the same ones
+    for (const auto& [pid, s] : m_provinceAir) {
+        const Province* p = m_provinces.getProvinceById(pid);
+        if (p && p->countryId > 0 && s.kind != odair::NONE) byCountry[p->countryId].push_back(pid);
+    }
+    // Added up here, not asked of computeCountryIncome: this runs while the
+    // world is loading, before the country -> provinces index it reads exists,
+    // and it answers zero -- which grounded every air force on the map.
+    std::unordered_map<int, float> gross;
+    for (const auto& [pid, ind] : m_provinceIndustry)
+        if (const Province* p = m_provinces.getProvinceById(pid); p && p->countryId > 0)
+            gross[p->countryId] += ind.income + ind.popIncome;
+    for (auto& [cid, pids] : byCountry) {
+        const float budget = std::max(0.0f, gross[cid]) * kShare;
+        std::sort(pids.begin(), pids.end(), [&](int a, int b) {   // what goes first, last
+            const bool fa = m_provinceAir[a].kind == odair::AIRFIELD, fb = m_provinceAir[b].kind == odair::AIRFIELD;
+            return fa != fb ? fa : a < b;
+        });
+        auto fieldCost = [&] { float c = 0; for (int pid : pids) c += odair::upkeep(m_provinceAir[pid]); return c; };
+        auto planeCost = [&] {
+            float c = 0;
+            for (int pid : pids) {
+                auto it = m_provinceAircraft.find(pid);
+                if (it == m_provinceAircraft.end()) continue;
+                for (const odair::Squadron& s : it->second)
+                    if (const odair::Design* d = airDesign(s.countryId, s.designId))
+                        c += odair::designStats(*d).upkeep * (float)s.count;
+            }
+            return c;
+        };
+        if (fieldCost() + planeCost() <= budget) continue;
+        // Runways and guns may take three fifths of it. Levels come down before
+        // anything is torn up, the guns' first and the main field's last, so a
+        // country keeps its air map, only smaller.
+        const float forFields = budget * 0.6f;
+        for (bool cut = true; cut && fieldCost() > forFields;) {
+            cut = false;
+            for (size_t i = pids.size(); i-- > 0 && fieldCost() > forFields;) {
+                odair::Structure& st = m_provinceAir[pids[i]];
+                if (st.level > 1) { --st.level; cut = true; }
+            }
+        }
+        while (!pids.empty() && fieldCost() > forFields) {
+            if (pids.size() == 1 && fieldCost() <= budget) break;   // one, and it can be paid for
+            m_provinceAir.erase(pids.back());
+            m_provinceAircraft.erase(pids.back());
+            pids.pop_back();
+        }
+        // Then the aircraft, one at a time round the squadrons: a few of
+        // each kind, where cutting in proportion rounded every kind to none.
+        float left = budget - fieldCost();
+        struct Slot { odair::Squadron* s; int had; float each; };
+        std::vector<Slot> slots;
+        for (int pid : pids) {
+            auto it = m_provinceAircraft.find(pid);
+            if (it == m_provinceAircraft.end()) continue;
+            for (odair::Squadron& q : it->second) {
+                const odair::Design* d = airDesign(q.countryId, q.designId);
+                const auto stats = d ? odair::designStats(*d) : decltype(odair::designStats(*d)){};
+                const bool flies = d && m_provinceAir[pid].level >= stats.airfieldLevel;
+                slots.push_back({&q, flies ? q.count : 0, stats.upkeep});
+                q.count = 0;
+            }
+        }
+        for (bool any = true; any;) {
+            any = false;
+            for (Slot& sl : slots)
+                if (sl.s->count < sl.had && sl.each <= left) { ++sl.s->count; left -= sl.each; any = true; }
+        }
+        for (int pid : pids) {
+            auto it = m_provinceAircraft.find(pid);
+            if (it == m_provinceAircraft.end()) continue;
+            it->second.erase(std::remove_if(it->second.begin(), it->second.end(),
+                                            [](const odair::Squadron& q) { return q.count <= 0; }), it->second.end());
+            if (it->second.empty()) m_provinceAircraft.erase(it);
+        }
+    }
+    if (OD_ENV("OD_AIR_AUDIT"))
+        for (const auto& [cid, pids] : byCountry) {
+            float c = 0; int n = 0;
+            for (int pid : pids) {
+                c += odair::upkeep(m_provinceAir[pid]);
+                if (auto it = m_provinceAircraft.find(pid); it != m_provinceAircraft.end())
+                    for (const auto& s : it->second)
+                        if (const auto* d = airDesign(s.countryId, s.designId)) { c += odair::designStats(*d).upkeep * s.count; n += s.count; }
+            }
+            printf("[AIR] %s gross %.1f fields %d aircraft %d upkeep %.1f\n", m_countries.getCountry(cid)->isoA3.c_str(),
+                   gross[cid], (int)pids.size(), n, c);
+        }
+}
+
+bool Game::airCostsFor(int countryId) const {
+    return humanHolds(countryId) || AirBrain::enabled();
+}
+
 float Game::airUpkeepRequired(int countryId) const {
+    if (!airCostsFor(countryId)) return 0.0f;
     float sum = 0.0f;
     for (const auto& [pid, s] : m_provinceAir) {
         if (s.kind == odair::NONE) continue;

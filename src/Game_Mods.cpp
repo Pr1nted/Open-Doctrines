@@ -2482,7 +2482,6 @@ void Game::drawModsMenuBody() {
             if (bg.a > 10) DrawRectangleRec(ruled, bg);
             DrawRectangleLinesEx(ruled, 1, (selected || e.state == ModState::PendingReload) ? accent
                                            : hovered ? Color{200, 210, 224, 255} : Color{46, 53, 66, 255});
-            if (selected) DrawRectangleRec({ruled.x + 2, ruled.y + 4, 4, ruled.height - 8}, accent);
         } else {
         DrawRectangleRounded(row, 0.08f, 8, bg);
         if (e.state == ModState::PendingReload)

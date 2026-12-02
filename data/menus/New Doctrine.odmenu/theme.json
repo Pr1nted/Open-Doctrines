@@ -31,22 +31,22 @@
       "padding": 0
     },
     "logo": {
-      "fontSize": 62,
+      "fontSize": 58,
       "align": "left",
-      "padding": 30
+      "padding": 48
     },
     "rows": {
       "fill": "#00000000",
       "fillHover": "#ffffff12",
-      "fillPress": "#ffffff1a",
+      "fillPress": "accent",
       "border": "#2e3542ff",
       "borderHover": "#c8d2e0ff",
       "text": "#e2e7ee",
       "textHover": "#ffffff",
       "borderWidth": 1,
       "radius": 0,
-      "fontSize": 20,
-      "padding": 11,
+      "fontSize": 21,
+      "padding": 15,
       "align": "left"
     },
     "hero": {
@@ -90,6 +90,12 @@
       "fill": "#11151cf2",
       "borderWidth": 0,
       "radius": 0,
+      "padding": 0
+    },
+    "meter": {
+      "fill": "#1b212bff",
+      "text": "accent",
+      "borderWidth": 0,
       "padding": 0
     }
   }

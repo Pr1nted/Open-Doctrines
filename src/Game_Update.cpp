@@ -625,16 +625,7 @@ void Game::update(float dt) {
                 };
                 std::vector<int> rpids = getRelPids();
                 int minPx = 0, maxPx = mapTexW - 1, minPy = 0, maxPy = mapTexH - 1;
-                bool hasBounds = false;
-                for (int pid : rpids) {
-                    auto ppIt = m_provincePixels.find(pid);
-                    if (ppIt == m_provincePixels.end() || ppIt->second.empty()) continue;
-                    for (int idx : ppIt->second) {
-                        int px = idx % mapTexW, py = idx / mapTexW;
-                        if (!hasBounds) { minPx = maxPx = px; minPy = maxPy = py; hasBounds = true; }
-                        else { if (px < minPx) minPx = px; if (px > maxPx) maxPx = px; if (py < minPy) minPy = py; if (py > maxPy) maxPy = py; }
-                    }
-                }
+                const bool hasBounds = boundsOfProvinces(rpids, minPx, minPy, maxPx, maxPy);   // as drawn
                 int padX = hasBounds ? std::max((maxPx - minPx) / 6, 50) : 0;
                 int padY = hasBounds ? std::max((maxPy - minPy) / 6, 50) : 0;
                 int baseSrcX = hasBounds ? std::max(0, minPx - padX) : 0;

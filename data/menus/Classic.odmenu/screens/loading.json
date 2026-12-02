@@ -1,0 +1,87 @@
+{
+  "background": "#0a0a0fff",
+  "elements": [
+    {
+      "id": "loading.throbber",
+      "template": "native:loading_throbber",
+      "anchor": "center",
+      "w": 44,
+      "h": 44
+    },
+    {
+      "id": "loading.status",
+      "template": "display",
+      "text": "{loading.status}",
+      "anchor": "center",
+      "y": 92,
+      "w": "100%",
+      "h": 24,
+      "styleOverride": {
+        "fill": "#00000000",
+        "borderWidth": 0,
+        "padding": 0,
+        "text": "#ffffff",
+        "fontSize": 24,
+        "align": "center"
+      }
+    },
+    {
+      "id": "loading.bar",
+      "template": "native:loading_bar",
+      "anchor": "bottom",
+      "y": -92,
+      "w": 400,
+      "h": 8
+    },
+    {
+      "id": "loading.percent",
+      "template": "display",
+      "text": "{loading.percent}",
+      "anchor": "bottom-right",
+      "x": -30,
+      "y": -18,
+      "w": 200,
+      "h": 32,
+      "styleOverride": {
+        "fill": "#00000000",
+        "borderWidth": 0,
+        "padding": 0,
+        "text": "accent",
+        "fontSize": 32,
+        "align": "right"
+      }
+    },
+    {
+      "id": "loading.tip_label",
+      "template": "label",
+      "text": "Tip:",
+      "anchor": "bottom-left",
+      "x": 30,
+      "y": -32,
+      "styleOverride": {
+        "fill": "#00000000",
+        "borderWidth": 0,
+        "padding": 0,
+        "text": "accent",
+        "fontSize": 18,
+        "align": "left"
+      }
+    },
+    {
+      "id": "loading.tip",
+      "template": "display",
+      "text": "{loading.tip}",
+      "anchor": "bottom-left",
+      "x": 30,
+      "y": -9,
+      "styleOverride": {
+        "fill": "#00000000",
+        "borderWidth": 0,
+        "padding": 0,
+        "text": "#c8c8c8",
+        "fontSize": 16,
+        "align": "left"
+      }
+    }
+  ]
+}

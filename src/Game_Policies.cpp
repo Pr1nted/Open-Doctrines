@@ -5342,7 +5342,9 @@ void Game::updatePoliticalIdentities() {
             // with censoring on would have been shown it anyway -- until they
             // saved and reloaded, which is the same shape of fault as the
             // missing emblem above.
-            const FlagPattern& shown = m_config.showActualFlags ? c.flagActual : c.flagCensored;
+            // Stream-safe mode included: this restyle used to show the real
+            // flag on a stream because it asked only the preference.
+            const FlagPattern& shown = showsActualFlags() ? c.flagActual : c.flagCensored;
             m_countryFlags[cid] = FlagRenderer::render(shown, 256, 128, m_dataDir, &m_odmJsonData);
         }
         // Names are drawn from a prebuilt label layer; nothing draws one during
