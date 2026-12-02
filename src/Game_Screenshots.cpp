@@ -1537,6 +1537,8 @@ bool Game::tickScreenshotTour() {
             m_openFolders.insert("Left");
             m_openFolders.insert("Right");
             m_policyScroll = 0;
+            // OD_SHOT_POLICY_TAB=<0-5> photographs another of its tabs.
+            m_policyTab = std::getenv("OD_SHOT_POLICY_TAB") ? std::atoi(std::getenv("OD_SHOT_POLICY_TAB")) : 0;
         } else if (name == "state-industry") {
             m_activeSidebarTab = 1;
             m_inPolitics = true;

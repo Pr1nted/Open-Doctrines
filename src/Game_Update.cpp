@@ -497,6 +497,19 @@ void Game::update(float dt) {
         trackChange();
     }
 
+    // Beside a sheet the sidebar still answers: this one closes and the click
+    // goes on to open the other. Its own button just closes it.
+    if (sheetOpen() && sidebarClickedPastSheet()) {
+        const int slot = m_inPolitics ? 0 : m_inEconomy ? 1 : m_inResearch ? 3 : 5;
+        const bool own = CheckCollisionPointRec(getMouse(), sidebarTabRect(slot));
+        if (m_inPolitics) closePolitics();
+        else if (m_inEconomy) closeEconomy();
+        else if (m_inResearch) closeResearch();
+        else closeArmyPanel();
+        if (m_renderer) m_renderer->setPaused(false);
+        if (own) return;
+    }
+
     // Politics overlay: block map interaction
     if (m_inPolitics) {
         if (m_renderer) {
@@ -505,18 +518,6 @@ void Game::update(float dt) {
         }
         updatePoliciesTab();
         return;
-    }
-
-    // Beside a sheet the sidebar still answers: this one closes and the click
-    // goes on to open the other. Its own button just closes it.
-    if (sheetOpen() && sidebarClickedPastSheet()) {
-        const int slot = m_inEconomy ? 1 : m_inResearch ? 3 : 5;
-        const bool own = CheckCollisionPointRec(getMouse(), sidebarTabRect(slot));
-        if (m_inEconomy) closeEconomy();
-        else if (m_inResearch) closeResearch();
-        else closeArmyPanel();
-        if (m_renderer) m_renderer->setPaused(false);
-        if (own) return;
     }
 
     // Economy overlay: block map interaction

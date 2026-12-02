@@ -134,6 +134,8 @@ std::string tradeoffLine(const std::string& raw) {
 
 }  // namespace
 
+std::string doctrineEffectLine(const std::string& raw) { return tradeoffLine(raw); }
+
 // One doctrine, from one JSON object.
 //
 // EXTRACTED so a mod-added doctrine goes through the SAME parser as
@@ -1593,18 +1595,17 @@ void Game::drawPolicySearchBox(Vector2 mouse, int startY) {
             m_policyScroll = 0;
         }
     }
-    if (m_policySearchFocus) {
-        int ch;
-        while ((ch = GetCharPressed()) != 0)
-            if (ch >= 32 && ch < 127 && m_policySearch.size() < 40) {
-                m_policySearch += (char)ch;
-                m_policyScroll = 0;
-            }
-        if (IsKeyPressed(KEY_BACKSPACE) && !m_policySearch.empty()) {
-            m_policySearch.pop_back();
-            m_policyScroll = 0;
-        }
-    }
+    if (policySearchTyping()) m_policyScroll = 0;
+}
+
+bool Game::policySearchTyping() {
+    if (!m_policySearchFocus) return false;
+    bool changed = false;
+    int ch;
+    while ((ch = GetCharPressed()) != 0)
+        if (ch >= 32 && ch < 127 && m_policySearch.size() < 40) { m_policySearch += (char)ch; changed = true; }
+    if (IsKeyPressed(KEY_BACKSPACE) && !m_policySearch.empty()) { m_policySearch.pop_back(); changed = true; }
+    return changed;
 }
 
 bool Game::policyMatchesSearch(const Policy& pol) const {
@@ -1777,6 +1778,7 @@ float Game::getMinorityAlignmentTrend(int countryId, const std::string& minority
 // ═══════════════════════════════════════════════════════════════════
 
 void Game::drawPoliciesTab() {
+    if (sheetsOn()) { drawPoliticsSheet(); return; }
     DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 180});
     int centerX = m_screenW / 2;
     int tabY = 80;
@@ -1832,11 +1834,7 @@ int xw = MeasureText("X", 20);
     // Close button click
     if (closeHover && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
         Audio::get().playSfx("back");
-        m_inPolitics = false;
-        m_activeSidebarTab = 0;
-        m_policyTab = 0;
-        m_policyScroll = 0;
-        m_selectedPolicyIdx = -1;
+        closePolitics();
         return;
     }
 
@@ -2260,11 +2258,24 @@ void Game::updatePoliciesTab() {
     if (!inBody.live && !IsKeyPressed(KEY_ESCAPE)) return;
     Vector2 mouse = getMouse();
     if (IsKeyPressed(KEY_ESCAPE)) {
-        m_inPolitics = false;
-        m_activeSidebarTab = 0;
-        m_policyTab = 0;
-        m_policyScroll = 0;
-        m_selectedPolicyIdx = -1;
+        closePolitics();
+        if (sheetsOn() && m_renderer) m_renderer->setPaused(false);
+        return;
+    }
+    if (sheetsOn()) {   // the sheet takes its own input as it draws
+        const int pid = m_analysisGoTo;
+        m_analysisGoTo = 0;
+        if (pid <= 0 || !m_renderer) return;
+        Audio::get().playSfx("select_province", 0.05f);
+        closePolitics();
+        m_renderer->setPaused(false);
+        m_renderer->setSelectedProvince(pid);
+        m_renderer->rebuildSelectionGlow();
+        m_flyToLockTimer = 90;
+        m_blockLeftPanTimer = 5;
+        if (auto f = m_provinceCenters.find(pid); f != m_provinceCenters.end())
+            m_renderer->flyTo(f->second.x, f->second.y, 2.5f, 3.0f);
+        return;
     }
     // Scroll wheel for available policies
     if (m_policyTab == 0) {
@@ -2385,14 +2396,72 @@ void Game::drawPoliticalCompass(int x, int y, int size, int countryId, bool show
         if (count > 0) {
             avgEcon /= count;
             avgSoc /= count;
-            int pax = cx + (int)(-avgEcon * (size / 2 - 10) / 100.0f);
-            int pay = cy - (int)(avgSoc * (size / 2 - 10) / 100.0f);
+            int pax = cx + (int)(avgEcon * (size / 2 - 10) / 100.0f);
+            int pay = cy + (int)(avgSoc * (size / 2 - 10) / 100.0f);
             DrawLine(pax - 6, pay, pax + 6, pay, WHITE);
             DrawLine(pax, pay - 6, pax, pay + 6, WHITE);
             DrawLine(pax - 6, pay, pax + 6, pay, {255, 255, 255, 150});
             DrawLine(pax, pay - 6, pax, pay + 6, {255, 255, 255, 150});
         }
     }
+}
+
+std::vector<Game::PoliticalHotspot> Game::politicalHotspots(float& averageUnrest) const {
+    std::vector<PoliticalHotspot> out;
+    averageUnrest = 0.0f;
+    int n = 0;
+    const auto gov = m_countryCompass.find(m_playerCountryId);
+    for (const auto& [pid, prov] : m_provinces.getAllProvinces()) {
+        if (prov.countryId != m_playerCountryId) continue;
+        const float total = getProvinceRebellionChance(pid, m_playerCountryId);
+        averageUnrest += total;
+        ++n;
+        if (total < 10.0f) continue;
+        // Which of the two reasons weighs more, to say what kind of trouble it is.
+        float pol = 0.0f, eth = 0.0f;
+        const auto pc = m_provinceCompass.find(pid);
+        if (pc != m_provinceCompass.end() && gov != m_countryCompass.end()) {
+            const float dx = pc->second.x - gov->second.economic, dy = pc->second.y - gov->second.social;
+            const float dist = sqrtf(dx * dx + dy * dy);
+            if (dist > 80) pol = std::min(15.0f, (dist - 80) * 0.1f);
+        }
+        if (const auto mit = m_provinceMinorities.find(pid); mit != m_provinceMinorities.end())
+            for (const auto& mg : mit->second) {
+                const float c = (100.0f - getMinorityAlignmentIn(pid, m_playerCountryId, mg.name)) / 100.0f * mg.pct * 0.01f;
+                eth += c * c * 5.0f;
+            }
+        out.push_back({pid, total, eth > 0 && (pol <= 0 || pol < eth), pol > 0 && (pol >= eth || eth <= 0)});
+    }
+    if (n) averageUnrest /= n;
+    std::sort(out.begin(), out.end(), [](const PoliticalHotspot& a, const PoliticalHotspot& b) {
+        return a.chance != b.chance ? a.chance > b.chance : a.pid < b.pid;
+    });
+    return out;
+}
+
+std::vector<Game::PeopleRow> Game::playerPeoples() const {
+    std::unordered_map<std::string, PeopleRow> all;
+    for (const auto& [pid, prov] : m_provinces.getAllProvinces()) {
+        if (prov.countryId != m_playerCountryId) continue;
+        const auto mit = m_provinceMinorities.find(pid);
+        if (mit == m_provinceMinorities.end()) continue;
+        const auto pit = m_provincePopulations.find(pid);
+        const long long pop = pit == m_provincePopulations.end() ? 0 : pit->second;
+        for (const auto& mg : mit->second) {
+            PeopleRow& e = all.try_emplace(mg.name, PeopleRow{mg.name, 0.0f, 0, GRAY}).first->second;
+            e.totalPct += mg.pct;
+            e.pop += (long long)(pop * mg.pct / 100.0f);
+        }
+    }
+    std::vector<PeopleRow> out;
+    for (auto& [name, e] : all) {
+        if (const auto c = m_minorityColors.find(name); c != m_minorityColors.end()) e.color = c->second;
+        out.push_back(e);
+    }
+    std::sort(out.begin(), out.end(), [](const PeopleRow& a, const PeopleRow& b) {
+        return a.pop != b.pop ? a.pop > b.pop : a.name < b.name;
+    });
+    return out;
 }
 
 void Game::drawAnalysisTab() {
@@ -2454,40 +2523,12 @@ void Game::drawAnalysisTab() {
     // ── Find hotspots ──
     struct Hotspot { int pid; float rebelChance; std::string name; bool isEthnic; bool isPolitical; };
     std::vector<Hotspot> hotspots;
-    m_analysisHotspotCount = 0;
     m_analysisGoToButtons.clear();
-
-    for (auto& [pid, prov] : m_provinces.getAllProvinces()) {
-        if (prov.countryId != m_playerCountryId) continue;
-        float total = getProvinceRebellionChance(pid, m_playerCountryId);
-        // Compute factor breakdown for hotspot type classification
-        float polUnrest = 0.0f, ethUnrest = 0.0f;
-        auto govIt = m_countryCompass.find(m_playerCountryId);
-        auto pcIt = m_provinceCompass.find(pid);
-        if (pcIt != m_provinceCompass.end() && govIt != m_countryCompass.end()) {
-            float dx = pcIt->second.x + govIt->second.economic;
-            float dy = pcIt->second.y + govIt->second.social;
-            float dist = sqrtf(dx*dx + dy*dy);
-            if (dist > 80) polUnrest = std::min(15.0f, (dist - 80) * 0.1f);
-        }
-        auto mit = m_provinceMinorities.find(pid);
-        if (mit != m_provinceMinorities.end()) {
-            for (auto& mg : mit->second) {
-                float align = getMinorityAlignmentIn(pid, m_playerCountryId, mg.name);
-                float coeff = (100.0f - align) / 100.0f;
-                float pct01 = mg.pct * 0.01f;
-                ethUnrest += (coeff * pct01) * (coeff * pct01) * 5.0f;
-            }
-        }
-        bool hasPol = polUnrest > 0.0f;
-        bool hasEth = ethUnrest > 0.0f;
-        bool polDominant = polUnrest >= ethUnrest;
-
-        if (total >= 10.0f) {
-            hotspots.push_back({pid, total, prov.name, hasEth && (!hasPol || !polDominant), hasPol && (polDominant || !hasEth)});
-        }
+    float average = 0.0f;
+    for (const PoliticalHotspot& h : politicalHotspots(average)) {
+        const Province* p = m_provinces.getProvinceById(h.pid);
+        hotspots.push_back({h.pid, h.chance, p ? p->name : std::string(), h.ethnic, h.political});
     }
-    std::sort(hotspots.begin(), hotspots.end(), [](auto& a, auto& b) { return a.rebelChance > b.rebelChance; });
     m_analysisHotspotCount = (int)hotspots.size();
 
     // ── Draw Hotspots ──
@@ -3325,6 +3366,57 @@ void Game::splitDistrictSharesBySize(int countryId) {
 // because the question it answers changed: it used to be "how hard do I police
 // the country" and it is now "how hard, and WHERE". A single number and a map
 // of shares belong on one screen.
+void Game::addDistrict() {
+    auto& districts = m_districts[m_playerCountryId];
+    District d;
+    for (const auto& x : districts) d.id = std::max(d.id, x.id);
+    ++d.id;
+    // Unnamed ground has no name to take, so it stays EMPTY until the first
+    // province is painted into it. districtDisplayName numbers it when it is
+    // drawn, in the reader's language rather than in whichever was loaded when
+    // the button was clicked.
+    d.name.clear();
+    // Spread around the wheel so two new districts are never the same colour.
+    const Color c = ColorFromHSV((float)((d.id * 67) % 360), 0.55f, 0.85f);
+    d.r = c.r; d.g = c.g; d.b = c.b;
+    d.sharePct = 0;
+    districts.push_back(std::move(d));
+    m_districtSel = (int)districts.size() - 1;
+    normaliseDistrictShares(m_playerCountryId, m_districtSel);
+    m_districtOverlayDirty = true;
+}
+
+// Never the last one: a country is always divided into something. Its ground is
+// not lost -- reconcileDistricts puts every orphan into the nearest survivor.
+void Game::removeDistrict(int index) {
+    auto& districts = m_districts[m_playerCountryId];
+    if (districts.size() < 2 || index < 0 || index >= (int)districts.size()) return;
+    districts.erase(districts.begin() + index);
+    m_districtSel = std::clamp(m_districtSel, 0, (int)districts.size() - 1);
+    reconcileDistricts(m_playerCountryId);
+    normaliseDistrictShares(m_playerCountryId, m_districtSel);
+    m_districtOverlayDirty = true;
+}
+
+// Moves a province into the selected district.
+void Game::paintDistrict(int pid) {
+    auto& districts = m_districts[m_playerCountryId];
+    const int cur = districtIndexOf(m_playerCountryId, pid);
+    if (cur == m_districtSel) return;
+    if (cur >= 0) {
+        auto& from = districts[(size_t)cur].provinces;
+        from.erase(std::remove(from.begin(), from.end(), pid), from.end());
+    }
+    auto& to = districts[(size_t)m_districtSel];
+    const bool wasEmpty = to.provinces.empty();
+    to.provinces.push_back(pid);
+    std::sort(to.provinces.begin(), to.provinces.end());
+    // A district takes its name from the ground the moment it HAS any.
+    if (wasEmpty)
+        to.name = uniqueDistrictName(m_playerCountryId, suggestDistrictName(m_playerCountryId, to.provinces), -1, to.provinces);
+    m_districtOverlayDirty = true;
+}
+
 void Game::drawDistrictsTab() {
     const Country* pc = m_countries.getCountry(m_playerCountryId);
     if (!pc) return;
@@ -3454,26 +3546,7 @@ void Game::drawDistrictsTab() {
             const int py = (int)std::clamp(src.y + fy * srcH, 0.0f, (float)(texH - 1));
             const Province* prov = m_provinces.getProvince(px, py);
             if (prov && prov->id > 0 && prov->countryId == m_playerCountryId) {
-                const int pid = prov->id;
-                const int cur = districtIndexOf(m_playerCountryId, pid);
-                if (cur != m_districtSel) {
-                    if (cur >= 0) {
-                        auto& from = districts[(size_t)cur].provinces;
-                        from.erase(std::remove(from.begin(), from.end(), pid), from.end());
-                    }
-                    auto& to = districts[(size_t)m_districtSel];
-                    const bool wasEmpty = to.provinces.empty();
-                    to.provinces.push_back(pid);
-                    std::sort(to.provinces.begin(), to.provinces.end());
-                    // A district takes its name from the ground the moment it
-                    // HAS any: until then there is nothing to name it after.
-                    if (wasEmpty)
-                        to.name = uniqueDistrictName(
-                            m_playerCountryId,
-                            suggestDistrictName(m_playerCountryId, to.provinces),
-                            -1, to.provinces);
-                    m_districtOverlayDirty = true;
-                }
+                paintDistrict(prov->id);
             }
         }
         DrawText(T("Hold left mouse to paint into the selected district | right-drag to pan"),
@@ -3494,27 +3567,7 @@ void Game::drawDistrictsTab() {
     DrawRectangleRoundedLines(newBtn, 0.2f, 6, Color{80, 160, 100, 200});
     DrawText(T("+ New district"), (int)newBtn.x + 12, (int)newBtn.y + 6, 13, WHITE);
     if (newHov && click) {
-        District d;
-        int maxId = 0;
-        for (const auto& x : districts) maxId = std::max(maxId, x.id);
-        d.id = maxId + 1;
-        // Unnamed ground has no name to take, so it keeps a number until the
-        // first province is painted into it. See the paint handler. EMPTY
-        // rather than "District 3": districtDisplayName numbers it when it is
-        // drawn, so the number is in the reader's language rather than in
-        // whichever one was loaded when the button was clicked.
-        d.name.clear();
-        // Spread around the wheel so two new districts are never the same
-        // colour -- a map where two districts share a colour is a map that
-        // cannot be read, which is the one job it has.
-        const float hue = (float)((d.id * 67) % 360);
-        const Color c = ColorFromHSV(hue, 0.55f, 0.85f);
-        d.r = c.r; d.g = c.g; d.b = c.b;
-        d.sharePct = 0;
-        districts.push_back(std::move(d));
-        m_districtSel = (int)districts.size() - 1;
-        normaliseDistrictShares(m_playerCountryId, m_districtSel);
-        m_districtOverlayDirty = true;
+        addDistrict();
         Audio::get().playSfx("click_soft");
     }
     // Two ways to divide the money, side by side, because they answer different
@@ -3619,11 +3672,7 @@ void Game::drawDistrictsTab() {
                      dh ? WHITE : Color{190, 150, 145, 255});
             if (dh) m_uiHint = T("Remove this district; its provinces join the nearest one");
             if (dh && click) {
-                districts.erase(districts.begin() + (long)i);
-                m_districtSel = std::clamp(m_districtSel, 0, (int)districts.size() - 1);
-                reconcileDistricts(m_playerCountryId);   // the ground finds a home
-                normaliseDistrictShares(m_playerCountryId, m_districtSel);
-                m_districtOverlayDirty = true;
+                removeDistrict((int)i);
                 Audio::get().playSfx("click_soft");
                 break;                                   // the list just changed under us
             }
@@ -4033,128 +4082,97 @@ std::string Game::uniqueDistrictName(int countryId, const std::string& base,
     return base;
 }
 
-// ── THE DISTRICT MAP, PAINTED FROM THE COUNTRY RATHER THAN FROM THE WORLD ──
-//
-// This used to clear and repaint a full-map RGBA buffer -- 8192x4096, 134 MB --
-// and upload all of it, every time a district changed. Measured: 58 ms per
-// repaint, plus 68 ms the first time for ensureProvincePixels(), which builds a
-// province-to-pixels index over all 33 million pixels and costs 128 MB to hold.
-// So opening the tab stalled for an eighth of a second and every stroke of the
-// paint brush cost another 58 ms.
-//
-// None of that index was needed. m_countryPixels[cid] is built during load and
-// already lists every pixel a country owns -- about a million for a large one,
-// thirty times less than the map -- and the only pixels this overlay ever
-// touches are that country's. So: clear what was painted (the same set), paint
-// it again, and upload only the rectangle it occupies.
+// Brings the district overlay up to date with one country's districts.
 void Game::rebuildDistrictOverlay(int cid, int texW, int texH) {
     if (texW <= 0 || texH <= 0 || cid <= 0) return;
-    const bool sized = m_districtOverlayBuf.size() ==
-                       (size_t)std::max(1, texW / DISTRICT_OVERLAY_DIV) *
-                       (size_t)std::max(1, texH / DISTRICT_OVERLAY_DIV);
-    if (!m_districtOverlayDirty && sized && m_districtOverlayCid == cid) return;
-
     const auto t0 = std::chrono::steady_clock::now();
-    m_districtOverlayDirty = false;
 
     // ── AND AT HALF RESOLUTION ──
     //
-    // The overlay is drawn into a panel a few hundred pixels wide, scaled down
-    // from 8192x4096 by a factor of twenty even before the zoom. Holding it at
-    // full resolution cost 134 MB to clear, to copy and to upload, and bought
-    // detail nothing could see. Half in each direction is a quarter of all
-    // three, and the draw compensates by halving the source rectangle.
+    // The overlay is drawn into a panel a few hundred pixels wide. Holding it
+    // at the map's full resolution cost 134 MB to clear, copy and upload, and
+    // bought detail nothing could see.
     const int ovW = std::max(1, texW / DISTRICT_OVERLAY_DIV);
     const int ovH = std::max(1, texH / DISTRICT_OVERLAY_DIV);
-
-    // pid -> colour. A FLAT VECTOR, not a hash: the loop below runs two million
-    // times on a large country and province ids are small and dense.
-    std::vector<Color> colByPid;
-    auto dIt = m_districts.find(cid);
-    if (dIt != m_districts.end()) {
-        int maxPid = 0;
-        for (const District& d : dIt->second)
-            for (int pid : d.provinces) maxPid = std::max(maxPid, pid);
-        colByPid.assign((size_t)maxPid + 1, Color{0, 0, 0, 0});
-        for (size_t di = 0; di < dIt->second.size(); ++di) {
-            const District& d = dIt->second[di];
-            // OPAQUE, NOT A TINT. Half-lit district colours blended into the
-            // political map underneath and came out as neither: a measured zero
-            // pixels on screen matched the colour in the list, which is the one
-            // thing this map has to make findable. The selected district is
-            // brighter still, so "which am I editing" is answerable from the
-            // map and not only from the list.
-            const unsigned char a =
-                ((int)di == m_districtSel && cid == m_playerCountryId) ? 255 : 232;
-            const Color col{d.r, d.g, d.b, a};
-            for (int pid : d.provinces)
-                if (pid >= 0 && pid < (int)colByPid.size()) colByPid[(size_t)pid] = col;
-        }
-    }
-
-    if (!sized) m_districtOverlayBuf.assign((size_t)ovW * ovH, Color{0, 0, 0, 0});
-
-    const Image& provImg = m_provinces.getImage();
-    const Color* prov = (const Color*)provImg.data;
-    const std::vector<int> own = pixelsOwnedBy(cid);
-    int x0 = ovW, y0 = ovH, x1 = -1, y1 = -1;
-    for (int idx : own) {
-        if (idx < 0 || idx >= texW * texH) continue;
-        Color c{0, 0, 0, 0};
-        // prov is null when the image was freed (Risky RAM); idAt reads the
-        // same province id from the compact form, so the district overlay is
-        // painted either way.
-        const int pid = prov ? Province::colorToId(prov[idx].r, prov[idx].g, prov[idx].b)
-                             : m_provinces.idAt((size_t)idx);
-        if (pid >= 0 && pid < (int)colByPid.size()) c = colByPid[(size_t)pid];
-        const int x = (idx % texW) / DISTRICT_OVERLAY_DIV;
-        const int y = (idx / texW) / DISTRICT_OVERLAY_DIV;
-        if (x >= ovW || y >= ovH) continue;
-        m_districtOverlayBuf[(size_t)y * ovW + x] = c;   // clears and paints in one pass
-        x0 = std::min(x0, x); x1 = std::max(x1, x);
-        y0 = std::min(y0, y); y1 = std::max(y1, y);
-    }
-
-    // A country whose ground moved since the last build can leave colour behind
-    // outside the new bounding box; a full clear is only needed when the country
-    // being shown changes, which is rare.
-    if (m_districtOverlayCid != cid && m_districtOverlayCid > 0 && sized) {
-        for (int idx : pixelsOwnedBy(m_districtOverlayCid)) {
-                if (idx < 0 || idx >= texW * texH) continue;
-                const int x = (idx % texW) / DISTRICT_OVERLAY_DIV;
-                const int y = (idx / texW) / DISTRICT_OVERLAY_DIV;
-                if (x < ovW && y < ovH) m_districtOverlayBuf[(size_t)y * ovW + x] = Color{0, 0, 0, 0};
-            }
-        x0 = 0; y0 = 0; x1 = ovW - 1; y1 = ovH - 1;   // upload everything once
-    }
+    const bool sized = m_districtOverlayBuf.size() == (size_t)ovW * ovH && m_districtOverlayTex.id > 0;
+    if (!m_districtOverlayDirty && sized && m_districtOverlayCid == cid && m_districtOverlayTurn == m_turnNumber) return;
+    m_districtOverlayDirty = false;
+    m_districtOverlayTurn = m_turnNumber;   // a turn can move provinces between countries
     m_districtOverlayCid = cid;
 
-    if (m_districtOverlayTex.id == 0 || m_districtOverlayTex.width != ovW ||
-        m_districtOverlayTex.height != ovH) {
+    // What every province should be, against what it was painted last time.
+    std::unordered_map<int, Color> want;
+    if (auto it = m_districts.find(cid); it != m_districts.end())
+        for (size_t di = 0; di < it->second.size(); ++di) {
+            const District& d = it->second[di];
+            // OPAQUE, NOT A TINT: half-lit district colours blended into the
+            // political map underneath and came out as neither, and the swatch
+            // in the list is the only legend there is. The selected district is
+            // brighter still, so the map answers "which am I editing" too.
+            const unsigned char a = ((int)di == m_districtSel && cid == m_playerCountryId) ? 255 : sheetsOn() ? 190 : 232;
+            for (int pid : d.provinces) want[pid] = Color{d.r, d.g, d.b, a};
+        }
+
+    // ── ONLY THE PROVINCES THAT CHANGED ──
+    //
+    // This used to walk every pixel the country owns and upload the rectangle
+    // round all of them -- for an empire, the whole world -- so choosing a
+    // district or painting one province stalled the game. A province is its
+    // own small rectangle, and a stroke of the brush changes one.
+    const bool fresh = !sized;
+    if (fresh) {
+        m_districtOverlayBuf.assign((size_t)ovW * ovH, Color{0, 0, 0, 0});
+        m_districtPainted.clear();
+    }
+    const Color* prov = (const Color*)m_provinces.getImage().data;
+    std::vector<Color> rect;
+    int painted = 0;
+    auto paint = [&](int pid, Color c) {
+        if (pid <= 0 || (size_t)pid >= m_provinceBounds.size()) return;
+        const PixelBox& b = m_provinceBounds[(size_t)pid];
+        if (b.x1 < b.x0) return;
+        const int x0 = std::max(0, b.x0 / DISTRICT_OVERLAY_DIV), x1 = std::min(ovW - 1, b.x1 / DISTRICT_OVERLAY_DIV);
+        const int y0 = std::max(0, b.y0 / DISTRICT_OVERLAY_DIV), y1 = std::min(ovH - 1, b.y1 / DISTRICT_OVERLAY_DIV);
+        if (x1 < x0 || y1 < y0) return;
+        for (int y = y0; y <= y1; ++y) {
+            const size_t row = (size_t)y * DISTRICT_OVERLAY_DIV * texW;
+            for (int x = x0; x <= x1; ++x) {
+                const size_t i = row + (size_t)x * DISTRICT_OVERLAY_DIV;
+                // prov is null when the image was freed (Risky RAM); idAt reads
+                // the same province id from the compact form.
+                const int at = prov ? Province::colorToId(prov[i].r, prov[i].g, prov[i].b) : m_provinces.idAt(i);
+                if (at == pid) m_districtOverlayBuf[(size_t)y * ovW + x] = c;
+            }
+        }
+        ++painted;
+        if (fresh) return;                     // the whole texture goes up at the end
+        const int rw = x1 - x0 + 1, rh = y1 - y0 + 1;
+        rect.resize((size_t)rw * rh);
+        for (int y = 0; y < rh; ++y)
+            memcpy(&rect[(size_t)y * rw], &m_districtOverlayBuf[(size_t)(y0 + y) * ovW + x0], (size_t)rw * sizeof(Color));
+        UpdateTextureRec(m_districtOverlayTex, {(float)x0, (float)y0, (float)rw, (float)rh}, rect.data());
+    };
+    for (const auto& [pid, c] : m_districtPainted)
+        if (!want.count(pid)) paint(pid, Color{0, 0, 0, 0});   // another country's, or lost since
+    for (const auto& [pid, c] : want) {
+        const auto was = m_districtPainted.find(pid);
+        if (was == m_districtPainted.end() || was->second.r != c.r || was->second.g != c.g ||
+            was->second.b != c.b || was->second.a != c.a)
+            paint(pid, c);
+    }
+    m_districtPainted = std::move(want);
+
+    if (fresh) {
         if (m_districtOverlayTex.id > 0) UnloadTexture(m_districtOverlayTex);
         Image img{};
         img.data = m_districtOverlayBuf.data();
         img.width = ovW; img.height = ovH; img.mipmaps = 1;
         img.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
         m_districtOverlayTex = LoadTextureFromImage(img);
-    } else if (x1 >= x0 && y1 >= y0) {
-        // Only the rectangle the country occupies. Uploading the whole texture
-        // is 134 MB across the bus for a change that touched Belgium.
-        const int rw = x1 - x0 + 1, rh = y1 - y0 + 1;
-        std::vector<Color> rect((size_t)rw * rh);
-        for (int row = 0; row < rh; ++row)
-            memcpy(&rect[(size_t)row * rw],
-                   &m_districtOverlayBuf[(size_t)(y0 + row) * ovW + x0],
-                   (size_t)rw * sizeof(Color));
-        UpdateTextureRec(m_districtOverlayTex,
-                         {(float)x0, (float)y0, (float)rw, (float)rh}, rect.data());
     }
-
     if (OD_ENV("OD_TIME_PIXELS"))
-        printf("[TIME] district overlay: %.1f ms, %zu country pixels, rect %dx%d\n",
-               std::chrono::duration<double, std::milli>(
-                   std::chrono::steady_clock::now() - t0).count(),
-               own.size(), (x1 >= x0) ? x1 - x0 + 1 : 0, (y1 >= y0) ? y1 - y0 + 1 : 0);
+        printf("[TIME] district overlay: %.1f ms, %d provinces\n",
+               std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(), painted);
 }
 
 // ─── Country profile ────────────────────────────────────────────────────────

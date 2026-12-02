@@ -1292,6 +1292,7 @@ void Game::rebuildMorphedGeometry() {
     if (!m_provinceAreaArray.empty())
         std::fill(m_provinceAreaArray.begin(), m_provinceAreaArray.end(), 0.0f);
     for (auto& b : m_provinceBounds) b = PixelBox{};
+    m_districtOverlayBuf.clear();
     if (!m_countryPixelCount.empty())
         std::fill(m_countryPixelCount.begin(), m_countryPixelCount.end(), 0);
 
@@ -3190,6 +3191,8 @@ void Game::unloadGameData() {
     m_countryPixelCount.clear();
     std::vector<uint32_t>().swap(m_provinceEdgePixels);
     std::vector<PixelBox>().swap(m_provinceBounds);
+    std::vector<Color>().swap(m_districtOverlayBuf);   // painted on these provinces
+    m_districtFitKey = -1;
     std::unordered_map<int, PixelRuns>().swap(m_provincePixels);
     std::vector<uint8_t>().swap(m_gradientDist);
     m_borderDistanceSent = false;
@@ -4490,6 +4493,8 @@ void Game::startNewGame(const std::string& mapName) {
     m_countryPixelCount.clear();
     std::vector<uint32_t>().swap(m_provinceEdgePixels);
     std::vector<PixelBox>().swap(m_provinceBounds);
+    std::vector<Color>().swap(m_districtOverlayBuf);   // painted on these provinces
+    m_districtFitKey = -1;
     m_countryRelationColors.clear();
     m_playerCountryId = 0;
     m_lastSelectedProvince = 0;
@@ -4614,6 +4619,8 @@ void Game::startNewGameWithName(const std::string& mapName, const std::string& w
     m_countryPixelCount.clear();
     std::vector<uint32_t>().swap(m_provinceEdgePixels);
     std::vector<PixelBox>().swap(m_provinceBounds);
+    std::vector<Color>().swap(m_districtOverlayBuf);   // painted on these provinces
+    m_districtFitKey = -1;
     m_countryRelationColors.clear();
     m_playerCountryId = 0;
     m_lastSelectedProvince = 0;
@@ -4795,6 +4802,8 @@ void Game::startLoadedGame(const std::string& saveName) {
     m_countryPixelCount.clear();
     std::vector<uint32_t>().swap(m_provinceEdgePixels);
     std::vector<PixelBox>().swap(m_provinceBounds);
+    std::vector<Color>().swap(m_districtOverlayBuf);   // painted on these provinces
+    m_districtFitKey = -1;
     m_countryRelationColors.clear();
     m_playerCountryId = 0;
     m_lastSelectedProvince = 0;

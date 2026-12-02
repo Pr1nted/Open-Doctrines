@@ -837,7 +837,7 @@ private:
     // ── In-game screens as solid sheets (Game_Sheet.cpp) ──
     struct GameSheet { Rectangle content{}; int tab = -1; bool closed = false; };
     bool sheetsOn() const;
-    bool sheetOpen() const { return (m_inEconomy || m_inResearch || m_inArmyPanel) && sheetsOn(); }
+    bool sheetOpen() const { return (m_inEconomy || m_inPolitics || m_inResearch || m_inArmyPanel) && sheetsOn(); }
     /** The sheet's ground, header, tabs and close button; what was clicked. */
     GameSheet drawGameSheet(const char* title, const std::vector<const char*>& tabs, int active);
     bool sidebarClickedPastSheet();
@@ -858,6 +858,31 @@ private:
     int  m_researchFitKey = -1;          ///< the tree and width the view was last fitted to
     int  m_researchShareDrag = -1;
     Vector2 m_researchPress{-1, -1};     ///< where a press on the tree began
+    // Politics (Game_SheetPolitics.cpp)
+    void closePolitics();
+    void drawPoliticsSheet();
+    void drawDoctrinesSheet(Rectangle c);
+    void drawAnalysisSheet(Rectangle c);
+    void drawPeoplesSheet(Rectangle c);
+    void drawDistrictsSheet(Rectangle area);
+    void drawSheetCompass(Rectangle r, const Policy* p);
+    float sheetPacification(float x, float y, float w);
+    int  m_doctrineFolder = 0;           ///< 0 all, else one of the six folders
+    std::string m_peopleSel;             ///< the people whose policies are open
+    int  m_analysisGoTo = 0;             ///< a province asked for; updatePoliciesTab goes there
+    int  m_districtShareDrag = -1;
+    int  m_districtFitKey = -1;          ///< the country and width the map was last fitted to
+    bool m_districtPainting = false;
+    bool policySearchTyping();           ///< takes typed keys into the search; true if it changed
+    /** A province of the player's likely to rebel, and the larger of its reasons. */
+    struct PoliticalHotspot { int pid; float chance; bool ethnic, political; };
+    std::vector<PoliticalHotspot> politicalHotspots(float& averageUnrest) const;
+    /** A people living in the player's country, all its provinces together. */
+    struct PeopleRow { std::string name; float totalPct; long long pop; Color color; };
+    std::vector<PeopleRow> playerPeoples() const;
+    void addDistrict();
+    void removeDistrict(int index);
+    void paintDistrict(int pid);
     // Army (Game_SheetArmy.cpp)
     void closeArmyPanel();
     void drawArmySheet();
@@ -5457,6 +5482,8 @@ public:
     Vector2 m_districtMapDragFrom{0, 0};
     std::vector<Color> m_districtOverlayBuf;
     bool m_districtOverlayDirty = true;
+    int  m_districtOverlayTurn = -1;
+    std::unordered_map<int, Color> m_districtPainted;   ///< province -> the colour it has in the overlay
     int  m_districtOverlayCid = -1;   ///< which country the overlay holds
     Texture2D m_districtOverlayTex{};   ///< full-map, painted by district
 

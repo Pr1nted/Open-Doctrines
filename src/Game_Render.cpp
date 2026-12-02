@@ -1046,8 +1046,10 @@ void Game::drawCountryPanel() {
 
         auto compIt = m_provinceCompass.find(selPid);
         if (compIt != m_provinceCompass.end()) {
-            float px = compX + compSize / 2 - compIt->second.x * (compSize / 2 - 8) / 100.0f;
-            float py = compY + compSize / 2 - compIt->second.y * (compSize / 2 - 8) / 100.0f;
+            // The same way round as a government's own mark: both are stored
+            // right- and libertarian-positive (see the loader).
+            float px = compX + compSize / 2 + compIt->second.x * (compSize / 2 - 8) / 100.0f;
+            float py = compY + compSize / 2 + compIt->second.y * (compSize / 2 - 8) / 100.0f;
 
             // Glow
             DrawCircle((int)px, (int)py, 12, {255, 220, 50, 60});            DrawCircle((int)px, (int)py, 9, {255, 220, 50, 120});
@@ -1060,8 +1062,8 @@ void Game::drawCountryPanel() {
             DrawText(TextFormat(T("Auth-Lib:   %+d"), (int)compIt->second.y), panelX + pad, valY + 18, 14, LIGHTGRAY);
 
             // Draw country average as a smaller cross
-            float ax = compX + compSize / 2 - m_cachedAvgCompass.x * (compSize / 2 - 8) / 100.0f;
-            float ay = compY + compSize / 2 - m_cachedAvgCompass.y * (compSize / 2 - 8) / 100.0f;
+            float ax = compX + compSize / 2 + m_cachedAvgCompass.x * (compSize / 2 - 8) / 100.0f;
+            float ay = compY + compSize / 2 + m_cachedAvgCompass.y * (compSize / 2 - 8) / 100.0f;
             DrawLine((int)ax - 4, (int)ay, (int)ax + 4, (int)ay, LIGHTGRAY);
             DrawLine((int)ax, (int)ay - 4, (int)ax, (int)ay + 4, LIGHTGRAY);
         }

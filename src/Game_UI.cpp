@@ -2680,6 +2680,7 @@ void Game::loadStateJsonBody(const std::string& json) {
     // Districts. Absent for every save that predates them, which loads as an
     // undivided country -- exactly what it was.
     m_districts.clear();
+    m_districtOverlayDirty = true;
     if (j.contains("districts")) {
         for (auto& [key, arr] : j["districts"].items()) {
             std::vector<District> list;
