@@ -3342,6 +3342,10 @@ void Game::unloadGameData() {
     m_airOrders.clear();
     m_nextAirOrderId = 1;
     m_airMissions.clear();
+    m_monuments.clear();          // or they stood in the next world too
+    m_monumentEffects.clear();
+    m_pendingMonumentMoves.clear();
+    m_monumentMovePick = 0;
     m_nextAirMissionId = 1;
     m_airPlanning = false;
     m_airHeat.clear();

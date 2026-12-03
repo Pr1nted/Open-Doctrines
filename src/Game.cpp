@@ -466,6 +466,7 @@ const char* keyName(int key) {
         case KEY_LEFT_SHIFT: case KEY_RIGHT_SHIFT: return "Shift";
         case KEY_LEFT_CONTROL: case KEY_RIGHT_CONTROL: return "Ctrl";
         case KEY_LEFT_ALT: case KEY_RIGHT_ALT: return "Alt";
+        // i18n-begin: translated where they are drawn
         case MOUSE_BUTTON_LEFT: return "Left Mouse";
         case MOUSE_BUTTON_RIGHT: return "Right Mouse";
         case MOUSE_BUTTON_MIDDLE: return "Middle Mouse";
@@ -473,6 +474,7 @@ const char* keyName(int key) {
         case MOUSE_BUTTON_EXTRA: return "Extra Mouse";
         case MOUSE_BUTTON_FORWARD: return "Forward Mouse";
         case MOUSE_BUTTON_BACK: return "Back Mouse";
+        // i18n-end
         case '=': return "=";
         case '-': return "-";
         case '[': return "[";

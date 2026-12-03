@@ -31,6 +31,7 @@ constexpr int kHeaderH = 150;
 
 void Game::drawMonumentsPanel() {
     if (!m_inMonuments) return;
+    if (sheetsOn()) { drawMonumentsSheet(); return; }
     const int cid = m_playerCountryId;
     const Color accent = hexToColor(m_config.accent());
     const Vector2 mouse = getMouse();
@@ -75,9 +76,7 @@ void Game::drawMonumentsPanel() {
         DrawText("X", (int)(close.x + close.width / 2 - xw / 2), 12, 20,
                  hov ? RED : Color{180, 180, 180, 200});
         if (click && hov) {
-            m_inMonuments = false;
-            m_activeSidebarTab = 0;
-            if (m_renderer) m_renderer->setPaused(false);
+            closeMonuments();
             return;
         }
     }

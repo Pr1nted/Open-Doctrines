@@ -271,6 +271,7 @@ void Game::initEthnicPolicyCategories() {
         m_ethnicPolicyCategories.push_back(cat);
     };
 
+    // i18n-begin: drawn through T() by the Ethnic page
     addCat("deportation", "Deportation Policy", {
         {"Harsh",   "Force relocation. -2.5% align/turn, -2% pop/turn, shifts right",
             -2.5f, -2.0f, 0.0f, 1.0f, 0.0f, false},
@@ -328,6 +329,7 @@ void Game::initEthnicPolicyCategories() {
         {"None",            "Free. No alignment or population effects.",
             0.0f, 0.0f, 0.0f, 0.0f, 0.0f, true},
     });
+    // i18n-end
 }
 
 std::vector<int> Game::defaultEthnicPolicyOptions() const {
@@ -2265,16 +2267,9 @@ void Game::updatePoliciesTab() {
     if (sheetsOn()) {   // the sheet takes its own input as it draws
         const int pid = m_analysisGoTo;
         m_analysisGoTo = 0;
-        if (pid <= 0 || !m_renderer) return;
-        Audio::get().playSfx("select_province", 0.05f);
+        if (pid <= 0) return;
         closePolitics();
-        m_renderer->setPaused(false);
-        m_renderer->setSelectedProvince(pid);
-        m_renderer->rebuildSelectionGlow();
-        m_flyToLockTimer = 90;
-        m_blockLeftPanTimer = 5;
-        if (auto f = m_provinceCenters.find(pid); f != m_provinceCenters.end())
-            m_renderer->flyTo(f->second.x, f->second.y, 2.5f, 3.0f);
+        goToProvince(pid);
         return;
     }
     // Scroll wheel for available policies

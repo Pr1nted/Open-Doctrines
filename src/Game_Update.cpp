@@ -362,9 +362,7 @@ void Game::update(float dt) {
     // ESC in the monuments panel, before the main handler gets it and opens
     // the pause menu instead -- the same pre-check every other overlay needs.
     if (m_inMonuments && IsKeyPressed(KEY_ESCAPE)) {
-        m_inMonuments = false;
-        m_activeSidebarTab = 0;
-        if (m_renderer) m_renderer->setPaused(false);
+        closeMonuments();
         return;
     }
     if (m_inArmyPanel && IsKeyPressed(KEY_ESCAPE)) {
@@ -397,6 +395,10 @@ void Game::update(float dt) {
             m_armyMoveDragBtnDown = false;
             m_armyMoveDragHoverPid = -1;
             m_armyMoveDragValidDest = false;
+        } else if (!m_paused && (m_monumentMovePick > 0 || m_airPlanning)) {
+            m_monumentMovePick = 0;      // the same: what is being given first
+            m_airPlanning = false;
+            m_blockLeftPanTimer = 2;
         } else if (m_paused && m_inSettings) {
             m_inSettings = false;
             m_settingsScroll = 0;
@@ -494,13 +496,14 @@ void Game::update(float dt) {
     // Beside a sheet the sidebar still answers: this one closes and the click
     // goes on to open the other. Its own button just closes it.
     if (sheetOpen() && sidebarClickedPastSheet()) {
-        const int slot = m_inPolitics ? 0 : m_inEconomy ? 1 : m_inResearch ? 3 : m_inArmyPanel ? 5
+        const int slot = m_inPolitics ? 0 : m_inEconomy ? 1 : m_inResearch ? 3 : m_inMonuments ? 4 : m_inArmyPanel ? 5
                        : m_turnState == TURN_VIEWING_ORDERS ? 0 : 2;
         const bool own = CheckCollisionPointRec(getMouse(), sidebarTabRect(slot));
         if (m_inPolitics) closePolitics();
         else if (m_inEconomy) closeEconomy();
         else if (m_inResearch) closeResearch();
         else if (m_inClaims) closeClaims();
+        else if (m_inMonuments) closeMonuments();
         else closeArmyPanel();
         if (m_renderer) m_renderer->setPaused(false);
         if (own) return;
@@ -1256,6 +1259,7 @@ void Game::update(float dt) {
 
             // ─── Air mission planning: the map picks the target ───
             updateAirPlanning();
+            updateMonumentMovePick();
 
             // ─── Artillery Targeting (left-click on neighbor province) ───
             if (m_artillerySourceProvince > 0) {

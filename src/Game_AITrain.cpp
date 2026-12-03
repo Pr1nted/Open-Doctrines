@@ -1579,6 +1579,7 @@ bool Game::runAIEvaluation(int numMaps, int turnsPerMap, unsigned int baseSeed,
                         if (rel.nonAggression && iso < iso2) histNaps.push_back({iso,iso2});
             }
             processTurn();
+            if (t == 0 && OD_ENV("OD_POP_AUDIT")) auditMonumentMoves();
             if (histActive && !histStart.empty()) {
                 int polLost=0,polAxis=0,fraGer=0,gerNow=0;
                 const size_t hN=std::min(histStart.size(), m_provinceCountryLookup.size());

@@ -450,6 +450,7 @@ int Game::aircraftOrderedFor(int pid) const {
     return n;
 }
 
+// i18n-begin: in English for the AI and the host, translated where it is drawn
 std::string Game::airOrderProblem(int countryId, int designId, int qty, int pid, float* costOut) const {
     if (costOut) *costOut = 0.0f;
     const odair::Design* d = airDesign(countryId, designId);
@@ -466,13 +467,14 @@ std::string Game::airOrderProblem(int countryId, int designId, int qty, int pid,
     if (!st || st->kind != odair::AIRFIELD) return "No airfield there";
     if (!odair::usable(*st)) return "The airfield is out of service";
     if (st->level < s.airfieldLevel)
-        return TextFormat("Needs a level %d airfield", s.airfieldLevel);
+        return s.airfieldLevel >= 3 ? "Needs a level 3 airfield" : "Needs a level 2 airfield";
     const int room = odair::airfieldCapacity(st->level) - aircraftBasedAt(pid) - aircraftOrderedFor(pid);
     if (qty > room) return room > 0 ? TextFormat("Room for %d more there", room) : "The airfield is full";
     const Country* c = m_countries.getCountry(countryId);
     if (!c || c->treasury < cost) return "Not enough money";
     return "";
 }
+// i18n-end
 
 int Game::airDesignForRole(int countryId, odair::Role r) {
     if (r >= odair::R_COUNT || !m_countries.getCountry(countryId)) return 0;

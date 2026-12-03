@@ -838,7 +838,8 @@ private:
     struct GameSheet { Rectangle content{}; int tab = -1; bool closed = false; };
     bool sheetsOn() const;
     bool sheetOpen() const {
-        return (m_inEconomy || m_inPolitics || m_inResearch || m_inArmyPanel || m_inClaims || m_inCeasefireScreen) && sheetsOn();
+        return (m_inEconomy || m_inPolitics || m_inResearch || m_inArmyPanel || m_inClaims ||
+                m_inMonuments || m_inCeasefireScreen) && sheetsOn();
     }
     /** The sheet's ground, header, tabs and close button; what was clicked. */
     GameSheet drawGameSheet(const char* title, const std::vector<const char*>& tabs, int active);
@@ -883,6 +884,19 @@ private:
     SheetPaint m_sheetPainted;           ///< what is in it now; one sheet is open at a time
     Texture2D m_sheetOverlayTex{};       ///< the whole map, DISTRICT_OVERLAY_DIV smaller
     SheetMap  m_districtMap, m_claimsMap, m_dealMap;
+    // Monuments, and the province panel's air and monument pages (Game_SheetGround.cpp)
+    bool sheetAction(Rectangle r, const char* label, const std::string& price, bool enabled, bool primary, const char* why);
+    void goToProvince(int pid);          ///< selects it and flies there
+    void drawProvinceFacts(Rectangle body, int pid, int cid);   ///< Game_SheetProvince.cpp
+    void drawProvinceGarrison(Rectangle body, int pid);
+    int  m_provinceListScroll = 0;
+    void drawAirProvince(Rectangle body, int pid);
+    void drawMonumentProvince(Rectangle body, int pid);
+    std::string monumentWorthText(const odmon::Holding& h) const;
+    bool monumentMoveButton(Rectangle r, const odmon::Holding& h);
+    void closeMonuments();
+    void drawMonumentsSheet();
+    int  m_monumentTab = 0, m_monumentSel = 0, m_monumentListScroll = 0;
     // Claims and the trade or peace offer (Game_SheetTerritory.cpp)
     void openClaims();
     void closeClaims();
@@ -7062,8 +7076,28 @@ private:
     bool  upgradeMonument(int countryId, int pid);
     bool  dismantleMonument(int countryId, int pid);
     bool  setMonumentActive(int countryId, int pid, bool active);
-    /** The two movable kinds, to any land the country holds. */
+    /** The two movable kinds, to any land the country holds. At once: mods. */
     bool  moveMonument(int countryId, int fromPid, int toPid);
+    /**
+     * The same as an ORDER, which is what a player gives: paid now, carried out
+     * when the turn is processed, and cancelled for the money back until then.
+     * One per monument; another replaces it.
+     */
+    struct MonumentMove { int countryId = 0, from = 0, to = 0; float paid = 0; };
+    std::vector<MonumentMove> m_pendingMonumentMoves;
+    const MonumentMove* monumentMoveFrom(int fromPid) const;
+    /** Why it cannot go there, in English, or nothing. `money` asks that too. */
+    std::string monumentMoveProblem(int countryId, int fromPid, int toPid, bool money = true) const;
+    bool  orderMonumentMove(int countryId, int fromPid, int toPid);
+    bool  cancelMonumentMove(int countryId, int fromPid);
+    void  resolveMonumentMoves(int countryId);
+    void  loadMonumentsJson(const nlohmann::json& j);
+    /** OD_POP_AUDIT: a move order, carried through a save and back, and out. */
+    void  auditMonumentMoves();
+    /** The map is picking where this one goes; 0 for none. */
+    int   m_monumentMovePick = 0;
+    void  updateMonumentMovePick();
+    void  drawMonumentMoves(const std::function<Vector2(Vector2)>& worldToScreen);
     /**
      * A scenario's monument: PLACED, not bought. Applies where one may stand
      * (an owned province, one per province, the coast when the kind needs a

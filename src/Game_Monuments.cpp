@@ -27,6 +27,9 @@
 #include "Game.h"
 
 #include "GameInternals.h"
+#include "i18n/Locale.h"
+#include "json.hpp"
+#include "i18n/Text.h"
 
 #include <algorithm>
 #include <cmath>
@@ -42,6 +45,17 @@
  * keeps current; the map is the fallback for a province outside it, which is
  * what a save from a bigger map looks like while it is being loaded.
  */
+namespace {
+// Why a monument cannot be put somewhere. Returned in English, for mods and the
+// AI as much as for the panels, which translate it as they draw it.
+enum Refusal { R_KIND, R_PROVINCE, R_NOT_YOURS, R_TAKEN, R_RESEARCH, R_COAST, R_MONEY, R_FIXED, R_HERE, R_COMING, R_GONE };
+const char* kMonumentRefusals[] = {
+    "No such monument.", "No such province.", "That province is not yours.", "This province already has a monument.",
+    "You have not researched it yet.", "It has to stand on the coast.", "You cannot afford it.", "This one cannot be moved.",
+    "It already stands there.", "Another monument is on its way there.", "There is no monument of yours there.",
+};
+}  // namespace
+
 int Game::monumentOwnerOf(int pid) const {
     if (pid > 0 && (size_t)pid < m_provinceCountryLookup.size())
         return m_provinceCountryLookup[pid];
@@ -101,33 +115,33 @@ bool Game::canBuildMonument(int countryId, int pid, int kindIndex,
                             std::string& whyNot) const {
     whyNot.clear();
     if (kindIndex < 0 || kindIndex >= odmon::kKindCount) {
-        whyNot = "No such monument.";
+        whyNot = kMonumentRefusals[R_KIND];
         return false;
     }
     const odmon::Kind kind = (odmon::Kind)kindIndex;
     const Province* p = m_provinces.getProvinceById(pid);
-    if (!p) { whyNot = "No such province."; return false; }
+    if (!p) { whyNot = kMonumentRefusals[R_PROVINCE]; return false; }
     if (p->countryId != countryId) {
-        whyNot = "That province is not yours.";
+        whyNot = kMonumentRefusals[R_NOT_YOURS];
         return false;
     }
     // ONE PER PROVINCE. A monument is the thing a province is known for, and a
     // province with three of them is a province with none.
     if (m_monuments.count(pid)) {
-        whyNot = "This province already has a monument.";
+        whyNot = kMonumentRefusals[R_TAKEN];
         return false;
     }
     if (!hasResearched(odmon::unlockNode(kind), countryId)) {
-        whyNot = "You have not researched it yet.";
+        whyNot = kMonumentRefusals[R_RESEARCH];
         return false;
     }
     if (odmon::spec(kind).needsPort && !isProvinceCoastal(pid)) {
-        whyNot = "It has to stand on the coast.";
+        whyNot = kMonumentRefusals[R_COAST];
         return false;
     }
     const Country* c = m_countries.getCountry(countryId);
     if (c && c->treasury < odmon::levelCost(kind, 0)) {
-        whyNot = "You cannot afford it.";
+        whyNot = kMonumentRefusals[R_MONEY];
         return false;
     }
     return true;
@@ -179,6 +193,7 @@ bool Game::dismantleMonument(int countryId, int pid) {
     auto& all = m_countries.getAll();
     auto cit = all.find(countryId);
     if (cit == all.end() || cit->second.treasury < odmon::kDismantleCost) return false;
+    cancelMonumentMove(countryId, pid);
     cit->second.treasury -= odmon::kDismantleCost;
     m_monuments.erase(it);
     rebuildMonumentEffects();
@@ -219,6 +234,88 @@ bool Game::moveMonument(int countryId, int fromPid, int toPid) {
     m_monuments[toPid] = moved;
     rebuildMonumentEffects();
     return true;
+}
+
+// ── A move, as an order ─────────────────────────────────────────────────────
+
+const Game::MonumentMove* Game::monumentMoveFrom(int fromPid) const {
+    for (const MonumentMove& m : m_pendingMonumentMoves) if (m.from == fromPid) return &m;
+    return nullptr;
+}
+
+std::string Game::monumentMoveProblem(int countryId, int fromPid, int toPid, bool money) const {
+    const auto it = m_monuments.find(fromPid);
+    if (it == m_monuments.end() || monumentOwnerOf(fromPid) != countryId) return kMonumentRefusals[R_GONE];
+    const odmon::Holding& h = it->second;
+    if (!odmon::spec(h.kind).movable) return kMonumentRefusals[R_FIXED];
+    if (fromPid == toPid) return kMonumentRefusals[R_HERE];
+    const Province* dst = m_provinces.getProvinceById(toPid);
+    if (!dst) return kMonumentRefusals[R_PROVINCE];
+    if (dst->countryId != countryId) return kMonumentRefusals[R_NOT_YOURS];
+    if (m_monuments.count(toPid)) return kMonumentRefusals[R_TAKEN];
+    for (const MonumentMove& m : m_pendingMonumentMoves)
+        if (m.to == toPid && m.from != fromPid) return kMonumentRefusals[R_COMING];
+    if (odmon::spec(h.kind).needsPort && !isProvinceCoastal(toPid)) return kMonumentRefusals[R_COAST];
+    if (money) {
+        const Country* c = m_countries.getCountry(countryId);
+        const MonumentMove* was = monumentMoveFrom(fromPid);   // given back first
+        if (!c || c->treasury + (was ? was->paid : 0) < odmon::moveCost(h.kind, h.level)) return kMonumentRefusals[R_MONEY];
+    }
+    return {};
+}
+
+bool Game::orderMonumentMove(int countryId, int fromPid, int toPid) {
+    if (!monumentMoveProblem(countryId, fromPid, toPid).empty()) return false;
+    cancelMonumentMove(countryId, fromPid);
+    const odmon::Holding& h = m_monuments.at(fromPid);
+    const float cost = odmon::moveCost(h.kind, h.level);
+    m_countries.getAll()[countryId].treasury -= cost;
+    m_pendingMonumentMoves.push_back({countryId, fromPid, toPid, cost});
+    return true;
+}
+
+bool Game::cancelMonumentMove(int countryId, int fromPid) {
+    for (auto it = m_pendingMonumentMoves.begin(); it != m_pendingMonumentMoves.end(); ++it) {
+        if (it->from != fromPid || it->countryId != countryId) continue;
+        if (auto c = m_countries.getAll().find(countryId); c != m_countries.getAll().end()) c->second.treasury += it->paid;
+        m_pendingMonumentMoves.erase(it);
+        return true;
+    }
+    return false;
+}
+
+void Game::resolveMonumentMoves(int countryId) {
+    std::vector<MonumentMove> mine;
+    for (const MonumentMove& m : m_pendingMonumentMoves) if (m.countryId == countryId) mine.push_back(m);
+    if (mine.empty()) return;
+    m_pendingMonumentMoves.erase(std::remove_if(m_pendingMonumentMoves.begin(), m_pendingMonumentMoves.end(),
+                                                [&](const MonumentMove& m) { return m.countryId == countryId; }),
+                                 m_pendingMonumentMoves.end());
+    const bool tell = countryId == m_playerCountryId && !m_headless;
+    for (const MonumentMove& m : mine) {
+        // Asked again: either end may have been lost, or built on, since.
+        const std::string why = monumentMoveProblem(countryId, m.from, m.to, false);
+        const auto it = m_monuments.find(m.from);
+        const bool ours = it != m_monuments.end() && monumentOwnerOf(m.from) == countryId;
+        const std::string name = ours && tell ? std::string(T(odmon::kindName(it->second.kind))) : std::string();
+        if (why.empty()) {
+            odmon::Holding h = it->second;
+            h.provinceId = m.to;
+            m_monuments.erase(it);
+            m_monuments[m.to] = h;
+            rebuildMonumentEffects();
+            const Province* p = m_provinces.getProvinceById(m.to);
+            if (tell) addNotification(p && !p->name.empty()
+                                          ? std::string(TextFormat(T("%s has moved to %s."), name.c_str(), od::i18n::properName(p->name).c_str()))
+                                          : std::string(TextFormat(T("%s has moved."), name.c_str())),
+                                      Color{150, 200, 230, 255});
+        } else if (ours) {
+            // It never left, so it is not charged for. One lost with its
+            // province took the money with it.
+            m_countries.getAll()[countryId].treasury += m.paid;
+            if (tell) addNotification(TextFormat(T("%s could not be moved"), name.c_str()), Color{220, 170, 90, 255});
+        }
+    }
 }
 
 bool Game::placeMonument(int pid, int kindIndex, int level, std::string& whyNot) {
@@ -264,6 +361,48 @@ bool Game::destroyMonumentByOrdnance(int pid) {
     m_monuments.erase(it);
     rebuildMonumentEffects();
     return true;
+}
+
+// No save held a monument from the day they were added until this was written:
+// the half that writes them stood in the loader. So a world is asked.
+void Game::auditMonumentMoves() {
+    auto keepMon = m_monuments;
+    auto keepMoves = m_pendingMonumentMoves;
+    bool ok = false;
+    std::string what = "no country with three provinces";
+    for (auto& [cid, c] : m_countries.getAll()) {
+        const std::vector<int> land = provincesOf(cid);
+        if (cid <= 0 || cid >= REBEL_CID_MIN || cid == UNC_CID || cid == BLC_CID || land.size() < 3) continue;
+        const double cash = c.treasury;
+        m_monuments.clear();
+        m_pendingMonumentMoves.clear();
+        c.treasury = 10000;
+        const int a = land[0], b = land[1];
+        m_monuments[a] = {a, odmon::Kind::DefenceCorporation, 2, true};
+        m_monuments[land[2]] = {land[2], odmon::Kind::University, 1, false};
+        const float cost = odmon::moveCost(odmon::Kind::DefenceCorporation, 2);
+        auto step = [&](bool good, const char* name) { if (ok && !good) { ok = false; what = name; } };
+        ok = true;
+        what = "ok";
+        step(!orderMonumentMove(cid, land[2], b), "a university was moved");
+        step(orderMonumentMove(cid, a, b) && std::fabs(c.treasury - (10000 - cost)) < 0.01, "the order was refused or not charged");
+        step(cancelMonumentMove(cid, a) && std::fabs(c.treasury - 10000) < 0.01, "cancelling did not give the money back");
+        step(orderMonumentMove(cid, a, b), "it could not be ordered again");
+        const nlohmann::json saved = nlohmann::json::parse(saveStateJson(), nullptr, false);
+        m_monuments.clear();
+        m_pendingMonumentMoves.clear();
+        if (saved.is_object()) loadMonumentsJson(saved);
+        step(m_monuments.size() == 2 && m_monuments.count(a) && m_monuments[a].level == 2 && !m_monuments[land[2]].active, "the save lost the monuments");
+        step(m_pendingMonumentMoves.size() == 1, "the save lost the order");
+        resolveMonumentMoves(cid);
+        step(m_monuments.count(b) && !m_monuments.count(a) && m_pendingMonumentMoves.empty(), "the turn did not carry it out");
+        c.treasury = cash;
+        break;
+    }
+    m_monuments = std::move(keepMon);
+    m_pendingMonumentMoves = std::move(keepMoves);
+    rebuildMonumentEffects();
+    printf("[MONAUDIT] %s\n", what.c_str());
 }
 
 // ── What the map feels ──────────────────────────────────────────────────────
@@ -401,6 +540,7 @@ bool Game::artilleryCanReach(int fromPid, int toPid) const {
 // multiplier is applied wherever the number is read, and a change has to
 // happen once, in a known order, on a known turn.
 void Game::processMonumentTurn(int countryId) {
+    resolveMonumentMoves(countryId);
     if (countryId <= 0 || m_monuments.empty()) return;
 
     // ── ADMIRALTY YARD ──

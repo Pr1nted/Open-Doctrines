@@ -57,6 +57,9 @@ Color hexToColor(int hex);
 // What a research tree, and a branch of one, is called (Game_Research.cpp).
 // One line of a doctrine's gains or costs, in the player's language (Game_Policies.cpp).
 std::string doctrineEffectLine(const std::string& raw);
+// One monument's building, standing on the bottom of `r` (Game_Render.cpp).
+namespace odmon { enum class Kind : unsigned char; }
+void drawMonumentFigure(odmon::Kind kind, Rectangle r, Color lit, Color shade);
 const char* researchTreeLabel(const std::string& id);
 const char* researchBranchLabel(const std::string& id);
 std::string formatPop(long long pop);

@@ -82,11 +82,17 @@ LABEL_TABLES = (
     "ACTION_NAMES",
     # The Load World browser's sort-order labels, drawn via T(kSaveSortLabels[i]).
     "kSaveSortLabels",
+    # The kinds of troops, drawn via T(TROOP_TYPES[t].name).
+    "TROOP_TYPES",
 )
 
 # Rule headers whose every prose literal is drawn, through T(), somewhere else.
 # See collect().
-RULE_HEADERS = ("AirParts.h", "AirMissions.h")
+RULE_HEADERS = ("AirParts.h", "AirMissions.h", "Monuments.cpp")
+
+# Part of a file, for the same reason: everything between these two lines. For
+# text that is built into a table or returned, and translated where it is drawn.
+REGION = re.compile(r"//\s*i18n-begin\b.*?//\s*i18n-end\b", re.S)
 
 # A literal that is one of these is not prose.
 # THINGS THAT LOOK LIKE PROSE AND ARE NOT.
@@ -388,6 +394,19 @@ def collect():
                 for lit in literals_in(line):
                     if is_prose(lit):
                         found.setdefault(lit, []).append(f"{rel}:{n}")
+                # A bare lower-case word is usually a key. Inside T() it is not:
+                # "none" and "idle" were wrapped and never collected.
+                for lit in re.findall(r'\bT\("([a-z]{3,})"\)', line):
+                    found.setdefault(lit, []).append(f"{rel}:{n}")
+
+            # Marked regions: see REGION.
+            for m in REGION.finditer(text):
+                n0 = text[:m.start()].count("\n") + 1
+                for n, line in enumerate(join_wrapped_literals(m.group(0)), n0):
+                    if not line.lstrip().startswith("//"):
+                        for lit in literals_in(line):
+                            if is_prose(lit):
+                                found.setdefault(lit, []).append(f"{rel}:{n}")
 
             # ANY LOCAL TABLE OF LABELS, not just the named ones above.
             #
@@ -522,7 +541,7 @@ def collect():
             if fn in RULE_HEADERS:
                 for n, line in enumerate(join_wrapped_literals(text), 1):
                     st = line.lstrip()
-                    if st.startswith(("//", "*", "/*", "#")):
+                    if st.startswith(("//", "*", "/*", "#")) or "static_assert" in line:
                         continue
                     line = line.split("//")[0]
                     for lit in literals_in(line):

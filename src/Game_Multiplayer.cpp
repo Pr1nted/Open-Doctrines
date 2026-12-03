@@ -3927,7 +3927,12 @@ void Game::mpApplyHeldTurnState() {
         unsigned disc = 0;
         std::vector<District> dist;
         std::unordered_map<std::string, std::vector<int>> eth;
+        // Monuments are built and switched at once, so ours are a choice too.
+        std::vector<odmon::Holding> mons;
+        std::vector<MonumentMove> moves;
         if (!firstForTurn && me > 0) {
+            mons = monumentsOf(me);
+            for (const MonumentMove& m : m_pendingMonumentMoves) if (m.countryId == me) moves.push_back(m);
             if (auto d = m_countryDisclosure.find(me); d != m_countryDisclosure.end()) { disc = d->second; }
             keepDisc = true;
             if (auto d = m_districts.find(me); d != m_districts.end()) { dist = d->second; keepDist = true; }
@@ -3940,6 +3945,10 @@ void Game::mpApplyHeldTurnState() {
             if (keepDisc) { if (disc) m_countryDisclosure[me] = disc; else m_countryDisclosure.erase(me); }
             if (keepDist) m_districts[me] = std::move(dist);
             if (keepEth) m_ethnicPolicies[me] = std::move(eth);
+            for (const odmon::Holding& h : monumentsOf(me)) m_monuments.erase(h.provinceId);
+            for (const odmon::Holding& h : mons) if (monumentOwnerOf(h.provinceId) == me) m_monuments[h.provinceId] = h;
+            rebuildMonumentEffects();
+            m_pendingMonumentMoves = std::move(moves);
             for (const MpPolicyOp& op : m_mpPolicyOps) {
                 // Straight onto the list, not through enactPolicy: that would
                 // record the op a second time and send it twice.
@@ -4129,6 +4138,8 @@ std::vector<uint8_t> Game::mpSerializeOrders(int countryId) const {
                                       {"level", h.level}, {"active", h.active}});
         }
     }
+    for (const MonumentMove& m : m_pendingMonumentMoves)
+        if (m.countryId == countryId) j["pendingMonumentMoves"].push_back({{"from", m.from}, {"to", m.to}});
 
     for (auto& r : m_pendingRecruitments) if (ownsProvince(r.provinceId)) {
         j["pendingRecruitments"].push_back({{"provinceId", r.provinceId}, {"count", r.count},
@@ -4377,6 +4388,10 @@ void Game::mpApplyOrders(int countryId, const std::vector<uint8_t>& payload) {
     dropOwned(m_pendingShipEngageOrders,[&](const auto& o){ return ownsShip(o.shipIndex); });
     dropOwned(m_pendingShipBombardOrders,[&](const auto& o){ return ownsShip(o.shipIndex); });
     dropOwned(m_pendingShipDisembarks, [&](const auto& o){ return ownsShip(o.shipIndex); });
+    // What this host charged for the moves it is replacing goes back with them.
+    for (size_t i = m_pendingMonumentMoves.size(); i-- > 0;)
+        if (i < m_pendingMonumentMoves.size() && m_pendingMonumentMoves[i].countryId == countryId)
+            cancelMonumentMove(countryId, m_pendingMonumentMoves[i].from);
     // A withdrawal whose battle has already ended is stale, not hostile.
     dropOwned(m_pendingWithdraws, [&](int pid){ return battleAt(pid, countryId) != nullptr; });
 
@@ -4486,6 +4501,11 @@ void Game::mpApplyOrders(int countryId, const std::vector<uint8_t>& payload) {
         m_monuments[pid] = h;
     });
     rebuildMonumentEffects();
+    // Checked and charged here, by the order the player's own panel gives.
+    each("pendingMonumentMoves", [&](const nlohmann::json& e) {
+        const int from = (int)intIn(e, "from", 1, kMaxProvinceId, 0), to = (int)intIn(e, "to", 1, kMaxProvinceId, 0);
+        if (!rejected) orderMonumentMove(countryId, from, to);
+    });
 
     // Recruitment is charged here for the same reason builds are: the price,
     // (count / 10000) with a floor of 1, was only ever deducted in the panel
@@ -5213,6 +5233,7 @@ void Game::mpApplyDelta(uint32_t turnNumber, const std::vector<uint8_t>& payload
     // and SaveManager::packTurn is versioned). Either is a change to the
     // protocol and belongs with one, not smuggled in here.
     m_pendingMoveOrders.clear();
+    m_pendingMonumentMoves.clear();
     m_pendingDisbandOrders.clear();
     m_pendingWithdraws.clear();
     m_pendingArtilleryOrders.clear();

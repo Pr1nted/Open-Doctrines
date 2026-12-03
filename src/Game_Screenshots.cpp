@@ -1653,6 +1653,11 @@ bool Game::tickScreenshotTour() {
                 m_provinceAir[near[i * stride]] = seeds[i];
                 if (i == 1) damagedAirfield = near[i * stride];
             }
+            // OD_SHOT_GROUND=aa or empty: the panel on one of those instead.
+            if (const char* g = std::getenv("OD_SHOT_GROUND")) {
+                for (int q : near)
+                    if (std::string(g) == "aa" ? m_provinceAir.count(q) && m_provinceAir[q].kind == odair::AA : !m_provinceAir.count(q)) { damagedAirfield = q; break; }
+            }
             m_activeViewTab = 10;
             if (base > 0) {
                 const int pid = damagedAirfield;
@@ -1888,6 +1893,8 @@ bool Game::tickScreenshotTour() {
             if (name == std::string("monuments-panel")) {
                 m_inMonuments = true;
                 m_activeSidebarTab = 5;
+                // OD_SHOT_MONUMENT_TAB=<0-1>: built, all kinds.
+                m_monumentTab = std::getenv("OD_SHOT_MONUMENT_TAB") ? std::atoi(std::getenv("OD_SHOT_MONUMENT_TAB")) : 0;
             } else if (name == std::string("monuments-province")) {
                 m_inMonuments = false;
                 m_activeSidebarTab = 0;
@@ -1896,7 +1903,9 @@ bool Game::tickScreenshotTour() {
                     // The one WITHOUT a monument, so the shot shows the list of
                     // what could be built rather than a single row -- and near
                     // enough that the province it is about is on screen.
-                    const int empty = mine.size() > 5 ? mine[5] : mine.front();
+                    // OD_SHOT_GROUND=built: one that has.
+                    const size_t at = std::getenv("OD_SHOT_GROUND") ? 1 : (size_t)odmon::kKindCount + 1;
+                    const int empty = mine.size() > at ? mine[at] : mine.front();
                     if (m_renderer) m_renderer->setSelectedProvince(empty);
                     m_lastSelectedProvince = empty;
                     buildCountryProvinceList(empty);

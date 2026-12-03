@@ -42,8 +42,7 @@ const Spec kSpecs[kKindCount] = {
     {Kind::SignalsDirectorate,    3,  190.f, 160.f,  2, true,  false, true,   0.20f, 0.50f, 50.f},
 };
 
-static_assert(sizeof(kSpecs) / sizeof(kSpecs[0]) == (size_t)kKindCount,
-              "every Kind needs a row in the catalogue");
+static_assert(sizeof(kSpecs) / sizeof(kSpecs[0]) == (size_t)kKindCount, "every Kind needs a row in the catalogue");
 
 bool valid(Kind k) { return (int)k >= 0 && (int)k < kKindCount; }
 

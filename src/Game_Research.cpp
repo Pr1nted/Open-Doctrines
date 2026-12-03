@@ -1637,6 +1637,7 @@ const char* researchBranchLabel(const std::string& id) {
     if (id == "armour")         return T("Armour");
     if (id == "weapons")        return T("Weapons");
     if (id == "ordnance")       return T("Ordnance");
+    if (id == "works")          return T("Works");
     return T(id);
 }
 

@@ -6,6 +6,7 @@
 #include "BuildCosts.h"
 #include "Audio.h"
 #include "GameInternals.h"
+#include "Sheet.h"
 #include "Keybinds.h"
 #include "renderer/FlagRenderer.h"
 #include "raymath.h"
@@ -278,6 +279,101 @@ void Game::drawBottomPanel() {
     }
 }
 
+void drawMonumentFigure(odmon::Kind kind, Rectangle box, Color lit, Color shade) {
+    const std::vector<odmon::Part> parts = odmon::silhouette(kind);
+    // ── ONE SILHOUETTE, ONE LIGHT ──
+    //
+    // Drawn in three passes rather than part by part. Shading each
+    // part's right edge -- which the first version did -- gave a
+    // university eight separate light sources and made every building
+    // look like it had come apart. The outline goes down first for the
+    // whole figure, then the fill, then ONE shaded edge on the widest
+    // part standing on the ground.
+    auto placed = [&](const odmon::Part& part, float grow) {
+        const float pw = std::max(1.0f, part.w * box.width) + grow * 2.0f;
+        const float ph = std::max(1.0f, part.h * box.height) + grow * 2.0f;
+        const float px = box.x + part.x * box.width - grow;
+        const float py = box.y + (1.0f - part.base - part.h) * box.height - grow;
+        return Rectangle{px, py, pw, ph};
+    };
+    auto drawPart = [&](const odmon::Part& part, Color c, float grow) {
+        const Rectangle r = placed(part, grow);
+        switch (part.shape) {
+            case odmon::PartShape::Pediment:
+                DrawTriangle({r.x, r.y + r.height}, {r.x + r.width, r.y + r.height},
+                             {r.x + r.width * 0.5f, r.y}, c);
+                break;
+            case odmon::PartShape::Dome:
+                // The TOP half of an ellipse, sitting on its base line.
+                // A whole one dipped through whatever it stood on,
+                // which is why the tanks read as thumbs.
+                DrawCircleSector({r.x + r.width * 0.5f, r.y + r.height},
+                                 r.width * 0.5f, 180.0f, 360.0f, 12, c);
+                break;
+            case odmon::PartShape::Needle:
+                DrawTriangle({r.x, r.y + r.height}, {r.x + r.width, r.y + r.height},
+                             {r.x + r.width * 0.5f, r.y}, c);
+                break;
+            case odmon::PartShape::Dish:
+                // A trapezoid opening upward. Cutting a bowl out of an
+                // ellipse gave a crescent moon.
+                DrawTriangle({r.x, r.y}, {r.x + r.width * 0.30f, r.y + r.height},
+                             {r.x + r.width * 0.70f, r.y + r.height}, c);
+                DrawTriangle({r.x, r.y}, {r.x + r.width * 0.70f, r.y + r.height},
+                             {r.x + r.width, r.y}, c);
+                break;
+            case odmon::PartShape::Bevel:
+                // Narrowing upward: a revetment, a blast lip.
+                DrawTriangle({r.x, r.y + r.height},
+                             {r.x + r.width * 0.18f, r.y},
+                             {r.x + r.width * 0.82f, r.y}, c);
+                DrawTriangle({r.x, r.y + r.height},
+                             {r.x + r.width * 0.82f, r.y},
+                             {r.x + r.width, r.y + r.height}, c);
+                break;
+            case odmon::PartShape::Panel:
+                // A flat face, LEANING RIGHT -- the only tilted thing
+                // in the set, which is what makes the radar read as a
+                // radar and not as a goblet.
+                DrawTriangle({r.x, r.y + r.height * 0.75f},
+                             {r.x + r.width * 0.45f, r.y + r.height},
+                             {r.x + r.width, r.y + r.height * 0.25f}, c);
+                DrawTriangle({r.x, r.y + r.height * 0.75f},
+                             {r.x + r.width, r.y + r.height * 0.25f},
+                             {r.x + r.width * 0.55f, r.y}, c);
+                break;
+            case odmon::PartShape::Slot:
+            case odmon::PartShape::Jib:
+            case odmon::PartShape::Box:
+            default:
+                DrawRectangleRec(r, c);
+                break;
+        }
+    };
+
+    const Color ink{12, 12, 16, 220};
+    // 1. the outline, as the whole figure grown by a pixel. A Slot is
+    //    a hole in the figure, so it takes no outline of its own.
+    for (const odmon::Part& part : parts)
+        if (part.shape != odmon::PartShape::Slot) drawPart(part, ink, 1.0f);
+    // 2. the fill -- and the slots, in the outline's own colour, which
+    //    is what makes them read as openings rather than as panels.
+    for (const odmon::Part& part : parts)
+        drawPart(part, part.shape == odmon::PartShape::Slot ? ink : lit, 0.0f);
+    // 3. and one shaded edge, on the widest part standing on the ground
+    const odmon::Part* mass = nullptr;
+    for (const odmon::Part& part : parts) {
+        if (part.base > 0.001f || part.shape == odmon::PartShape::Slot) continue;
+        if (!mass || part.w > mass->w) mass = &part;
+    }
+    if (mass) {
+        const Rectangle r = placed(*mass, 0.0f);
+        if (r.width > 4.0f)
+            DrawRectangleRec({r.x + r.width * 0.74f, r.y, r.width * 0.26f, r.height},
+                             shade);
+    }
+}
+
 void Game::drawCountryPanel() {
     // 360 was a third of a desktop window and is nine tenths of a phone one.
     // The sidebar owns 112 points on the right, so the panel takes what is
@@ -291,8 +387,13 @@ void Game::drawCountryPanel() {
     const int panelH = std::min(leftPanelBottom() - panelY, 700);
     const int pad = 16;
 
-    // Solid panel background
-    DrawRectangle(panelX, panelY, panelW, panelH, {10, 10, 15, 180});
+    const bool sheet = sheetsOn();   // the ledger look: solid, ruled, square
+    DrawRectangle(panelX, panelY, panelW, panelH, sheet ? odSheet::kGround : Color{10, 10, 15, 180});
+    if (sheet) {
+        DrawRectangle(panelX, panelY, panelW, 1, odSheet::kEdge);
+        DrawRectangle(panelX + panelW - 2, panelY, 2, panelH, odSheet::kEdge);
+        DrawRectangle(panelX, panelY + panelH - 1, panelW, 1, odSheet::kEdge);
+    }
 
     // Ship info overrides province info when a ship is selected in navy view
     bool showShipInfo = !m_selectedShipIndices.empty() && m_activeViewTab == 6;
@@ -757,18 +858,26 @@ void Game::drawCountryPanel() {
     int flagY = provTopY + pad;
 
     // Draw province country flag
+    const Rectangle flagBox = sheet ? Rectangle{(float)(panelX + 20), (float)(panelY + 22), 96, 48}
+                                    : Rectangle{(float)flagX, (float)flagY, (float)flagW, (float)flagH};
     auto fit = m_countryFlags.find(cid);
     if (fit != m_countryFlags.end() && fit->second.id > 0) {
         DrawTexturePro(fit->second,
             {0, 0, (float)fit->second.width, (float)fit->second.height},
-            {(float)flagX, (float)flagY, (float)flagW, (float)flagH},
-            {0, 0}, 0.0f, WHITE);
+            flagBox, {0, 0}, 0.0f, WHITE);
     }
 
     // Country name
     int nameY = flagY + flagH + 8;
     int nameSize = 24;
-    DrawText(od::i18n::properName(country->name).c_str(), panelX + pad, nameY, nameSize, WHITE);
+    if (sheet) {   // the province is what was clicked, so it leads
+        const Province* sp = selPid > 0 ? m_provinces.getProvinceById(selPid) : nullptr;
+        const std::string cn = od::i18n::properName(country->name);
+        const float tx = flagBox.x + flagBox.width + 16, tw = panelW - 20 - (tx - panelX);
+        odSheet::fitted(sp && !sp->name.empty() ? od::i18n::properName(sp->name) : cn, tx, panelY + 24, tw, 21, WHITE, 12);
+        if (sp && !sp->name.empty()) odSheet::fitted(cn, tx, panelY + 50, tw, 16, odSheet::kDim, 10);
+        DrawRectangle(panelX, panelY + 90, panelW, 1, odSheet::kRule);
+    } else DrawText(od::i18n::properName(country->name).c_str(), panelX + pad, nameY, nameSize, WHITE);
 
     // ─── Claim info (shown in relations view or claims view) ─────
     //
@@ -779,7 +888,7 @@ void Game::drawCountryPanel() {
     // corrupt word. It needs a claimed province to show up, which is why the
     // screenshot set never had it in frame.
     int claimBottomY = 0;              // 0 when no claim block was drawn
-    if (m_activeViewTab == 4 || m_showClaims) {
+    if (!sheet && (m_activeViewTab == 4 || m_showClaims)) {
         auto claimIt = m_claimsByProvince.find(selPid);
         if (claimIt != m_claimsByProvince.end() && !claimIt->second.empty()) {
             int claimY = nameY + nameSize + 8;
@@ -858,7 +967,7 @@ void Game::drawCountryPanel() {
         }
     }
     int provY = claimBottomY ? claimBottomY + 6 : nameY + nameSize + 8;
-    DrawText(TextFormat(T("%d provinces"), m_cachedProvCount), panelX + pad, provY, 18, LIGHTGRAY);
+    DrawText(TextFormat(T("%d provinces"), m_cachedProvCount), panelX + (sheet ? 20 : pad), provY, 18, LIGHTGRAY);
 
     // ── THE COUNTRY BEHIND THE PROVINCE ──
     //
@@ -866,11 +975,16 @@ void Game::drawCountryPanel() {
     // read about somebody else before deciding what to do about them, and a
     // country you cannot look up is a country you can only fight.
     if (cid > 0 && cid != UNC_CID && cid != BLC_CID) {
-        Rectangle prof = {(float)(panelX + pad + 150), (float)provY - 2, 150.0f, 22.0f};
+        Rectangle prof = {(float)(sheet ? panelX + panelW - 20 - 150 : panelX + pad + 150), (float)provY - 2, 150.0f, 22.0f};
         const bool ph = !m_paused && CheckCollisionPointRec(getMouse(), prof);
+        if (sheet) {
+            DrawRectangleRec(prof, ph ? Color{40, 49, 62, 255} : odSheet::kBand);
+            DrawRectangleLinesEx(prof, 1, ph ? hexToColor(m_config.accent()) : odSheet::kEdge);
+        } else {
         DrawRectangleRounded(prof, 0.25f, 5, ph ? Color{40, 46, 62, 225} : Color{24, 27, 36, 205});
         DrawRectangleRoundedLines(prof, 0.25f, 5, ph ? hexToColor(m_config.accent())
                                                      : Color{62, 66, 86, 175});
+        }
         const char* pl = T("Country profile");
         DrawText(pl, (int)(prof.x + (prof.width - MeasureText(pl, 12)) / 2), (int)prof.y + 5, 12,
                  ph ? WHITE : Color{170, 176, 196, 255});
@@ -889,10 +1003,41 @@ void Game::drawCountryPanel() {
         return;
     }
 
+    // The air and the monuments have pages of their own in the ledger look.
+    if (sheet && cid == m_playerCountryId && selPid > 0 && (m_activeViewTab == 9 || m_activeViewTab == 10)) {
+        const float top = (float)provY + 36;
+        DrawRectangleRec({(float)panelX, top - 1, (float)panelW - 2, 1}, odSheet::kEdge);
+        const Rectangle body{(float)panelX, top, (float)panelW, panelY + panelH - top};
+        if (m_activeViewTab == 9) drawMonumentProvince(body, selPid);
+        else drawAirProvince(body, selPid);
+        return;
+    }
+
+    // What the panel says. The ledger look has its own pages for all of it, in
+    // Game_SheetProvince.cpp, down to where the buttons below begin.
+    const int infoTab = sheet ? -1 : m_activeViewTab;
+    if (sheet) {
+        const float top = (float)provY + 36;
+        DrawRectangleRec({(float)panelX, top - 1, (float)panelW - 2, 1}, odSheet::kEdge);
+        const int bottom = panelY + panelH;
+        int floorY = bottom - 12;
+        if (cid == m_playerCountryId) {
+            if (m_activeViewTab == 0 || m_activeViewTab == 4) floorY = bottom - 68;
+            else if (m_activeViewTab == 2) floorY = bottom - 56 - 2 * 32 - 18;
+            else if (m_activeViewTab == 3) floorY = bottom - 56 - 32 - 10;
+            else if (m_activeViewTab == 5) floorY = bottom - 56 - 3 * 32 - 8 - (m_turnState == TURN_NORMAL ? 56 : 0);
+            else if (m_activeViewTab == 6) floorY = bottom - 56 - 2 * 32 - 18;
+        } else if (m_playerCountryId > 0 && cid != UNC_CID && cid != BLC_CID && m_activeViewTab != 1) {
+            const int rows = ((int)diploActionsOffered(m_playerCountryId, cid).size() + 1) / 2;
+            floorY = bottom - 56 - rows * 30 - 6 - 62;
+        }
+        drawProvinceFacts({(float)panelX, top, (float)panelW, floorY - top}, selPid, cid);
+    }
+
     // ─── Country statistics (shown in general view and industry view) ─────
-    if (m_activeViewTab == 0 || m_activeViewTab == 2) {
+    if (infoTab == 0 || infoTab == 2) {
         int statsY = provY + 24;
-        if (m_activeViewTab == 4 || m_showClaims) {
+        if (infoTab == 4 || m_showClaims) {
             auto claimIt = m_claimsByProvince.find(selPid);
             if (claimIt != m_claimsByProvince.end() && !claimIt->second.empty()) {
                 statsY += 20 + claimIt->second.size() * 16;
@@ -908,14 +1053,14 @@ void Game::drawCountryPanel() {
                      panelX + pad, statsY + 24, 16, hexToColor(m_config.accent()));
         DrawText(TextFormat(T("Industrial Provinces: %d"), m_cachedIndustryCount),
                  panelX + pad, statsY + 44, 14, LIGHTGRAY);
-        if (m_activeViewTab == 0 && cid == m_playerCountryId) {
+        if (infoTab == 0 && cid == m_playerCountryId) {
             DrawText(T("Keys: 2=Industry 3=Fort 5=Army 6=Navy"),
                      panelX + pad, statsY + 64, 12, Color{180, 180, 200, 200});
         }
     }
 
     // ─── Relations list (shown in relations view) ─────
-    if (m_activeViewTab == 4) {
+    if (infoTab == 4) {
         // Compute claim section height so relations don't overlap
         int claimSectionH = 0;
         {
@@ -997,7 +1142,7 @@ void Game::drawCountryPanel() {
     }
 
     // View-specific info below (province-specific sections guard themselves by tab)
-    if (m_activeViewTab == 1) {
+    if (infoTab == 1) {
         auto provPopIt = m_provincePopulations.find(selPid);
         long long provPop = (provPopIt != m_provincePopulations.end()) ? provPopIt->second : 0;
         float pct = (m_cachedCountryPop > 0) ? (100.0f * provPop / m_cachedCountryPop) : 0.0f;
@@ -1111,7 +1256,7 @@ void Game::drawCountryPanel() {
     }
 
     // ─── Resource info (when in resource view) ─────
-    if (m_activeViewTab == 7) {
+    if (infoTab == 7) {
         auto resIt = m_provinceResources.find(selPid);
         if (resIt != m_provinceResources.end()) {
             int rY = panelY + 155;
@@ -1130,7 +1275,7 @@ void Game::drawCountryPanel() {
     }
 
     // ─── Industry info (when in industry view) ─────
-    if (m_activeViewTab == 2) {
+    if (infoTab == 2) {
         auto indIt = m_provinceIndustry.find(selPid);
         if (indIt != m_provinceIndustry.end()) {
             int rY = panelY + 200;
@@ -1237,7 +1382,7 @@ void Game::drawCountryPanel() {
     }
 
     // ─── Defence info (when in defence view) ─────
-    if (m_activeViewTab == 3) {
+    if (infoTab == 3) {
         auto indIt = m_provinceIndustry.find(selPid);
         if (indIt != m_provinceIndustry.end()) {
             int rY = panelY + 200;
@@ -1270,7 +1415,7 @@ void Game::drawCountryPanel() {
     // garrison. That is the entirety of "command them by type and by province
     // as a whole" -- one filter with two settings, and no second way to give an
     // order.
-    if (m_activeViewTab == 5) {
+    if (infoTab == 5) {
         auto armyIt = m_provinceArmies.find(selPid);
         const int rX = panelX + pad;
         const int rY = panelY + 200;
@@ -1461,7 +1606,7 @@ void Game::drawCountryPanel() {
     }
 
     // ─── Navy info (when in navy view) ─────
-    if (m_activeViewTab == 6) {
+    if (infoTab == 6) {
         int rY = panelY + 200;
         int rX = panelX + pad;
         auto portIt = m_provincePorts.find(selPid);
@@ -1484,6 +1629,17 @@ void Game::drawCountryPanel() {
         }
     }
 
+    // A control that draws its own label: rounded, or square in the ledger look.
+    auto panelBox = [&](Rectangle r, float round, Color bg, Color edge, bool on, bool hov) {
+        if (sheet) {
+            DrawRectangleRec(r, on ? Color{38, 47, 60, 255} : hov ? Color{40, 49, 62, 255} : odSheet::kBand);
+            DrawRectangleLinesEx(r, 1, on || hov ? hexToColor(m_config.accent()) : odSheet::kEdge);
+        } else {
+            DrawRectangleRounded(r, round, 6, bg);
+            DrawRectangleRoundedLines(r, round, 6, edge);
+        }
+    };
+
     // ─── Action Buttons ────────────
     // Helper: draw a single action button, returns true if clicked
     auto drawActBtn = [&](int x, int y, int w, int h, const char* label, bool disabled, Color bg, Color border,
@@ -1499,11 +1655,18 @@ void Game::drawCountryPanel() {
             (unsigned char)std::min(255, bg.r + 30),
             (unsigned char)std::min(255, bg.g + 30),
             (unsigned char)std::min(255, bg.b + 30), bg.a} : bg);
-        DrawRectangleRounded(r, 0.08f, 6, bgc);
-        Color bdc = disabled ? Color{40, 40, 50, 150} : border;
-        DrawRectangleRoundedLines(r, 0.08f, 6, bdc);
         Color tc = disabled ? Color{80, 80, 80, 200} : WHITE;
         int fs = 11;
+        if (sheet) {   // what kind of act it is stays, as an edge
+            DrawRectangleRec(r, disabled ? odSheet::kGround : hovered ? Color{40, 49, 62, 255} : odSheet::kBand);
+            DrawRectangleLinesEx(r, 1, disabled ? odSheet::kRule : hovered ? hexToColor(m_config.accent()) : odSheet::kEdge);
+            if (!disabled) DrawRectangleRec({r.x, r.y, 3, r.height}, Color{border.r, border.g, border.b, 255});
+            tc = disabled ? Color{112, 121, 136, 255} : hovered ? WHITE : odSheet::kInk;
+            fs = 14;
+        } else {
+            DrawRectangleRounded(r, 0.08f, 6, bgc);
+            DrawRectangleRoundedLines(r, 0.08f, 6, disabled ? Color{40, 40, 50, 150} : border);
+        }
         // The label is CENTRED, so one wider than the button does not clip --
         // it spills out of both ends and over whatever is beside it. That was
         // true in ENGLISH -- the act above this one used to read "Request
@@ -1658,9 +1821,7 @@ void Game::drawCountryPanel() {
                 Rectangle cbBtn = {(float)(panelX + pad), (float)(btnStartY - 30),
                                    (float)fullBtnW, 24.0f};
                 const bool cbHover = CheckCollisionPointRec(getMouse(), cbBtn);
-                DrawRectangleRounded(cbBtn, 0.15f, 6,
-                                     cbHover ? Color{70, 44, 44, 255} : Color{46, 30, 30, 220});
-                DrawRectangleRoundedLines(cbBtn, 0.15f, 6, Color{110, 70, 70, 200});
+                panelBox(cbBtn, 0.15f, cbHover ? Color{70, 44, 44, 255} : Color{46, 30, 30, 220}, Color{110, 70, 70, 200}, false, cbHover);
                 const std::string cbLbl =
                     TextFormat(T("If you declare: %s"), od::i18n::tr(warGoalTextOwn(m_declareWarGoal)));
                 DrawText(cbLbl.c_str(), (int)cbBtn.x + 8, (int)cbBtn.y + 5, 13,
@@ -1875,6 +2036,18 @@ void Game::drawCountryPanel() {
                            cannotPay, Color{60, 24, 24, 220}, Color{170, 80, 80, 200},
                            cannotPay ? T("You cannot afford it.") : nullptr) && !cannotPay) {
                 dismantleMonument(m_playerCountryId, selPid);
+            }
+            if (sp.movable && monumentKindAt(selPid) >= 0) {
+                by += btnH + btnGap;
+                const MonumentMove* going = monumentMoveFrom(selPid);
+                const float cost = odmon::moveCost(k, lv);
+                const bool picking = m_monumentMovePick == selPid, broke = !going && !picking && treasury < cost;
+                if (drawActBtn(panelX + pad, by, btnW * 2 + btnGap, btnH,
+                               going ? T("Cancel the move") : picking ? T("Choose a province on the map") : TextFormat(T("Move ($%.0f)"), cost),
+                               broke, Color{20, 45, 70, 220}, Color{70, 140, 200, 200}, broke ? T("You cannot afford it.") : nullptr) && !broke) {
+                    if (going) cancelMonumentMove(m_playerCountryId, selPid);
+                    else m_monumentMovePick = picking ? 0 : selPid;
+                }
             }
         } else {
             // ── NOTHING HERE YET: everything researched, and why not ──
@@ -2503,11 +2676,8 @@ void Game::drawCountryPanel() {
                                     (float)kw, 20.0f};
                     const bool on = (m_recruitType == t);
                     const bool kh = !m_paused && CheckCollisionPointRec(getMouse(), kr);
-                    DrawRectangleRounded(kr, 0.3f, 4,
-                        on ? Color{60, 70, 40, 220} : kh ? Color{44, 48, 62, 200}
-                                                         : Color{24, 26, 34, 190});
-                    DrawRectangleRoundedLines(kr, 0.3f, 4,
-                        on ? Color{200, 160, 50, 200} : Color{70, 74, 92, 150});
+                    panelBox(kr, 0.3f, on ? Color{60, 70, 40, 220} : kh ? Color{44, 48, 62, 200} : Color{24, 26, 34, 190},
+                             on ? Color{200, 160, 50, 200} : Color{70, 74, 92, 150}, on, kh);
                     // The short id, not the full name: four names do not fit
                     // across a panel and "Mechanised" truncated to "Mech..." is
                     // worse than the word the table already calls it.
@@ -2633,21 +2803,29 @@ void Game::drawCountryPanel() {
         // figure they had no reason to be watching. So the ceiling is drawn.
         const long long capForKind =
             (long long)((double)poolLeft / std::max(0.01, perMan));
-        DrawText("R:", slX, sliderY, 11, LIGHTGRAY);
-        slX += 18;
-        sliderW -= 18;
-        DrawRectangle(slX, slY, sliderW, 14, {30, 30, 40, 200});
+        if (!sheet) {
+            DrawText("R:", slX, sliderY, 11, LIGHTGRAY);
+            slX += 18;
+            sliderW -= 18;
+        }
         int fill = sliderW * recruitPct() / 100;
-        if (fill > 0) DrawRectangle(slX, slY, fill, 14, {40, 80, 40, 200});
-        DrawRectangleLines(slX, slY, sliderW, 14, {60, 60, 80, 200});
+        if (sheet) {
+            DrawRectangle(slX, slY + 3, sliderW, 8, odSheet::kTrack);
+            DrawRectangle(slX, slY + 3, fill, 8, hexToColor(m_config.accent()));
+            DrawRectangle(slX + fill - 2, slY - 1, 5, 16, WHITE);
+        } else {
+            DrawRectangle(slX, slY, sliderW, 14, {30, 30, 40, 200});
+            if (fill > 0) DrawRectangle(slX, slY, fill, 14, {40, 80, 40, 200});
+            DrawRectangleLines(slX, slY, sliderW, 14, {60, 60, 80, 200});
+        }
         // formatTroops, NOT formatBalance. Garrison counts are stored a hundred
         // to the soldier (see formatTroops), and the Recruit button below
         // already divides by that -- so printing the raw cap here read "82% of
         // 1.08m" beside a button offering 8.9k men. The arithmetic was right
         // and the label was lying about it, which is worse than no label.
-        DrawText(TextFormat("%d%% of %s", recruitPct(),
+        DrawText(TextFormat(T("%d%% of %s"), recruitPct(),
                             formatTroops(capForKind).c_str()),
-                 slX + sliderW + 3, slY, 9, WHITE);
+                 slX + sliderW + (sheet ? 8 : 3), slY, sheet ? 11 : 9, WHITE);
         Vector2 mse = getMouse();
         Rectangle slRec = {(float)slX, (float)slY, (float)sliderW, 14.0f};
         bool sliderChanged = false;
@@ -2743,7 +2921,7 @@ if (drawActBtn(panelX + pad, recruitBtnY, btnW * 2 + btnGap, btnH,
             Color cBg = Color{80, 60, 20, 220};
             Color cBd = Color{180, 140, 50, 200};
             if (drawActBtn(panelX + pad, disbandBtnY, btnW, btnH,
-                "Cancel Disband", false, cBg, cBd)) {
+                T("Cancel Disband"), false, cBg, cBd)) {
                 auto& vec = m_pendingDisbandOrders;
                 for (auto it = vec.begin(); it != vec.end(); ) {
                     if (it->provinceId == selPid) it = vec.erase(it);
@@ -2754,7 +2932,7 @@ if (drawActBtn(panelX + pad, recruitBtnY, btnW * 2 + btnGap, btnH,
             Color dBg = canDisband ? Color{80, 20, 20, 220} : Color{20, 20, 25, 200};
             Color dBd = canDisband ? Color{180, 60, 60, 200} : Color{40, 40, 50, 150};
             if (drawActBtn(panelX + pad, disbandBtnY, btnW, btnH,
-                "Disband All", !canDisband, dBg, dBd) && canDisband) {
+                T("Disband All"), !canDisband, dBg, dBd) && canDisband) {
                 traceDisband("PUSH-panel", selPid, 0, m_playerCountryId);
                 m_pendingDisbandOrders.push_back({selPid, 0});
             }
@@ -2830,8 +3008,8 @@ if (drawActBtn(panelX + pad, recruitBtnY, btnW * 2 + btnGap, btnH,
             // default somebody wrote into a string once.
             const char* bind = keyName(m_config.keybinds[ACTION_ARMY_MOVE]);
             const char* label =
-                armed ? "Click a neighbouring province  (Esc to cancel)"
-                      : TextFormat(T("Move Army  (or drag with %s)"), bind);
+                armed ? T("Click a neighbouring province  (Esc to cancel)")
+                      : TextFormat(T("Move Army  (or drag with %s)"), T(bind));
 
             Color mBg = armed    ? Color{20, 50, 80, 235}
                       : canMove  ? Color{20, 45, 70, 220}
@@ -2923,7 +3101,7 @@ if (drawActBtn(panelX + pad, recruitBtnY, btnW * 2 + btnGap, btnH,
             bool showDropdown = (artyActive && m_artillerySelectedType.empty());
             bool hasSelectedType = (artyActive && !m_artillerySelectedType.empty());
 
-            const char* btnLabel = artyActive ? "Cancel Fire Mission" : "Fire Artillery";
+            const char* btnLabel = artyActive ? T("Cancel Fire Mission") : T("Fire Artillery");
             Color artBg = artyActive ? Color{50, 30, 30, 220} : Color{40, 30, 50, 220};
             Color artBd = artyActive ? Color{180, 60, 60, 200} : Color{100, 80, 140, 200};
 
@@ -3153,8 +3331,7 @@ if (drawActBtn(panelX + pad, recruitBtnY, btnW * 2 + btnGap, btnH,
 
         Color btnColor = m_showClaims ? (hovered ? Color{80, 60, 20, 220} : Color{60, 40, 10, 220})
                                       : (hovered ? Color{30, 50, 80, 220} : Color{20, 30, 50, 220});
-        DrawRectangleRounded(btnRect, 0.1f, 8, btnColor);
-        DrawRectangleRoundedLines(btnRect, 0.1f, 8, m_showClaims ? Color{200, 160, 50, 200} : Color{80, 120, 180, 200});
+        panelBox(btnRect, 0.1f, btnColor, m_showClaims ? Color{200, 160, 50, 200} : Color{80, 120, 180, 200}, m_showClaims, hovered);
 
         const char* label = m_showClaims ? TextFormat("Claims: %s (click to close)", country->name.c_str())
                                          : "Current Claims";
@@ -4015,7 +4192,6 @@ void Game::drawInner() {
             // map and the solid on the globe are the same building. Drawing
             // them separately per kind would be twenty-two chances for a
             // university to be a different building in two views.
-            const std::vector<odmon::Part> parts = odmon::silhouette(h.kind);
             const float face = onGlobe
                 ? std::clamp(m_renderer->faceCosine(cit->second.x, cit->second.y), 0.0f, 1.0f)
                 : 1.0f;
@@ -4037,101 +4213,13 @@ void Game::drawInner() {
                             Color{0, 0, 0, (unsigned char)(90 * face)});
             }
 
-            // ── ONE SILHOUETTE, ONE LIGHT ──
-            //
-            // Drawn in three passes rather than part by part. Shading each
-            // part's right edge -- which the first version did -- gave a
-            // university eight separate light sources and made every building
-            // look like it had come apart. The outline goes down first for the
-            // whole figure, then the fill, then ONE shaded edge on the widest
-            // part standing on the ground.
-            auto placed = [&](const odmon::Part& part, float grow) {
-                const float px = x0 + part.x * wide - grow;
-                const float pw = std::max(1.0f, part.w * wide) + grow * 2.0f;
-                const float ph = std::max(1.0f, part.h * tall) + grow * 2.0f;
-                const float py = (onGlobe ? y0 - (part.base * tall) - ph
-                                          : y0 - tall * 0.5f +
-                                                (1.0f - part.base - part.h) * tall) - grow;
-                return Rectangle{px, py, pw, ph};
-            };
-            auto drawPart = [&](const odmon::Part& part, Color c, float grow) {
-                const Rectangle r = placed(part, grow);
-                switch (part.shape) {
-                    case odmon::PartShape::Pediment:
-                        DrawTriangle({r.x, r.y + r.height}, {r.x + r.width, r.y + r.height},
-                                     {r.x + r.width * 0.5f, r.y}, c);
-                        break;
-                    case odmon::PartShape::Dome:
-                        // The TOP half of an ellipse, sitting on its base line.
-                        // A whole one dipped through whatever it stood on,
-                        // which is why the tanks read as thumbs.
-                        DrawCircleSector({r.x + r.width * 0.5f, r.y + r.height},
-                                         r.width * 0.5f, 180.0f, 360.0f, 12, c);
-                        break;
-                    case odmon::PartShape::Needle:
-                        DrawTriangle({r.x, r.y + r.height}, {r.x + r.width, r.y + r.height},
-                                     {r.x + r.width * 0.5f, r.y}, c);
-                        break;
-                    case odmon::PartShape::Dish:
-                        // A trapezoid opening upward. Cutting a bowl out of an
-                        // ellipse gave a crescent moon.
-                        DrawTriangle({r.x, r.y}, {r.x + r.width * 0.30f, r.y + r.height},
-                                     {r.x + r.width * 0.70f, r.y + r.height}, c);
-                        DrawTriangle({r.x, r.y}, {r.x + r.width * 0.70f, r.y + r.height},
-                                     {r.x + r.width, r.y}, c);
-                        break;
-                    case odmon::PartShape::Bevel:
-                        // Narrowing upward: a revetment, a blast lip.
-                        DrawTriangle({r.x, r.y + r.height},
-                                     {r.x + r.width * 0.18f, r.y},
-                                     {r.x + r.width * 0.82f, r.y}, c);
-                        DrawTriangle({r.x, r.y + r.height},
-                                     {r.x + r.width * 0.82f, r.y},
-                                     {r.x + r.width, r.y + r.height}, c);
-                        break;
-                    case odmon::PartShape::Panel:
-                        // A flat face, LEANING RIGHT -- the only tilted thing
-                        // in the set, which is what makes the radar read as a
-                        // radar and not as a goblet.
-                        DrawTriangle({r.x, r.y + r.height * 0.75f},
-                                     {r.x + r.width * 0.45f, r.y + r.height},
-                                     {r.x + r.width, r.y + r.height * 0.25f}, c);
-                        DrawTriangle({r.x, r.y + r.height * 0.75f},
-                                     {r.x + r.width, r.y + r.height * 0.25f},
-                                     {r.x + r.width * 0.55f, r.y}, c);
-                        break;
-                    case odmon::PartShape::Slot:
-                    case odmon::PartShape::Jib:
-                    case odmon::PartShape::Box:
-                    default:
-                        DrawRectangleRec(r, c);
-                        break;
-                }
-            };
-
-            const Color ink{12, 12, 16, 220};
-            // 1. the outline, as the whole figure grown by a pixel. A Slot is
-            //    a hole in the figure, so it takes no outline of its own.
-            for (const odmon::Part& part : parts)
-                if (part.shape != odmon::PartShape::Slot) drawPart(part, ink, 1.0f);
-            // 2. the fill -- and the slots, in the outline's own colour, which
-            //    is what makes them read as openings rather than as panels.
-            for (const odmon::Part& part : parts)
-                drawPart(part, part.shape == odmon::PartShape::Slot ? ink : lit, 0.0f);
-            // 3. and one shaded edge, on the widest part standing on the ground
-            const odmon::Part* mass = nullptr;
-            for (const odmon::Part& part : parts) {
-                if (part.base > 0.001f || part.shape == odmon::PartShape::Slot) continue;
-                if (!mass || part.w > mass->w) mass = &part;
-            }
-            if (mass) {
-                const Rectangle r = placed(*mass, 0.0f);
-                if (r.width > 4.0f)
-                    DrawRectangleRec({r.x + r.width * 0.74f, r.y, r.width * 0.26f, r.height},
-                                     shade);
-            }
+            // Its ground line is the province's centre on the globe; on the
+            // flat map the figure is centred on it.
+            drawMonumentFigure(h.kind, {x0, onGlobe ? y0 - tall : y0 - tall * 0.5f, wide, tall}, lit, shade);
         }
     }
+
+    if (m_activeViewTab == 9 && !m_renderer->inTransition()) drawMonumentMoves(worldToScreen);
 
     if (m_activeViewTab == 2) {
         const Camera2D& cam = m_renderer->getCamera();

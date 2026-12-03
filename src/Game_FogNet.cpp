@@ -271,6 +271,10 @@ std::string Game::fogStateJsonFor(int cid) {
     });
     filterArray("nationalised", [&](const nlohmann::json& e) { return allowed(field(e, "countryId")); });
     filterArray("specTax", [&](const nlohmann::json& e) { return allowed(field(e, "countryId")); });
+    filterArray("monuments", [&](const nlohmann::json& e) {
+        const int pid = field(e, "province");
+        return ownerOf(pid) == cid || provinceVisibleTo(cid, pid);
+    });
     filterArray("battles", [&](const nlohmann::json& e) {
         return field(e, "c") == cid || ownerOf(field(e, "p")) == cid;
     });

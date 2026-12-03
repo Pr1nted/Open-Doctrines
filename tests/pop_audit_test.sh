@@ -15,6 +15,9 @@
 #     the audit says nothing, and silence is not a pass;
 #   * a server that exits non-zero.
 #
+# It also asks once, with Game::auditMonumentMoves, that a monument and the
+# order to move it survive being saved, and that the turn carries it out.
+#
 # "[POPAUDIT] SURGE" lines (a province more than doubling in one turn) are
 # counted and shown but do not fail: they are the refugee surge after a
 # conquest, which is a designed rule.
@@ -62,6 +65,10 @@ for seat in 1914:FRA 1939:GER modern:CHN; do
     elif [ "$fails" -ne 0 ]; then
         echo "  $seat: $fails invariant failure(s):"
         grep -a '^\[POPAUDIT\] FAIL' "$log" | head -5 | sed 's/^/    /'
+        fail=1
+    elif ! grep -aq '^\[MONAUDIT\] ok' "$log"; then
+        echo "  $seat: a monument's move order did not survive a save and a turn:"
+        grep -a '^\[MONAUDIT\]' "$log" | head -2 | sed 's/^/    /'
         fail=1
     else
         echo "  $seat: $turns turns, every invariant held ($surges refugee surge(s))"

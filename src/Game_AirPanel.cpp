@@ -277,7 +277,7 @@ int Game::drawAirDesignPage(int x0, int y, int panelW, int clipTop) {
     if (s.capacity > 0) stat(c4, ey, T("Paratroopers"), TextFormat("%d", odair::paratroopers(s.capacity)));
     ey += 40;
     stat(c1, ey, T("Cost each"), TextFormat("%.0f", s.cost));
-    stat(c2, ey, T("Upkeep each"), TextFormat("%.2f / turn", s.upkeep));
+    stat(c2, ey, T("Upkeep each"), TextFormat(T("%.2f / turn"), s.upkeep));
     stat(c3, ey, T("Build time"), TextFormat(T("%d turns"), s.buildTurns));
     if (s.airfieldLevel <= odair::kMaxLevel)
         stat(c4, ey, T("Airfield"), TextFormat(T("Level %d"), s.airfieldLevel));

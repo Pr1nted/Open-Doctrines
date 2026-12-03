@@ -1589,6 +1589,33 @@ std::string Game::saveStateJson() {
         }
     }
 
+    // ── Monuments ──
+    //
+    // Written whole rather than as a delta, because there are at most a few
+    // dozen in a world and each is four small fields. The KIND IS A STRING,
+    // not the enum's number: the catalogue is appended to over time, and a save
+    // that stored 7 would mean a different monument the day something is
+    // inserted. See odmon::kindKey.
+    //
+    // THIS STOOD IN THE LOADER, not here, from the day monuments were added:
+    // the loader wrote the world it already had into the file it was reading
+    // and read that back, and no save ever held a monument. Every reload lost
+    // them. Always written, empty too, so that absent means an old save.
+    {
+        std::vector<int> pids;
+        for (const auto& [pid, h] : m_monuments) pids.push_back(pid);
+        std::sort(pids.begin(), pids.end());   // the same world, the same bytes
+        j["monuments"] = nlohmann::json::array();
+        for (int pid : pids) {
+            const odmon::Holding& h = m_monuments.at(pid);
+            j["monuments"].push_back({{"province", pid}, {"kind", odmon::kindKey(h.kind)}, {"level", h.level}, {"active", h.active}});
+        }
+        // "pending", so the fog filter sends a seat its own and nobody else's.
+        j["pendingMonumentMoves"] = nlohmann::json::array();
+        for (const MonumentMove& m : m_pendingMonumentMoves)
+            j["pendingMonumentMoves"].push_back({{"countryId", m.countryId}, {"from", m.from}, {"to", m.to}, {"paid", m.paid}});
+    }
+
     // ── Catalogue entries mods added ──
     //
     // PERSIST entries only, and written even when the owning mod is gone: a
@@ -2038,6 +2065,43 @@ void Game::loadStateJson(const std::string& json) {
         LoadLog() << "  state.json could not be applied: " << e.what() << std::endl;
         m_stateJsonBad = true;
     }
+}
+
+void Game::loadMonumentsJson(const nlohmann::json& j) {
+    m_pendingMonumentMoves.clear();
+    if (j.contains("pendingMonumentMoves") && j["pendingMonumentMoves"].is_array())
+        for (const auto& m : j["pendingMonumentMoves"]) {
+            if (!m.is_object()) continue;
+            MonumentMove o{m.value("countryId", 0), m.value("from", 0), m.value("to", 0), std::max(0.0f, m.value("paid", 0.0f))};
+            if (o.countryId > 0 && o.from > 0 && o.to > 0) m_pendingMonumentMoves.push_back(o);
+        }
+
+    // Monuments, by the key rather than by the number: see the write above.
+    // Absent from saves made before they were written: what the map placed stays.
+    if (j.contains("monuments") && j["monuments"].is_array()) {
+        m_monuments.clear();
+        for (const auto& m : j["monuments"]) {
+            if (!m.is_object() || !m.contains("province") || !m.contains("kind")) continue;
+            const std::string key = m["kind"].is_string() ? m["kind"].get<std::string>() : "";
+            int kind = -1;
+            for (int k = 0; k < odmon::kKindCount; ++k)
+                if (key == odmon::kindKey((odmon::Kind)k)) { kind = k; break; }
+            // A monument this build has never heard of is DROPPED, not guessed
+            // at: it came from a newer game or a mod that is no longer
+            // installed, and inventing one would put an effect on the map that
+            // nothing can explain or remove.
+            if (kind < 0) continue;
+            odmon::Holding h;
+            h.provinceId = m["province"].get<int>();
+            h.kind = (odmon::Kind)kind;
+            // Clamped, so an edited save cannot hand out a level the catalogue
+            // has no price or effect for.
+            h.level = std::clamp(m.value("level", 1), 1, odmon::spec(h.kind).maxLevel);
+            h.active = m.value("active", true);
+            if (h.provinceId > 0) m_monuments[h.provinceId] = h;
+        }
+    }
+    rebuildMonumentEffects();
 }
 
 void Game::loadStateJsonBody(const std::string& json) {
@@ -2769,47 +2833,7 @@ void Game::loadStateJsonBody(const std::string& json) {
         }
     }
 
-    // ── Monuments ──
-    //
-    // Written whole rather than as a delta, because there are at most a few
-    // dozen in a world and each is four small fields. The KIND IS A STRING,
-    // not the enum's number: the catalogue is appended to over time, and a save
-    // that stored 7 would mean a different monument the day something is
-    // inserted. See odmon::kindKey.
-    for (const auto& [pid, h] : m_monuments) {
-        nlohmann::json m;
-        m["province"] = pid;
-        m["kind"] = odmon::kindKey(h.kind);
-        m["level"] = h.level;
-        m["active"] = h.active;
-        j["monuments"].push_back(m);
-    }
-
-    // Monuments, by the key rather than by the number: see the write above.
-    m_monuments.clear();
-    if (j.contains("monuments") && j["monuments"].is_array()) {
-        for (const auto& m : j["monuments"]) {
-            if (!m.is_object() || !m.contains("province") || !m.contains("kind")) continue;
-            const std::string key = m["kind"].is_string() ? m["kind"].get<std::string>() : "";
-            int kind = -1;
-            for (int k = 0; k < odmon::kKindCount; ++k)
-                if (key == odmon::kindKey((odmon::Kind)k)) { kind = k; break; }
-            // A monument this build has never heard of is DROPPED, not guessed
-            // at: it came from a newer game or a mod that is no longer
-            // installed, and inventing one would put an effect on the map that
-            // nothing can explain or remove.
-            if (kind < 0) continue;
-            odmon::Holding h;
-            h.provinceId = m["province"].get<int>();
-            h.kind = (odmon::Kind)kind;
-            // Clamped, so an edited save cannot hand out a level the catalogue
-            // has no price or effect for.
-            h.level = std::clamp(m.value("level", 1), 1, odmon::spec(h.kind).maxLevel);
-            h.active = m.value("active", true);
-            if (h.provinceId > 0) m_monuments[h.provinceId] = h;
-        }
-    }
-    rebuildMonumentEffects();
+    loadMonumentsJson(j);
 
     // Sector tax rates. Clamped to the widest ceiling any doctrines can give,
     // so an edited save cannot set one beyond it; the country's own ceiling is

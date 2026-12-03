@@ -153,9 +153,8 @@ void Game::drawArmyBudgetSheet(Rectangle c) {
             if (s.health < odmil::kHealthMax) ++h.hurt;
         }
         for (const auto& [type, h] : hulls) {
-            std::string name = type;
-            if (!name.empty()) name[0] = (char)std::toupper((unsigned char)name[0]);
-            sea.rows.push_back({T(name.c_str()), TextFormat("%d", h.n), TextFormat("%d", h.hurt), TextFormat("%.2f", h.cost), h.hurt ? kWarn : kDim});
+            const char* name = type == "carrier" ? T("Carriers") : type == "destroyer" ? T("Destroyers") : type == "boat" ? T("Boats") : T(type.c_str());
+            sea.rows.push_back({name, TextFormat("%d", h.n), TextFormat("%d", h.hurt), TextFormat("%.2f", h.cost), h.hurt ? kWarn : kDim});
         }
         const float f = militaryFunding(cid, odmil::BRANCH_NAVY);
         if (f < 1) {
@@ -411,7 +410,7 @@ void Game::drawAirDesignSheet(Rectangle c) {
     stat("Weight", TextFormat("%.1f / %.1f t", s.weight, s.maxWeight), s.weight > s.maxWeight + 1e-4f ? bad : kInk);
     stat("Reliability", TextFormat("%.0f%%", s.reliability * 100));
     stat("Cost each", TextFormat("%.0f", s.cost));
-    stat("Upkeep each", TextFormat("%.2f / turn", s.upkeep));
+    stat("Upkeep each", TextFormat(T("%.2f / turn"), s.upkeep));
     stat("Build time", TextFormat(T("%d turns"), s.buildTurns));
     if (s.airfieldLevel <= odair::kMaxLevel) stat("Airfield", TextFormat(T("Level %d"), s.airfieldLevel));
     if (s.capacity > 0) stat("Paratroopers", TextFormat("%d", odair::paratroopers(s.capacity)));
@@ -572,7 +571,9 @@ void Game::drawAirProductionSheet(Rectangle c) {
         right(TextFormat("%.0f", s.cost), rx + rw * cols[2], ty, 18, kInk);
         right(TextFormat("%.0f", total), rx + rw * cols[3], ty, 18, WHITE);
         right(TextFormat("%d", odair::orderTurns(s.buildTurns, m_airOrderQty)), rx + rw * cols[4], ty, 18, kInk);
-        if (!why.empty()) fitted(T(why.c_str()), rx, ry + 29, rw * 0.82f, 14, bad, 10);
+        int more = 0;   // the one refusal with a number in it
+        const bool numbered = std::sscanf(why.c_str(), "Room for %d more", &more) == 1;
+        if (!why.empty()) fitted(numbered ? TextFormat(T("Room for %d more there"), more) : T(why.c_str()), rx, ry + 29, rw * 0.82f, 14, bad, 10);
         const float bx = rx + rw * 0.85f;
         if (sheetButton({bx, ry + 8, rx + shopW - bx, 34}, T("Order"), why.empty(), false, 17, &shop)) order = d.id;
         DrawRectangleRec({rx, ry + dh - 1, shopW, 1}, kRule);

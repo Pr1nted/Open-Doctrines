@@ -20,6 +20,7 @@
 
 #include "AirMissions.h"
 #include "GameInternals.h"
+#include "Sheet.h"
 #include "Palette.h"
 #include "ai/AISystem.h"
 #include "i18n/Locale.h"
@@ -695,8 +696,14 @@ void Game::drawAirPlanningWindow() {
     const Color accent = hexToColor(m_config.accent());
     const Color dim{150, 158, 175, 255};
     const int cid = m_playerCountryId;
-    DrawRectangleRounded(w, 0.04f, 8, Color{18, 20, 30, 235});
-    DrawRectangleRoundedLines(w, 0.04f, 8, Color{90, 100, 130, 220});
+    const bool sheet = sheetsOn();
+    if (sheet) {
+        DrawRectangleRec(w, odSheet::kGround);
+        DrawRectangleLinesEx(w, 2, odSheet::kEdge);
+    } else {
+        DrawRectangleRounded(w, 0.04f, 8, Color{18, 20, 30, 235});
+        DrawRectangleRoundedLines(w, 0.04f, 8, Color{90, 100, 130, 220});
+    }
     const int x = (int)w.x + 14;
     int y = (int)w.y + 12;
     auto provName = [&](int pid) -> std::string {
@@ -704,6 +711,7 @@ void Game::drawAirPlanningWindow() {
         return p && !p->name.empty() ? od::i18n::properName(p->name) : std::string(TextFormat(T("province %d"), pid));
     };
     auto button = [&](Rectangle r, const char* label, bool enabled, Color edge, int fs = 14) {
+        if (sheet) return sheetButton(r, label, enabled, false, fs);
         const bool hov = enabled && CheckCollisionPointRec(mouse, r);
         DrawRectangleRounded(r, 0.25f, 6, !enabled ? Color{36, 36, 44, 220} : hov ? Color{62, 66, 92, 235} : Color{44, 46, 64, 230});
         DrawRectangleRoundedLines(r, 0.25f, 6, enabled ? edge : Color{70, 70, 80, 200});

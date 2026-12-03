@@ -468,7 +468,7 @@ void Game::drawDealSheet() {
     const Country* me = m_countries.getCountry(m_playerCountryId);
     const Country* them = m_ceasefireTargetIso.empty() ? nullptr : m_countries.getCountryByCode(m_ceasefireTargetIso);
     if (!me || !them) { closeDeal(); return; }
-    const GameSheet s = drawGameSheet(m_tradeMode ? "Trade Proposal" : "Peace Negotiation", {"Provinces", "Claims", "Nations"}, m_dealTab);
+    const GameSheet s = drawGameSheet(m_tradeMode ? T("Trade Proposal") : T("Peace Negotiation"), {"Provinces", "Claims", T("Nations")}, m_dealTab);
     if (s.closed) { Audio::get().playSfx("back"); closeDeal(); return; }
     if (s.tab >= 0) { m_dealTab = s.tab; return; }
     if (m_dealTab == 2 && !m_dealRegionsReady) {

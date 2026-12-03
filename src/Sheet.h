@@ -5,6 +5,7 @@
 #include "i18n/Text.h"
 #include "raylib.h"
 
+#include <algorithm>
 #include <string>
 
 namespace odSheet {
@@ -23,5 +24,13 @@ inline void fitted(const std::string& s, float x, float y, float w, int fs, Colo
 inline Color mix(Color a, Color b, float t) {
     auto m = [&](int x, int y) { return (unsigned char)(x + (y - x) * t); };
     return {m(a.r, b.r), m(a.g, b.g), m(a.b, b.b), 255};
+}
+// One ruled line: a name, and what it is. Returns where the next one starts.
+inline float sheetFact(const char* name, const std::string& v, float x, float y, float w, Color c = kInk) {
+    const int vw = std::min(MeasureText(v.c_str(), 16), (int)(w * 0.62f));
+    fitted(v, x + w - vw, y + 9, vw + 1, 16, c, 10);
+    fitted(name, x, y + 10, w - vw - 12, 15, kDim, 10);
+    DrawRectangleRec({x, y + 35, w, 1}, kRule);
+    return y + 36;
 }
 }  // namespace odSheet
