@@ -23,7 +23,8 @@ year of a war fought over the fact that there were two.
 
 So this tool adds, merges, splits and renames. Every scenario's own map_date is
 the only authority: "Modern Day" is dated January 2000, which is why South
-Sudan and Montenegro are NOT added to it -- they were not independent yet.
+Sudan and Montenegro are NOT added to it -- they were not independent yet. The
+movements fighting for ground of their own in that month are: see PLAN.
 
 HOW A PROVINCE IS CHOSEN
 
@@ -371,7 +372,56 @@ PLAN = {
                          "inside) really was Hungarian after the First Vienna "
                          "Award, so it stays."),
     },
-    "map.odmap": {},
+    # ── AFRICA'S WORLD WAR, January 2000 ──
+    #
+    # Not states anybody recognised, and governments all the same: each held
+    # ground, ran it and fielded an army, and the map gave all of it to the
+    # capital they were fighting. The front is the one the Lusaka ceasefire of
+    # July 1999 froze and nobody kept. Provinces are whole, so a front that cut
+    # through one gives it to whoever held most of it.
+    "map.odmap": {
+        "MLC": dict(name="MLC", color="#7f8f3a", treasury=8.0,
+                    compass="local", censor=False,
+                    flag={"type": "solid", "colors": ["#f08a1d"],
+                          "symbols": [{"type": "disc", "x": 0.5, "y": 0.5, "size": 0.34, "colors": ["#ffffff"]},
+                                      {"type": "star_5", "x": 0.5, "y": 0.5, "size": 0.22, "colors": ["#1f8a3b"]}]},
+                    at=[(20.8521, 2.5269), (24.104, 1.2524), (27.7954, 2.2192)],
+                    garrison=120000,
+                    note="The Congolese Liberation Movement, Jean-Pierre Bemba's, armed by Uganda and run from "
+                         "Gbadolite: Equateur and the north. The north-east around "
+                         "Bunia and Isiro was under a second Ugandan client, RCD-ML, "
+                         "too small to stand apart here. Flag approximated."),
+        "RCD": dict(name="RCD-Goma", color="#9a4f86", treasury=8.0,
+                    compass="local", censor=False,
+                    flag={"type": "hstripes_3", "colors": ["#2f6fb5", "#f2c50c", "#1f8a3b"]},
+                    at=[(25.3784, -1.5161), (28.147, -1.2524), (27.4878, -3.8452), (27.4438, -7.8442)],
+                    garrison=150000,
+                    note="The Congolese Rally for Democracy, Rwanda's ally: the Kivus, Maniema and northern "
+                         "Katanga. Kasai stays with Kinshasa, which held Mbuji-Mayi. "
+                         "Flag approximated."),
+        "UNI": dict(name="UNITA", color="#b5483f", treasury=6.0,
+                    compass="local", censor=False,
+                    flag={"type": "hstripes_3", "colors": ["#ce1126", "#1f8a3b", "#ce1126"],
+                          "symbols": [{"type": "sun", "x": 0.5, "y": 0.5, "size": 0.3, "colors": ["#101010"]}]},
+                    at=[(19.3579, -11.1841), (20.5884, -13.9966), (19.1382, -16.2817)],
+                    garrison=90000,
+                    note="Savimbi's army after it lost Bailundo and Andulo in October "
+                         "1999 and Jamba in December: Moxico and the Cuando Cubango. "
+                         "The diamond provinces had gone back to Luanda."),
+        "SPL": dict(name="SPLM", color="#2f8f8a", treasury=6.0,
+                    compass="local", censor=False,
+                    # Black, red and green with white between. The blue hoist
+                    # triangle has no equivalent over stripes: a disc stands in.
+                    flag={"type": "hstripes_n",
+                          "colors": ["#101010"] * 4 + ["#ffffff"] + ["#da121a"] * 4 + ["#ffffff"] + ["#078930"] * 4,
+                          "symbols": [{"type": "disc", "x": 0.2, "y": 0.5, "size": 0.5, "colors": ["#0f47af"]},
+                                      {"type": "star_5", "x": 0.2, "y": 0.5, "size": 0.26, "colors": ["#fcdd09"]}]},
+                    at=[(32.8491, 5.647), (28.8501, 7.0972)],
+                    garrison=130000,
+                    note="John Garang's movement in Equatoria and Bahr el Ghazal. Juba "
+                         "and Wau were garrisoned towns inside it. Not South Sudan, "
+                         "which was eleven years away."),
+    },
 }
 
 # Countries whose name is anachronistic for their own scenario's date. The
@@ -554,8 +604,75 @@ REASSIGN = {
     ],
 }
 
+# Who fought whom, both ways round. Angola, Namibia and Zimbabwe had come in for
+# Kabila in August 1998. Chad had too and had gone home by June 1999, and Sudan's
+# part was covert, so neither is at war here. Rwanda and Uganda had entered as
+# partners and fought each other in Kisangani that August: no longer allies.
+def _sides():
+    rel = {}
+    def both(a, b, **r):
+        rel.setdefault(a, {})[b] = dict(r)
+        rel.setdefault(b, {})[a] = dict(r)
+    kinshasa, invaders = ["COD", "AGO", "NAM", "ZWE"], ["RWA", "UGA", "RCD", "MLC"]
+    for i, a in enumerate(kinshasa):
+        for b in kinshasa[i + 1:]:
+            both(a, b, ally=True)
+        for b in invaders:
+            both(a, b, war=True)
+    both("COD", "BDI", war=True)      # in South Kivu, and nowhere else
+    both("RWA", "RCD", ally=True)
+    both("RWA", "BDI", ally=True)
+    both("UGA", "MLC", ally=True)
+    both("RWA", "UGA", ally=False)
+    both("MLC", "RCD", nonAggression=True)
+    both("AGO", "UNI", war=True)
+    both("NAM", "UNI", war=True)      # from December 1999, across the Okavango
+    both("SDN", "SPL", war=True)
+    both("UGA", "SPL", guarantee=True)
+    return rel
+
+
+# Ground a government had lost and never gave up. map -> {claimant: [holders]}
+CLAIMS = {"map.odmap": {"COD": ["MLC", "RCD"], "AGO": ["UNI"], "SDN": ["SPL"]}}
+
+# What the people running these countries stood for. The compass tool had no
+# entry for them and made one up out of a hash, which turned Kabila's Congo into
+# the "Free Territories of Congo" one turn in. Inside ENTER_RADIUS
+# (PoliticalIdentity.h), so each opens under its own name and flag. The
+# provinces move by the same amount: this says who governs, not how content
+# anybody is with it. map -> {iso: (left, auth)}
+STANCE = {
+    "map.odmap": {
+        "COD": (10, 36), "MLC": (-20, 22), "RCD": (10, 30), "RWA": (-10, 36),
+        "UGA": (10, 34), "BDI": (5, 32), "ZWE": (25, 32), "NAM": (20, 5),
+        "UNI": (-25, 28), "SPL": (15, 25),
+    },
+}
+
+# Belligerents the map gave no soldiers to: it only places troops where it knew
+# of a war. map -> {iso: [(lon, lat, count)]}; only for a country with none.
+GARRISONS = {
+    "map.odmap": {
+        "ZWE": [(31.0, -17.8, 130000), (28.6, -20.2, 100000), (31.6, -20.6, 100000)],
+        "NAM": [(17.1, -22.6, 50000), (17.5, -18.5, 50000)],
+    },
+}
+
+# A state whose flag was another one on the scenario's date.
+FLAGS = {
+    "map.odmap": {
+        # 1997 to 2003: blue, a gold star, and six small ones down the hoist.
+        # The red diagonal the map drew came back in 2006.
+        "COD": {"type": "solid", "colors": ["#007fff"],
+                "symbols": [{"type": "star_5", "x": 0.56, "y": 0.5, "size": 0.36, "colors": ["#fcd116"]}] +
+                           [{"type": "star_5", "x": 0.09, "y": round(0.10 + 0.16 * i, 2), "size": 0.09,
+                             "colors": ["#fcd116"]} for i in range(6)]},
+    },
+}
+
 # Historically load-bearing, and cheap to state.
 RELATIONS = {
+    "map.odmap": _sides(),
     "1918.odmap": {"UKR": {"GER": {"ally": True}}},
     "1945.odmap": {"JPN": {"USA": {"war": False}}},
 }
@@ -622,6 +739,7 @@ def apply_map(name, check):
         claims = rd("claims.json") or {}
         starting = rd("starting_policies.json") or {}
         meta = rd("metadata.json") or {}
+        local = rd("political_compass.json") or {}
 
         print(f"\n=== {name}  {meta.get('name','?')}  [{meta.get('map_date','?')}] ===")
 
@@ -641,12 +759,14 @@ def apply_map(name, check):
                 "id": cid, "iso_a3": iso, "name": spec["name"],
                 "color": spec["color"],
                 "flag_actual": spec["flag"],
-                "flag_censored": {"type": "solid", "colors": [spec["color"]],
-                                  "censored": True},
+                "flag_censored": ({"type": "solid", "colors": [spec["color"]],
+                                   "censored": True}
+                                  if spec.get("censor", True) else spec["flag"]),
                 "treasury": spec["treasury"],
             }
             compass[iso] = spec["compass"]
             have[iso] = cid
+            took_at = []
 
             took = {}
             pids = resolve(spec["at"], pid_arr, iso)
@@ -664,7 +784,16 @@ def apply_map(name, check):
                 # under -- otherwise every new state opens under occupation.
                 for unit in armies.get(str(pid), []):
                     unit["country_id"] = cid
+                if spec.get("garrison"):
+                    armies[str(pid)] = [{"country_id": cid, "count": spec["garrison"]}]
+                took_at.append(str(pid))
                 moved += 1
+            if spec["compass"] == "local":
+                # What the people there think. A government far from them opens
+                # the game with its own provinces in revolt.
+                rows = [local[p] for p in took_at if p in local]
+                compass[iso] = {k: round(sum(r[k] for r in rows) / max(1, len(rows)))
+                                for k in ("left", "auth")}
             src = ", ".join(f"{n} from {k}" for k, n in sorted(took.items()))
             print(f"  add   {iso:4s} {spec['name']:26s} cid {cid:4d}  "
                   f"{len(pids)} provinces ({src})")
@@ -733,6 +862,42 @@ def apply_map(name, check):
             if iso in have:
                 relations.setdefault(iso, {}).update(rel)
 
+        for iso, (left, auth) in STANCE.get(name, {}).items():
+            was = compass.get(iso)
+            if iso not in have or was is None or (was["left"], was["auth"]) == (left, auth):
+                continue
+            d = {"left": left - was["left"], "auth": auth - was["auth"]}
+            for pid, pv in provinces.items():
+                if pv["iso_a3"] == iso and pid in local:
+                    for k in d:
+                        local[pid][k] = max(-100, min(100, local[pid][k] + d[k]))
+            compass[iso] = {"left": left, "auth": auth}
+            print(f"  lean  {iso:4s} {was} -> {compass[iso]}")
+
+        for iso, places in GARRISONS.get(name, {}).items():
+            cid = have.get(iso)
+            if cid is None or any(u["country_id"] == cid for us in armies.values() for u in us):
+                continue
+            for lon, lat, count in places:
+                for pid in resolve([(lon, lat)], pid_arr, iso):
+                    if provinces[str(pid)]["iso_a3"] == iso:
+                        armies.setdefault(str(pid), []).append({"country_id": cid, "count": count})
+                    else:
+                        print(f"  WARN  {iso}: {lon},{lat} is not its ground", file=sys.stderr)
+
+        for iso, holders in CLAIMS.get(name, {}).items():
+            mine = claims.setdefault(iso, [])
+            for pid, pv in provinces.items():
+                if pv["iso_a3"] in holders and int(pid) not in mine:
+                    mine.append(int(pid))
+            mine.sort()
+
+        for iso, flag in FLAGS.get(name, {}).items():
+            if iso in have and countries[str(have[iso])]["flag_actual"] != flag:
+                countries[str(have[iso])]["flag_actual"] = flag
+                countries[str(have[iso])]["flag_censored"] = flag
+                print(f"  flag  {iso:4s} as on {meta.get('map_date', '?')}")
+
         # An army filed under someone other than the owner of the ground it is
         # standing on. The engine has no notion of a turn-zero occupation, so
         # this reads as a foreign army loose inside a country's borders. Every
@@ -777,6 +942,7 @@ def apply_map(name, check):
         for fn, obj in (("countries.json", countries),
                         ("provinces.json", provinces),
                         ("country_compass.json", compass),
+                        ("political_compass.json", local or None),
                         ("relations.json", relations),
                         ("armies.json", armies),
                         ("ships.json", ships),

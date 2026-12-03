@@ -65,6 +65,9 @@ ERA_OF = {
     "1962": "jet", "1962ax": "jet", "1984": "jet", "1990": "jet", "map": "jet",
 }
 
+# Belligerents with an army and no aircraft: movements, not states.
+NO_AIR = {"map": {"MLC", "RCD", "UNI", "SPL"}}
+
 
 def build(archive, era):
     spec = ERAS[era]
@@ -78,6 +81,8 @@ def build(archive, era):
         resources = json.loads(z.read("resources.json")) if "resources.json" in names else {}
         population = json.loads(z.read("population.json")) if "population.json" in names else {}
     owner = {int(k): int(v.get("country_id", 0)) for k, v in provinces.items()}
+    grounded = {int(v["country_id"]) for v in provinces.values()
+                if v.get("iso_a3") in NO_AIR.get(os.path.basename(archive)[:-len(".odmap")], ())}
     troops = {}
     for pid, units in armies.items():
         for u in units:
@@ -99,7 +104,7 @@ def build(archive, era):
 
     out = {"version": 1, "research": {}, "structures": {}, "aircraft": {}}
     for cid in sorted(set(troops) | set(works)):
-        if cid <= 0:
+        if cid <= 0 or cid in grounded:
             continue
         # Whichever says more: the army, or the industry. Neither alone covers
         # every map -- Modern Day places troops only where there is a war or a

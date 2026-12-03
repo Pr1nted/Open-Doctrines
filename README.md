@@ -102,7 +102,7 @@ other way. One is not this planet.
 
 | Scenario | Year | |
 |---|------|---|
-| Modern Day | 2000    | 185 countries. Population from World Bank totals, deposits from USGS surveys. |
+| Modern Day | 2000    | 189 countries and movements, the Congo war among them. Population from World Bank totals, deposits from USGS surveys. |
 | The Powder Keg | 1914 | Five empires and a continent of alliances waiting on one funeral. |
 | The Last Spring | 1918 | Germany has won in the east and is losing in the west. |
 | The Gathering Storm | 1939 | Europe on the morning the Wehrmacht crossed the Polish border. |
