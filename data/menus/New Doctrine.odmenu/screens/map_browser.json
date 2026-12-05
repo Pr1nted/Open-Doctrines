@@ -1,0 +1,57 @@
+{
+  "elements": [
+    {
+      "id": "nd.column",
+      "template": "panel",
+      "style": "column",
+      "before": "map_browser.body",
+      "w": "72%",
+      "h": "100%",
+      "anim": {
+        "enter": {
+          "from": {
+            "x": -60,
+            "alpha": 0
+          },
+          "ms": 140,
+          "ease": "out-cubic",
+          "delay": 0
+        }
+      }
+    },
+    {
+      "id": "nd.edge",
+      "template": "panel",
+      "style": "edge",
+      "before": "map_browser.body",
+      "x": "72%",
+      "w": 2,
+      "h": "100%",
+      "anim": {
+        "enter": {
+          "from": {
+            "x": -60,
+            "alpha": 0
+          },
+          "ms": 140,
+          "ease": "out-cubic",
+          "delay": 0
+        }
+      }
+    },
+    {
+      "id": "map_browser.body",
+      "w": "72%",
+      "anim": {
+        "enter": {
+          "from": {
+            "x": -30
+          },
+          "ms": 140,
+          "ease": "out-cubic",
+          "delay": 20
+        }
+      }
+    }
+  ]
+}

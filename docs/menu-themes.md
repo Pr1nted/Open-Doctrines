@@ -169,6 +169,11 @@ draws inside the theme's parts, and `"lists": "ledger"` draws the saves and
 mods lists as ruled rows instead of a box. It also turns the in-game screens
 into solid sheets with one header, beside the sidebar instead of over it
 (Politics, Economy, Claims, Research, Monuments, Army, the trade and peace offers, the province panel and the country profile; small windows keep the old panel).
+On the menus it draws Load World, New World and the file browser in the
+same look, with every dialog on them square and solid: delete and rename,
+world settings, naming a new world, a map's details, its licence (reflowed
+into paragraphs) and the Greater Diplomacy 5 translation. Only the drawing
+changes: each button is where it always was.
 
 A theme that puts its own `open:account` button on the main screen takes
 Account out of the list, as long as one of those buttons is showing.

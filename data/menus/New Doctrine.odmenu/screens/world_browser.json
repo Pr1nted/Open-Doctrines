@@ -58,9 +58,9 @@
       "template": "native:world_preview",
       "style": "hero",
       "anchor": "right",
-      "x": -64,
+      "x": -32,
       "y": -40,
-      "w": "38%",
+      "w": "36%",
       "h": 420,
       "anim": {
         "enter": {

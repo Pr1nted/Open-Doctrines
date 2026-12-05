@@ -1288,6 +1288,21 @@ private:
     void drawHudCountryProfile();
     void drawHudCeasefire();
     void drawWorldBrowserBody();
+    // Menu screens and their dialogs in the sheets' look (Game_SheetMenus.cpp).
+    // Drawing only: each screen's update still answers its clicks, with the
+    // same rectangles.
+    enum class MenuBtn { Plain, Primary, Danger, Warn };
+    bool menuButton(Rectangle r, const char* label, MenuBtn kind = MenuBtn::Plain, bool enabled = true, int fs = 18);
+    void menuDialog(Rectangle box, const char* title, Color titleInk = Color{232, 237, 243, 255});
+    void menuField(Rectangle r, const std::string& text);
+    void menuHeading(const char* title, float x, float y);
+    void menuScrollbar(Rectangle track, int first, int shown, int total);
+    void drawWorldBrowserSheet();
+    bool drawMapBrowserSheet();          ///< true when a dialog took the screen
+    void drawMapListSheet(const std::vector<int>& visible, bool showImport, bool showGd5, bool showUnciv);
+    void drawFileBrowserSheet();
+    int  mapTabStartX() const;
+    std::string saveSortText() const;   ///< "Sort: Last played"
     void drawFileBrowserBody();
     void drawMapBrowserBody();
     void drawCountrySelectBody();
