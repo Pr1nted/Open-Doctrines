@@ -3369,6 +3369,7 @@ bool Game::stepDisplayValueRow(int index, int dir) {
         int cur = (int)od::systemFromToken(m_config.dateSystem);
         cur = (cur + step + n) % n;
         m_config.dateSystem = od::systemToken((od::DateSystem)cur);
+        achNote("calendar_changed");
     } else {
         return false;
     }

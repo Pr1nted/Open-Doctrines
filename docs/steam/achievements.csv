@@ -107,4 +107,31 @@ ACH_MAP_EDITOR_20,"Continental Drift, Manual Edition",Save 20 map editor project
 ACH_TIMELAPSE,Director's Cut,Export a timelapse of your world.,0,achievements/ACH_TIMELAPSE.png,achievements/ACH_TIMELAPSE_locked.png
 ACH_TRANSLATOR,Dragoman's Apprentice,Translate a map to another game with the launcher's map translator.,0,achievements/ACH_TRANSLATOR.png,achievements/ACH_TRANSLATOR_locked.png
 ACH_TEMPLEOS,Divine Intellect,Run Open Doctrines on TempleOS from the launcher.,1,achievements/ACH_TEMPLEOS.png,achievements/ACH_TEMPLEOS_locked.png
+ACH_AIRFIELD,"Field of Dreams, Paved Edition","Build an airfield. If you pave it, they will come.",0,achievements/ACH_AIRFIELD.png,achievements/ACH_AIRFIELD_locked.png
+ACH_AIR_DESIGN,"Paper Airplanes, Officially",Save an aircraft design of your own. The engineers have notes.,0,achievements/ACH_AIR_DESIGN.png,achievements/ACH_AIR_DESIGN_locked.png
+ACH_AIRCRAFT_100,Air Superiority Complex,Have 100 aircraft at once.,0,achievements/ACH_AIRCRAFT_100.png,achievements/ACH_AIRCRAFT_100_locked.png
+ACH_AIRCRAFT_1000,Blot Out the Sun,"Have 1,000 aircraft at once. Then we shall fight in the shade.",0,achievements/ACH_AIRCRAFT_1000.png,achievements/ACH_AIRCRAFT_1000_locked.png
+ACH_BOMB,"Death From Above, Roughly",Complete a bombing mission over its target.,0,achievements/ACH_BOMB.png,achievements/ACH_BOMB_locked.png
+ACH_BOMB_50,"Strategic, in the Loosest Sense",Complete 50 bombing missions.,0,achievements/ACH_BOMB_50.png,achievements/ACH_BOMB_50_locked.png
+ACH_PARADROP,Uninvited Dinner Guests,Take a province with paratroopers.,0,achievements/ACH_PARADROP.png,achievements/ACH_PARADROP_locked.png
+ACH_AIR_SINK,The Battleship Was Obsolete Anyway,Sink a ship from the air.,0,achievements/ACH_AIR_SINK.png,achievements/ACH_AIR_SINK_locked.png
+ACH_MONUMENT_BOMBED,Everyone's a Critic,Destroy a monument with an air strike.,1,achievements/ACH_MONUMENT_BOMBED.png,achievements/ACH_MONUMENT_BOMBED_locked.png
+ACH_AA,Look Up,Build anti-aircraft defences. Nobody ever looks up.,0,achievements/ACH_AA.png,achievements/ACH_AA_locked.png
+ACH_AIRCRAFT_LOST,What Goes Up,Lose 100 aircraft. Must come down.,0,achievements/ACH_AIRCRAFT_LOST.png,achievements/ACH_AIRCRAFT_LOST_locked.png
+ACH_NAVAL_LANDING,We Shall Fight on Their Beaches,Take a province by landing troops from the sea.,0,achievements/ACH_NAVAL_LANDING.png,achievements/ACH_NAVAL_LANDING_locked.png
+ACH_WITHDRAW,Advancing in the Other Direction,Withdraw from a battle.,0,achievements/ACH_WITHDRAW.png,achievements/ACH_WITHDRAW_locked.png
+ACH_DESERTERS,The Unpaid Interns Walked Out,"Lose 10,000 soldiers to desertion. Turns out armies want paying.",0,achievements/ACH_DESERTERS.png,achievements/ACH_DESERTERS_locked.png
+ACH_TRADE,No Bullets Were Harmed,Complete a trade deal without firing a shot.,0,achievements/ACH_TRADE.png,achievements/ACH_TRADE_locked.png
+ACH_TRADE_LAND,"Location, Location, Location",Get a province through a trade instead of a war.,0,achievements/ACH_TRADE_LAND.png,achievements/ACH_TRADE_LAND_locked.png
+ACH_TRADE_10,Pleasure Doing Business,Complete 10 trade deals.,0,achievements/ACH_TRADE_10.png,achievements/ACH_TRADE_10_locked.png
+ACH_RELEASE,Free at Last (Terms and Conditions Apply),Set a nation free as part of a deal.,0,achievements/ACH_RELEASE.png,achievements/ACH_RELEASE_locked.png
+ACH_MONUMENT_MOVE,Some Assembly Required,Move a monument somewhere it looks better.,0,achievements/ACH_MONUMENT_MOVE.png,achievements/ACH_MONUMENT_MOVE_locked.png
+ACH_MAPS_3,Time Tourist,Start games on 3 different maps.,0,achievements/ACH_MAPS_3.png,achievements/ACH_MAPS_3_locked.png
+ACH_MAPS_ALL,"Been There, Ended That",Start a game on every map the game ships with.,0,achievements/ACH_MAPS_ALL.png,achievements/ACH_MAPS_ALL_locked.png
+ACH_ROME,"Veni, Vidi, Clicked",Start a game in the Late Republic.,0,achievements/ACH_ROME.png,achievements/ACH_ROME_locked.png
+ACH_MARS,"Red Planet, Red Tape",Start a game on Mars. Somebody has to fill in the forms.,0,achievements/ACH_MARS.png,achievements/ACH_MARS_locked.png
+ACH_CALENDAR,"What Year Is It, Even?",Switch the calendar the date is shown in.,0,achievements/ACH_CALENDAR.png,achievements/ACH_CALENDAR_locked.png
+ACH_REWIND,Let's Pretend That Didn't Happen,Rewind the world to an earlier turn.,0,achievements/ACH_REWIND.png,achievements/ACH_REWIND_locked.png
+ACH_THEME,New Curtains,Switch the menus to a different theme.,0,achievements/ACH_THEME.png,achievements/ACH_THEME_locked.png
+ACH_THEME_EDITOR,Interior Decorator,Save a menu theme you made in the visual editor.,0,achievements/ACH_THEME_EDITOR.png,achievements/ACH_THEME_EDITOR_locked.png
 ACH_COMPLETIONIST,Get a Life (Affectionate),Earn 75 other achievements.,0,achievements/ACH_COMPLETIONIST.png,achievements/ACH_COMPLETIONIST_locked.png

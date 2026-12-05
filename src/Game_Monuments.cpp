@@ -304,6 +304,7 @@ void Game::resolveMonumentMoves(int countryId) {
             m_monuments.erase(it);
             m_monuments[m.to] = h;
             rebuildMonumentEffects();
+            if (countryId == m_playerCountryId) achNote("monuments_moved");
             const Province* p = m_provinces.getProvinceById(m.to);
             if (tell) addNotification(p && !p->name.empty()
                                           ? std::string(TextFormat(T("%s has moved to %s."), name.c_str(), od::i18n::properName(p->name).c_str()))

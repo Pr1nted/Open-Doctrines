@@ -336,6 +336,7 @@ void Game::loseFlights(odair::Mission& m, int lost) {
                                    [](const odair::Flight& f) { return f.count <= 0; }),
                     m.flights.end());
     m_airLostThisTurn[m.countryId] += lost;
+    if (lost > 0 && m.countryId == m_playerCountryId) achNote("aircraft_lost", lost);
 }
 
 void Game::resolveAirMissions() {
@@ -453,12 +454,14 @@ void Game::resolveAirMissions() {
                         s.count -= (int)(s.count * e.parkedLossPct / 100.0f);
                 }
                 done = TextFormat(T("Bombed %s: %.1f t dropped, %lld troops killed."), where.c_str(), tonnes, killed);
+                if (m.countryId == m_playerCountryId) achNote("air_bombings");
                 break;
             }
             case odair::M_PARADROP: {
                 const int men = odair::paratroopers(p.capacity);
                 int survivors = 0;
                 const bool took = resolveAssault(m.countryId, m.targetPid, men, survivors);
+                if (took && m.countryId == m_playerCountryId) achNote("paradrop_captures");
                 done = took ? TextFormat(T("Paratroopers took %s."), where.c_str())
                             : TextFormat(T("Paratroopers landed on %s and failed."), where.c_str());
                 break;
@@ -476,6 +479,7 @@ void Game::resolveAirMissions() {
                     s.countryId = UNC_CID;
                     s.crew = 0;
                     done = TextFormat(T("Sank a %s."), s.type.c_str());
+                    if (m.countryId == m_playerCountryId) achNote("air_ships_sunk");
                 } else {
                     done = TextFormat(T("Hit a %s for %d damage."), s.type.c_str(), dmg);
                 }
@@ -487,6 +491,7 @@ void Game::resolveAirMissions() {
                 if ((float)(simRand() % 1000) / 1000.0f < odair::monumentHitChance(tonnes)) {
                     if (destroyMonumentByOrdnance(m.targetPid)) {
                         done = TextFormat(T("Destroyed the monument at %s."), where.c_str());
+                        if (m.countryId == m_playerCountryId) achNote("monuments_bombed");
                     } else if (mon->second.level > 1) {
                         mon->second.level -= 1;
                         rebuildMonumentEffects();

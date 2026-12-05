@@ -285,6 +285,7 @@ bool Game::updateMenuDrawer() {
             return true;
         }
         if (applyMenuTheme(e.name)) {
+            if (e.name != m_config.menuTheme) achNote("themes_switched");
             m_config.menuTheme = e.name;
             m_config.save(m_configPath);
             Audio::get().playSfx("click_light");

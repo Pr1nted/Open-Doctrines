@@ -24,10 +24,10 @@ struct Def {
     int         icon;        // tile in data/icons/achievements.png
 };
 
-inline constexpr int kIconTiles = 52;
+inline constexpr int kIconTiles = 58;
 inline constexpr int kIconTilePx = 64;
 
-inline constexpr const char* kCatalogHash = "e90662032016d660";
+inline constexpr const char* kCatalogHash = "74af56f5ae0deff1";
 
 inline constexpr Def kCatalog[] = {
     {"first_steps", "ACH_FIRST_STEPS", "Mr. President, Wake Up", "Pick a country and take charge of it. Nobody asked if you were qualified.", "meta", "games_started", 1.0, 0, 0, false, "", 0},
@@ -138,14 +138,41 @@ inline constexpr Def kCatalog[] = {
     {"timelapse", "ACH_TIMELAPSE", "Director's Cut", "Export a timelapse of your world.", "creator", "timelapses", 1.0, 0, 0, false, "", 50},
     {"translator", "ACH_TRANSLATOR", "Dragoman's Apprentice", "Translate a map to another game with the launcher's map translator.", "creator", "maps_translated", 1.0, 0, 0, false, "", 33},
     {"templeos", "ACH_TEMPLEOS", "Divine Intellect", "Run Open Doctrines on TempleOS from the launcher.", "creator", "templeos_runs", 1.0, 0, 0, true, "", 51},
+    {"airfield", "ACH_AIRFIELD", "Field of Dreams, Paved Edition", "Build an airfield. If you pave it, they will come.", "air", "airfields", 1.0, 0, 0, false, "", 25},
+    {"air_design", "ACH_AIR_DESIGN", "Paper Airplanes, Officially", "Save an aircraft design of your own. The engineers have notes.", "air", "air_designs_saved", 1.0, 0, 0, false, "", 52},
+    {"aircraft_100", "ACH_AIRCRAFT_100", "Air Superiority Complex", "Have 100 aircraft at once.", "air", "aircraft", 100.0, 1, 0, false, "airfield", 25},
+    {"aircraft_1000", "ACH_AIRCRAFT_1000", "Blot Out the Sun", "Have 1,000 aircraft at once. Then we shall fight in the shade.", "air", "aircraft", 1000.0, 4, 0, false, "aircraft_100", 25},
+    {"bomb", "ACH_BOMB", "Death From Above, Roughly", "Complete a bombing mission over its target.", "air", "air_bombings", 1.0, 0, 0, false, "", 53},
+    {"bomb_50", "ACH_BOMB_50", "Strategic, in the Loosest Sense", "Complete 50 bombing missions.", "air", "air_bombings", 50.0, 3, 0, false, "bomb", 53},
+    {"paradrop", "ACH_PARADROP", "Uninvited Dinner Guests", "Take a province with paratroopers.", "air", "paradrop_captures", 1.0, 1, 0, false, "", 54},
+    {"air_sink", "ACH_AIR_SINK", "The Battleship Was Obsolete Anyway", "Sink a ship from the air.", "air", "air_ships_sunk", 1.0, 1, 0, false, "", 47},
+    {"monument_bombed", "ACH_MONUMENT_BOMBED", "Everyone's a Critic", "Destroy a monument with an air strike.", "air", "monuments_bombed", 1.0, 1, 0, true, "", 41},
+    {"aa", "ACH_AA", "Look Up", "Build anti-aircraft defences. Nobody ever looks up.", "air", "aa_sites", 1.0, 0, 0, false, "", 5},
+    {"aircraft_lost", "ACH_AIRCRAFT_LOST", "What Goes Up", "Lose 100 aircraft. Must come down.", "air", "aircraft_lost", 100.0, 2, 0, false, "", 24},
+    {"naval_landing", "ACH_NAVAL_LANDING", "We Shall Fight on Their Beaches", "Take a province by landing troops from the sea.", "war", "landings_won", 1.0, 0, 0, false, "", 55},
+    {"withdraw", "ACH_WITHDRAW", "Advancing in the Other Direction", "Withdraw from a battle.", "war", "battles_withdrawn", 1.0, 0, 0, false, "", 17},
+    {"deserters", "ACH_DESERTERS", "The Unpaid Interns Walked Out", "Lose 10,000 soldiers to desertion. Turns out armies want paying.", "war", "deserters", 10000.0, 1, 0, false, "", 37},
+    {"trade", "ACH_TRADE", "No Bullets Were Harmed", "Complete a trade deal without firing a shot.", "diplomacy", "trades_done", 1.0, 0, 0, false, "", 30},
+    {"trade_land", "ACH_TRADE_LAND", "Location, Location, Location", "Get a province through a trade instead of a war.", "diplomacy", "provinces_bought", 1.0, 0, 0, false, "", 42},
+    {"trade_10", "ACH_TRADE_10", "Pleasure Doing Business", "Complete 10 trade deals.", "diplomacy", "trades_done", 10.0, 2, 0, false, "trade", 36},
+    {"release", "ACH_RELEASE", "Free at Last (Terms and Conditions Apply)", "Set a nation free as part of a deal.", "diplomacy", "nations_released", 1.0, 0, 0, false, "", 31},
+    {"monument_move", "ACH_MONUMENT_MOVE", "Some Assembly Required", "Move a monument somewhere it looks better.", "economy", "monuments_moved", 1.0, 0, 0, false, "", 41},
+    {"maps_3", "ACH_MAPS_3", "Time Tourist", "Start games on 3 different maps.", "meta", "maps_played", 3.0, 1, 0, false, "", 8},
+    {"maps_all", "ACH_MAPS_ALL", "Been There, Ended That", "Start a game on every map the game ships with.", "meta", "maps_played", 12.0, 6, 0, false, "maps_3", 8},
+    {"rome", "ACH_ROME", "Veni, Vidi, Clicked", "Start a game in the Late Republic.", "meta", "played_rome", 1.0, 0, 0, false, "", 56},
+    {"mars", "ACH_MARS", "Red Planet, Red Tape", "Start a game on Mars. Somebody has to fill in the forms.", "meta", "played_mars", 1.0, 0, 0, false, "", 11},
+    {"calendar", "ACH_CALENDAR", "What Year Is It, Even?", "Switch the calendar the date is shown in.", "meta", "calendar_changed", 1.0, 0, 0, false, "", 1},
+    {"rewind", "ACH_REWIND", "Let's Pretend That Didn't Happen", "Rewind the world to an earlier turn.", "meta", "rewinds", 1.0, 0, 0, false, "", 57},
+    {"theme", "ACH_THEME", "New Curtains", "Switch the menus to a different theme.", "creator", "themes_switched", 1.0, 0, 0, false, "", 49},
+    {"theme_editor", "ACH_THEME_EDITOR", "Interior Decorator", "Save a menu theme you made in the visual editor.", "creator", "themes_saved", 1.0, 0, 0, false, "", 49},
     {"completionist", "ACH_COMPLETIONIST", "Get a Life (Affectionate)", "Earn 75 other achievements.", "meta", "achievements_earned", 75.0, 30, 0, false, "", 12},
 };
 
 inline constexpr int kCatalogCount = int(sizeof(kCatalog) / sizeof(kCatalog[0]));
 
 inline constexpr const char* kCategories[] = {
-    "meta", "war", "artillery", "diplomacy", "economy", "empire", "science", "society", "navy", "social", "creator"
+    "meta", "war", "artillery", "diplomacy", "economy", "empire", "science", "society", "navy", "air", "social", "creator"
 };
-inline constexpr int kCategoryCount = 11;
+inline constexpr int kCategoryCount = 12;
 
 }  // namespace odach

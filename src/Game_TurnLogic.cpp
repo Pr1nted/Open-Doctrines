@@ -3684,6 +3684,7 @@ void Game::processShipDisembarks(int countryId) {
                                   atWarCids(countryId, dst->countryId);
         const bool took = resolveAssault(countryId, pid, crew, survivors);
         if (m_ai) m_ai->noteLanding(countryId, hostileShore);
+        if (took && hostileShore && countryId == m_playerCountryId) achNote("landings_won");
         if (m_config.aiDebug && took)
             printf("[LANDING] cid=%d took prov %d with %d of %d\n",
                    countryId, pid, survivors, crew);
@@ -6765,6 +6766,7 @@ void Game::applyCeasefireTerms(const std::string& sourceIso, const std::string& 
             if (popIt != m_provincePopulations.end()) rc.population += popIt->second;
         }
         const int newCid = releaseNation(ownerCid, rc);
+        if (newCid > 0 && ownerCid == m_playerCountryId) achNote("nations_released");
         if (newCid > 0)
             printf("[CEASEFIRE] %s releases %s on %zu province(s)\n",
                    who, tag.c_str(), provs.size());
@@ -6772,6 +6774,13 @@ void Game::applyCeasefireTerms(const std::string& sourceIso, const std::string& 
             printf("[CEASEFIRE] %s could NOT release %s -- the ground no longer "
                    "supports it; the rest of the treaty stands\n", who, tag.c_str());
     };
+    // A trade is a deal that ends no war. Counted here, where it takes
+    // effect, so the player's offers and the AI's both arrive by one road.
+    if (!endsWar && (srcCid == m_playerCountryId || tgtCid == m_playerCountryId)) {
+        achNote("trades_done");
+        const size_t got = srcCid == m_playerCountryId ? terms.theirProvs.size() : terms.ourProvs.size();
+        if (got > 0) achNote("provinces_bought", (double)got);
+    }
     freeNation(srcCid, terms.ourReleaseTag,   terms.ourReleaseProvs,   sourceIso.c_str());
     freeNation(tgtCid, terms.theirReleaseTag, terms.theirReleaseProvs, targetIso.c_str());
 
@@ -7827,6 +7836,7 @@ void Game::withdrawFromBattle(int provinceId, int attackerCid) {
                         (int)std::min(b.attackers(), (long long)INT32_MAX));
         m_battles.erase(m_battles.begin() + i);
         ++m_battlesWithdrawn;
+        if (attackerCid == m_playerCountryId) achNote("battles_withdrawn");
         return;
     }
 }

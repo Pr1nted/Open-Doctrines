@@ -20,6 +20,7 @@
 #include "Audio.h"
 #include "achievements/Achievements.h"
 #include "achievements/AchievementCatalog.gen.h"
+#include "Sheet.h"
 #include "i18n/Text.h"
 #include "net/AccountClient.h"
 #include "platform/SteamBridge.h"
@@ -83,6 +84,15 @@ void Game::achPlayerChose(int countryId) {
     int mine = count[countryId], biggest = 0;
     for (auto& [cid, n] : count)
         if (cid != UNC_CID && cid != BLC_CID && cid != SPC_CID) biggest = std::max(biggest, n);
+    // Which shipped map, for a world started from turn zero. Only STDmaps
+    // count: a custom map is somebody's own, and "every map" means ours.
+    if (m_turnNumber <= 1 && m_newWorldMapPath.find("STDmaps") != std::string::npos) {
+        std::string stem = m_newWorldMapPath.substr(m_newWorldMapPath.find_last_of("/\\") + 1);
+        stem = stem.substr(0, stem.rfind('.'));
+        if (!stem.empty()) achNoteSet("maps_played", stem);
+        if (stem == "rome50bc") achNote("played_rome");
+        if (stem == "mars") achNote("played_mars");
+    }
     if (mine == 1) achNote("started_tiny");
     if (mine > 0 && mine == biggest) achNote("started_biggest");
     achWorldStarted(m_turnNumber <= 1);
@@ -153,6 +163,24 @@ void Game::achTurnSnapshot(bool multiplayerTurn) {
     tr.set("allies", (double)now.allies.size());
     tr.set("research_known", researched == m_countryResearched.end() ? 0 : (double)researched->second.size());
     tr.set("ships", ships);
+    {
+        // Air: what stands on the player's ground, and what is parked on it.
+        int airfields = 0, aaSites = 0;
+        double aircraft = 0;
+        for (const auto& [pid, s] : m_provinceAir) {
+            if (s.level <= 0 || !now.provinces.count(pid)) continue;
+            if (s.kind == odair::AIRFIELD) ++airfields;
+            else if (s.kind == odair::AA) ++aaSites;
+        }
+        for (const auto& [pid, based] : m_provinceAircraft)
+            for (const odair::Squadron& q : based)
+                if (q.countryId == m_playerCountryId) aircraft += q.count;
+        tr.set("airfields", airfields);
+        tr.set("aa_sites", aaSites);
+        tr.set("aircraft", aircraft);
+    }
+    if (auto d = m_countryDesertersLastTurn.find(m_playerCountryId); d != m_countryDesertersLastTurn.end() && d->second > 0)
+        tr.add("deserters", (double)d->second);
     tr.set("troops", (double)countryTroops(m_playerCountryId));
     tr.set("max_industry", maxInd);
     tr.set("max_fort", maxFort);
@@ -325,6 +353,16 @@ void Game::achDrawIcon(int tile, bool unlocked, int x, int y, int size) {
 // -------------------------------------------------------------------- screen
 
 namespace {
+// A theme with ledger lists (New Doctrine) gets the screen as a ledger: solid,
+// square, ruled. Anything else keeps the medal cards below.
+bool ledgerLook() { return odTheme::g_chrome.on && odTheme::g_chrome.ledger; }
+
+// The close box, where each look draws it. update and draw must agree.
+Rectangle closeRect(int screenW) {
+    return ledgerLook() ? Rectangle{(float)screenW - 80, 24, 40, 40}
+                        : Rectangle{(float)(screenW - 52), 16, 36, 36};
+}
+
 const char* categoryLabel(const char* cat) {
     // The same words tools/i18n_extract.py offers translators, by design.
     if (!std::strcmp(cat, "meta")) return T("Head of State");
@@ -336,6 +374,7 @@ const char* categoryLabel(const char* cat) {
     if (!std::strcmp(cat, "science")) return T("Science");
     if (!std::strcmp(cat, "society")) return T("Society");
     if (!std::strcmp(cat, "navy")) return T("Navy");
+    if (!std::strcmp(cat, "air")) return T("Air Power");
     if (!std::strcmp(cat, "social")) return T("Multiplayer");
     if (!std::strcmp(cat, "creator")) return T("Creator");
     return cat;
@@ -363,7 +402,7 @@ void Game::updateAchievements() {
     }
     if (isMouseOverConsole()) return;
     const Vector2 mouse = getMouse();
-    const Rectangle xBtn = {(float)(m_screenW - 52), 16, 36, 36};
+    const Rectangle xBtn = closeRect(m_screenW);
     if (IsKeyPressed(KEY_ESCAPE) ||
         (CheckCollisionPointRec(mouse, xBtn) && clickReleasedHere())) {
         m_currentScreen = m_achBack;
@@ -392,6 +431,7 @@ void Game::drawAchievements() {
 }
 
 void Game::drawAchievementsBody() {
+    if (ledgerLook()) { drawAchievementsLedger(); return; }
     DrawRectangle(0, 0, m_screenW, m_screenH, Color{8, 10, 15, 200});
     const Color gold{201, 162, 39, 255};
     const Color ink{232, 228, 218, 255};
@@ -553,4 +593,165 @@ void Game::drawAchievementsBody() {
     const int xc = (int)xBtn.x + 18, yc = (int)xBtn.y + 18;
     DrawLineEx({(float)xc - 8, (float)yc - 8}, {(float)xc + 8, (float)yc + 8}, 2.5f, xHov ? RAYWHITE : LIGHTGRAY);
     DrawLineEx({(float)xc + 8, (float)yc - 8}, {(float)xc - 8, (float)yc + 8}, 2.5f, xHov ? RAYWHITE : LIGHTGRAY);
+}
+
+// ─── The ledger ──────────────────────────────────────────────────────────────
+//
+// The same facts as the cards, in New Doctrine's terms: the sheets' header and
+// colours, the categories as a column of buttons like the settings ledger, and
+// one ruled row per achievement. The theme's column is the ground; nothing here
+// dims anything, because a solid panel has nothing behind it to dim.
+void Game::drawAchievementsLedger() {
+    using namespace odSheet;
+    const Color accent = hexToColor(m_config.accent());
+    const Color waitInk = mix(kDim, accent, 0.55f);
+    auto& tr = odach::Tracker::get();
+    const auto rows = tr.entries();
+    const Vector2 mouse = getMouse();
+    const float w = (float)m_screenW, h = (float)m_screenH;
+    DrawRectangleRec({0, 0, w, h}, kGround);
+
+    int granted = 0, earned = 0;
+    for (auto& e : rows) { granted += e.granted; earned += e.earned; }
+
+    // ── Header: the title, the close box, the count and how far along ──
+    DrawText(T("Achievements"), 40, 26, 34, kInk);
+    const Rectangle x = closeRect(m_screenW);
+    const bool xHov = CheckCollisionPointRec(mouse, x);
+    DrawRectangleLinesEx(x, 2, xHov ? kInk : kEdge);
+    const Color xc = xHov ? kInk : kDim;
+    DrawLineEx({x.x + 13, x.y + 13}, {x.x + 27, x.y + 27}, 3, xc);
+    DrawLineEx({x.x + 27, x.y + 13}, {x.x + 13, x.y + 27}, 3, xc);
+
+    const std::string count = TextFormat(T("%d of %d confirmed"), granted, odach::kCatalogCount);
+    right(count.c_str(), x.x - 22, 26, 20, accent);
+    if (earned > granted)
+        right(TextFormat(T("%d earned, waiting"), earned - granted), x.x - 22, 50, 15, kDim);
+
+    float y = 84;
+    DrawRectangleRec({40, y, w - 80, 6}, kTrack);
+    DrawRectangleRec({40, y, (w - 80) * (float)granted / odach::kCatalogCount, 6}, accent);
+    y += 16;
+
+    std::string code = tr.syncStatus();
+    if (!odach::Tracker::keysBaked()) code = "no_keys";
+    const char* status = nullptr;
+    if (code == "sign_in") status = T("Sign in (Account) to have achievements confirmed.");
+    else if (code == "no_keys") status = T("This build cannot confirm achievements.");
+    else if (code == "not_issuing") status = T("The account service is not issuing achievements.");
+    else if (code == "unreachable") status = T("Achievements will be confirmed when the service is reachable.");
+    else if (code.rfind("waiting:", 0) == 0)
+        status = TextFormat(T("%d waiting to be confirmed by the account service."), atoi(code.c_str() + 8));
+    if (status) fitted(status, 40, y, w - 80, 15, kWarn);
+    y += 30;
+
+    // ── Closest to unlocking: three boxes, as on the cards ──
+    {
+        std::vector<const odach::Entry*> near;
+        for (auto& e : rows)
+            if (!e.earned && !e.def->hidden && e.def->gte > 1 && e.progress > 0) near.push_back(&e);
+        std::sort(near.begin(), near.end(), [](const odach::Entry* a, const odach::Entry* b) {
+            return a->progress / a->def->gte > b->progress / b->def->gte;
+        });
+        if (near.size() > 3) near.resize(3);
+        if (!near.empty()) {
+            DrawText(T("Closest to unlocking"), 40, (int)y, 15, kDim);
+            y += 24;
+            const float gap = 12, bw = (w - 80 - gap * 2) / 3;
+            for (size_t i = 0; i < near.size(); ++i) {
+                const odach::Entry& e = *near[i];
+                const float bx = 40 + i * (bw + gap);
+                DrawRectangleRec({bx, y, bw, 66}, kBand);
+                DrawRectangleLinesEx({bx, y, bw, 66}, 1, kEdge);
+                achDrawIcon(e.def->icon, false, (int)bx + 9, (int)y + 9, 48);
+                fitted(T(e.def->name), bx + 66, y + 10, bw - 76, 16, kInk);
+                const double p = std::min(1.0, e.progress / e.def->gte);
+                DrawRectangleRec({bx + 66, y + 34, bw - 78, 5}, kTrack);
+                DrawRectangleRec({bx + 66, y + 34, (float)((bw - 78) * p), 5}, accent);
+                fitted(TextFormat(T("%.0f of %.0f  ·  %d%%"), std::min(e.progress, e.def->gte), e.def->gte, (int)(p * 100)),
+                       bx + 66, y + 44, bw - 76, 13, kDim);
+            }
+            y += 66 + 22;
+        }
+    }
+    DrawRectangleRec({0, y, w, 1}, kRule);
+    y += 1;
+
+    // ── The categories, a column of buttons down the left ──
+    const float colW = 210, top = y + 20;
+    m_achChipRects.clear();
+    {
+        float cy = top;
+        for (int i = -1; i < odach::kCategoryCount; ++i) {
+            const char* label = i < 0 ? T("All") : categoryLabel(odach::kCategories[i]);
+            int have = 0, of = 0;
+            for (auto& e : rows)
+                if (i < 0 || !std::strcmp(e.def->cat, odach::kCategories[i])) { ++of; have += e.granted; }
+            const Rectangle r{40, cy, colW, 38};
+            const bool on = m_achFilter == i + 1, hov = CheckCollisionPointRec(mouse, r);
+            DrawRectangleRec(r, on ? accent : hov ? Color{40, 49, 62, 255} : kBand);
+            DrawRectangleLinesEx(r, 1, on || hov ? accent : kEdge);
+            const Color ink = on ? inkOn(accent) : hov ? WHITE : kInk;
+            const std::string tally = TextFormat("%d/%d", have, of);
+            const int tw = MeasureText(tally.c_str(), 14);
+            fitted(label, r.x + 14, r.y + 10, colW - 28 - tw - 10, 17, ink);
+            DrawText(tally.c_str(), (int)(r.x + colW - 14 - tw), (int)r.y + 12, 14, on ? ink : kDim);
+            m_achChipRects.push_back(r);
+            cy += 38 - 1;   // the borders share a line
+        }
+    }
+
+    // ── The ledger itself ──
+    const float lx = 40 + colW + 24, lw = w - lx - 40;
+    const Rectangle list{lx, top, lw, h - top - 24};
+    const float rowH = 74;
+    int shown = 0;
+    for (const auto& e : rows)
+        if (m_achFilter == 0 || !std::strcmp(e.def->cat, odach::kCategories[m_achFilter - 1])) ++shown;
+    BeginScissorMode((int)(m_inputOrigin.x + list.x), (int)(m_inputOrigin.y + list.y), (int)list.width, (int)list.height);
+    float ry = list.y - m_achScroll;
+    DrawRectangleRec({lx, ry, lw - 12, 1}, kRule);
+    for (const auto& e : rows) {
+        if (m_achFilter > 0 && std::strcmp(e.def->cat, odach::kCategories[m_achFilter - 1]) != 0) continue;
+        if (ry + rowH < list.y || ry > list.y + list.height) { ry += rowH; continue; }
+        const float rw = lw - 12;   // the scroll bar's lane
+        const bool lit = e.granted;
+        const bool secret = e.def->hidden && !e.earned;
+        if (lit) DrawRectangleRec({lx, ry + 1, 3, rowH - 1}, accent);   // a confirmed row carries the accent
+        achDrawIcon(e.def->icon, lit, (int)lx + 14, (int)ry + 11, 52);
+
+        // Right-hand state: confirmed, a wait with its date, or a bar.
+        const float sw = 190, sx = lx + rw - sw;
+        if (lit) {
+            right(e.modded ? T("Confirmed (modified rules)") : T("Confirmed"), lx + rw - 8, ry + 29, 15, accent);
+        } else if (e.earned) {
+            const char* state = T("Waiting for confirmation");
+            const long long left = e.retryAt - (long long)std::time(nullptr);
+            if (left > 90 * 60) state = TextFormat(T("Confirms in about %d hours"), (int)((left + 1800) / 3600));
+            else if (left > 90) state = TextFormat(T("Confirms in about %d minutes"), (int)((left + 30) / 60));
+            right(state, lx + rw - 8, ry + 29, 15, waitInk);
+        } else if (!secret && e.def->gte > 1) {
+            const double p = std::min(1.0, e.progress / e.def->gte);
+            DrawRectangleRec({sx, ry + 42, sw - 8, 5}, kTrack);
+            DrawRectangleRec({sx, ry + 42, (float)((sw - 8) * p), 5}, accent);
+            right(TextFormat("%.0f / %.0f", std::min(e.progress, e.def->gte), e.def->gte), lx + rw - 8, ry + 20, 14, kDim);
+        }
+
+        const float tx = lx + 82, tw = sx - tx - 16;
+        fitted(secret ? T("Hidden achievement") : T(e.def->name), tx, ry + 13, tw, 19, lit ? kInk : kDim);
+        const std::string desc = secret ? T("Keep playing. Or keep doing something you probably shouldn't.")
+                                        : T(e.def->desc);
+        const auto lines = wrapText(desc, 15, (int)tw);
+        for (size_t i = 0; i < lines.size() && i < 2; ++i)
+            DrawText(lines[i].c_str(), (int)tx, (int)(ry + 38 + i * 17), 15, lit ? kDim : Color{112, 121, 136, 255});
+        DrawRectangleRec({lx, ry + rowH, rw, 1}, kRule);
+        ry += rowH;
+    }
+    EndScissorMode();
+    m_achScrollMax = std::max(0.0f, shown * rowH + 2 - list.height);
+    if (m_achScrollMax > 0) {
+        const float bh = std::max(30.0f, list.height * list.height / (shown * rowH));
+        DrawRectangleRec({list.x + list.width - 6, list.y, 6, list.height}, kBand);
+        DrawRectangleRec({list.x + list.width - 6, list.y + (list.height - bh) * m_achScroll / m_achScrollMax, 6, bh}, kEdge);
+    }
 }

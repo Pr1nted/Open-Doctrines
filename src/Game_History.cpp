@@ -677,6 +677,7 @@ bool Game::revertToTurn(int turn) {
         m_pendingRevertSave = savePath;
         m_pendingRevertTurn = turn;
         m_historyStatus = "Loading save to revert to turn " + std::to_string(turn);
+        achNote("rewinds");
         return true;
     }
 
@@ -752,6 +753,7 @@ bool Game::applyTurnRewind(const std::string& savePath, int turn) {
     if (m_playerCountryId > 0) m_currentScreen = SCREEN_PLAYING;
     m_historyStatus = "Reverted to turn " + std::to_string(turn);
     LoadLog() << "  " << m_historyStatus << std::endl;
+    achNote("rewinds");
     return true;
 }
 

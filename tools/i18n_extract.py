@@ -264,7 +264,7 @@ def literals_in(line):
 CATEGORY_LABELS = {
     "meta": "Head of State", "war": "Warfare", "artillery": "Artillery",
     "diplomacy": "Diplomacy", "economy": "Economy", "empire": "Empire",
-    "science": "Science", "society": "Society", "navy": "Navy",
+    "science": "Science", "society": "Society", "navy": "Navy", "air": "Air Power",
     "social": "Multiplayer", "creator": "Creator",
 }
 

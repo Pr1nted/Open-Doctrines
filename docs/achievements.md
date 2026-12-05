@@ -1,6 +1,6 @@
 # Achievements
 
-There are 109 of them, defined in `tools/achievements/catalog.json`. Every other
+There are 136 of them, defined in `tools/achievements/catalog.json`. Every other
 copy of the catalog is generated from that file by `tools/gen_achievements.py`:
 
 | Copy | What uses it |

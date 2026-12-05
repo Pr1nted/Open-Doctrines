@@ -129,4 +129,31 @@ localisation upload on the same page.
 | 106 | `ACH_TIMELAPSE` | Director's Cut | Export a timelapse of your world. |  |
 | 107 | `ACH_TRANSLATOR` | Dragoman's Apprentice | Translate a map to another game with the launcher's map translator. |  |
 | 108 | `ACH_TEMPLEOS` | Divine Intellect | Run Open Doctrines on TempleOS from the launcher. | yes |
-| 109 | `ACH_COMPLETIONIST` | Get a Life (Affectionate) | Earn 75 other achievements. |  |
+| 109 | `ACH_AIRFIELD` | Field of Dreams, Paved Edition | Build an airfield. If you pave it, they will come. |  |
+| 110 | `ACH_AIR_DESIGN` | Paper Airplanes, Officially | Save an aircraft design of your own. The engineers have notes. |  |
+| 111 | `ACH_AIRCRAFT_100` | Air Superiority Complex | Have 100 aircraft at once. |  |
+| 112 | `ACH_AIRCRAFT_1000` | Blot Out the Sun | Have 1,000 aircraft at once. Then we shall fight in the shade. |  |
+| 113 | `ACH_BOMB` | Death From Above, Roughly | Complete a bombing mission over its target. |  |
+| 114 | `ACH_BOMB_50` | Strategic, in the Loosest Sense | Complete 50 bombing missions. |  |
+| 115 | `ACH_PARADROP` | Uninvited Dinner Guests | Take a province with paratroopers. |  |
+| 116 | `ACH_AIR_SINK` | The Battleship Was Obsolete Anyway | Sink a ship from the air. |  |
+| 117 | `ACH_MONUMENT_BOMBED` | Everyone's a Critic | Destroy a monument with an air strike. | yes |
+| 118 | `ACH_AA` | Look Up | Build anti-aircraft defences. Nobody ever looks up. |  |
+| 119 | `ACH_AIRCRAFT_LOST` | What Goes Up | Lose 100 aircraft. Must come down. |  |
+| 120 | `ACH_NAVAL_LANDING` | We Shall Fight on Their Beaches | Take a province by landing troops from the sea. |  |
+| 121 | `ACH_WITHDRAW` | Advancing in the Other Direction | Withdraw from a battle. |  |
+| 122 | `ACH_DESERTERS` | The Unpaid Interns Walked Out | Lose 10,000 soldiers to desertion. Turns out armies want paying. |  |
+| 123 | `ACH_TRADE` | No Bullets Were Harmed | Complete a trade deal without firing a shot. |  |
+| 124 | `ACH_TRADE_LAND` | Location, Location, Location | Get a province through a trade instead of a war. |  |
+| 125 | `ACH_TRADE_10` | Pleasure Doing Business | Complete 10 trade deals. |  |
+| 126 | `ACH_RELEASE` | Free at Last (Terms and Conditions Apply) | Set a nation free as part of a deal. |  |
+| 127 | `ACH_MONUMENT_MOVE` | Some Assembly Required | Move a monument somewhere it looks better. |  |
+| 128 | `ACH_MAPS_3` | Time Tourist | Start games on 3 different maps. |  |
+| 129 | `ACH_MAPS_ALL` | Been There, Ended That | Start a game on every map the game ships with. |  |
+| 130 | `ACH_ROME` | Veni, Vidi, Clicked | Start a game in the Late Republic. |  |
+| 131 | `ACH_MARS` | Red Planet, Red Tape | Start a game on Mars. Somebody has to fill in the forms. |  |
+| 132 | `ACH_CALENDAR` | What Year Is It, Even? | Switch the calendar the date is shown in. |  |
+| 133 | `ACH_REWIND` | Let's Pretend That Didn't Happen | Rewind the world to an earlier turn. |  |
+| 134 | `ACH_THEME` | New Curtains | Switch the menus to a different theme. |  |
+| 135 | `ACH_THEME_EDITOR` | Interior Decorator | Save a menu theme you made in the visual editor. |  |
+| 136 | `ACH_COMPLETIONIST` | Get a Life (Affectionate) | Earn 75 other achievements. |  |

@@ -1292,6 +1292,7 @@ private:
     void drawMapBrowserBody();
     void drawCountrySelectBody();
     void drawAchievementsBody();
+    void drawAchievementsLedger();   // New Doctrine's look (Game_Achievements.cpp)
     void drawModsMenuBody();
     void drawMultiplayerMenuBody();
     void drawAccountMenuBody();

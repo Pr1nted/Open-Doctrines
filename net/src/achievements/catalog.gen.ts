@@ -11,7 +11,7 @@ export interface CatalogEntry {
     requires: string[];
 }
 
-export const CATALOG_HASH = "e90662032016d660";
+export const CATALOG_HASH = "74af56f5ae0deff1";
 
 export const CATALOG: CatalogEntry[] = [
     { id: "first_steps", steam: "ACH_FIRST_STEPS", hidden: false, minHours: 0, minSessionMinutes: 0, requires: [] },
@@ -122,5 +122,32 @@ export const CATALOG: CatalogEntry[] = [
     { id: "timelapse", steam: "ACH_TIMELAPSE", hidden: false, minHours: 0, minSessionMinutes: 0, requires: [] },
     { id: "translator", steam: "ACH_TRANSLATOR", hidden: false, minHours: 0, minSessionMinutes: 0, requires: [] },
     { id: "templeos", steam: "ACH_TEMPLEOS", hidden: true, minHours: 0, minSessionMinutes: 0, requires: [] },
+    { id: "airfield", steam: "ACH_AIRFIELD", hidden: false, minHours: 0, minSessionMinutes: 0, requires: [] },
+    { id: "air_design", steam: "ACH_AIR_DESIGN", hidden: false, minHours: 0, minSessionMinutes: 0, requires: [] },
+    { id: "aircraft_100", steam: "ACH_AIRCRAFT_100", hidden: false, minHours: 1, minSessionMinutes: 0, requires: ["airfield"] },
+    { id: "aircraft_1000", steam: "ACH_AIRCRAFT_1000", hidden: false, minHours: 4, minSessionMinutes: 0, requires: ["aircraft_100"] },
+    { id: "bomb", steam: "ACH_BOMB", hidden: false, minHours: 0, minSessionMinutes: 0, requires: [] },
+    { id: "bomb_50", steam: "ACH_BOMB_50", hidden: false, minHours: 3, minSessionMinutes: 0, requires: ["bomb"] },
+    { id: "paradrop", steam: "ACH_PARADROP", hidden: false, minHours: 1, minSessionMinutes: 0, requires: [] },
+    { id: "air_sink", steam: "ACH_AIR_SINK", hidden: false, minHours: 1, minSessionMinutes: 0, requires: [] },
+    { id: "monument_bombed", steam: "ACH_MONUMENT_BOMBED", hidden: true, minHours: 1, minSessionMinutes: 0, requires: [] },
+    { id: "aa", steam: "ACH_AA", hidden: false, minHours: 0, minSessionMinutes: 0, requires: [] },
+    { id: "aircraft_lost", steam: "ACH_AIRCRAFT_LOST", hidden: false, minHours: 2, minSessionMinutes: 0, requires: [] },
+    { id: "naval_landing", steam: "ACH_NAVAL_LANDING", hidden: false, minHours: 0, minSessionMinutes: 0, requires: [] },
+    { id: "withdraw", steam: "ACH_WITHDRAW", hidden: false, minHours: 0, minSessionMinutes: 0, requires: [] },
+    { id: "deserters", steam: "ACH_DESERTERS", hidden: false, minHours: 1, minSessionMinutes: 0, requires: [] },
+    { id: "trade", steam: "ACH_TRADE", hidden: false, minHours: 0, minSessionMinutes: 0, requires: [] },
+    { id: "trade_land", steam: "ACH_TRADE_LAND", hidden: false, minHours: 0, minSessionMinutes: 0, requires: [] },
+    { id: "trade_10", steam: "ACH_TRADE_10", hidden: false, minHours: 2, minSessionMinutes: 0, requires: ["trade"] },
+    { id: "release", steam: "ACH_RELEASE", hidden: false, minHours: 0, minSessionMinutes: 0, requires: [] },
+    { id: "monument_move", steam: "ACH_MONUMENT_MOVE", hidden: false, minHours: 0, minSessionMinutes: 0, requires: [] },
+    { id: "maps_3", steam: "ACH_MAPS_3", hidden: false, minHours: 1, minSessionMinutes: 0, requires: [] },
+    { id: "maps_all", steam: "ACH_MAPS_ALL", hidden: false, minHours: 6, minSessionMinutes: 0, requires: ["maps_3"] },
+    { id: "rome", steam: "ACH_ROME", hidden: false, minHours: 0, minSessionMinutes: 0, requires: [] },
+    { id: "mars", steam: "ACH_MARS", hidden: false, minHours: 0, minSessionMinutes: 0, requires: [] },
+    { id: "calendar", steam: "ACH_CALENDAR", hidden: false, minHours: 0, minSessionMinutes: 0, requires: [] },
+    { id: "rewind", steam: "ACH_REWIND", hidden: false, minHours: 0, minSessionMinutes: 0, requires: [] },
+    { id: "theme", steam: "ACH_THEME", hidden: false, minHours: 0, minSessionMinutes: 0, requires: [] },
+    { id: "theme_editor", steam: "ACH_THEME_EDITOR", hidden: false, minHours: 0, minSessionMinutes: 0, requires: [] },
     { id: "completionist", steam: "ACH_COMPLETIONIST", hidden: false, minHours: 30, minSessionMinutes: 0, requires: [] },
 ];

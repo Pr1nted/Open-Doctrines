@@ -107,6 +107,7 @@ void Game::saveAirDraft(bool asNew) {
         d.id = m_airDraftFrom;
         const std::string err = saveAirDesign(cid, d);
         m_airDesignMsg = err.empty() ? std::string(T("Saved.")) : std::string(T(err.c_str()));
+        if (err.empty()) achNote("air_designs_saved");
         return;
     }
     d.id = 0;
@@ -118,6 +119,7 @@ void Game::saveAirDraft(bool asNew) {
     m_airDraftFrom = id;
     if (const odair::Design* nd = airDesign(cid, id)) m_airDraft = *nd;
     m_airDesignMsg = T("Saved.");
+    achNote("air_designs_saved");
     Audio::get().playSfx("confirm");
 }
 

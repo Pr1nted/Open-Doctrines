@@ -220,6 +220,7 @@ bool Game::menuEditorSave() {
     ed.dirty = false;
     m_menuThemeStamp = m_menuThemes->stamp(ed.themeName);   // our own write is not an outside edit
     menuEditorNote(T("Saved."), false);
+    achNote("themes_saved");
     return true;
 }
 

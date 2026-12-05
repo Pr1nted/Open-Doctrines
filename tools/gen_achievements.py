@@ -55,10 +55,12 @@ ICON_GLYPHS = {
     "hammer": "\U0001F528", "obelisk": "\U0001F5FF", "map": "\U0001F5FA", "people": "\U0001F465",
     "tower": "\U0001F5FC", "castle": "\U0001F3F0", "compass": "\U0001F9ED", "ship": "\U0001F6A2",
     "anchor": "\u2693", "brush": "\U0001F58C", "film": "\U0001F3AC", "cross": "\u271D",
+    "pencil": "\u270F", "bomb": "\U0001F4A3", "parachute": "\U0001FA82", "beach": "\U0001F3D6",
+    "column": "\U0001F3DB", "rewind": "\u23EA",
 }
 
 CATEGORIES = ["meta", "war", "artillery", "diplomacy", "economy", "empire",
-              "science", "society", "navy", "social", "creator"]
+              "science", "society", "navy", "air", "social", "creator"]
 
 # Steam's own language names for the languages this game ships. Languages Steam
 # does not support (Esperanto, Latin, Kyrgyz and so on) are simply absent from

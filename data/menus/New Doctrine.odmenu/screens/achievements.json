@@ -1,0 +1,57 @@
+{
+  "elements": [
+    {
+      "id": "nd.column",
+      "template": "panel",
+      "style": "column",
+      "before": "achievements.body",
+      "w": 1040,
+      "h": "100%",
+      "anim": {
+        "enter": {
+          "from": {
+            "x": -60,
+            "alpha": 0
+          },
+          "ms": 140,
+          "ease": "out-cubic",
+          "delay": 0
+        }
+      }
+    },
+    {
+      "id": "nd.edge",
+      "template": "panel",
+      "style": "edge",
+      "before": "achievements.body",
+      "x": 1040,
+      "w": 2,
+      "h": "100%",
+      "anim": {
+        "enter": {
+          "from": {
+            "x": -60,
+            "alpha": 0
+          },
+          "ms": 140,
+          "ease": "out-cubic",
+          "delay": 0
+        }
+      }
+    },
+    {
+      "id": "achievements.body",
+      "w": 1040,
+      "anim": {
+        "enter": {
+          "from": {
+            "x": -30
+          },
+          "ms": 140,
+          "ease": "out-cubic",
+          "delay": 20
+        }
+      }
+    }
+  ]
+}
