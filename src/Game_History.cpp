@@ -9,6 +9,8 @@
 // baseline and applying every delta up to it.
 
 #include "Game.h"
+#include "Sheet.h"
+#include "Theme.h"   // force-included in the client, not the server
 #include "util/SoftwareGlRelaunch.h"
 #include "util/LoadLog.h"
 #include "TextInput.h"
@@ -855,109 +857,184 @@ void Game::updateHistoryScreen() {
 }
 
 void Game::drawHistoryScreen() {
+    // New Doctrine's ledger look when the theme asks for it; Classic as it was.
+    // One function either way -- the clicks are answered where they are drawn,
+    // so the look switches and the behaviour cannot drift between the two.
+    // The theme's own setting, not chromeLedger(): this screen takes over the
+    // window from outside any theme body, where no ChromeScope is open.
+    const bool ledger = odTheme::g_chrome.on && odTheme::g_chrome.ledger;
     int cx = m_screenW / 2;
     Color accent = hexToColor(m_config.accent());
     Vector2 mouse = getMouse();
-    DrawRectangle(0, 0, m_screenW, m_screenH, {8, 8, 12, 248});
-
-    const char* title = "Turn History";
-    DrawText(title, cx - MeasureText(title, 32) / 2, 22, 32, accent);
-    DrawText(T("ESC to close"), m_screenW - 130, 28, 13, Color{120, 120, 140, 160});
+    const Color dim   = ledger ? odSheet::kDim : LIGHTGRAY;
+    const Color ink   = ledger ? odSheet::kInk : WHITE;
 
     int n = (int)m_historySnaps.size();
-
-    // ── Turn list (left) ──
     int listX = 30, listY = 84, listW = 300;
     int rowH = 24;
+
+    if (ledger) {
+        DrawRectangle(0, 0, m_screenW, m_screenH, odSheet::kGround);
+        menuHeading(T("Turn History"), 32, 28);
+        odSheet::right(T("ESC to close"), (float)m_screenW - 32, 40, 14, odSheet::kDim);
+        DrawRectangle(32, 76, m_screenW - 64, 1, odSheet::kRule);
+        listX = 32; listY = 124; rowH = 28;
+    } else {
+        DrawRectangle(0, 0, m_screenW, m_screenH, {8, 8, 12, 248});
+        const char* title = T("Turn History");
+        DrawText(title, cx - MeasureText(title, 32) / 2, 22, 32, accent);
+        DrawText(T("ESC to close"), m_screenW - 130, 28, 13, Color{120, 120, 140, 160});
+    }
+
+    // A square toggle in the ledger, a rounded one in Classic. Returns hover.
+    auto chip = [&](Rectangle r, const char* label, bool sel, int fs) -> bool {
+        bool hov = CheckCollisionPointRec(mouse, r);
+        if (ledger) {
+            DrawRectangleRec(r, sel ? odSheet::mix(odSheet::kBand, accent, 0.20f)
+                              : hov ? Color{40, 49, 62, 255} : odSheet::kBand);
+            DrawRectangleLinesEx(r, 1, sel ? accent : hov ? odSheet::kEdge : odSheet::kRule);
+            int f = fs + 1;
+            std::string t = odText::fitToWidth(label, (int)r.width - 12, f, 10);
+            DrawText(t.c_str(), (int)(r.x + (r.width - MeasureText(t.c_str(), f)) / 2),
+                     (int)(r.y + (r.height - f) / 2), f, sel || hov ? odSheet::kInk : odSheet::kDim);
+        } else {
+            DrawRectangleRounded(r, 0.15f, 6, sel ? ColorAlpha(accent, 0.22f) : (hov ? Color{40,40,55,255} : Color{24,24,32,255}));
+            DrawRectangleRoundedLines(r, 0.15f, 6, sel ? accent : Color{60,60,75,255});
+            DrawText(label, (int)r.x + 10, (int)r.y + 5, fs, sel ? accent : LIGHTGRAY);
+        }
+        return hov;
+    };
+
+    // ── Turn list (left) ──
     int visible = std::max(1, (m_screenH - listY - 70) / rowH);
     m_historyScroll = std::clamp(m_historyScroll, 0, std::max(0, n - visible));
 
-    DrawText(T("Turns"), listX, listY - 20, 15, LIGHTGRAY);
-    DrawRectangle(listX, listY, listW, visible * rowH, {16, 16, 22, 255});
+    if (ledger) {
+        DrawText(T("Turns"), listX + 12, listY - 22, 14, odSheet::kDim);
+        odSheet::right(T("Countries"), (float)(listX + listW - 12), (float)listY - 22, 14, odSheet::kDim);
+        DrawRectangle(listX, listY - 1, listW, 1, odSheet::kEdge);
+    } else {
+        DrawText(T("Turns"), listX, listY - 20, 15, LIGHTGRAY);
+        DrawRectangle(listX, listY, listW, visible * rowH, {16, 16, 22, 255});
+    }
     for (int i = m_historyScroll; i < n && i < m_historyScroll + visible; ++i) {
         auto& s = m_historySnaps[i];
         int y = listY + (i - m_historyScroll) * rowH;
         Rectangle r = {(float)listX, (float)y, (float)listW, (float)(rowH - 1)};
         bool hov = CheckCollisionPointRec(mouse, r);
         bool sel = (i == m_historyIndex);
-        if (sel)      DrawRectangleRec(r, ColorAlpha(accent, 0.18f));
-        else if (hov) DrawRectangleRec(r, {255, 255, 255, 12});
+        if (ledger) {
+            DrawRectangleRec(r, sel ? Color{34, 42, 54, 255} : hov ? Color{27, 33, 43, 255} : Color{17, 21, 28, 255});
+            if (sel) DrawRectangle(listX, y, 3, rowH - 1, accent);
+            DrawRectangle(listX, y + rowH - 1, listW, 1, odSheet::kRule);
+        } else {
+            if (sel)      DrawRectangleRec(r, ColorAlpha(accent, 0.18f));
+            else if (hov) DrawRectangleRec(r, {255, 255, 255, 12});
+        }
         if (hov && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
             m_historyIndex = i;
             m_historyConfirmRevert = false;
         }
-        DrawText(s.turn == 0 ? "Turn 0 (start)" : TextFormat(T("Turn %d"), s.turn),
-                 listX + 10, y + 4, 14, sel ? accent : WHITE);
         std::unordered_map<int, int> seen;
         for (auto& [pid, cid] : s.owner) if (cid > 0 && cid < SPC_CID) seen[cid]++;
-        DrawText(TextFormat("%d", (int)seen.size()), listX + listW - 90, y + 5, 12, LIGHTGRAY);
-        if (!s.hasState && s.turn > 0)
-            DrawText(T("view only"), listX + listW - 66, y + 5, 11, Color{170, 140, 90, 255});
+        const char* name = s.turn == 0 ? T("Turn 0 (start)") : TextFormat(T("Turn %d"), s.turn);
+        if (ledger) {
+            int fy = y + (rowH - 15) / 2;
+            DrawText(name, listX + 14, fy, 15, sel ? odSheet::kInk : hov ? odSheet::kInk : odSheet::kDim);
+            odSheet::right(TextFormat("%d", (int)seen.size()), (float)(listX + listW - 12), (float)fy, 15,
+                           sel ? odSheet::kInk : odSheet::kDim);
+            if (!s.hasState && s.turn > 0)
+                odSheet::right(T("view only"), (float)(listX + listW - 52), (float)fy + 2, 12, odSheet::kWarn);
+        } else {
+            DrawText(name, listX + 10, y + 4, 14, sel ? accent : WHITE);
+            DrawText(TextFormat("%d", (int)seen.size()), listX + listW - 90, y + 5, 12, LIGHTGRAY);
+            if (!s.hasState && s.turn > 0)
+                DrawText(T("view only"), listX + listW - 66, y + 5, 11, Color{170, 140, 90, 255});
+        }
     }
+    if (ledger)
+        menuScrollbar({(float)(listX + listW + 4), (float)listY, 4, (float)(visible * rowH)},
+                      m_historyScroll, visible, n);
 
     // ── Map preview (right/top) ──
     int px = listX + listW + 30;
     int previewW = std::min(m_screenW - px - 30, 640);
     int previewH = previewW / 2;
     int py = listY;
+    if (ledger) {
+        // Fit the whole right column into the window: preview, then ~330 px of controls.
+        int room = m_screenH - py - 340;
+        if (previewH > room && room > 120) { previewH = room; previewW = previewH * 2; }
+    }
     if (m_historyPreviewTex.id > 0) {
         DrawTexturePro(m_historyPreviewTex, {0, 0, (float)m_historyPreviewTex.width, (float)m_historyPreviewTex.height},
                        {(float)px, (float)py, (float)previewW, (float)previewH}, {0, 0}, 0, WHITE);
     } else {
-        DrawRectangle(px, py, previewW, previewH, {20, 20, 28, 255});
-        DrawText(T("No preview"), px + previewW / 2 - 40, py + previewH / 2, 14, GRAY);
+        DrawRectangle(px, py, previewW, previewH, ledger ? Color{17, 21, 28, 255} : Color{20, 20, 28, 255});
+        DrawText(T("No preview"), px + previewW / 2 - 40, py + previewH / 2, 14, ledger ? odSheet::kDim : GRAY);
     }
-    DrawRectangleLines(px, py, previewW, previewH, {60, 60, 75, 255});
+    if (ledger) DrawRectangleLinesEx({(float)px, (float)py, (float)previewW, (float)previewH}, 1, odSheet::kEdge);
+    else        DrawRectangleLines(px, py, previewW, previewH, {60, 60, 75, 255});
     if (n > 0 && m_historyIndex < n) {
         auto& s = m_historySnaps[m_historyIndex];
-        DrawText(s.turn == 0 ? "Start of game" : TextFormat(T("Turn %d"), s.turn),
-                 px + 6, py + 4, 16, accent);
+        const char* lbl = s.turn == 0 ? T("Start of game") : TextFormat(T("Turn %d"), s.turn);
+        if (ledger) {
+            int w = MeasureText(lbl, 16) + 16;
+            DrawRectangle(px + 1, py + 1, w, 26, Color{11, 14, 19, 220});
+            DrawText(lbl, px + 9, py + 6, 16, odSheet::kInk);
+        } else {
+            DrawText(lbl, px + 6, py + 4, 16, accent);
+        }
     }
-    py += previewH + 8;
+    py += previewH + (ledger ? 14 : 8);
+
+    const int colW = std::min(previewW, 560);
+    // Labels sit in a fixed gutter in the ledger, so the controls line up.
+    const int gutter = ledger ? 150 : 0;
 
     // View toggle buttons
-    DrawText(T("View:"), px, py + 4, 14, LIGHTGRAY);
-    int vbx = px + 50;
+    DrawText(T("View:"), px, py + (ledger ? 6 : 4), 14, dim);
+    int vbx = px + (ledger ? gutter : 50);
     for (int v = 0; v < 3; ++v) {
-        Rectangle r = {(float)vbx, (float)py, 100, 24};
-        bool hov = CheckCollisionPointRec(mouse, r);
-        bool sel = (m_historyView == v);
-        DrawRectangleRounded(r, 0.15f, 6, sel ? ColorAlpha(accent, 0.22f) : (hov ? Color{40,40,55,255} : Color{24,24,32,255}));
-        DrawRectangleRoundedLines(r, 0.15f, 6, sel ? accent : Color{60,60,75,255});
-        DrawText(HIST_VIEW_LABELS[v], (int)r.x + 10, (int)r.y + 5, 13, sel ? accent : LIGHTGRAY);
-        if (hov && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) m_historyView = (HistoryView)v;
-        vbx += 106;
+        Rectangle r = {(float)vbx, (float)py, 100, (float)(ledger ? 26 : 24)};
+        if (chip(r, T(HIST_VIEW_LABELS[v]), m_historyView == v, 13) && IsMouseButtonReleased(MOUSE_BUTTON_LEFT))
+            m_historyView = (HistoryView)v;
+        vbx += ledger ? 100 : 106;
     }
     py += 34;
 
     // ── Export controls ──
-    DrawText(T("GIF resolution:"), px, py, 14, LIGHTGRAY);
-    int rbx = px + 130;
+    DrawText(T("GIF resolution:"), px, py + (ledger ? 2 : 0), 14, dim);
+    int rbx = px + (ledger ? gutter : 130);
+    // In the ledger the three chips end where the column does.
+    const int resW = ledger ? std::min(140, (colW - gutter) / HIST_RES_COUNT) : 150;
     for (int i = 0; i < HIST_RES_COUNT; ++i) {
-        Rectangle r = {(float)rbx, (float)py - 4, 150, 24};
-        bool hov = CheckCollisionPointRec(mouse, r);
-        bool sel = (i == m_historyResIndex);
-        DrawRectangleRounded(r, 0.15f, 6, sel ? ColorAlpha(accent, 0.2f) : (hov ? Color{40,40,55,255} : Color{24,24,32,255}));
-        DrawRectangleRoundedLines(r, 0.15f, 6, sel ? accent : Color{60,60,75,255});
-        DrawText(HIST_RES[i].label, (int)r.x + 8, (int)r.y + 5, 12, sel ? accent : LIGHTGRAY);
-        if (hov && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
+        Rectangle r = {(float)rbx, (float)py - 4, (float)resW, (float)(ledger ? 26 : 24)};
+        if (chip(r, HIST_RES[i].label, i == m_historyResIndex, 12) && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
             m_historyResIndex = i;
             m_historyDestPath = defaultTimelapsePath(m_historySavePath, HIST_RES[i].w, HIST_RES[i].h);
         }
-        rbx += 156;
+        rbx += ledger ? resW : 156;
     }
     py += 30;
 
-    DrawText(TextFormat(T("Smoothing: %d frames/turn"), m_historySubFrames), px, py, 13, LIGHTGRAY);
+    const char* smooth = TextFormat(T("Smoothing: %d frames/turn"), m_historySubFrames);
+    DrawText(smooth, px, py, 13, dim);
     {
-        Rectangle minus = {(float)(px + 210), (float)py - 4, 24, 20};
-        Rectangle plus  = {(float)(px + 238), (float)py - 4, 24, 20};
+        int bx = ledger ? std::max(px + 210, px + MeasureText(smooth, 13) + 14) : px + 210;
+        Rectangle minus = {(float)bx, (float)py - 4, 24, 20};
+        Rectangle plus  = {(float)(bx + 28), (float)py - 4, 24, 20};
         for (int i = 0; i < 2; ++i) {
             Rectangle r = i ? plus : minus;
             bool hov = CheckCollisionPointRec(mouse, r);
-            DrawRectangleRounded(r, 0.2f, 4, hov ? Color{55,55,70,255} : Color{30,30,40,255});
-            DrawRectangleRoundedLines(r, 0.2f, 4, Color{80,80,95,255});
-            DrawText(i ? "+" : "-", (int)r.x + 9, (int)r.y + 3, 14, WHITE);
+            if (ledger) {
+                DrawRectangleRec(r, hov ? Color{40, 49, 62, 255} : odSheet::kBand);
+                DrawRectangleLinesEx(r, 1, hov ? accent : odSheet::kRule);
+            } else {
+                DrawRectangleRounded(r, 0.2f, 4, hov ? Color{55,55,70,255} : Color{30,30,40,255});
+                DrawRectangleRoundedLines(r, 0.2f, 4, Color{80,80,95,255});
+            }
+            DrawText(i ? "+" : "-", (int)r.x + 9, (int)r.y + 3, 14, ink);
             if (hov && IsMouseButtonReleased(MOUSE_BUTTON_LEFT))
                 m_historySubFrames = std::clamp(m_historySubFrames + (i ? 1 : -1), 1, 12);
         }
@@ -965,25 +1042,34 @@ void Game::drawHistoryScreen() {
     py += 30;
 
     // Destination path field
-    DrawText(T("Save GIF to:"), px, py, 13, LIGHTGRAY); py += 18;
+    DrawText(T("Save GIF to:"), px, py, 13, dim); py += 18;
     {
-        Rectangle field = {(float)px, (float)py, (float)std::min(previewW, 560), 26};
+        Rectangle field = {(float)px, (float)py, (float)colW, (float)(ledger ? 28 : 26)};
         bool hov = CheckCollisionPointRec(mouse, field);
-        DrawRectangleRounded(field, 0.1f, 4, m_historyEditingDest ? Color{35,35,50,255} : (hov ? Color{28,28,38,255} : Color{22,22,30,255}));
-        DrawRectangleRoundedLines(field, 0.1f, 4, m_historyEditingDest ? accent : Color{60,60,75,255});
+        if (ledger) {
+            DrawRectangleRec(field, m_historyEditingDest ? Color{16, 20, 27, 255} : hov ? Color{27, 33, 43, 255} : Color{17, 21, 28, 255});
+            DrawRectangleLinesEx(field, 1, m_historyEditingDest ? accent : hov ? odSheet::kEdge : odSheet::kRule);
+        } else {
+            DrawRectangleRounded(field, 0.1f, 4, m_historyEditingDest ? Color{35,35,50,255} : (hov ? Color{28,28,38,255} : Color{22,22,30,255}));
+            DrawRectangleRoundedLines(field, 0.1f, 4, m_historyEditingDest ? accent : Color{60,60,75,255});
+        }
         // Show the tail of long paths so the filename stays visible
         std::string shown = m_historyDestPath;
         int maxCh = (int)(field.width - 16) / 8;
         if ((int)shown.size() > maxCh) shown = "..." + shown.substr(shown.size() - maxCh + 3);
-        DrawText(shown.c_str(), (int)field.x + 8, (int)field.y + 6, 13, m_historyEditingDest ? accent : WHITE);
+        DrawText(shown.c_str(), (int)field.x + 8, (int)(field.y + (field.height - 13) / 2), 13,
+                 m_historyEditingDest ? (ledger ? odSheet::kInk : accent) : ink);
+        if (ledger && m_historyEditingDest && (int)(GetTime() * 2) % 2 == 0)
+            DrawRectangle((int)field.x + 9 + MeasureText(shown.c_str(), 13), (int)field.y + 7, 2, 14, accent);
         if (hov && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) m_historyEditingDest = true;
         else if (m_historyEditingDest && IsMouseButtonReleased(MOUSE_BUTTON_LEFT) && !hov) m_historyEditingDest = false;
     }
-    py += 34;
+    py += 34 + (ledger ? 6 : 0);
 
     // ── Action buttons ──
-    auto button = [&](const char* label, int y, int w, bool enabled, Color tint) -> bool {
+    auto button = [&](const char* label, int y, int w, bool enabled, Color tint, MenuBtn kind) -> bool {
         Rectangle r = {(float)px, (float)y, (float)w, 34};
+        if (ledger) return menuButton(r, label, kind, enabled, 15) && IsMouseButtonReleased(MOUSE_BUTTON_LEFT);
         bool hov = enabled && CheckCollisionPointRec(mouse, r);
         DrawRectangleRounded(r, 0.15f, 6, enabled ? (hov ? ColorAlpha(tint, 0.30f) : ColorAlpha(tint, 0.15f)) : Color{22,22,28,200});
         DrawRectangleRoundedLines(r, 0.15f, 6, enabled ? tint : Color{50,50,60,150});
@@ -993,7 +1079,7 @@ void Game::drawHistoryScreen() {
     };
 
     bool haveTurns = n > 1;
-    if (button("Download GIF of playthrough", py, std::min(previewW, 560), haveTurns, accent)) {
+    if (button(T("Download GIF of playthrough"), py, colW, haveTurns, accent, MenuBtn::Primary)) {
         std::string msg;
         if (exportHistoryGif(m_historySavePath, HIST_RES[m_historyResIndex].w,
                              HIST_RES[m_historyResIndex].h, m_historySubFrames, m_historyDestPath, msg))
@@ -1005,10 +1091,11 @@ void Game::drawHistoryScreen() {
     bool canRevert = (n > 0 && m_historyIndex >= 0 && m_historyIndex < n &&
                       m_historySnaps[m_historyIndex].hasState);
     int revertTurn = (n > 0 && m_historyIndex < n) ? m_historySnaps[m_historyIndex].turn : 0;
-    const char* revertLabel = !canRevert ? "Revert (no snapshot for this turn)"
-                            : m_historyConfirmRevert ? "Click again to confirm revert"
+    const char* revertLabel = !canRevert ? T("Revert (no snapshot for this turn)")
+                            : m_historyConfirmRevert ? T("Click again to confirm revert")
                             : TextFormat(T("Revert to turn %d"), revertTurn);
-    if (button(revertLabel, py, std::min(previewW, 560), canRevert, Color{220,140,70,255})) {
+    if (button(revertLabel, py, colW, canRevert, Color{220,140,70,255},
+               m_historyConfirmRevert ? MenuBtn::Danger : MenuBtn::Warn)) {
         if (!m_historyConfirmRevert) {
             m_historyConfirmRevert = true;
         } else {
@@ -1022,29 +1109,24 @@ void Game::drawHistoryScreen() {
     }
     py += 42;
 
-    int halfW = (std::min(previewW, 560) - 10) / 2;
-    // Back to save selection
-    {
-        Rectangle r = {(float)px, (float)py, (float)halfW, 34};
+    int halfW = (colW - 10) / 2;
+    auto plain = [&](Rectangle r, const char* label) -> bool {
+        if (ledger) return menuButton(r, label, MenuBtn::Plain, true, 14) && IsMouseButtonReleased(MOUSE_BUTTON_LEFT);
         bool hov = CheckCollisionPointRec(mouse, r);
         DrawRectangleRounded(r, 0.15f, 6, hov ? Color{50,50,64,255} : Color{30,30,40,255});
         DrawRectangleRoundedLines(r, 0.15f, 6, Color{90,90,110,255});
-        DrawText(T("Back to save selection"), (int)(r.x + r.width/2 - MeasureText(T("Back to save selection"), 14)/2), (int)r.y + 10, 14, WHITE);
-        if (hov && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
-            m_inHistory = false;
-            m_currentScreen = SCREEN_FILE_BROWSER;
-            m_browsingSaves = true;
-        }
+        DrawText(label, (int)(r.x + r.width/2 - MeasureText(label, 14)/2), (int)r.y + 10, 14, WHITE);
+        return hov && IsMouseButtonReleased(MOUSE_BUTTON_LEFT);
+    };
+    // Back to save selection
+    if (plain({(float)px, (float)py, (float)halfW, 34}, T("Back to save selection"))) {
+        m_inHistory = false;
+        m_currentScreen = SCREEN_FILE_BROWSER;
+        m_browsingSaves = true;
     }
     // Close
-    {
-        Rectangle r = {(float)(px + halfW + 10), (float)py, (float)halfW, 34};
-        bool hov = CheckCollisionPointRec(mouse, r);
-        DrawRectangleRounded(r, 0.15f, 6, hov ? Color{50,50,64,255} : Color{30,30,40,255});
-        DrawRectangleRoundedLines(r, 0.15f, 6, Color{90,90,110,255});
-        DrawText(T("Close"), (int)(r.x + r.width/2 - MeasureText(T("Close"), 14)/2), (int)r.y + 10, 14, WHITE);
-        if (hov && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) m_inHistory = false;
-    }
+    if (plain({(float)(px + halfW + 10), (float)py, (float)halfW, 34}, T("Close")))
+        m_inHistory = false;
     py += 44;
 
     if (!m_historyStatus.empty())

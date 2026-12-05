@@ -1,4 +1,5 @@
 #include "Game.h"
+#include "Sheet.h"
 #include "Theme.h"   // chromeLedger (force-included in the client, not the server)
 #include "Access.h"
 #include "util/LoadLog.h"
@@ -389,6 +390,10 @@ void Game::drawFlameIcon(float cx, float cy, float size) {
 // The three labels the sort control cycles through. Index is m_config.saveSortMode.
 static const char* kSaveSortLabels[] = {"Last played", "Name", "Turns"};
 constexpr int kSaveSortCount = (int)(sizeof(kSaveSortLabels) / sizeof(kSaveSortLabels[0]));
+std::string Game::saveSortText() const {
+    const int mode = std::clamp(m_config.saveSortMode, 0, kSaveSortCount - 1);
+    return std::string(T("Sort")) + ": " + T(kSaveSortLabels[mode]);
+}
 
 void Game::sortWorldInfos() {
     // Keep the highlight on the same world across a re-sort by matching on
@@ -445,6 +450,7 @@ void Game::drawWorldBrowser() {
 }
 
 void Game::drawWorldBrowserBody() {
+    if (odTheme::chromeLedger()) { drawWorldBrowserSheet(); return; }   // Game_SheetMenus.cpp
     int centerX = m_screenW / 2;
 
     DrawRectangleGradientV(0, 0, m_screenW, 100, {0, 0, 0, 200}, {0, 0, 0, 0});
@@ -1491,7 +1497,13 @@ void Game::drawGdtlDialogs() {
     const Color accent = hexToColor(m_config.accent());
 
     // One button, drawn and answered in the same place so the two cannot drift.
+    const bool ledger = odTheme::chromeLedger();
     const auto button = [&](Rectangle r, const char* label, Color base, Color hot) {
+        if (ledger) {   // the sheets' look; green is the way on, red the way out
+            const MenuBtn kind = base.g > base.r + 20 && base.g > base.b ? MenuBtn::Primary
+                               : base.r > base.g + 15 ? MenuBtn::Danger : MenuBtn::Plain;
+            return menuButton(r, label, kind) && clickReleasedHere();
+        }
         const bool hov = CheckCollisionPointRec(mouse, r);
         DrawRectangleRounded(r, 0.2f, 8, hov ? hot : base);
         odText::fitAudit(label, (int)r.width - 10, 20, "browser dialog button");
@@ -1507,21 +1519,23 @@ void Game::drawGdtlDialogs() {
         m_gdtlNotes.clear();
     };
 
-    DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 190});
+    if (!ledger) DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 190});
 
     // ── 1. The warning ──
     if (m_gdtlStage == GdtlStage::Warning) {
         const int w = 640, h = 380;
         const int x = (m_screenW - w) / 2, y = (m_screenH - h) / 2;
+        const char* title = "Experimental: translate to Greater Diplomacy 5";
+        if (ledger) menuDialog({(float)x, (float)y, (float)w, (float)h}, T(title), odSheet::kWarn);
+        else {
         DrawRectangle(x, y, w, h, {20, 20, 30, 245});
         DrawRectangleLines(x, y, w, h, Color{200, 160, 60, 220});
-
-        const char* title = "Experimental: translate to Greater Diplomacy 5";
         odText::fitAudit(title, w - 16, 24, "panel title");
         int tfs = 24;
         const std::string tfit = odText::fitToWidth(title, w - 16, tfs, 16);
         DrawText(tfit.c_str(), x + (w - MeasureText(tfit.c_str(), tfs)) / 2, y + 20, tfs,
                  Color{240, 200, 90, 255});
+        }
 
         // Said plainly, because a player agreeing to this should know what they
         // are agreeing to: it is lossy, it is not this game's format, and the
@@ -1577,15 +1591,16 @@ void Game::drawGdtlDialogs() {
         const int w = 660;
         const int h = 300 + (int)std::min<size_t>(m_gdtlFound.size(), 4) * 30;
         const int x = (m_screenW - w) / 2, y = (m_screenH - h) / 2;
+        const char* title = "Where should the translated map go?";
+        if (ledger) menuDialog({(float)x, (float)y, (float)w, (float)h}, T(title));
+        else {
         DrawRectangle(x, y, w, h, {20, 20, 30, 245});
         DrawRectangleLines(x, y, w, h, ColorAlpha(accent, 0.7f));
-
-        const char* title = "Where should the translated map go?";
-        odText::fitAudit(title, w - 16, 24, "panel title");
         odText::fitAudit(title, w - 16, 24, "panel title");
         int tfs = 24;
         const std::string tfit = odText::fitToWidth(title, w - 16, tfs, 16);
         DrawText(tfit.c_str(), x + (w - MeasureText(tfit.c_str(), tfs)) / 2, y + 18, tfs, accent);
+        }
 
         int ty = y + 60;
 
@@ -1679,7 +1694,8 @@ void Game::drawGdtlDialogs() {
                 for (size_t i = 0; i < m_gdtlFound.size() && i < 4; ++i) {
                     const Rectangle row = {(float)(x + 28), (float)ty, (float)(w - 56), 26};
                     const bool hov = CheckCollisionPointRec(mouse, row);
-                    if (hov) DrawRectangleRec(row, Color{40, 60, 90, 200});
+                    if (hov) DrawRectangleRec(row, ledger ? Color{40, 49, 62, 255} : Color{40, 60, 90, 200});
+                    if (hov && ledger) DrawRectangleLinesEx(row, 1, accent);
                     DrawText(m_gdtlFound[i].c_str(), x + 34, ty + 5, 14,
                              hov ? WHITE : Color{190, 195, 205, 255});
                     if (hov && clickReleasedHere()) {
@@ -1707,16 +1723,19 @@ void Game::drawGdtlDialogs() {
     if (m_gdtlStage == GdtlStage::Result) {
         const int w = 700, h = 460;
         const int x = (m_screenW - w) / 2, y = (m_screenH - h) / 2;
+        const char* title = m_gdtlOk ? "Translated" : "Not translated";
+        if (ledger) menuDialog({(float)x, (float)y, (float)w, (float)h}, T(title),
+                               m_gdtlOk ? accent : Color{226, 92, 92, 255});
+        else {
         DrawRectangle(x, y, w, h, {20, 20, 30, 245});
         DrawRectangleLines(x, y, w, h,
                            m_gdtlOk ? Color{80, 160, 100, 220} : Color{180, 80, 80, 220});
-
-        const char* title = m_gdtlOk ? "Translated" : "Not translated";
         odText::fitAudit(title, w - 16, 24, "panel title");
         int gfs = 24;
         const std::string gfit = odText::fitToWidth(title, w - 16, gfs, 16);
         DrawText(gfit.c_str(), x + (w - MeasureText(gfit.c_str(), gfs)) / 2, y + 18, gfs,
                  m_gdtlOk ? Color{120, 220, 150, 255} : Color{240, 130, 130, 255});
+        }
 
         // The path can be long; wrap rather than run off the dialog.
         int ty = y + 58;
@@ -1781,180 +1800,188 @@ void Game::drawMapBrowser() {
 }
 
 void Game::drawMapBrowserBody() {
+    // New Doctrine: the heading, the tabs and the three dialogs drawn in
+    // Game_SheetMenus.cpp, with the rectangles updateMapBrowser tests.
+    const bool ledger = odTheme::chromeLedger();
     int centerX = m_screenW / 2;
-
-    DrawRectangleGradientV(0, 0, m_screenW, 130, {0, 0, 0, 200}, {0, 0, 0, 0});
-
-    // Title
-    const char* title = "New World";
-    int titleSize = 40;
-    int titleW = MeasureText(title, titleSize);
-    DrawText(title, centerX - titleW / 2, 30, titleSize, hexToColor(m_config.accent()));
-
-    // Tab bar
-    const char* tabs[] = {"Standard Worlds", "Custom Worlds"};
-    int tabCount = 2;
-    int tabW = 200;
-    int tabH = 36;
-    int tabY = 80;
-    int totalTabW = tabCount * tabW;
-    int tabStartX = centerX - totalTabW / 2;
-
     Vector2 mouse = getMouse();
-    for (int t = 0; t < tabCount; ++t) {
-        Rectangle tabRect = {(float)(tabStartX + t * tabW), (float)tabY, (float)tabW, (float)tabH};
-        bool active = (t == m_mapTabIndex);
-        bool hover = CheckCollisionPointRec(mouse, tabRect);
-        Color bg = active ? Color{60, 70, 100, 255} : (hover ? Color{40, 45, 60, 255} : Color{20, 22, 35, 255});
-        DrawRectangleRounded(tabRect, 0.1f, 6, bg);
-        int tw = MeasureText(tabs[t], 18);
-        DrawText(tabs[t], (int)(tabRect.x + (tabW - tw) / 2), tabY + 8, 18, active ? hexToColor(m_config.accent()) : LIGHTGRAY);
-    }
+    if (ledger) {
+        if (drawMapBrowserSheet()) return;
+    } else {
 
-    // Name input dialog for new world
-    if (m_showNewWorldDialog) {
-        DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 180});
-        int dlgW = 520, dlgH = 220;
-        int dlgX = (m_screenW - dlgW) / 2;
-        int dlgY = (m_screenH - dlgH) / 2;
-        DrawRectangle(dlgX, dlgY, dlgW, dlgH, {20, 20, 30, 240});
+        DrawRectangleGradientV(0, 0, m_screenW, 130, {0, 0, 0, 200}, {0, 0, 0, 0});
 
-        const char* title2 = "Name Your World";
-        int titleW2 = MeasureText(title2, 28);
-        DrawText(title2, centerX - titleW2 / 2, dlgY + 20, 28, hexToColor(m_config.accent()));
+        // Title
+        const char* title = "New World";
+        int titleSize = 40;
+        int titleW = MeasureText(title, titleSize);
+        DrawText(title, centerX - titleW / 2, 30, titleSize, hexToColor(m_config.accent()));
 
-        DrawText(T("Enter a name for your world:"), dlgX + 30, dlgY + 65, 16, LIGHTGRAY);
+        // Tab bar
+        const char* tabs[] = {"Standard Worlds", "Custom Worlds"};
+        int tabCount = 2;
+        int tabW = 200;
+        int tabH = 36;
+        int tabY = 80;
+        int totalTabW = tabCount * tabW;
+        int tabStartX = centerX - totalTabW / 2;
 
-        // Text input box
-        int inputX = dlgX + 30, inputY = dlgY + 90;
-        int inputW = dlgW - 60, inputH = 36;
-        DrawRectangleRounded({(float)inputX, (float)inputY, (float)inputW, (float)inputH}, 0.1f, 6, {40, 42, 55, 255});
-        DrawRectangleRoundedLines({(float)inputX, (float)inputY, (float)inputW, (float)inputH}, 0.1f, 6, {100, 100, 120, 200});
-
-        DrawText(m_newWorldName.c_str(), inputX + 8, inputY + 8, 20, WHITE);
-
-        // Blinking cursor
-        if ((int)(GetTime() * 2) % 2 == 0) {
-            int cursorX = inputX + 8 + MeasureText(m_newWorldName.c_str(), 20);
-            DrawRectangle(cursorX, inputY + 8, 2, 20, {200, 200, 210, 255});
+        for (int t = 0; t < tabCount; ++t) {
+            Rectangle tabRect = {(float)(tabStartX + t * tabW), (float)tabY, (float)tabW, (float)tabH};
+            bool active = (t == m_mapTabIndex);
+            bool hover = CheckCollisionPointRec(mouse, tabRect);
+            Color bg = active ? Color{60, 70, 100, 255} : (hover ? Color{40, 45, 60, 255} : Color{20, 22, 35, 255});
+            DrawRectangleRounded(tabRect, 0.1f, 6, bg);
+            int tw = MeasureText(tabs[t], 18);
+            DrawText(tabs[t], (int)(tabRect.x + (tabW - tw) / 2), tabY + 8, 18, active ? hexToColor(m_config.accent()) : LIGHTGRAY);
         }
 
-        // Confirm / Cancel buttons
-        int btnW = 120, btnH = 40;
-        int btnY = dlgY + dlgH - 58;
-        bool canConfirm = !m_newWorldName.empty();
-        Rectangle confBtn = {(float)(centerX - btnW - 10), (float)btnY, (float)btnW, (float)btnH};
-        bool confHov = CheckCollisionPointRec(mouse, confBtn) && canConfirm;
-        DrawRectangleRounded(confBtn, 0.2f, 8, confHov ? Color{50, 120, 80, 255} : (canConfirm ? Color{40, 80, 60, 255} : Color{30, 40, 35, 200}));
-        DrawText(T("Start"), (int)(confBtn.x + (btnW - MeasureText(T("Start"), 20)) / 2), (int)(confBtn.y + 10), 20, canConfirm ? WHITE : Color{100, 100, 100, 200});
+        // Name input dialog for new world
+        if (m_showNewWorldDialog) {
+            DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 180});
+            int dlgW = 520, dlgH = 220;
+            int dlgX = (m_screenW - dlgW) / 2;
+            int dlgY = (m_screenH - dlgH) / 2;
+            DrawRectangle(dlgX, dlgY, dlgW, dlgH, {20, 20, 30, 240});
 
-        Rectangle canBtn = {(float)(centerX + 10), (float)btnY, (float)btnW, (float)btnH};
-        bool canHov = CheckCollisionPointRec(mouse, canBtn);
-        DrawRectangleRounded(canBtn, 0.2f, 8, canHov ? Color{80, 80, 90, 255} : Color{50, 50, 60, 255});
-        DrawText(T("Cancel"), (int)(canBtn.x + (btnW - MeasureText(T("Cancel"), 20)) / 2), (int)(canBtn.y + 10), 20, WHITE);
+            const char* title2 = "Name Your World";
+            int titleW2 = MeasureText(title2, 28);
+            DrawText(title2, centerX - titleW2 / 2, dlgY + 20, 28, hexToColor(m_config.accent()));
 
-        // Warning about duplicate save name
-        std::string checkPath = m_dataDir + "saves/" + m_newWorldName + ".odsv";
-        struct stat chkStat;
-        if (stat(checkPath.c_str(), &chkStat) == 0) {
-            std::string warn = T("A save with this name exists - will add (1), (2), etc.");
-            DrawText(warn.c_str(), dlgX + 30, dlgY + dlgH - 102, 12, hexToColor(m_config.accent()));
-        }
-        // Said here, at the last moment it can still be changed, because after
-        // Start it cannot: fog is fixed for the life of the world.
-        if (m_newWorldDialogFog)
-            DrawText(T("Fog of war: on - fixed for the life of this world"),
-                     dlgX + 30, dlgY + dlgH - 84, 14, Color{150, 190, 230, 255});
+            DrawText(T("Enter a name for your world:"), dlgX + 30, dlgY + 65, 16, LIGHTGRAY);
 
-        return;
-    }
+            // Text input box
+            int inputX = dlgX + 30, inputY = dlgY + 90;
+            int inputW = dlgW - 60, inputH = 36;
+            DrawRectangleRounded({(float)inputX, (float)inputY, (float)inputW, (float)inputH}, 0.1f, 6, {40, 42, 55, 255});
+            DrawRectangleRoundedLines({(float)inputX, (float)inputY, (float)inputW, (float)inputH}, 0.1f, 6, {100, 100, 120, 200});
 
-    // Name input dialog
-    if (m_showImportNameDialog) {
-        DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 180});
-        int dlgW = 520, dlgH = 220;
-        int dlgX = (m_screenW - dlgW) / 2;
-        int dlgY = (m_screenH - dlgH) / 2;
-        DrawRectangle(dlgX, dlgY, dlgW, dlgH, {20, 20, 30, 240});
+            DrawText(m_newWorldName.c_str(), inputX + 8, inputY + 8, 20, WHITE);
 
-        const char* title2 = "Name Your World";
-        int titleW2 = MeasureText(title2, 28);
-        DrawText(title2, centerX - titleW2 / 2, dlgY + 20, 28, hexToColor(m_config.accent()));
+            // Blinking cursor
+            if ((int)(GetTime() * 2) % 2 == 0) {
+                int cursorX = inputX + 8 + MeasureText(m_newWorldName.c_str(), 20);
+                DrawRectangle(cursorX, inputY + 8, 2, 20, {200, 200, 210, 255});
+            }
 
-        DrawText(T("Enter a name for this map:"), dlgX + 30, dlgY + 65, 16, LIGHTGRAY);
+            // Confirm / Cancel buttons
+            int btnW = 120, btnH = 40;
+            int btnY = dlgY + dlgH - 58;
+            bool canConfirm = !m_newWorldName.empty();
+            Rectangle confBtn = {(float)(centerX - btnW - 10), (float)btnY, (float)btnW, (float)btnH};
+            bool confHov = CheckCollisionPointRec(mouse, confBtn) && canConfirm;
+            DrawRectangleRounded(confBtn, 0.2f, 8, confHov ? Color{50, 120, 80, 255} : (canConfirm ? Color{40, 80, 60, 255} : Color{30, 40, 35, 200}));
+            DrawText(T("Start"), (int)(confBtn.x + (btnW - MeasureText(T("Start"), 20)) / 2), (int)(confBtn.y + 10), 20, canConfirm ? WHITE : Color{100, 100, 100, 200});
 
-        // Text input box
-        int inputX = dlgX + 30, inputY = dlgY + 90;
-        int inputW = dlgW - 60, inputH = 36;
-        DrawRectangleRounded({(float)inputX, (float)inputY, (float)inputW, (float)inputH}, 0.1f, 6, {40, 42, 55, 255});
-        DrawRectangleRoundedLines({(float)inputX, (float)inputY, (float)inputW, (float)inputH}, 0.1f, 6, {100, 100, 120, 200});
+            Rectangle canBtn = {(float)(centerX + 10), (float)btnY, (float)btnW, (float)btnH};
+            bool canHov = CheckCollisionPointRec(mouse, canBtn);
+            DrawRectangleRounded(canBtn, 0.2f, 8, canHov ? Color{80, 80, 90, 255} : Color{50, 50, 60, 255});
+            DrawText(T("Cancel"), (int)(canBtn.x + (btnW - MeasureText(T("Cancel"), 20)) / 2), (int)(canBtn.y + 10), 20, WHITE);
 
-        std::string display = m_importName;
-        if (display.empty() && !IsKeyPressed(KEY_ENTER)) display = " ";
-        DrawText(m_importName.c_str(), inputX + 8, inputY + 8, 20, WHITE);
+            // Warning about duplicate save name
+            std::string checkPath = m_dataDir + "saves/" + m_newWorldName + ".odsv";
+            struct stat chkStat;
+            if (stat(checkPath.c_str(), &chkStat) == 0) {
+                std::string warn = T("A save with this name exists - will add (1), (2), etc.");
+                DrawText(warn.c_str(), dlgX + 30, dlgY + dlgH - 102, 12, hexToColor(m_config.accent()));
+            }
+            // Said here, at the last moment it can still be changed, because after
+            // Start it cannot: fog is fixed for the life of the world.
+            if (m_newWorldDialogFog)
+                DrawText(T("Fog of war: on - fixed for the life of this world"),
+                         dlgX + 30, dlgY + dlgH - 84, 14, Color{150, 190, 230, 255});
 
-        // Blinking cursor
-        if ((int)(GetTime() * 2) % 2 == 0) {
-            int cursorX = inputX + 8 + MeasureText(m_importName.c_str(), 20);
-            DrawRectangle(cursorX, inputY + 8, 2, 20, {200, 200, 210, 255});
+            return;
         }
 
-        // Confirm / Cancel buttons
-        int btnW = 120, btnH = 40;
-        int btnY = dlgY + dlgH - 58;
-        bool canConfirm = !m_importName.empty();
-        Rectangle confBtn = {(float)(centerX - btnW - 10), (float)btnY, (float)btnW, (float)btnH};
-        bool confHov = CheckCollisionPointRec(mouse, confBtn) && canConfirm;
-        DrawRectangleRounded(confBtn, 0.2f, 8, confHov ? Color{50, 120, 80, 255} : (canConfirm ? Color{40, 80, 60, 255} : Color{30, 40, 35, 200}));
-        DrawText(T("Create"), (int)(confBtn.x + (btnW - MeasureText(T("Create"), 20)) / 2), (int)(confBtn.y + 10), 20, canConfirm ? WHITE : Color{100, 100, 100, 200});
+        // Name input dialog
+        if (m_showImportNameDialog) {
+            DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 180});
+            int dlgW = 520, dlgH = 220;
+            int dlgX = (m_screenW - dlgW) / 2;
+            int dlgY = (m_screenH - dlgH) / 2;
+            DrawRectangle(dlgX, dlgY, dlgW, dlgH, {20, 20, 30, 240});
 
-        Rectangle canBtn = {(float)(centerX + 10), (float)btnY, (float)btnW, (float)btnH};
-        bool canHov = CheckCollisionPointRec(mouse, canBtn);
-        DrawRectangleRounded(canBtn, 0.2f, 8, canHov ? Color{80, 80, 90, 255} : Color{50, 50, 60, 255});
-        DrawText(T("Cancel"), (int)(canBtn.x + (btnW - MeasureText(T("Cancel"), 20)) / 2), (int)(canBtn.y + 10), 20, WHITE);
+            const char* title2 = "Name Your World";
+            int titleW2 = MeasureText(title2, 28);
+            DrawText(title2, centerX - titleW2 / 2, dlgY + 20, 28, hexToColor(m_config.accent()));
 
-        // Warning about duplicate path
-        std::string checkPath = m_dataDir + "custom_maps/" + m_importName;
-        struct stat chkStat;
-        if (stat(checkPath.c_str(), &chkStat) == 0) {
-            std::string warn = "Warning: \"" + m_importName + "\" already exists -- will create a unique folder";
-            DrawText(warn.c_str(), dlgX + 30, dlgY + dlgH - 102, 12, hexToColor(m_config.accent()));
+            DrawText(T("Enter a name for this map:"), dlgX + 30, dlgY + 65, 16, LIGHTGRAY);
+
+            // Text input box
+            int inputX = dlgX + 30, inputY = dlgY + 90;
+            int inputW = dlgW - 60, inputH = 36;
+            DrawRectangleRounded({(float)inputX, (float)inputY, (float)inputW, (float)inputH}, 0.1f, 6, {40, 42, 55, 255});
+            DrawRectangleRoundedLines({(float)inputX, (float)inputY, (float)inputW, (float)inputH}, 0.1f, 6, {100, 100, 120, 200});
+
+            std::string display = m_importName;
+            if (display.empty() && !IsKeyPressed(KEY_ENTER)) display = " ";
+            DrawText(m_importName.c_str(), inputX + 8, inputY + 8, 20, WHITE);
+
+            // Blinking cursor
+            if ((int)(GetTime() * 2) % 2 == 0) {
+                int cursorX = inputX + 8 + MeasureText(m_importName.c_str(), 20);
+                DrawRectangle(cursorX, inputY + 8, 2, 20, {200, 200, 210, 255});
+            }
+
+            // Confirm / Cancel buttons
+            int btnW = 120, btnH = 40;
+            int btnY = dlgY + dlgH - 58;
+            bool canConfirm = !m_importName.empty();
+            Rectangle confBtn = {(float)(centerX - btnW - 10), (float)btnY, (float)btnW, (float)btnH};
+            bool confHov = CheckCollisionPointRec(mouse, confBtn) && canConfirm;
+            DrawRectangleRounded(confBtn, 0.2f, 8, confHov ? Color{50, 120, 80, 255} : (canConfirm ? Color{40, 80, 60, 255} : Color{30, 40, 35, 200}));
+            DrawText(T("Create"), (int)(confBtn.x + (btnW - MeasureText(T("Create"), 20)) / 2), (int)(confBtn.y + 10), 20, canConfirm ? WHITE : Color{100, 100, 100, 200});
+
+            Rectangle canBtn = {(float)(centerX + 10), (float)btnY, (float)btnW, (float)btnH};
+            bool canHov = CheckCollisionPointRec(mouse, canBtn);
+            DrawRectangleRounded(canBtn, 0.2f, 8, canHov ? Color{80, 80, 90, 255} : Color{50, 50, 60, 255});
+            DrawText(T("Cancel"), (int)(canBtn.x + (btnW - MeasureText(T("Cancel"), 20)) / 2), (int)(canBtn.y + 10), 20, WHITE);
+
+            // Warning about duplicate path
+            std::string checkPath = m_dataDir + "custom_maps/" + m_importName;
+            struct stat chkStat;
+            if (stat(checkPath.c_str(), &chkStat) == 0) {
+                std::string warn = "Warning: \"" + m_importName + "\" already exists -- will create a unique folder";
+                DrawText(warn.c_str(), dlgX + 30, dlgY + dlgH - 102, 12, hexToColor(m_config.accent()));
+            }
+
+            return;
         }
 
-        return;
-    }
+        // Delete confirmation overlay
+        if (m_showMapDeleteConfirm) {
+            DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 180});
+            int dlgW = 500, dlgH = 180;
+            int dlgX = (m_screenW - dlgW) / 2;
+            int dlgY = (m_screenH - dlgH) / 2;
+            DrawRectangle(dlgX, dlgY, dlgW, dlgH, {20, 20, 30, 240});
 
-    // Delete confirmation overlay
-    if (m_showMapDeleteConfirm) {
-        DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 180});
-        int dlgW = 500, dlgH = 180;
-        int dlgX = (m_screenW - dlgW) / 2;
-        int dlgY = (m_screenH - dlgH) / 2;
-        DrawRectangle(dlgX, dlgY, dlgW, dlgH, {20, 20, 30, 240});
+            const char* msg = "Delete this custom map permanently?";
+            int msgW = MeasureText(msg, 24);
+            DrawText(msg, centerX - msgW / 2, dlgY + 30, 24, WHITE);
 
-        const char* msg = "Delete this custom map permanently?";
-        int msgW = MeasureText(msg, 24);
-        DrawText(msg, centerX - msgW / 2, dlgY + 30, 24, WHITE);
+            if (m_mapDeleteIndex >= 0 && m_mapDeleteIndex < (int)m_mapEntries.size()) {
+                std::string sub = m_mapEntries[m_mapDeleteIndex].name;
+                int subW = MeasureText(sub.c_str(), 18);
+                DrawText(sub.c_str(), centerX - subW / 2, dlgY + 65, 18, hexToColor(m_config.accent()));
+            }
 
-        if (m_mapDeleteIndex >= 0 && m_mapDeleteIndex < (int)m_mapEntries.size()) {
-            std::string sub = m_mapEntries[m_mapDeleteIndex].name;
-            int subW = MeasureText(sub.c_str(), 18);
-            DrawText(sub.c_str(), centerX - subW / 2, dlgY + 65, 18, hexToColor(m_config.accent()));
+            int btnW = 120, btnH = 40;
+            int btnY = dlgY + dlgH - 60;
+            Rectangle delBtn = {(float)(centerX - btnW - 10), (float)btnY, (float)btnW, (float)btnH};
+            bool delHov = CheckCollisionPointRec(mouse, delBtn);
+            DrawRectangleRounded(delBtn, 0.2f, 8, delHov ? Color{180, 40, 40, 255} : Color{120, 30, 30, 255});
+            DrawText(T("Delete"), (int)(delBtn.x + (btnW - MeasureText(T("Delete"), 20)) / 2), (int)(delBtn.y + 10), 20, WHITE);
+            odAccess::drawHoldProgress(&odAccess::kDeleteMap, delBtn);
+
+            Rectangle canBtn = {(float)(centerX + 10), (float)btnY, (float)btnW, (float)btnH};
+            bool canHov = CheckCollisionPointRec(mouse, canBtn);
+            DrawRectangleRounded(canBtn, 0.2f, 8, canHov ? Color{80, 80, 90, 255} : Color{50, 50, 60, 255});
+            DrawText(T("Cancel"), (int)(canBtn.x + (btnW - MeasureText(T("Cancel"), 20)) / 2), (int)(canBtn.y + 10), 20, WHITE);
+            return;
         }
 
-        int btnW = 120, btnH = 40;
-        int btnY = dlgY + dlgH - 60;
-        Rectangle delBtn = {(float)(centerX - btnW - 10), (float)btnY, (float)btnW, (float)btnH};
-        bool delHov = CheckCollisionPointRec(mouse, delBtn);
-        DrawRectangleRounded(delBtn, 0.2f, 8, delHov ? Color{180, 40, 40, 255} : Color{120, 30, 30, 255});
-        DrawText(T("Delete"), (int)(delBtn.x + (btnW - MeasureText(T("Delete"), 20)) / 2), (int)(delBtn.y + 10), 20, WHITE);
-        odAccess::drawHoldProgress(&odAccess::kDeleteMap, delBtn);
-
-        Rectangle canBtn = {(float)(centerX + 10), (float)btnY, (float)btnW, (float)btnH};
-        bool canHov = CheckCollisionPointRec(mouse, canBtn);
-        DrawRectangleRounded(canBtn, 0.2f, 8, canHov ? Color{80, 80, 90, 255} : Color{50, 50, 60, 255});
-        DrawText(T("Cancel"), (int)(canBtn.x + (btnW - MeasureText(T("Cancel"), 20)) / 2), (int)(canBtn.y + 10), 20, WHITE);
-        return;
     }
 
     // The translation dialogs sit in front of everything in this browser: they
@@ -1967,15 +1994,21 @@ void Game::drawMapBrowserBody() {
     // Map info popup
     if (m_showMapInfoPopup && m_mapInfoIndex >= 0 && m_mapInfoIndex < (int)m_mapEntries.size()) {
         auto& entry = m_mapEntries[m_mapInfoIndex];
-        DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 180});
         int dlgW = 600, dlgH = 400;
         int dlgX = (m_screenW - dlgW) / 2;
         int dlgY = (m_screenH - dlgH) / 2;
+        // In the sheets' look the same box, rectangles and buttons, square.
+        const Color infoKey = ledger ? odSheet::kDim : Color{160, 180, 200, 255};
+        const Color infoText = ledger ? odSheet::kInk : LIGHTGRAY;
+        if (ledger) menuDialog({(float)dlgX, (float)dlgY, (float)dlgW, (float)dlgH}, entry.name.c_str());
+        else {
+        DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 180});
         DrawRectangle(dlgX, dlgY, dlgW, dlgH, {20, 20, 30, 240});
 
         // Title
         int titleW = MeasureText(entry.name.c_str(), 28);
         DrawText(entry.name.c_str(), dlgX + (dlgW - titleW) / 2, dlgY + 20, 28, hexToColor(m_config.accent()));
+        }
 
         // Thumbnail
         int thumbX = dlgX + 20;
@@ -1993,6 +2026,7 @@ void Game::drawMapBrowserBody() {
             DrawRectangle(thumbX, thumbY, thumbW, thumbH, Color{40, 42, 55, 255});
             DrawText(T("no preview"), thumbX + 60, thumbY + 45, 14, Color{100, 100, 110, 200});
         }
+        if (ledger) DrawRectangleLinesEx({(float)thumbX, (float)thumbY, (float)thumbW, (float)thumbH}, 1, odSheet::kEdge);
 
         // Description
         //
@@ -2020,7 +2054,7 @@ void Game::drawMapBrowserBody() {
                 }
                 line += "...";
             }
-            DrawText(line.c_str(), descX, descY, 16, LIGHTGRAY);
+            DrawText(line.c_str(), descX, descY, 16, infoText);
             descY += lineH;
         }
 
@@ -2030,6 +2064,15 @@ void Game::drawMapBrowserBody() {
         std::string license = entry.license.empty() ? "(not specified)" : entry.license;
         std::string scripts = entry.hasScripts ? "Yes" : "No";
 
+        if (ledger) {   // ruled facts, the value on the right, like every sheet
+            const float fx = (float)descX, fw = (float)(dlgX + dlgW - 20 - descX);
+            float fy = (float)detailY - 10;
+            fy = odSheet::sheetFact(T("Author:"), author, fx, fy, fw);
+            fy = odSheet::sheetFact(T("License:"), license, fx, fy, fw);
+            fy = odSheet::sheetFact(T("Scripted Events:"), entry.hasScripts ? T("Yes") : T("No"), fx, fy, fw,
+                                    entry.hasScripts ? hexToColor(m_config.accent()) : odSheet::kDim);
+            detailY = (int)fy - 26 + 10;
+        } else {
         DrawText(T("Author:"), descX, detailY, 16, Color{160, 180, 200, 255});
         DrawText(author.c_str(), descX + 100, detailY, 16, WHITE);
         detailY += 24;
@@ -2040,27 +2083,36 @@ void Game::drawMapBrowserBody() {
 
         DrawText(T("Scripted Events:"), descX, detailY, 16, Color{160, 180, 200, 255});
         DrawText(scripts.c_str(), descX + 150, detailY, 16, entry.hasScripts ? Color{100, 255, 100, 255} : Color{200, 100, 100, 255});
+        }
 
         // Fog of war (Experimental). A choice for the world this map is about
         // to become, not a property of the map: any map can be played fogged.
         if (m_config.fogOfWarWorlds) {
             detailY += 26;
-            DrawText(T("Fog of War:"), descX, detailY, 16, Color{160, 180, 200, 255});
+            DrawText(T("Fog of War:"), descX, detailY, 16, infoKey);
             Rectangle fogBtn = {(float)(descX + 150), (float)(detailY - 3), 64.0f, 22.0f};
             const bool fogHov = CheckCollisionPointRec(mouse, fogBtn);
+            const char* fl = entry.fogOfWar ? T("On") : T("Off");
+            if (ledger) {
+                const Color acc = hexToColor(m_config.accent());
+                DrawRectangleRec(fogBtn, entry.fogOfWar ? acc : fogHov ? Color{40, 49, 62, 255} : odSheet::kBand);
+                DrawRectangleLinesEx(fogBtn, 1, entry.fogOfWar || fogHov ? acc : odSheet::kEdge);
+                DrawText(fl, (int)(fogBtn.x + (fogBtn.width - MeasureText(fl, 16)) / 2), (int)fogBtn.y + 3, 16,
+                         entry.fogOfWar ? inkOn(acc) : odSheet::kInk);
+            } else {
             const Color on  = fogHov ? Color{70, 140, 85, 255} : Color{50, 110, 65, 255};
             const Color off = fogHov ? Color{85, 85, 105, 255} : Color{60, 60, 80, 255};
             DrawRectangleRounded(fogBtn, 0.3f, 6, entry.fogOfWar ? on : off);
-            const char* fl = entry.fogOfWar ? T("On") : T("Off");
             DrawText(fl, (int)(fogBtn.x + (fogBtn.width - MeasureText(fl, 16)) / 2),
                      (int)fogBtn.y + 3, 16, WHITE);
+            }
             if (fogHov && clickReleasedHere()) {
                 entry.fogOfWar = !entry.fogOfWar;
                 Audio::get().playSfx(entry.fogOfWar ? "toggle_on" : "toggle_off");
             }
             detailY += 24;
             DrawText(T("Chosen once, when the world is created."), descX, detailY, 14,
-                     Color{130, 130, 150, 255});
+                     ledger ? odSheet::kDim : Color{130, 130, 150, 255});
         }
 
         // View License button (if license is specified)
@@ -2071,8 +2123,11 @@ void Game::drawMapBrowserBody() {
         if (showLicenseBtn) {
             Rectangle licenseBtn = {(float)licenseBtnX, (float)licenseBtnY, (float)licenseBtnW, (float)licenseBtnH};
             bool licenseHov = CheckCollisionPointRec(mouse, licenseBtn);
+            if (ledger) menuButton(licenseBtn, T("View License"));
+            else {
             DrawRectangleRounded(licenseBtn, 0.2f, 8, licenseHov ? Color{40, 80, 120, 255} : Color{30, 60, 100, 255});
             DrawText(T("View License"), licenseBtnX + (licenseBtnW - MeasureText(T("View License"), 20)) / 2, licenseBtnY + 8, 20, WHITE);
+            }
             if (licenseHov && clickReleasedHere()) {
                 m_showLicensePopup = true;
                 m_licenseEntryIndex = m_mapInfoIndex;
@@ -2093,10 +2148,13 @@ void Game::drawMapBrowserBody() {
             const int transX = licenseBtnX + (showLicenseBtn ? licenseBtnW + 12 : 0);
             Rectangle transBtn = {(float)transX, (float)licenseBtnY, (float)transW, (float)licenseBtnH};
             const bool transHov = CheckCollisionPointRec(mouse, transBtn);
+            if (ledger) menuButton(transBtn, T("Translate"), MenuBtn::Warn);
+            else {
             DrawRectangleRounded(transBtn, 0.2f, 8,
                                  transHov ? Color{120, 90, 40, 255} : Color{85, 65, 30, 255});
             DrawText(T("Translate"), transX + (transW - MeasureText(T("Translate"), 20)) / 2,
                      licenseBtnY + 8, 20, Color{245, 220, 160, 255});
+            }
             if (transHov && clickReleasedHere()) {
                 Audio::get().playSfx("click_light");
                 m_gdtlMapIndex = m_mapInfoIndex;
@@ -2115,10 +2173,13 @@ void Game::drawMapBrowserBody() {
             const int uncivX = transX + transW + 12;
             Rectangle uncivBtn = {(float)uncivX, (float)licenseBtnY, (float)uncivW, (float)licenseBtnH};
             const bool uncivHov = CheckCollisionPointRec(mouse, uncivBtn);
+            if (ledger) menuButton(uncivBtn, T("To Unciv"), MenuBtn::Warn);
+            else {
             DrawRectangleRounded(uncivBtn, 0.2f, 8,
                                  uncivHov ? Color{120, 90, 40, 255} : Color{85, 65, 30, 255});
             DrawText(T("To Unciv"), uncivX + (uncivW - MeasureText(T("To Unciv"), 20)) / 2,
                      licenseBtnY + 8, 20, Color{245, 220, 160, 255});
+            }
             if (uncivHov && clickReleasedHere()) {
                 Audio::get().playSfx("click_light");
                 m_gdtlMapIndex = m_mapInfoIndex;
@@ -2135,8 +2196,11 @@ void Game::drawMapBrowserBody() {
         int btnW = 100, btnH = 35;
         Rectangle closeBtn = {(float)(dlgX + dlgW - btnW - 20), (float)(dlgY + dlgH - btnH - 15), (float)btnW, (float)btnH};
         bool closeHov = CheckCollisionPointRec(mouse, closeBtn);
+        if (ledger) menuButton(closeBtn, T("Close"));
+        else {
         DrawRectangleRounded(closeBtn, 0.2f, 8, closeHov ? Color{80, 80, 100, 255} : Color{60, 60, 80, 255});
         DrawText(T("Close"), (int)(closeBtn.x + (btnW - MeasureText(T("Close"), 20)) / 2), (int)(closeBtn.y + 8), 20, WHITE);
+        }
 
         if (closeHov && clickReleasedHere()) {
             m_showMapInfoPopup = false;
@@ -2155,17 +2219,20 @@ void Game::drawMapBrowserBody() {
     // License popup — scrollable separate viewer with Close/X
     if (m_showLicensePopup && m_licenseEntryIndex >= 0 && m_licenseEntryIndex < (int)m_mapEntries.size()) {
         auto& entry = m_mapEntries[m_licenseEntryIndex];
-        DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 200});
         int dlgW = 700, dlgH = 550;
         int dlgX = (m_screenW - dlgW) / 2;
         int dlgY = (m_screenH - dlgH) / 2;
+        std::string licenseTitle = entry.license.empty() ? "License" : entry.license + " License";
+        if (ledger) menuDialog({(float)dlgX, (float)dlgY, (float)dlgW, (float)dlgH}, licenseTitle.c_str());
+        else {
+        DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 200});
         DrawRectangleRounded({(float)dlgX, (float)dlgY, (float)dlgW, (float)dlgH}, 0.04f, 8, {18, 18, 30, 250});
         DrawRectangleRoundedLines({(float)dlgX, (float)dlgY, (float)dlgW, (float)dlgH}, 0.04f, 8, {60, 70, 100, 200});
 
         // Title
-        std::string licenseTitle = entry.license.empty() ? "License" : entry.license + " License";
         int titleW = MeasureText(licenseTitle.c_str(), 28);
         DrawText(licenseTitle.c_str(), dlgX + (dlgW - titleW) / 2, dlgY + 20, 28, hexToColor(m_config.accent()));
+        }
 
         // Load license text from m_odmJsonData first, then from .odmap archive
         std::string licenseText;
@@ -2213,6 +2280,52 @@ void Game::drawMapBrowserBody() {
         int lineH = fontSize + 4;
         int charsPerLine = std::max(40, textAreaW / (fontSize * 2 / 3));
 
+        // In the sheets' look the text is reflowed: a licence file is wrapped
+        // at its own width, and cutting those lines again at a narrower one
+        // left every other line a single word. A line break inside a paragraph
+        // becomes a space; a blank line, or one that starts indented (a list
+        // item, a clause number), still starts a new line. Then it is wrapped
+        // by measured width, once per licence.
+        static std::string reflowFor;
+        static std::vector<std::string> reflowed;
+        if (ledger && reflowFor != licenseText) {
+            reflowFor = licenseText;
+            reflowed.clear();
+            std::string para;
+            auto flush = [&] {
+                for (auto& l : wrapText(para, fontSize, textAreaW)) reflowed.push_back(l);
+                para.clear();
+            };
+            size_t p0 = 0;
+            while (p0 <= licenseText.size()) {
+                size_t nl = licenseText.find('\n', p0);
+                if (nl == std::string::npos) nl = licenseText.size();
+                std::string line = licenseText.substr(p0, nl - p0);
+                if (!line.empty() && line.back() == '\r') line.pop_back();
+                const size_t lead = line.find_first_not_of(" \t");
+                const bool blank = lead == std::string::npos;
+                // A list item: "a.", "12.", "(iv)", "-", "*". A wrapped line
+                // that happens to be indented is just more of the paragraph.
+                bool item = false;
+                if (!blank) {
+                    const std::string t = line.substr(lead);
+                    size_t k = t[0] == '(' ? 1 : 0, n = 0;
+                    while (k + n < t.size() && n < 4 && std::isalnum((unsigned char)t[k + n])) ++n;
+                    item = (t[0] == '-' || t[0] == '*') && t.size() > 1 && t[1] == ' ';
+                    if (n > 0 && k + n < t.size() && (t[k + n] == '.' || t[k + n] == ')') &&
+                        k + n + 1 < t.size() && t[k + n + 1] == ' ') item = true;
+                }
+                if (blank) {
+                    if (!para.empty()) flush();
+                    if (!reflowed.empty() && !reflowed.back().empty()) reflowed.push_back("");
+                } else if (item && !para.empty()) { flush(); para = line.substr(lead); }
+                else para += (para.empty() ? "" : " ") + line.substr(lead);
+                p0 = nl + 1;
+            }
+            if (!para.empty()) flush();
+            while (!reflowed.empty() && reflowed.back().empty()) reflowed.pop_back();
+        }
+
         // Compute total lines (word-wrapped)
         int totalLines = 0;
         size_t tp = 0;
@@ -2233,6 +2346,7 @@ void Game::drawMapBrowserBody() {
             totalLines++;
         }
 
+        if (ledger) totalLines = (int)reflowed.size();
         int maxScroll = std::max(0, totalLines - textAreaH / lineH);
         m_licenseScroll = std::clamp(m_licenseScroll, 0, maxScroll);
 
@@ -2251,23 +2365,32 @@ void Game::drawMapBrowserBody() {
             int sbY = textAreaY;
             int sbH = textAreaH;
             int sbW = 8;
-            DrawRectangleRounded({(float)sbX, (float)sbY, (float)sbW, (float)sbH}, 0.5f, 4, {40, 40, 50, 200});
             float thumbH = (float)sbH * (float)textAreaH / (float)(totalLines * lineH);
             float thumbY = (float)sbY + (float)(sbH - (int)thumbH) * ((float)m_licenseScroll / (float)std::max(1, maxScroll));
+            if (ledger) {
+                DrawRectangleRec({(float)sbX + 2, (float)sbY, 4, (float)sbH}, odSheet::kTrack);
+                DrawRectangleRec({(float)sbX + 2, thumbY, 4, thumbH}, odSheet::kEdge);
+            } else {
+            DrawRectangleRounded({(float)sbX, (float)sbY, (float)sbW, (float)sbH}, 0.5f, 4, {40, 40, 50, 200});
             DrawRectangleRounded({(float)sbX, thumbY, (float)sbW, thumbH}, 0.5f, 4, {120, 130, 160, 220});
+            }
         }
 
         // Clip region for text (per-character hybrid rendering via drawHybridText)
         BeginScissorMode(textAreaX, textAreaY, textAreaW, textAreaH);
         int textY = textAreaY - m_licenseScroll * lineH;
-        size_t pos = 0;
+        size_t pos = ledger ? licenseText.size() : 0;   // the reflowed lines instead
+        if (ledger)
+            for (size_t li = 0; li < reflowed.size(); ++li, textY += lineH)
+                if (textY > textAreaY - lineH && textY < textAreaY + textAreaH)
+                    drawHybridText(textAreaX, textY, fontSize, reflowed[li].c_str(), odSheet::kInk);
         while (pos < licenseText.size()) {
             size_t remaining = licenseText.size() - pos;
             if (remaining == 0) break;
             size_t lineLen = std::min(remaining, (size_t)charsPerLine);
             size_t nl = licenseText.find('\n', pos);
             if (nl != std::string::npos && nl - pos < lineLen) {
-                drawHybridText(textAreaX, textY, fontSize, licenseText.substr(pos, nl - pos).c_str(), LIGHTGRAY);
+                drawHybridText(textAreaX, textY, fontSize, licenseText.substr(pos, nl - pos).c_str(), ledger ? odSheet::kInk : LIGHTGRAY);
                 pos = nl + 1;
                 textY += lineH;
                 continue;
@@ -2275,7 +2398,7 @@ void Game::drawMapBrowserBody() {
             size_t end = pos + lineLen;
             size_t space = licenseText.rfind(' ', end);
             if (space != std::string::npos && space > pos) end = space;
-            drawHybridText(textAreaX, textY, fontSize, licenseText.substr(pos, end - pos).c_str(), LIGHTGRAY);
+            drawHybridText(textAreaX, textY, fontSize, licenseText.substr(pos, end - pos).c_str(), ledger ? odSheet::kInk : LIGHTGRAY);
             pos = (space != std::string::npos && space > pos) ? space + 1 : end;
             textY += lineH;
         }
@@ -2285,8 +2408,11 @@ void Game::drawMapBrowserBody() {
         int btnW = 100, btnH = 35;
         Rectangle closeBtn = {(float)(dlgX + dlgW - btnW - 20), (float)(dlgY + dlgH - btnH - 15), (float)btnW, (float)btnH};
         bool closeHov = CheckCollisionPointRec(mouse, closeBtn);
+        if (ledger) menuButton(closeBtn, T("Close"));
+        else {
         DrawRectangleRounded(closeBtn, 0.2f, 8, closeHov ? Color{80, 80, 100, 255} : Color{60, 60, 80, 255});
         DrawText(T("Close"), (int)(closeBtn.x + (btnW - MeasureText(T("Close"), 20)) / 2), (int)(closeBtn.y + 8), 20, WHITE);
+        }
 
         if (closeHov && clickReleasedHere()) {
             m_showLicensePopup = false;
@@ -2299,6 +2425,11 @@ void Game::drawMapBrowserBody() {
         Rectangle xBtn = {(float)(dlgX + dlgW - xBtnSz - 12), (float)(dlgY + 12), (float)xBtnSz, (float)xBtnSz};
         bool xHov = CheckCollisionPointRec(mouse, xBtn);
         Color xCol = xHov ? Color{200, 60, 60, 255} : Color{140, 140, 160, 200};
+        if (ledger) {   // the sheets' close box
+            DrawRectangleRec(xBtn, xHov ? Color{40, 49, 62, 255} : odSheet::kBand);
+            DrawRectangleLinesEx(xBtn, 1, xHov ? hexToColor(m_config.accent()) : odSheet::kEdge);
+            xCol = xHov ? WHITE : odSheet::kInk;
+        }
         DrawLineEx({xBtn.x + 6, xBtn.y + 6}, {xBtn.x + xBtnSz - 6, xBtn.y + xBtnSz - 6}, 2.5f, xCol);
         DrawLineEx({xBtn.x + xBtnSz - 6, xBtn.y + 6}, {xBtn.x + 6, xBtn.y + xBtnSz - 6}, 2.5f, xCol);
         if (xHov && clickReleasedHere()) {
@@ -2335,6 +2466,11 @@ void Game::drawMapBrowserBody() {
     int importIdx = (int)visible.size();
     int gd5ImportIdx = importIdx + 1;
     int uncivImportIdx = gd5ImportIdx + (showGd5ImportBtn ? 1 : 0);
+
+    if (ledger) {   // Game_SheetMenus.cpp: the same cards, in the sheets' look
+        drawMapListSheet(visible, showImportBtn, showGd5ImportBtn, showUncivImportBtn);
+        return;
+    }
 
     // Layout: vertical list with cards
     int cardX = 60;
@@ -2727,7 +2863,8 @@ void Game::updateMapBrowser() {
     int tabW = 200;
     int tabCount = 2;
     int totalTabW = tabCount * tabW;
-    int tabStartX = centerX - totalTabW / 2;
+    int tabStartX = mapTabStartX();   // left-aligned in New Doctrine
+    (void)totalTabW;
     int tabY = 80;
 
     if (clickReleasedHere()) {
@@ -2957,6 +3094,7 @@ void Game::drawFileBrowser() {
 }
 
 void Game::drawFileBrowserBody() {
+    if (odTheme::chromeLedger()) { drawFileBrowserSheet(); return; }    // Game_SheetMenus.cpp
     int centerX = m_screenW / 2;
 
     DrawRectangleGradientV(0, 0, m_screenW, 100, {0, 0, 0, 200}, {0, 0, 0, 0});
