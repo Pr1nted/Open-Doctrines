@@ -771,7 +771,8 @@ static const char* HIST_VIEW_LABELS[] = {"Political", "Population", "Troops"};
 void Game::refreshHistoryPreview() {
     if (m_historyIndex < 0 || m_historyIndex >= (int)m_historySnaps.size()) return;
     // Render the selected turn (no interpolation) at a small preview size.
-    const int PW = 480, PH = 240;
+    // 960x480: New Doctrine shows the preview across most of the window.
+    const int PW = 960, PH = 480;
     std::vector<uint8_t> rgba;
     const TurnSnapshot& s = m_historySnaps[m_historyIndex];
     renderHistoryFrame(s, s, 0.0f, PW, PH, rgba, m_historyView);
@@ -876,7 +877,7 @@ void Game::drawHistoryScreen() {
         menuHeading(T("Turn History"), 32, 28);
         odSheet::right(T("ESC to close"), (float)m_screenW - 32, 40, 14, odSheet::kDim);
         DrawRectangle(32, 76, m_screenW - 64, 1, odSheet::kRule);
-        listX = 32; listY = 124; rowH = 28;
+        listX = 32; listY = 124; rowH = 28; listW = 260;
     } else {
         DrawRectangle(0, 0, m_screenW, m_screenH, {8, 8, 12, 248});
         const char* title = T("Turn History");
@@ -959,10 +960,15 @@ void Game::drawHistoryScreen() {
     int previewW = std::min(m_screenW - px - 30, 640);
     int previewH = previewW / 2;
     int py = listY;
+    // The ledger gives the map the window: everything right of the list, as
+    // tall as leaves room for two columns of controls underneath it.
+    const int colX = px, areaW = m_screenW - px - 32;
+    const int controlsH = 196;
     if (ledger) {
-        // Fit the whole right column into the window: preview, then ~330 px of controls.
-        int room = m_screenH - py - 340;
-        if (previewH > room && room > 120) { previewH = room; previewW = previewH * 2; }
+        previewW = areaW;
+        previewH = std::min(areaW / 2, m_screenH - py - 24 - controlsH);
+        previewW = std::min(previewW, previewH * 2);
+        px = colX + (areaW - previewW) / 2;
     }
     if (m_historyPreviewTex.id > 0) {
         DrawTexturePro(m_historyPreviewTex, {0, 0, (float)m_historyPreviewTex.width, (float)m_historyPreviewTex.height},
@@ -984,11 +990,15 @@ void Game::drawHistoryScreen() {
             DrawText(lbl, px + 6, py + 4, 16, accent);
         }
     }
-    py += previewH + (ledger ? 14 : 8);
+    py += previewH + (ledger ? 18 : 8);
+    if (ledger) px = colX;
+    const int controlsTop = py;
 
-    const int colW = std::min(previewW, 560);
+    // In the ledger: two columns under the map, the view on the left and the
+    // export on the right. In Classic: one column, as it always was.
+    const int colW = ledger ? (areaW - 32) / 2 : std::min(previewW, 560);
     // Labels sit in a fixed gutter in the ledger, so the controls line up.
-    const int gutter = ledger ? 150 : 0;
+    const int gutter = ledger ? 130 : 0;
 
     // View toggle buttons
     DrawText(T("View:"), px, py + (ledger ? 6 : 4), 14, dim);
@@ -1038,6 +1048,9 @@ void Game::drawHistoryScreen() {
         }
     }
     py += 30;
+
+    const int leftEnd = py;
+    if (ledger) { px = colX + colW + 32; py = controlsTop; }
 
     // Destination path field
     DrawText(T("Save GIF to:"), px, py, 13, dim); py += 18;
@@ -1127,6 +1140,14 @@ void Game::drawHistoryScreen() {
         m_inHistory = false;
     py += 44;
 
-    if (!m_historyStatus.empty())
-        DrawText(m_historyStatus.c_str(), px, py, 13, accent);
+    if (!m_historyStatus.empty()) {
+        if (ledger) {
+            // Under the view controls, where the left column ends.
+            int fs = 14;
+            std::string t = odText::fitToWidth(m_historyStatus, colW, fs, 10);
+            DrawText(t.c_str(), colX, leftEnd + 8, fs, accent);
+        } else {
+            DrawText(m_historyStatus.c_str(), px, py, 13, accent);
+        }
+    }
 }
