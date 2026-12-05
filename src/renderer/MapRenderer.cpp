@@ -1669,31 +1669,60 @@ void MapRenderer::buildSelectionGlow() {
     // identical signature, no rebuild, and a globe still outlining the province
     // you had left -- while the panel named the one you had just clicked.
     m_surfaceDirty = true;
-    if (m_selectionTex.id > 0) {
-        UnloadTexture(m_selectionTex);
+    // ── Only the province's own box is written ──
+    //
+    // This used to make a transparent image the size of the whole glow grid,
+    // fill one province into it and upload all of it -- every time the
+    // selection changed. On the country picker the selection follows the
+    // pointer, so sweeping across a continent uploaded the full map raster
+    // (tens of MB) for every province it crossed, and the frame rate fell
+    // through the floor. Now the texture is made once, transparent, and a
+    // change rewrites two small rectangles: the old province's box cleared,
+    // the new one's filled. Same texture, same pixels on screen.
+    if (m_glowW <= 0 || m_glowH <= 0) {
+        if (m_selectionTex.id > 0) UnloadTexture(m_selectionTex);
         m_selectionTex = {};
+        m_selBox = {};
+        return;
+    }
+    if (m_selectionTex.id == 0 || m_selectionTex.width != m_glowW || m_selectionTex.height != m_glowH) {
+        if (m_selectionTex.id > 0) UnloadTexture(m_selectionTex);
+        // m_glowW x m_glowH, not m_mapW x m_mapH: the same grid the glow indices
+        // were built against. In Risky RAM that is the downscaled border grid.
+        Image blank = GenImageColor(m_glowW, m_glowH, {0, 0, 0, 0});
+        m_selectionTex = LoadTextureFromImage(blank);
+        UnloadImage(blank);
+        m_selBox = {};
+    }
+    std::vector<unsigned char> buf;
+    if (m_selBox.width > 0 && m_selBox.height > 0) {
+        buf.assign((size_t)m_selBox.width * (size_t)m_selBox.height * 4, 0);
+        UpdateTextureRec(m_selectionTex, m_selBox, buf.data());
+        m_selBox = {};
     }
     if (m_selectedProvinceId <= 0) return;
 
     auto it = m_provinceGlow.find(m_selectedProvinceId);
-    if (it == m_provinceGlow.end() || it->second.empty() || m_glowW <= 0) return;
+    if (it == m_provinceGlow.end() || it->second.empty()) return;
 
-    // m_glowW x m_glowH, not m_mapW x m_mapH: the same grid the glow indices
-    // were built against. In Risky RAM that is the downscaled border grid, so
-    // this is a few MB rather than a full-map 128 MB image per click.
-    Image glowImg = GenImageColor(m_glowW, m_glowH, {0, 0, 0, 0});
-    auto* glowData = static_cast<unsigned char*>(glowImg.data);
-
-    for (auto& [idx, alpha] : it->second) {
-        int bi = idx * 4;
-        glowData[bi] = 255;
-        glowData[bi + 1] = 255;
-        glowData[bi + 2] = 255;
-        glowData[bi + 3] = alpha;
+    int x0 = m_glowW, y0 = m_glowH, x1 = -1, y1 = -1;
+    for (const auto& [idx, alpha] : it->second) {
+        const int x = idx % m_glowW, y = idx / m_glowW;
+        x0 = std::min(x0, x); x1 = std::max(x1, x);
+        y0 = std::min(y0, y); y1 = std::max(y1, y);
     }
-
-    m_selectionTex = LoadTextureFromImage(glowImg);
-    UnloadImage(glowImg);
+    if (x1 < x0 || y1 < y0) return;
+    const int bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    buf.assign((size_t)bw * (size_t)bh * 4, 0);
+    for (const auto& [idx, alpha] : it->second) {
+        const size_t bi = ((size_t)(idx / m_glowW - y0) * (size_t)bw + (size_t)(idx % m_glowW - x0)) * 4;
+        buf[bi] = 255;
+        buf[bi + 1] = 255;
+        buf[bi + 2] = 255;
+        buf[bi + 3] = alpha;
+    }
+    m_selBox = {(float)x0, (float)y0, (float)bw, (float)bh};
+    UpdateTextureRec(m_selectionTex, m_selBox, buf.data());
 }
 
 void MapRenderer::setBulkSelection(const std::vector<int>& provinceIds, Color tint) {
@@ -1758,7 +1787,8 @@ std::vector<MapRenderer::Layer> MapRenderer::layerStack(const LandSeaMap& landSe
 
     if (!m_showCountryNames && m_borderTex.id > 0)
         out.push_back({m_borderTex, ColorAlpha(BLACK, 0.15f)});
-    if (m_selectionTex.id > 0) out.push_back({m_selectionTex, WHITE});
+    // Kept loaded between selections, so only when something is in it.
+    if (m_selectionTex.id > 0 && m_selectedProvinceId > 0 && m_selBox.width > 0) out.push_back({m_selectionTex, WHITE});
     // Painted for a bulk action but not committed: drawn last so a province
     // that is both selected and painted reads as painted, which is what the
     // player is deciding about.

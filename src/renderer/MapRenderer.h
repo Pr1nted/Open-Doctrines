@@ -424,7 +424,11 @@ private:
     bool m_debugMode = false;
     int m_selectedProvinceId = 0;
     int m_hoveredProvinceId = 0;
+    // The selection glow: one transparent texture the size of the glow grid,
+    // made once, of which only the selected province's box is ever written --
+    // see buildSelectionGlow. m_selBox is that box, in grid pixels.
     Texture2D m_selectionTex{};
+    Rectangle m_selBox{};
     Texture2D m_bulkTex{};
     std::vector<uint8_t> m_borderPixels;   ///< kept only with keepBorderPixels (the editor)
     bool m_keepBorderPixels = false;
