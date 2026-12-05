@@ -173,7 +173,9 @@ On the menus it draws Load World, New World and the file browser in the
 same look, with every dialog on them square and solid: delete and rename,
 world settings, naming a new world, a map's details, its licence (reflowed
 into paragraphs) and the Greater Diplomacy 5 translation. Only the drawing
-changes: each button is where it always was.
+changes: each button is where it always was. Turn History (a save's world
+settings, or the pause menu) takes the same look, as a ruled turn list beside
+the map and its export controls.
 
 A theme that puts its own `open:account` button on the main screen takes
 Account out of the list, as long as one of those buttons is showing.
