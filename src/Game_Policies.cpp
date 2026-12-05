@@ -4361,6 +4361,83 @@ void Game::releaseProfileFlags() {
     m_profileFlagCid = -1;
 }
 
+std::vector<Game::DisclosureRow> Game::disclosureRows() const {
+    static const char* const kDiscloseLabels[] = {
+        "Where the money goes",
+        "Doctrines in force",
+        "Treasury at the start of last turn",
+        "How its districts are governed",
+        "Population",
+        "Income and expenses",
+        "Men under arms",
+    };
+    std::vector<DisclosureRow> out = {
+        {DISCLOSE_EXPENSES, kDiscloseLabels[0]}, {DISCLOSE_DOCTRINES, kDiscloseLabels[1]},
+        {DISCLOSE_TREASURY, kDiscloseLabels[2]}, {DISCLOSE_DISTRICT_LAWS, kDiscloseLabels[3]},
+    };
+    // Population, income and the army are on every profile without fog; only a
+    // fog world makes them something to publish.
+    if (m_fogOfWar) {
+        out.push_back({DISCLOSE_POPULATION, kDiscloseLabels[4]});
+        out.push_back({DISCLOSE_INCOME, kDiscloseLabels[5]});
+        out.push_back({DISCLOSE_ARMY, kDiscloseLabels[6]});
+    }
+    return out;
+}
+
+std::string Game::disclosureValue(int cid, unsigned bit) const {
+    std::string value;
+    auto ih = m_incomeHistory.find(cid);
+    const bool hh = ih != m_incomeHistory.end() && !ih->second.empty();
+    if (bit == DISCLOSE_EXPENSES && hh) {
+        // The wedges say the composition; the row says the total.
+        value = TextFormat(T("%s per turn"),
+                           formatBalance(ih->second.back().expenses).c_str());
+    } else if (bit == DISCLOSE_DISTRICT_LAWS) {
+        int laws = 0;
+        auto dl = m_districts.find(cid);
+        if (dl != m_districts.end())
+            for (const District& d : dl->second) laws += (int)d.policies.size();
+        value = TextFormat(T("%d law(s) across its districts"), laws);
+    } else if (bit == DISCLOSE_DOCTRINES) {
+        int count = 0;
+        auto apIt = m_countryActivePolicyIndices.find(cid);
+        if (apIt != m_countryActivePolicyIndices.end())
+            for (int idx : apIt->second)
+                if (idx >= 0 && idx < (int)m_activePolicies.size() &&
+                    m_activePolicies[idx].inForce()) ++count;
+        value = TextFormat(T("%d in force"), count);
+    } else if (bit == DISCLOSE_POPULATION && hh) {
+        value = formatPop(ih->second.back().population);
+    } else if (bit == DISCLOSE_INCOME && hh) {
+        value = TextFormat(T("%s per turn"), formatBalance(ih->second.back().total).c_str());
+    } else if (bit == DISCLOSE_ARMY) {
+        value = formatTroops(countryTroops(cid));
+    } else if (bit == DISCLOSE_TREASURY) {
+        auto tIt = m_treasuryLastTurn.find(cid);
+        value = TextFormat("$%s", formatBalance(
+            (float)(tIt == m_treasuryLastTurn.end() ? 0.0 : tIt->second)).c_str());
+    }
+    return value;
+}
+
+std::vector<std::string> Game::doctrinesInForce(int cid) const {
+    std::vector<std::string> names;
+    auto apIt = m_countryActivePolicyIndices.find(cid);
+    if (apIt != m_countryActivePolicyIndices.end())
+        for (int idx : apIt->second) {
+            if (idx < 0 || idx >= (int)m_activePolicies.size()) continue;
+            if (!m_activePolicies[idx].inForce()) continue;   // still arriving
+            for (const auto& p : m_allPolicies)
+                if (p.id == m_activePolicies[idx].policyId) {
+                    names.push_back(T(p.name.c_str()));
+                    break;
+                }
+        }
+    std::sort(names.begin(), names.end());
+    return names;
+}
+
 void Game::updateCountryProfile() {
     if (IsKeyPressed(KEY_ESCAPE)) {
         m_inCountryProfile = false;
@@ -4379,6 +4456,7 @@ void Game::updateCountryProfile() {
 }
 
 void Game::drawCountryProfile() {
+    if (sheetsOn()) { drawProfileSheet(); return; }
     const Country* c = m_countries.getCountry(m_profileCountryId);
     if (!c) { m_inCountryProfile = false; return; }
     const int cid = m_profileCountryId;
@@ -4544,7 +4622,7 @@ void Game::drawCountryProfile() {
             const float ex = std::clamp(cIt->second.economic, -100.0f, 100.0f);
             const float sy = std::clamp(cIt->second.social, -100.0f, 100.0f);
             const int px = bx + s / 2 + (int)(ex / 100.0f * (s / 2 - 4));
-            const int py = by + s / 2 - (int)(sy / 100.0f * (s / 2 - 4));
+            const int py = by + s / 2 + (int)(sy / 100.0f * (s / 2 - 4));   // liberty down, as everywhere
             DrawCircle(px, py, 5, hexToColor(m_config.accent()));
             DrawCircleLines(px, py, 5, WHITE);
             DrawText(TextFormat("%+.0f / %+.0f", ex, sy), bx + s + 10, by + s / 2 - 6, 12,
@@ -4747,30 +4825,7 @@ void Game::drawCountryProfile() {
     // nothing to look up. They rendered in English in every language, in the
     // middle of a screen that was otherwise translated. Kept as a bare table
     // so the extractor can see them.
-    static const char* const kDiscloseLabels[] = {
-        "Where the money goes",
-        "Doctrines in force",
-        "Treasury at the start of last turn",
-        "How its districts are governed",
-        "Population",
-        "Income and expenses",
-        "Men under arms",
-    };
-    struct Row { unsigned bit; const char* label; };
-    const Row rows[] = {
-        {DISCLOSE_EXPENSES,       kDiscloseLabels[0]},
-        {DISCLOSE_DOCTRINES,      kDiscloseLabels[1]},
-        {DISCLOSE_TREASURY,       kDiscloseLabels[2]},
-        {DISCLOSE_DISTRICT_LAWS,  kDiscloseLabels[3]},
-        {DISCLOSE_POPULATION,     kDiscloseLabels[4]},
-        {DISCLOSE_INCOME,         kDiscloseLabels[5]},
-        {DISCLOSE_ARMY,           kDiscloseLabels[6]},
-    };
-    for (const Row& r : rows) {
-        // Population, income and the army are on every profile without fog;
-        // only a fog world makes them something to publish.
-        if (!m_fogOfWar && (r.bit == DISCLOSE_POPULATION || r.bit == DISCLOSE_INCOME ||
-                            r.bit == DISCLOSE_ARMY)) continue;
+    for (const DisclosureRow& r : disclosureRows()) {
         const bool on = discloses(cid, r.bit);
         Rectangle box = {(float)L, (float)py2, (float)(colW * 2 + 40), 26};
         const bool hov = mine && CheckCollisionPointRec(mouse, box);
@@ -4785,37 +4840,7 @@ void Game::drawCountryProfile() {
         // is disclosed and does not show it is worse than one that hides it.
         std::string value;
         if (on) {
-            auto ih = m_incomeHistory.find(cid);
-            const bool hh = ih != m_incomeHistory.end() && !ih->second.empty();
-            if (r.bit == DISCLOSE_EXPENSES && hh) {
-                // The wedges say the composition; the row says the total.
-                value = TextFormat(T("%s per turn"),
-                                   formatBalance(ih->second.back().expenses).c_str());
-            } else if (r.bit == DISCLOSE_DISTRICT_LAWS) {
-                int laws = 0;
-                auto dl = m_districts.find(cid);
-                if (dl != m_districts.end())
-                    for (const District& d : dl->second) laws += (int)d.policies.size();
-                value = TextFormat(T("%d law(s) across its districts"), laws);
-            } else if (r.bit == DISCLOSE_DOCTRINES) {
-                int count = 0;
-                auto apIt = m_countryActivePolicyIndices.find(cid);
-                if (apIt != m_countryActivePolicyIndices.end())
-                    for (int idx : apIt->second)
-                        if (idx >= 0 && idx < (int)m_activePolicies.size() &&
-                            m_activePolicies[idx].inForce()) ++count;
-                value = TextFormat(T("%d in force"), count);
-            } else if (r.bit == DISCLOSE_POPULATION && hh) {
-                value = formatPop(ih->second.back().population);
-            } else if (r.bit == DISCLOSE_INCOME && hh) {
-                value = TextFormat(T("%s per turn"), formatBalance(ih->second.back().total).c_str());
-            } else if (r.bit == DISCLOSE_ARMY) {
-                value = formatTroops(countryTroops(cid));
-            } else if (r.bit == DISCLOSE_TREASURY) {
-                auto tIt = m_treasuryLastTurn.find(cid);
-                value = TextFormat("$%s", formatBalance(
-                    (float)(tIt == m_treasuryLastTurn.end() ? 0.0 : tIt->second)).c_str());
-            }
+            value = disclosureValue(cid, r.bit);
         } else {
             value = mine ? T("not published") : T("this country does not publish this");
         }
@@ -4844,19 +4869,7 @@ void Game::drawCountryProfile() {
         // district's regional laws are listed, and only when the country
         // publishes them.
         if (r.bit == DISCLOSE_DOCTRINES && on) {
-            std::vector<std::string> names;
-            auto apIt = m_countryActivePolicyIndices.find(cid);
-            if (apIt != m_countryActivePolicyIndices.end())
-                for (int idx : apIt->second) {
-                    if (idx < 0 || idx >= (int)m_activePolicies.size()) continue;
-                    if (!m_activePolicies[idx].inForce()) continue;   // still arriving
-                    for (const auto& p : m_allPolicies)
-                        if (p.id == m_activePolicies[idx].policyId) {
-                            names.push_back(T(p.name.c_str()));
-                            break;
-                        }
-                }
-            std::sort(names.begin(), names.end());
+            const std::vector<std::string> names = doctrinesInForce(cid);
             // Two columns: a well-governed country can hold a dozen, and a
             // single column of them pushes everything below off the screen.
             const int colw = (colW * 2 + 40) / 2;

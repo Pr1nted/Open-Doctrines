@@ -839,7 +839,7 @@ private:
     bool sheetsOn() const;
     bool sheetOpen() const {
         return (m_inEconomy || m_inPolitics || m_inResearch || m_inArmyPanel || m_inClaims ||
-                m_inMonuments || m_inCeasefireScreen) && sheetsOn();
+                m_inMonuments || m_inCeasefireScreen || m_inCountryProfile) && sheetsOn();
     }
     /** The sheet's ground, header, tabs and close button; what was clicked. */
     GameSheet drawGameSheet(const char* title, const std::vector<const char*>& tabs, int active);
@@ -884,6 +884,18 @@ private:
     SheetPaint m_sheetPainted;           ///< what is in it now; one sheet is open at a time
     Texture2D m_sheetOverlayTex{};       ///< the whole map, DISTRICT_OVERLAY_DIV smaller
     SheetMap  m_districtMap, m_claimsMap, m_dealMap;
+    // A country's profile (Game_SheetProfile.cpp)
+    void closeCountryProfile();
+    void drawProfileSheet();
+    void drawProfileOverview(Rectangle c);
+    void drawProfileDistricts(Rectangle area);
+    void drawProfilePublished(Rectangle c);
+    struct DisclosureRow { unsigned bit; const char* label; };
+    std::vector<DisclosureRow> disclosureRows() const;            ///< what can be published here
+    std::string disclosureValue(int cid, unsigned bit) const;     ///< the figure itself
+    std::vector<std::string> doctrinesInForce(int cid) const;     ///< by name, in order
+    int m_profileTab = 0;
+    SheetMap m_profileMap;
     // Monuments, and the province panel's air and monument pages (Game_SheetGround.cpp)
     bool sheetAction(Rectangle r, const char* label, const std::string& price, bool enabled, bool primary, const char* why);
     void goToProvince(int pid);          ///< selects it and flies there
@@ -930,7 +942,7 @@ private:
     void drawAnalysisSheet(Rectangle c);
     void drawPeoplesSheet(Rectangle c);
     void drawDistrictsSheet(Rectangle area);
-    void drawSheetCompass(Rectangle r, const Policy* p);
+    void drawSheetCompass(Rectangle r, const Policy* p, int cid = 0);   ///< 0: the player's
     float sheetPacification(float x, float y, float w);
     int  m_doctrineFolder = 0;           ///< 0 all, else one of the six folders
     std::string m_peopleSel;             ///< the people whose policies are open

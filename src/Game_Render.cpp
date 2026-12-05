@@ -991,6 +991,8 @@ void Game::drawCountryPanel() {
         if (ph && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
             m_profileCountryId = cid;
             m_inCountryProfile = true;
+            m_profileTab = 0;
+            for (int& k : m_sheetScroll) k = 0;
             m_profileScroll = 0;
             Audio::get().playSfx("click_heavy");
         }
@@ -8423,7 +8425,9 @@ void Game::drawHudTabPanel() {
 }
 
 void Game::drawHudCountryProfile() {
-    if (m_inCountryProfile) { updateCountryProfile(); drawCountryProfile(); }
+    if (!m_inCountryProfile) return;
+    if (!sheetsOn()) updateCountryProfile();
+    drawCountryProfile();
 }
 
 void Game::drawHudCeasefire() {

@@ -287,6 +287,20 @@ void Game::paintSheetOverlay(SheetPaint want) {
                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(), painted);
 }
 
+void odSheet::sheetPlot(Rectangle r, const std::vector<std::pair<const std::vector<float>*, Color>>& series, bool fromZero) {
+    float lo = 0, hi = 0;
+    if (!fromZero && !series.empty() && !series[0].first->empty()) lo = hi = series[0].first->front();
+    for (const auto& [v, c] : series) for (float f : *v) { lo = std::min(lo, f); hi = std::max(hi, f); }
+    if (hi <= lo) hi = lo + 1;
+    hi += (hi - lo) * 0.06f;
+    if (!fromZero) lo -= (hi - lo) * 0.06f;
+    auto Y = [&](float f) { return r.y + r.height - (f - lo) / (hi - lo) * r.height; };
+    DrawRectangleRec({r.x, fromZero ? Y(0) : r.y + r.height, r.width, 1}, kEdge);
+    for (const auto& [v, c] : series)
+        for (size_t i = 1; i < v->size(); ++i)
+            DrawLineEx({r.x + r.width * (i - 1) / (v->size() - 1), Y((*v)[i - 1])}, {r.x + r.width * i / (v->size() - 1), Y((*v)[i])}, 2.5f, c);
+}
+
 // ─── Economy ────────────────────────────────────────────────────────────────
 
 void Game::closeEconomy() {
@@ -525,16 +539,7 @@ void Game::drawEconomyBooks(Rectangle c) {
         const float x = c.x + col * (gw + 40), y = gy + 30;
         DrawText(T(title), (int)x, (int)gy, 17, kInk);
         if (!now.empty()) right(now.c_str(), x + gw, gy, 17, nowC);
-        float lo = 0, hi = 0;
-        for (const auto& [v, cc] : series) for (float f : *v) { lo = std::min(lo, f); hi = std::max(hi, f); }
-        if (hi <= lo) hi = lo + 1;
-        hi += (hi - lo) * 0.06f;
-        auto Y = [&](float f) { return y + gh - (f - lo) / (hi - lo) * gh; };
-        DrawRectangleRec({x, Y(0), gw, 1}, kEdge);
-        for (const auto& [v, cc] : series)
-            for (size_t i = 1; i < v->size(); ++i)
-                DrawLineEx({x + gw * (i - 1) / (v->size() - 1), Y((*v)[i - 1])},
-                           {x + gw * i / (v->size() - 1), Y((*v)[i])}, 2.5f, cc);
+        sheetPlot({x, y, gw, gh}, series);
     };
     const Color cIn = SKYBLUE, cOut{220, 90, 90, 255}, cNet = odPalette::of(odPalette::Role::Good);
     plot(0, "Income vs Expenses", "", kInk, {{&inc, cIn}, {&exp, cOut}, {&nets, cNet}});

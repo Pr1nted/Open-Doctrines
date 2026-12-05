@@ -7,6 +7,8 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace odSheet {
 inline constexpr Color kGround{12, 15, 20, 255}, kBand{20, 26, 34, 255}, kRule{46, 53, 66, 255}, kEdge{74, 85, 102, 255};
@@ -33,4 +35,7 @@ inline float sheetFact(const char* name, const std::string& v, float x, float y,
     DrawRectangleRec({x, y + 35, w, 1}, kRule);
     return y + 36;
 }
+// One line for each series on one scale (Game_Sheet.cpp): from nothing up, or
+// for a figure that never comes near nothing, only the part it moves in.
+void sheetPlot(Rectangle r, const std::vector<std::pair<const std::vector<float>*, Color>>& series, bool fromZero = true);
 }  // namespace odSheet

@@ -3192,7 +3192,7 @@ void Game::unloadGameData() {
     std::vector<uint32_t>().swap(m_provinceEdgePixels);
     std::vector<PixelBox>().swap(m_provinceBounds);
     std::vector<Color>().swap(m_sheetOverlayBuf);   // painted on these provinces
-    m_districtMap.fitKey = m_claimsMap.fitKey = m_dealMap.fitKey = -1;
+    m_districtMap.fitKey = m_claimsMap.fitKey = m_dealMap.fitKey = m_profileMap.fitKey = -1;
     std::unordered_map<int, PixelRuns>().swap(m_provincePixels);
     std::vector<uint8_t>().swap(m_gradientDist);
     m_borderDistanceSent = false;
@@ -4498,7 +4498,7 @@ void Game::startNewGame(const std::string& mapName) {
     std::vector<uint32_t>().swap(m_provinceEdgePixels);
     std::vector<PixelBox>().swap(m_provinceBounds);
     std::vector<Color>().swap(m_sheetOverlayBuf);   // painted on these provinces
-    m_districtMap.fitKey = m_claimsMap.fitKey = m_dealMap.fitKey = -1;
+    m_districtMap.fitKey = m_claimsMap.fitKey = m_dealMap.fitKey = m_profileMap.fitKey = -1;
     m_countryRelationColors.clear();
     m_playerCountryId = 0;
     m_lastSelectedProvince = 0;
@@ -4624,7 +4624,7 @@ void Game::startNewGameWithName(const std::string& mapName, const std::string& w
     std::vector<uint32_t>().swap(m_provinceEdgePixels);
     std::vector<PixelBox>().swap(m_provinceBounds);
     std::vector<Color>().swap(m_sheetOverlayBuf);   // painted on these provinces
-    m_districtMap.fitKey = m_claimsMap.fitKey = m_dealMap.fitKey = -1;
+    m_districtMap.fitKey = m_claimsMap.fitKey = m_dealMap.fitKey = m_profileMap.fitKey = -1;
     m_countryRelationColors.clear();
     m_playerCountryId = 0;
     m_lastSelectedProvince = 0;
@@ -4807,7 +4807,7 @@ void Game::startLoadedGame(const std::string& saveName) {
     std::vector<uint32_t>().swap(m_provinceEdgePixels);
     std::vector<PixelBox>().swap(m_provinceBounds);
     std::vector<Color>().swap(m_sheetOverlayBuf);   // painted on these provinces
-    m_districtMap.fitKey = m_claimsMap.fitKey = m_dealMap.fitKey = -1;
+    m_districtMap.fitKey = m_claimsMap.fitKey = m_dealMap.fitKey = m_profileMap.fitKey = -1;
     m_countryRelationColors.clear();
     m_playerCountryId = 0;
     m_lastSelectedProvince = 0;

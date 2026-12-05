@@ -18,6 +18,7 @@
 
 #include "Game.h"
 #include "GameInternals.h"
+#include "Sheet.h"
 #include "Audio.h"
 
 #include <algorithm>
@@ -298,8 +299,20 @@ int Game::drawSpySection(int cid, int x, int y, int w) {
     const Vector2 mouse = getMouse();
     const bool click = !m_paused && IsMouseButtonReleased(MOUSE_BUTTON_LEFT);
     const Color dim{150, 156, 176, 255};
-    DrawText(T("Intelligence"), x, y, 16, hexToColor(m_config.accent()));
-    y += 24;
+    const bool sheet = sheetsOn();       // square, and the tab above is the heading
+    auto box = [&](Rectangle r, float round, bool on, bool hov, Color bg, Color edge) {
+        if (sheet) {
+            DrawRectangleRec(r, on ? Color{38, 47, 60, 255} : hov ? Color{40, 49, 62, 255} : odSheet::kBand);
+            DrawRectangleLinesEx(r, 1, on || hov ? hexToColor(m_config.accent()) : odSheet::kEdge);
+        } else {
+            DrawRectangleRounded(r, round, 5, bg);
+            DrawRectangleRoundedLines(r, round, 5, edge);
+        }
+    };
+    if (!sheet) {
+        DrawText(T("Intelligence"), x, y, 16, hexToColor(m_config.accent()));
+        y += 24;
+    }
 
     if (cid == m_playerCountryId) {
         // Our own side of it: what we spend keeping theirs out.
@@ -313,8 +326,7 @@ int Game::drawSpySection(int cid, int x, int y, int w) {
         auto button = [&](float bx, const char* label, bool enabled) {
             const Rectangle r{bx, (float)y, 30.0f, 24.0f};
             const bool hov = enabled && CheckCollisionPointRec(mouse, r);
-            DrawRectangleRounded(r, 0.25f, 5, hov ? Color{40, 46, 62, 230} : Color{24, 27, 36, 210});
-            DrawRectangleRoundedLines(r, 0.25f, 5, Color{62, 66, 86, 190});
+            box(r, 0.25f, false, hov, hov ? Color{40, 46, 62, 230} : Color{24, 27, 36, 210}, Color{62, 66, 86, 190});
             DrawText(label, (int)(r.x + 15 - MeasureText(label, 16) / 2), y + 4, 16,
                      enabled ? WHITE : Color{90, 94, 110, 255});
             return hov && click;
@@ -346,9 +358,8 @@ int Game::drawSpySection(int cid, int x, int y, int w) {
         const Rectangle r{(float)x, (float)y, (float)w, 28.0f};
         const bool can = why.empty();
         const bool hov = can && CheckCollisionPointRec(mouse, r);
-        DrawRectangleRounded(r, 0.18f, 5, active ? Color{28, 46, 36, 220}
-                                        : hov ? Color{40, 46, 62, 230} : Color{18, 20, 27, 200});
-        DrawRectangleRoundedLines(r, 0.18f, 5, active ? Color{86, 170, 106, 200} : Color{58, 62, 80, 170});
+        box(r, 0.18f, active, hov, active ? Color{28, 46, 36, 220} : hov ? Color{40, 46, 62, 230} : Color{18, 20, 27, 200},
+            active ? Color{86, 170, 106, 200} : Color{58, 62, 80, 170});
         DrawText(op.label, x + 12, y + 7, 13, can || active ? WHITE : Color{130, 134, 150, 255});
         std::string right;
         if (active) {

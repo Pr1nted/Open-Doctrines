@@ -341,6 +341,16 @@ void Game::update(float dt) {
         closeDeal();   // and the click goes on to the sidebar
     }
 
+    // The profile as a sheet: nothing under it moves, and the sidebar answers.
+    if (m_inCountryProfile && sheetsOn()) {
+        if (!sidebarClickedPastSheet()) {
+            if (m_renderer) { m_renderer->setPaused(true); m_renderer->update(dt); }
+            if (IsKeyPressed(KEY_ESCAPE)) closeCountryProfile();
+            return;
+        }
+        closeCountryProfile();
+    }
+
     // Handle ESC in economy overlay
     if (m_inEconomy && IsKeyPressed(KEY_ESCAPE)) {
         m_inEconomy = false;
@@ -395,6 +405,8 @@ void Game::update(float dt) {
             m_armyMoveDragBtnDown = false;
             m_armyMoveDragHoverPid = -1;
             m_armyMoveDragValidDest = false;
+        } else if (!m_paused && m_inCountryProfile) {
+            closeCountryProfile();       // and not the pause menu as well
         } else if (!m_paused && (m_monumentMovePick > 0 || m_airPlanning)) {
             m_monumentMovePick = 0;      // the same: what is being given first
             m_airPlanning = false;

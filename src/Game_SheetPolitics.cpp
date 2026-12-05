@@ -65,7 +65,8 @@ void Game::drawPoliticsSheet() {
 
 // The compass, larger and plainer than the old one. With a doctrine it also
 // shows where that doctrine can be enacted from, and where it would take you.
-void Game::drawSheetCompass(Rectangle r, const Policy* p) {
+void Game::drawSheetCompass(Rectangle r, const Policy* p, int cid) {
+    if (cid <= 0) cid = m_playerCountryId;
     const Color accent = hexToColor(m_config.accent());
     const float cx = r.x + r.width / 2, cy = r.y + r.height / 2, k = (r.width / 2 - 6) / 100.0f;
     auto at = [&](float e, float s) {
@@ -87,7 +88,7 @@ void Game::drawSheetCompass(Rectangle r, const Policy* p) {
     float e = 0, s = 0;
     int n = 0;
     for (const auto& [pid, pr] : m_provinces.getAllProvinces()) {
-        if (pr.countryId != m_playerCountryId) continue;
+        if (pr.countryId != cid || !fogKnowsCountry(cid)) continue;
         if (auto f = m_provinceCompass.find(pid); f != m_provinceCompass.end()) { e += f->second.x; s += f->second.y; ++n; }
     }
     if (n) {
@@ -95,7 +96,7 @@ void Game::drawSheetCompass(Rectangle r, const Policy* p) {
         DrawRectangleRec({a.x - 7, a.y - 1, 14, 3}, WHITE);
         DrawRectangleRec({a.x - 1, a.y - 7, 3, 14}, WHITE);
     }
-    const auto me = m_countryCompass.find(m_playerCountryId);
+    const auto me = m_countryCompass.find(cid);
     if (me == m_countryCompass.end()) return;
     const Vector2 a = at(me->second.economic, me->second.social);
     if (p && (p->econShift || p->socShift)) {

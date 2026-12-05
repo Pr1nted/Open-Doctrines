@@ -1876,6 +1876,7 @@ set(GAME_SOURCES
     src/Game_SheetArmy.cpp
     src/Game_SheetGround.cpp
     src/Game_SheetPolitics.cpp
+    src/Game_SheetProfile.cpp
     src/Game_SheetProvince.cpp
     src/Game_SheetTerritory.cpp
     src/Game_SheetResearch.cpp
