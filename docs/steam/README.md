@@ -23,9 +23,12 @@ repository records them.
 | Store admin | `/admin/game/edit/1345390` · Steamworks admin `/apps/view/5334460` |
 | App created | **26 Sep 2026** — see the wall below |
 | `STEAM_APPID` / `STEAM_USERNAME` | set |
-| Builder account | `od_builder`, isolated HOME |
-| `STEAM_CONFIG_VDF` | set; `check-steam.yml` green 26 Sep 2026 |
-| Depots | not verified; do not assume appid+1 / appid+2 |
+| Builder account | `od_builder` (partner user 676050151), isolated HOME |
+| `STEAM_CONFIG_VDF` | set; `check-steam.yml` green 26 Sep 2026, and the same session still authenticated on 6 Dec 2026 |
+| Depots | **5334461 Windows, 5334462 Linux + SteamOS.** Both published. `STEAM_DEPOT_WINDOWS` / `STEAM_DEPOT_LINUX` are set, so nothing guesses any more |
+| First build | **6 Dec 2026, BuildID 27175677** — v1.3.4b content, both depots, promoted to nothing |
+| Packages | 5334462 added to all four (1843321, 1843322, 1843323, 1843324) on 6 Dec 2026, which cleared the "У пакунку відсутні сховища ОС" warning |
+| Build review | **not submitted.** The app's release page prices one review at up to **14 business days**; it is a submission, not something that happens to an uploaded build |
 | Store page | not built |
 | Trailer | **missing.** See section 4 |
 
@@ -34,6 +37,22 @@ repository records them.
 date is two weeks after the store page goes up as "coming soon". So the page
 being public is the longer pole, not the credit. This file said 30 days,
 which no page in Steamworks says.
+
+**THE BUILD ACCOUNT NEEDS TWO PERMISSIONS, AND ONE OF THEM IS NOT OBVIOUS.**
+`docs/sdk/uploading` says it outright: *"you must have a Steam account in your
+Steamworks account with the "Edit App Metadata" **and** "Publish App Changes To
+Steam" permissions granted."* With only the first, steamcmd logs in cleanly and
+then dies on `Failed to initialize build on server (Access Denied)` — which is
+byte for byte the error you get when the account is not on the partner account
+at all. Both failures were seen here, in that order, and the second looked like
+no progress had been made. Valve's own recommendation is a dedicated account
+holding exactly those two and nothing else, which is what `od_builder` is.
+
+**Steamworks stages app config; a depot does not exist until you publish it.**
+Creating a depot leaves a red "У цьому продукті є неопубліковані зміни" banner
+and the Публікація tab un-pressed. Until it is pressed the build server cannot
+see the depot. Publishing app config does NOT release the game — the page says
+so: *"Ця дія не опублікує саму гру, якщо вона все ще в тестовому режимі."*
 
 **The number the app-creation dialog prints is not the appid.** It says
 "Created store item '1345390'", and that is the STORE ITEM. The appid is
@@ -116,6 +135,18 @@ you add. If yours came out in another order, set `STEAM_DEPOT_WINDOWS` and
 `STEAM_DEPOT_LINUX` (below) rather than renumbering anything — a depot id that
 is not yours belongs to somebody else's app, and the push fails outright.
 
+**For this app they came out as the table says: 5334461 Windows, 5334462 Linux
++ SteamOS**, and both variables are set, so the workflow no longer derives them.
+It used to default to appid+1 / appid+2 and that guess is what this file warned
+about: 5334462 did not exist until 5 Dec 2026, and a build script naming a depot
+the app does not own is refused as a unit, because "initialize build on server"
+covers the whole appbuild rather than one depot.
+
+Give each depot an OS (the dropdown, not the name) or every player downloads
+every platform's binaries, and remember a new depot belongs to **no package**
+until you add it to one — Steamworks says so on the depots page, and a depot
+outside every package uploads fine and installs nowhere.
+
 ### Launch options
 
 **Installation → General Installation → Launch Options.** Without these Steam
@@ -154,6 +185,24 @@ Make a **separate builder account** — not the partner account you log into the
 website with. Give it access to this app only, in **Users & Permissions**. A CI
 credential that can publish one app is a much smaller problem than one that can
 publish everything and change the bank details.
+
+Grant it exactly two permissions, both of which the uploading doc requires:
+
+| | |
+|---|---|
+| **Edit App Metadata** | Зміна метаданих застосунку |
+| **Publish App Changes To Steam** | Публікація змін застосунку в Steam |
+
+Nothing else — not Generate Steam Keys, not View Financial Info, and none of the
+three publisher-wide permissions. The second one does mean a leaked token could
+promote a build as well as upload one; the workflow passes an empty `setlive`
+so CI never does, and the permission is not optional.
+
+An invited user also has to accept from the **right Steam account** — the invite
+binds to whoever is signed in when the link is opened — and then be approved by
+an administrator. `/pub/userinvitehistory/<pub>` shows both states, and
+`/pub/user/<pub>/<id>/` confirms the account id, which must match the
+`[U:1:<id>]` steamcmd prints on login.
 
 Then, once, on your own machine — **and not into the Steam directory you
 already have**:
