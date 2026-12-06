@@ -61,6 +61,7 @@
 #include "raymath.h"
 #include <deque>
 #include <set>
+#include <random>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -611,7 +612,8 @@ private:
         SCREEN_MODS,
         SCREEN_ACCOUNT,
         SCREEN_MULTIPLAYER,
-        SCREEN_ACHIEVEMENTS    // the collection; see Game_Achievements.cpp
+        SCREEN_ACHIEVEMENTS,   // the collection; see Game_Achievements.cpp
+        SCREEN_DOCS            // Pledges & Information; see Game_Docs.cpp
     };
     ScreenState m_currentScreen = SCREEN_MENU;
     /// The screen the left button was last PRESSED on. A release handler must
@@ -3803,6 +3805,48 @@ public:
     void drawExilePanel();
     bool updateExilePanel();
     void exileBecomeSpectator();
+
+    // ── Breaking news (src/Game_News.cpp) ──
+    // The world as the news desk last saw it; a story is the difference.
+    struct NewsLedger {
+        bool valid = false;
+        std::map<int, int> provinces;                 // country -> provinces held
+        std::set<int> alive, bankrupt, exiles;
+        std::set<std::pair<int, int>> wars;           // (lower cid, higher cid)
+    };
+    struct NewsStory { std::string masthead, headline, body; bool ai = false; };
+    NewsLedger m_newsLedger;
+    std::mt19937 m_newsRng{0x6e657773u};             // its own stream: never simRand
+    int m_newsLastTurn = -100;
+    int m_newsLlmLastTurn = -100;
+    bool newsWanted() const;
+    void newsSnapshot(NewsLedger& out) const;
+    std::string newsName(int cid) const;
+    void newsAfterTurn();
+    void pushNewsStory(const NewsStory& story);
+    void drawNewsPopup(const PopupEntry& p);
+    bool updateNewsPopup();
+    // The integration's edition (Game_Llm.cpp): asked off-thread, collected by
+    // pumpNews() on the game thread; the template story runs if it fails.
+    void requestNewsFromLlm(const std::string& facts, const NewsStory& fallback);
+    void pumpNews();
+
+    // ── Pledges & Information (src/Game_Docs.cpp) ──
+    struct DocLine {
+        enum Kind { Body, Heading, SubHeading, Bullet, Numbered, Continued, Quote, Code, Rule, Gap };
+        std::string text;
+        int fs = 18;
+        Kind kind = Body;
+        int indent = 0;
+    };
+    int m_docIndex = 0;
+    float m_docScroll = 0.0f, m_docMaxScroll = 0.0f;
+    std::string m_docLayoutKey;
+    std::vector<DocLine> m_docLines;
+    void layoutDoc(int index, int width);
+    void openDocs();
+    void drawDocs();
+    void updateDocs();
     // The parsed od-events/1 packs. Empty when no pack is loaded, so
     // processEvents() iterates nothing and is a no-op (byte-identical to a world
     // without events). See src/Events.cpp and docs/design/random-events-plan.md.

@@ -255,6 +255,8 @@ struct Config {
     // New worlds let a fallen country fight on as a government in exile
     // (src/Game_Exile.cpp). Read when a world is created; a world keeps its rule.
     bool exileWorlds = true;
+    // Now and then a newspaper at the start of a turn (src/Game_News.cpp).
+    bool breakingNews = true;
 
     // Where Greater Diplomacy 5 lives, if the player has told us.
     //

@@ -1137,6 +1137,10 @@ void Game::processTurn() {
         fflush(stdout);
     }
 
+    // The newspaper, now and then (Game_News.cpp). Reads the world, moves
+    // nothing, draws on its own random stream.
+    newsAfterTurn();
+
     // Resource limiter. The frame cap in Settings > Display does nothing for
     // this loop -- it is single-threaded, runs as hard as the machine allows,
     // and during self-play it IS the CPU load. Idling for a share of the work

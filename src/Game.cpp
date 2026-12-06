@@ -199,8 +199,8 @@ const int MENU_COUNT = 7;
 // developer badge, and mainMenuCount() simply stops counting before it for
 // everybody else. Last rather than somewhere sensible precisely so hiding it is
 // a subtraction and cannot renumber anything above it.
-const char* MAIN_MENU_ITEMS[] = {"Quick Start", "Play Singleplayer", "Campaigns", "Play Multiplayer", "Looking for a Game", "Map Editor", "Mod Menu", "Community", "Account", "Credits", "Save .odstate", "Load .odstate", "Admin"};
-const int MAIN_MENU_COUNT = 13;
+const char* MAIN_MENU_ITEMS[] = {"Quick Start", "Play Singleplayer", "Campaigns", "Play Multiplayer", "Looking for a Game", "Map Editor", "Mod Menu", "Community", "Account", "Credits", "Pledges & Information", "Save .odstate", "Load .odstate", "Admin"};
+const int MAIN_MENU_COUNT = 14;
 const char* SINGLEPLAYER_ITEMS[] = {"New World", "Load World"};
 const int SINGLEPLAYER_COUNT = 2;
 
@@ -229,8 +229,8 @@ const int RES_COUNT = 5;
 // resolution row draws wider, the FPS row cycles, the accent row opens a
 // picker -- and every one of those is a bare `i == 5`. Inserting in the
 // middle moves all of them. "Back" is found by label, so the end is free.
-const Setting DISPLAY_ITEMS[] = {{"Fullscreen", false, -1}, {"Show Actual Flags", false, -1}, {"Debug Mode", false, -1}, {"Max Zoom", true, -1}, {"Resolution", false, -1}, {"FPS", false, -1}, {"Accent Color", false, -1}, {"AI Difficulty", false, -1}, {"UI Scale", false, -1}, {"Colourblind Colours", false, -1}, {"Font", true, -1}, {"Mod Screen Effects", true, -1}, {"Date System", true, -1}, {"Back", false, -1}};
-const int DISPLAY_COUNT = 14;
+const Setting DISPLAY_ITEMS[] = {{"Fullscreen", false, -1}, {"Show Actual Flags", false, -1}, {"Debug Mode", false, -1}, {"Max Zoom", true, -1}, {"Resolution", false, -1}, {"FPS", false, -1}, {"Accent Color", false, -1}, {"AI Difficulty", false, -1}, {"UI Scale", false, -1}, {"Colourblind Colours", false, -1}, {"Font", true, -1}, {"Mod Screen Effects", true, -1}, {"Date System", true, -1}, {"Breaking News", true, -1}, {"Back", false, -1}};
+const int DISPLAY_COUNT = 15;
 
 const char* AI_DIFFICULTY_NAMES[] = {"Easy", "Normal", "Hard", "Insane"};
 
@@ -780,6 +780,8 @@ std::string makeSettingLabel(int tab, int index, const Config& cfg) {
         label += ": " + (fc == "pixel" ? std::string("Pixel")
                        : fc == "readable" ? std::string("Readable")
                        : fc == "hyperlegible" ? std::string("Hyperlegible") : fc);
+    } else if (tab == 0 && index == 13) {
+        label += onOff(cfg.breakingNews);
     } else if (tab == 0 && index == 11) {
         label += onOff(cfg.modScreenEffects);
     } else if (tab == 0 && index == 12) {
@@ -3781,7 +3783,7 @@ void Game::run() {
                     initMenuBackground();
                     m_menuBgScroll = 0;
                 }
-            } else if (m_currentScreen == SCREEN_FILE_BROWSER || m_currentScreen == SCREEN_MAP_SELECT || m_currentScreen == SCREEN_COUNTRY_SELECT || m_currentScreen == SCREEN_CREDITS || m_currentScreen == SCREEN_ACHIEVEMENTS || m_currentScreen == SCREEN_COMMUNITY || m_currentScreen == SCREEN_CAMPAIGNS || m_currentScreen == SCREEN_MAP_EDITOR || m_currentScreen == SCREEN_MODS || m_currentScreen == SCREEN_ACCOUNT ||
+            } else if (m_currentScreen == SCREEN_FILE_BROWSER || m_currentScreen == SCREEN_MAP_SELECT || m_currentScreen == SCREEN_COUNTRY_SELECT || m_currentScreen == SCREEN_CREDITS || m_currentScreen == SCREEN_ACHIEVEMENTS || m_currentScreen == SCREEN_DOCS || m_currentScreen == SCREEN_COMMUNITY || m_currentScreen == SCREEN_CAMPAIGNS || m_currentScreen == SCREEN_MAP_EDITOR || m_currentScreen == SCREEN_MODS || m_currentScreen == SCREEN_ACCOUNT ||
                        m_currentScreen == SCREEN_MULTIPLAYER) {
                 // HEIGHT ONLY. See the note on the per-frame check below.
                 if (m_screenH != m_menuBgInitScreenH) {
@@ -3794,7 +3796,7 @@ void Game::run() {
         // (covers transitions back from gameplay/country-select without a resize event)
         // Handle all menu screen types, but only init once per resize
         if ((m_currentScreen == SCREEN_MENU || m_currentScreen == SCREEN_SINGLEPLAYER ||
-             m_currentScreen == SCREEN_FILE_BROWSER || m_currentScreen == SCREEN_MAP_SELECT || m_currentScreen == SCREEN_CREDITS || m_currentScreen == SCREEN_ACHIEVEMENTS || m_currentScreen == SCREEN_COMMUNITY || m_currentScreen == SCREEN_CAMPAIGNS || m_currentScreen == SCREEN_MAP_EDITOR || m_currentScreen == SCREEN_MODS || m_currentScreen == SCREEN_ACCOUNT ||
+             m_currentScreen == SCREEN_FILE_BROWSER || m_currentScreen == SCREEN_MAP_SELECT || m_currentScreen == SCREEN_CREDITS || m_currentScreen == SCREEN_ACHIEVEMENTS || m_currentScreen == SCREEN_DOCS || m_currentScreen == SCREEN_COMMUNITY || m_currentScreen == SCREEN_CAMPAIGNS || m_currentScreen == SCREEN_MAP_EDITOR || m_currentScreen == SCREEN_MODS || m_currentScreen == SCREEN_ACCOUNT ||
                        m_currentScreen == SCREEN_MULTIPLAYER) &&
             !IsWindowResized() &&
             // HEIGHT ONLY, and this is not a tidy-up.
@@ -3972,6 +3974,16 @@ void Game::run() {
             ClearBackground(BLACK);
             beginFrameCapture();
             drawAchievements();
+            if (m_config.showConsole) drawConsoleWindow();
+            drawDebugOverlay();
+            endFrame();
+        } else if (m_currentScreen == SCREEN_DOCS) {
+            updateMenuBackground();
+            updateDocs();
+            BeginDrawing();
+            ClearBackground(BLACK);
+            beginFrameCapture();
+            drawDocs();
             if (m_config.showConsole) drawConsoleWindow();
             drawDebugOverlay();
             endFrame();

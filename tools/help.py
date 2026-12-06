@@ -342,6 +342,9 @@ GROUPS = [
     ]),
     ("Licensing and provenance", [
         "gen_notices.py", "audit_flag_licenses.py", "check_data_licences.py",
+        # The licence, CLA, AI pledge and the rest, copied into data/docs/
+        # for the Pledges & Information screen.
+        "sync_docs.py",
         # Both of these compare shipped data against the record and report a
         # backlog rather than failing on it: an unverifiable gap must not read
         # as finished. check_flag_dates does it for flags, check_party_coverage

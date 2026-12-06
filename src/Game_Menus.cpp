@@ -979,7 +979,7 @@ std::vector<int> Game::mainMenuRows() const {
 // Which group a main-menu item belongs to, when a theme draws the list as
 // buttons: 0 playing, 1 making, 2 the people behind it, 3 the files.
 int Game::mainMenuGroup(int item) {
-    return item <= 4 ? 0 : item <= 6 ? 1 : item <= 9 ? 2 : 3;
+    return item <= 4 ? 0 : item <= 6 ? 1 : item <= 10 ? 2 : 3;
 }
 
 Game::MainMenuLayout Game::mainMenuLayout() const {
@@ -2106,7 +2106,7 @@ void Game::updateMainMenu() {
         static const char* kItemAction[] = {
             "start:quickstart", "open:singleplayer", "open:campaigns", "open:multiplayer",
             "open:lfg", "open:map_editor", "open:mods", "open:community", "open:account",
-            "open:credits", "odstate:save", "odstate:load", "open:dev_reports"};
+            "open:credits", "open:docs", "odstate:save", "odstate:load", "open:dev_reports"};
         const int item = rows[m_menuIndex];
         if (item == 1) m_menuIndex = 0;   // Singleplayer opens on its first row
         runMenuAction(kItemAction[item]);
@@ -3370,6 +3370,9 @@ bool Game::stepDisplayValueRow(int index, int dir) {
         cur = (cur + step + n) % n;
         m_config.dateSystem = od::systemToken((od::DateSystem)cur);
         achNote("calendar_changed");
+    } else if (index == 13) {
+        // The occasional newspaper (Game_News.cpp). A toggle, like row 11.
+        m_config.breakingNews = !m_config.breakingNews;
     } else {
         return false;
     }
@@ -3395,6 +3398,8 @@ bool Game::resetDisplayValueRow(int index) {
         reloadFonts();
     } else if (index == 12) {
         m_config.dateSystem = "bc_ad";
+    } else if (index == 13) {
+        m_config.breakingNews = true;
     } else {
         return false;
     }

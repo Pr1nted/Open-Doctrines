@@ -98,6 +98,7 @@ bool Game::runMenuAction(const std::string& a) {
         return true;
     }
     if (a == "open:language") { m_languageOpen = true; Audio::get().playSfx("click_light"); return true; }
+    if (a == "open:docs") { openDocs(); return true; }
     if (a == "open:achievements") { Audio::get().playSfx("click_light"); openAchievements(SCREEN_MENU); return true; }
     if (a == "odstate:save") { openOdStateSave(); return true; }
     if (a == "odstate:load") { openOdStateLoad(); return true; }

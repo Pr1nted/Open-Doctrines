@@ -132,6 +132,7 @@ void Game::drawPopup() {
     if (m_popupQueue.empty()) return;
 
     auto& popup = m_popupQueue.front();
+    if (popup.type == PopupType::NEWS) { drawNewsPopup(popup); return; }   // Game_News.cpp: newsprint
 
     // Ceasefire popups need more vertical space to show the terms summary
     int popW, popH;
@@ -353,6 +354,7 @@ void Game::updatePopup() {
     if (m_popupQueue.empty()) return;
 
     auto& popup = m_popupQueue.front();
+    if (popup.type == PopupType::NEWS) { updateNewsPopup(); return; }
     Vector2 mouse = getMouse();
 
     // ── A FORWARDED REQUEST IS ANSWERED ON THE HOST ──

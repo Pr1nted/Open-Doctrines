@@ -28,6 +28,7 @@
 #include <map>
 #include <system_error>
 #include <mutex>
+#include <cstring>
 #include <set>
 // <sstream> for the stringstream that splits llmFallbackModels. macOS, Linux
 // and MSVC all reach it transitively; OpenBSD's libc++ only forward-declares
@@ -2357,4 +2358,103 @@ std::string Game::llmPreferredDoctrine(int cid) const {
     if (!llmConfigured()) return std::string();
     auto it = m_llmDoctrine.find(cid);
     return it == m_llmDoctrine.end() ? std::string() : it->second;
+}
+
+// ─────────────────────────────────────────────── the AI correspondent ────
+//
+// Now and then the news desk (Game_News.cpp) hands an edition to the language
+// model instead of a template. The model gets the facts the template would
+// have used and is asked for a headline and two sentences in the player's
+// language. The story is marked as written by AI where it is printed.
+//
+// The template story it would replace travels with the request. If the model
+// is unreachable, refuses, or says something unusable, that story runs
+// instead, so a failed request costs the player nothing but the joke.
+namespace {
+struct NewsBox {
+    bool fresh = false;
+    int turn = 0;
+    std::string masthead, headline, body, fallbackHeadline, fallbackBody;
+    bool ai = false;
+};
+NewsBox g_news;   // under g_lock
+
+// First line the headline, the rest the body; quotes and markdown shed.
+bool splitNews(const std::string& reply, std::string& headline, std::string& body) {
+    std::vector<std::string> lines;
+    std::istringstream in(reply);
+    for (std::string l; std::getline(in, l);) {
+        while (!l.empty() && (l.back() == '\r' || l.back() == ' ')) l.pop_back();
+        size_t a = 0;
+        while (a < l.size() && (l[a] == '#' || l[a] == '*' || l[a] == ' ' || l[a] == '"')) ++a;
+        l = l.substr(a);
+        while (!l.empty() && (l.back() == '*' || l.back() == '"')) l.pop_back();
+        for (const char* tag : {"Headline:", "HEADLINE:", "Body:", "BODY:"})
+            if (l.rfind(tag, 0) == 0) { l = l.substr(strlen(tag)); while (!l.empty() && l[0] == ' ') l.erase(0, 1); }
+        if (!l.empty()) lines.push_back(l);
+    }
+    if (lines.size() < 2) return false;
+    headline = lines[0];
+    body.clear();
+    for (size_t i = 1; i < lines.size(); ++i) body += (body.empty() ? "" : " ") + lines[i];
+    // A headline is a line; a story is two sentences. Anything far past that
+    // is the model rambling, and the paper has no room for it.
+    return headline.size() <= 140 && body.size() <= 420;
+}
+}  // namespace
+
+void Game::requestNewsFromLlm(const std::string& facts, const NewsStory& fallback) {
+    const std::string lang = od::i18n::current().english;
+    std::vector<llm::Turn> turns = {
+        {"system",
+         "You write one short, funny newspaper item for a satirical paper in a grand strategy "
+         "game set in an imaginary world. Dry, deadpan, harmless: no real people, no slurs, "
+         "no gore. Write in " + lang + ". Reply with exactly two lines: the headline (under "
+         "twelve words), then a body of one or two sentences. Nothing else."},
+        {"user", "What happened: " + facts},
+    };
+    const std::string payload = llm::chatRequestBody(turns, m_config.llmModel, 160,
+                                                    llm::isLocal(m_config.llmEndpoint));
+    const std::string url = chatUrlFor(m_config.llmEndpoint);
+    const std::string key = llm::isLocal(m_config.llmEndpoint) ? std::string() : m_config.llmApiKey;
+    const int turn = m_turnNumber;
+    const NewsStory fb = fallback;
+    odasync::run([url, payload, key, turn, fb]() {
+        HttpRequest req;
+        req.method = "POST";
+        req.url = url;
+        req.body = payload;
+        req.bearer = key;
+        req.timeoutMs = 30000;
+        req.allowInsecure = true;
+        const HttpResponse res = httpRequest(req);
+        std::string headline, body;
+        const bool good = res.ok() && splitNews(llm::replyFromResponse(res.body), headline, body);
+        std::lock_guard<std::mutex> g(g_lock);
+        g_news.fresh = true;
+        g_news.turn = turn;
+        g_news.masthead = fb.masthead;
+        g_news.ai = good;
+        g_news.headline = good ? headline : fb.headline;
+        g_news.body = good ? body : fb.body;
+    });
+}
+
+void Game::pumpNews() {
+    NewsStory story;
+    int turn = 0;
+    {
+        std::lock_guard<std::mutex> g(g_lock);
+        if (!g_news.fresh) return;
+        g_news.fresh = false;
+        story.masthead = g_news.masthead;
+        story.headline = g_news.headline;
+        story.body = g_news.body;
+        story.ai = g_news.ai;
+        turn = g_news.turn;
+    }
+    // Yesterday's paper is not news: a reply that took several turns, or one
+    // from a world since left, is dropped.
+    if (m_turnNumber - turn > 1 || m_turnNumber < turn) return;
+    pushNewsStory(story);
 }

@@ -67,7 +67,8 @@ enum class PopupType {
     WAR_DECLARED,      // war declared on player; OK only
     DIPLOMATIC_REQUEST, // incoming alliance/guarantee/NAP request; Approve/Reject
     CEASEFIRE_REQUEST, // incoming ceasefire offer with terms; Approve/Reject
-    EXILE              // the player's country has fallen: lead it in exile, or spectate
+    EXILE,             // the player's country has fallen: lead it in exile, or spectate
+    NEWS               // breaking news (src/Game_News.cpp); Carry on / Stop the presses
 };
 
 // ─── Why somebody said no ───────────────────────────────────
@@ -277,6 +278,10 @@ struct PopupEntry {
      * the popup that is actually being shown. Set by Game::pushPopup().
      */
     unsigned long long id = 0;
+
+    /// NEWS only: the paper's name, and whether a language model wrote the story.
+    std::string masthead;
+    bool aiWritten = false;
 };
 
 // ─── Relations System ───────────────────────────────────────

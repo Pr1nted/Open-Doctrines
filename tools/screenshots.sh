@@ -86,6 +86,16 @@ cat > "$data/config.json" <<'EOF'
   "gdtl": true
 }
 EOF
+# OD_SHOT_LANG=uk (any data/lang code) takes the tour in that language, to see
+# how a translation fits the screens it was written for.
+if [ -n "${OD_SHOT_LANG:-}" ]; then
+    python3 - "$data/config.json" "$OD_SHOT_LANG" <<'PY'
+import json, sys
+p, lang = sys.argv[1], sys.argv[2]
+c = json.load(open(p)); c["language"] = lang
+json.dump(c, open(p, "w"), indent=2)
+PY
+fi
 
 # ---- mods, so the mod menu has something in it ------------------------------
 # The SDK's own examples, which the test suite already rebuilds from source, so

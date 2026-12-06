@@ -622,6 +622,12 @@ check "wiki vs abi.json" $PY "$root/tools/gen_wiki.py" --check
 # Regenerate with: python3 tools/gen_notices.py
 check "third-party notices vs provenance.json" $PY "$root/tools/gen_notices.py" --check
 
+# The Pledges & Information screen reads copies of the licence, CLA, AI pledge
+# and the rest from data/docs/. An edit to one at the top of the repository
+# without re-running this would ship last month's licence.
+# Regenerate with: python3 tools/sync_docs.py
+check "data/docs matches the repository's documents" $PY "$root/tools/sync_docs.py" --check
+
 # Doctrines. data/policies.json is generated, and every .odmap carries its own
 # copy which WINS over data/ -- so the file in the repository and the file the
 # game loads are two different files, and were.

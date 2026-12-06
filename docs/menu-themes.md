@@ -212,6 +212,7 @@ its own buttons and displays to either.
 | `open:community` | the Community screen |
 | `open:account` | the Account screen |
 | `open:credits` | the Credits screen |
+| `open:docs` | Pledges & Information: the README, licence, CLA, AI pledge and the rest |
 | `open:settings` | Settings |
 | `open:language` | the language picker |
 | `open:achievements` | Achievements |

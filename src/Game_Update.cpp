@@ -311,6 +311,7 @@ void Game::update(float dt) {
     }
 
     updateComms(dt);
+    pumpNews();   // a language model's edition, if one was asked for (Game_Llm.cpp)
     // The exile panel takes its own clicks before the map can.
     if (!m_paused && updateExilePanel()) return;
     // Keybind capture mode — freezes all other input

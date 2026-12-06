@@ -394,6 +394,12 @@ const Shot SHOTS[] = {
     // A player whose country has fallen and who leads its government in exile:
     // the popup that offers it, then the panel in both of the game's looks.
     // Last, because exile-classic leaves the Classic theme applied.
+    // Breaking news (a template story, then one a model wrote), and the
+    // Pledges & Information screen in both looks.
+    {"news",              20, true},
+    {"news-ai",           20, true},
+    {"docs",              20, false},
+    {"docs-classic",      20, false},
     {"exile-popup",       25, true},
     {"exile",             25, true},
     {"exile-classic",     25, true},
@@ -2517,7 +2523,36 @@ bool Game::tickScreenshotTour() {
             m_inResearch = m_inEconomy = m_inPolitics = false;
             m_activeViewTab = 0;
             beginDialogue("tutorial");
+        } else if (name == "news" || name == "news-ai") {
+            m_currentScreen = SCREEN_PLAYING;
+            m_paused = false;
+            m_inSettings = false;
+            applyMenuTheme("New Doctrine");
+            m_popupQueue.clear();
+            NewsStory story;
+            story.masthead = T("The Daily Doctrine");
+            const std::string me = newsName(m_playerCountryId);
+            if (name == "news") {
+                story.headline = TextFormat(T("%s declares a national nap day"), me.c_str());
+                story.body = T("Productivity is unchanged. Nobody can tell whether that is good news.");
+            } else {
+                // What a model's edition looks like; the words are this file's.
+                story.ai = true;
+                story.headline = TextFormat("%s Ministry of Maps Admits It Has Been Holding Them Upside Down", me.c_str());
+                story.body = "Officials say the error explains several recent campaigns. "
+                             "The army has been asked to turn around.";
+            }
+            const bool was = m_config.breakingNews;
+            m_config.breakingNews = true;
+            pushNewsStory(story);
+            m_config.breakingNews = was;
+        } else if (name == "docs" || name == "docs-classic") {
+            m_popupQueue.clear();
+            applyMenuTheme(name == "docs-classic" ? std::string(odmenu::kClassic) : std::string("New Doctrine"));
+            openDocs();
+            m_docIndex = name == "docs" ? 6 : 0;   // the AI pledge; the README
         } else if (name == "exile-popup" || name == "exile" || name == "exile-classic") {
+            m_popupQueue.clear();
             m_currentScreen = SCREEN_PLAYING;
             m_paused = false;
             m_inSettings = false;

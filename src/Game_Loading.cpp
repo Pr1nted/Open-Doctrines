@@ -3182,6 +3182,10 @@ void Game::unloadGameData() {
     m_exileWorld = false;
     m_exiles.clear();
     m_provinceHomeOwner.clear();
+    // The news desk forgets the old world: its first look at the next one is
+    // a baseline, not a story about everyone in it appearing at once.
+    m_newsLedger = NewsLedger{};
+    m_newsLastTurn = m_newsLlmLastTurn = -100;
     readSpyState(nlohmann::json::object());   // clears every operation and grant
     // Persist the AI model before tearing the world down (destructor saves)
     if (m_ai) { delete m_ai; m_ai = nullptr; }
