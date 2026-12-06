@@ -1,4 +1,5 @@
 #include "Game.h"
+#include "ScriptEngine.h"
 #include <set>
 #include "PoliticalIdentity.h"
 #include "TextInput.h"
@@ -334,6 +335,21 @@ void Game::drawPopup() {
             const int lw = MeasureText(lbl, 18);
             DrawText(lbl, (int)(r.x + (btnW - lw) / 2), (int)(r.y + 10), 18, WHITE);
         }
+    } else if (popup.type == PopupType::CAMPAIGN_END) {
+        // The campaign is decided, the world is not: either keep playing it
+        // or leave. Same buttons as every other two-way popup.
+        Rectangle keepBtn = {(float)(popX + popW / 2 - btnW - 10), (float)btnY, (float)btnW, (float)btnH};
+        Rectangle menuBtn = {(float)(popX + popW / 2 + 10), (float)btnY, (float)btnW, (float)btnH};
+        const Vector2 mouse = getMouse();
+        for (int i = 0; i < 2; ++i) {
+            const Rectangle r = i == 0 ? keepBtn : menuBtn;
+            const bool hover = CheckCollisionPointRec(mouse, r);
+            DrawRectangleRounded(r, 0.15f, 6, hover ? Color{60, 60, 80, 255} : Color{40, 40, 60, 220});
+            DrawRectangleRoundedLines(r, 0.15f, 6, hover ? Color{100, 100, 130, 255} : Color{70, 70, 90, 200});
+            const char* lbl = i == 0 ? T("Keep playing") : T("Main menu");
+            const int lw = MeasureText(lbl, 18);
+            DrawText(lbl, (int)(r.x + (btnW - lw) / 2), (int)(r.y + 10), 18, WHITE);
+        }
     } else {
         // OK button (REBELLION, WAR_DECLARED)
         Rectangle okBtn = {(float)(popX + (popW - btnW) / 2), (float)btnY, (float)btnW, (float)btnH};
@@ -543,6 +559,30 @@ void Game::updatePopup() {
             m_popupRefusalReason = REFUSE_NONE;
             // The exile carries on either way; spectating hands it to the AI.
             if (!lead) exileBecomeSpectator();
+        }
+    } else if (popup.type == PopupType::CAMPAIGN_END) {
+        Rectangle keepBtn = {(float)(popX + popW / 2 - btnW - 10), (float)btnY, (float)btnW, (float)btnH};
+        Rectangle menuBtn = {(float)(popX + popW / 2 + 10), (float)btnY, (float)btnW, (float)btnH};
+        const bool toMenu = CheckCollisionPointRec(mouse, menuBtn);
+        if (toMenu || CheckCollisionPointRec(mouse, keepBtn)) {
+            Audio::get().playSfx("click_light");
+            m_popupQueue.erase(m_popupQueue.begin());
+            m_popupShowTerms = false;
+            m_popupRefusalReason = REFUSE_NONE;
+            // Leaving goes the way the pause menu's Quit to Menu goes,
+            // unsaved-changes warning included.
+            if (toMenu) {
+                m_paused = true;
+                m_menuIndex = 6;
+                if (m_unsavedChanges) {
+                    m_showUnsavedWarning = true;
+                    m_unsavedChoice = 0;
+                } else {
+                    unloadGameData();
+                    m_paused = false;
+                    m_currentScreen = SCREEN_MENU;
+                }
+            }
         }
     } else {
         // OK button (REBELLION, WAR_DECLARED)
@@ -1856,6 +1896,14 @@ std::string Game::saveStateJson() {
     // lifts on reload is a scenario that plays differently the second time.
     for (const auto& [cid, n] : m_scriptResearchGroups)
         if (n > 0) j["scriptResearchGroups"][std::to_string(cid)] = n;
+    // A campaign's objectives, meters, truces and outcome, and the script
+    // engine's own variables and waiting flows -- so a campaign resumes where
+    // it was rather than replaying its opening. Absent when there is nothing.
+    {
+        nlohmann::json cj = campaignStateJson();
+        if (!cj.empty()) j["campaign"] = cj;
+        if (m_scriptEngine) j["script"] = nlohmann::json::parse(m_scriptEngine->saveState());
+    }
     // When a country began, and what it has flown. Only for countries that
     // have an answer: a map-start country keeps -1 and an unrestyled one has
     // no history, and neither writes anything.
@@ -2624,6 +2672,12 @@ void Game::loadStateJsonBody(const std::string& json) {
         for (auto& [key, val] : j["foundedTurn"].items())
             if (Country* c = m_countries.getCountry(std::stoi(key)))
                 c->foundedTurn = val.get<int>();
+
+    if (j.contains("campaign")) loadCampaignStateJson(j["campaign"]);
+    // After the turns have replayed and the scripts have re-run to rebuild
+    // turn zero: the flows they parked are replaced by the ones the save had
+    // reached. A save from before 1.4 has no "script" and keeps the re-run.
+    if (j.contains("script") && m_scriptEngine) m_scriptEngine->loadState(j["script"].dump());
 
     m_scriptResearchGroups.clear();
     if (j.contains("scriptResearchGroups"))

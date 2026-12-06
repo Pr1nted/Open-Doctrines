@@ -2419,6 +2419,7 @@ void Game::requestNewsFromLlm(const std::string& facts, const NewsStory& fallbac
     const std::string key = llm::isLocal(m_config.llmEndpoint) ? std::string() : m_config.llmApiKey;
     const int turn = m_turnNumber;
     const NewsStory fb = fallback;
+    m_newsLlmPending = fallback;   // its fact line and place stay ours, whoever writes the joke
     odasync::run([url, payload, key, turn, fb]() {
         HttpRequest req;
         req.method = "POST";
@@ -2453,6 +2454,9 @@ void Game::pumpNews() {
         story.ai = g_news.ai;
         turn = g_news.turn;
     }
+    story.fact = m_newsLlmPending.fact;
+    story.place = m_newsLlmPending.place;
+    story.pid = m_newsLlmPending.pid;
     // Yesterday's paper is not news: a reply that took several turns, or one
     // from a world since left, is dropped.
     if (m_turnNumber - turn > 1 || m_turnNumber < turn) return;

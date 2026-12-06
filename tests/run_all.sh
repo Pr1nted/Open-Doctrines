@@ -389,6 +389,7 @@ cmake --build "$build" --config Release --target OpenDoctrinesServer \
       -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)" \
       >> "$build/test-targets-build.log" 2>&1 \
     && run "dedicated server starts" "$root/tests/server_smoke_test.sh" "$build" \
+    && run "a world the server generates has its provinces" "$root/tests/server_generated_map_test.sh" "$build" \
     && { ! command -v node >/dev/null ||
          { cmake --build "$build" --config Release --target CampaignClient \
                  >> "$build/test-targets-build.log" 2>&1 &&
@@ -420,6 +421,8 @@ run "freertos edition plays its game" "$root/tests/freertos_test.sh"
 run "plan9 edition plays its game" "$root/tests/plan9_test.sh"
 run "a damaged save is refused" "$root/tests/save_corrupt_test.sh" "$build"
 run "map scripts reach the mechanics" "$root/tests/script_mechanics_test.sh" "$build"
+# Campaign statements (OD/MapEngine/6), and a campaign surviving a save.
+run "campaign scripts" "$root/tests/script_campaign_test.sh" "$build"
 # Population arithmetic over 40 turns of three shipped worlds: no province out
 # of bounds, no malformed minority shares, no people from nowhere. See
 # Game::auditPopulation.

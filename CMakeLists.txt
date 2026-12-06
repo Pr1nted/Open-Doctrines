@@ -1858,6 +1858,7 @@ set(GAME_SOURCES
     src/Game_Assimilation.cpp
     src/Game_Exile.cpp
     src/Game_News.cpp
+    src/Game_Campaign.cpp
     src/Game_Docs.cpp
     src/Game_Nationalisation.cpp
     # Monuments: the game half. The rules are src/Monuments.cpp, which has no
@@ -1954,6 +1955,7 @@ set(GAME_SOURCES
     src/MapEditorBlocks.cpp
     src/ProceduralGenerator.cpp
     src/ScriptEngine.cpp
+    src/ScriptEngine_Campaign.cpp
     src/script/Expr.cpp
     src/script/Dialects.cpp
     src/script/Blocks.cpp

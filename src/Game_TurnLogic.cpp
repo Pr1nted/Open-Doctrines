@@ -1020,6 +1020,9 @@ void Game::processTurn() {
     }
 
     // Resume any map scripts suspended on waitUntil now that turn/date advanced
+    // A campaign's standing terms first (aid, demilitarised ground, puppets),
+    // so a script resuming this turn reads the world they leave.
+    scriptCampaignTurn();
     if (m_scriptEngine) {
         m_scriptEngine->tick();
         if (!m_scriptEngine->getErrors().empty()) m_scriptErrorTimer = 3.0f;
@@ -2381,6 +2384,11 @@ void Game::createRebelCountry(int rebelCid, int parentCid,
         flag = r.actual;
         flagCensored = r.censored;
     }
+    // A campaign's `secede` names the state itself (OD/MapEngine/6). The flag
+    // stays generated; only what the script said is overridden.
+    if (!m_secedeName.empty()) countryName = m_secedeName;
+    if (!m_secedeIso.empty()) isoA3 = m_secedeIso;
+    if (m_secedeHasColor) c1 = m_secedeColor;
 
     Country rebel;
     rebel.id = rebelCid;
@@ -4871,6 +4879,9 @@ void Game::makePeace(const std::string& isoA, const std::string& isoB) {
     m_relations[isoA][isoB].war = false;
     m_relations[isoB][isoA].war = false;
     if (wasAtWar) withdrawArmiesAfterPeace(cidForIso(isoA), cidForIso(isoB));
+    // Not gated on wasAtWar: a ceasefire clears the pair's flags itself before
+    // it gets here, and the puppets' wars still need ending.
+    if (!m_scriptOverlord.empty()) scriptPuppetsMakePeace(isoA, isoB);
 }
 
 void Game::declareWar(const std::string& attackerIso, const std::string& defenderIso,
@@ -4878,6 +4889,29 @@ void Game::declareWar(const std::string& attackerIso, const std::string& defende
     if (attackerIso.empty() || defenderIso.empty() || attackerIso == defenderIso) return;
     CountryRelation& fwd = m_relations[attackerIso][defenderIso];
     if (fwd.war) return; // already at war — nothing to do, no double penalties
+    // A campaign's truce (OD/MapEngine/6 `truce`, or `peace ... truce N`)
+    // holds against everyone but the script that made it.
+    if (!m_scriptDeclaring && scriptTruceActive(cidForIso(attackerIso), cidForIso(defenderIso))) {
+        printf("[TRUCE] %s may not declare war on %s yet\n", attackerIso.c_str(), defenderIso.c_str());
+        return;
+    }
+    // A scripted puppet's wars are its overlord's, and a scripted neutral has
+    // promised to start none. Both may still be attacked.
+    if (!m_scriptDeclaring && (!m_scriptOverlord.empty() || !m_scriptNeutralUntil.empty())) {
+        const int acid = cidForIso(attackerIso);
+        if (scriptOverlordOf(acid) >= 0) {
+            printf("[PUPPET] %s may not declare war; its overlord decides\n", attackerIso.c_str());
+            return;
+        }
+        if (scriptNeutralActive(acid)) {
+            printf("[NEUTRAL] %s is neutral and may not declare war\n", attackerIso.c_str());
+            return;
+        }
+        if (scriptOverlordOf(cidForIso(defenderIso)) == acid) {
+            printf("[PUPPET] %s may not attack its own puppet %s\n", attackerIso.c_str(), defenderIso.c_str());
+            return;
+        }
+    }
     // ── A PACT BROKEN BY A DECLARATION IS A BETRAYAL, AND IT COSTS ──
     // Before this the flag was simply cleared. See CRED_HIT_PACT.
     if (fwd.nonAggression) loseCredibility(attackerIso, defenderIso, CRED_HIT_PACT);
@@ -4949,6 +4983,10 @@ void Game::declareWar(const std::string& attackerIso, const std::string& defende
         Audio::get().playSfx("war_alarm");
 
     printf("[WAR] %s declares war on %s\n", attackerIso.c_str(), defenderIso.c_str());
+
+    // Before the guarantee cut-off: a puppet follows its overlord however the
+    // overlord got into the war, a guarantee chain included.
+    if (!m_scriptOverlord.empty()) scriptPuppetsJoinWar(attackerIso, defenderIso);
 
     if (!chainGuarantees) return;
     // Every guarantor of the defender joins against the attacker. Collect
@@ -5422,6 +5460,20 @@ bool Game::queueDiplomaticAction(PendingDiplomaticAction da) {
 bool Game::applyTreatyAction(const std::string& sourceIso, const std::string& targetIso,
                              const std::string& action) {
     if (sourceIso.empty() || targetIso.empty() || sourceIso == targetIso) return false;
+    // A scripted neutral signs no alliance and promises no defence; a puppet
+    // signs nothing its overlord did not. Refused here, the one door every
+    // treaty comes through, so the AI, the player and a mod all meet it.
+    if (!m_scriptDeclaring && (action == "request_alliance" || action == "request_guarantee") &&
+        (!m_scriptNeutralUntil.empty() || !m_scriptOverlord.empty())) {
+        const int s = cidForIso(sourceIso), t = cidForIso(targetIso);
+        const bool alliance = action == "request_alliance";
+        if (scriptNeutralActive(s) || (alliance && scriptNeutralActive(t)) ||
+            scriptOverlordOf(s) >= 0 || (alliance && scriptOverlordOf(t) >= 0)) {
+            printf("[NEUTRAL] %s %s %s refused: neutral or a puppet\n",
+                   sourceIso.c_str(), action.c_str(), targetIso.c_str());
+            return false;
+        }
+    }
     auto& rt = m_relations[sourceIso][targetIso];
     if (action == "request_alliance") {
         rt.alliance = true;
@@ -5945,6 +5997,23 @@ void Game::processDiplomaticRequests() {
                        da.sourceIso.c_str(), da.targetIso.c_str(), da.action.c_str());
                 m_pendingDiplomaticActions.erase(m_pendingDiplomaticActions.begin() + i);
                 continue;
+            }
+            // A campaign's neutral or puppet (OD/MapEngine/6) signs no
+            // alliance and gives no guarantee. Void, like the above, rather
+            // than "accepted" and then quietly not applied.
+            if ((da.action == "request_alliance" || da.action == "request_guarantee") &&
+                (!m_scriptNeutralUntil.empty() || !m_scriptOverlord.empty())) {
+                const int s = cidForIso(da.sourceIso), t = cidForIso(da.targetIso);
+                const bool alliance = da.action == "request_alliance";
+                if (scriptNeutralActive(s) || (alliance && scriptNeutralActive(t)) ||
+                    scriptOverlordOf(s) >= 0 || (alliance && scriptOverlordOf(t) >= 0)) {
+                    if (!playerIso.empty() && da.sourceIso == playerIso)
+                        addNotification(TextFormat(T("Your offer to %s is void — a neutral or a puppet cannot sign it"),
+                                                   diploDisplayName(da.targetIso).c_str()),
+                                        Color{235, 130, 90, 255}, 7.0f);
+                    m_pendingDiplomaticActions.erase(m_pendingDiplomaticActions.begin() + i);
+                    continue;
+                }
             }
             // Reaching here means the request was NOT refused, so it is about
             // to be applied. Acceptance was entirely silent before this: the

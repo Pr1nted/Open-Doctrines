@@ -685,7 +685,6 @@ private:
     void updateSplashScreen(float dt);
     void drawSplashScreen();
     // The splash's pieces (Game_Splash.cpp), placed by a theme's "splash" screen.
-    void drawPr1ntedMark(Vector2 c, float R, float alpha, float hatDrop, float glasses, float glint);
     void drawSplashPresents(Rectangle r, float t, float total);   // native:splash_presents
     void drawSplashOD(Rectangle r, float t, float total);         // native:splash_od
     /** How long the splash plays: the theme's splash "duration", else 3 s. */
@@ -3813,8 +3812,13 @@ public:
         std::map<int, int> provinces;                 // country -> provinces held
         std::set<int> alive, bankrupt, exiles;
         std::set<std::pair<int, int>> wars;           // (lower cid, higher cid)
+        std::map<int, int> owner;                     // province -> owner: what changed hands
     };
-    struct NewsStory { std::string masthead, headline, body; bool ai = false; };
+    // fact: one sentence of what really happened, with real names, written from
+    // a template and never by a model; pid: where on the map it happened.
+    struct NewsStory { std::string masthead, headline, body, fact, place; int pid = 0; bool ai = false; };
+    bool m_newsForce = false;                        // the screenshot tour: run the desk, print the paper
+    NewsStory m_newsLlmPending;                      // the facts an AI story is written around
     NewsLedger m_newsLedger;
     std::mt19937 m_newsRng{0x6e657773u};             // its own stream: never simRand
     int m_newsLastTurn = -100;
@@ -7872,6 +7876,88 @@ private:
     Texture2D m_popupBackdrop{};
 
     bool m_scriptRebellionsOff = false;
+
+    // ─── Campaign state a map script drives (OD/MapEngine/6) ───
+    //
+    // docs/design/campaigns-plan.md. All of it is saved in state.json under
+    // "campaign", beside the script engine's own state, so a campaign resumes.
+    struct ScriptObjective {
+        std::string key, text;
+        int state = 0;              ///< 0 open, 1 done, 2 failed
+    };
+    struct ScriptMeter {
+        std::string key, label;
+        double value = 0.0, max = 100.0;
+    };
+    std::vector<ScriptObjective> m_scriptObjectives;   ///< in the order added
+    std::vector<ScriptMeter> m_scriptMeters;
+    /// (lower cid, higher cid) -> the first turn on which war may be declared again.
+    std::map<std::pair<int, int>, int> m_scriptTruces;
+    /// True while a script itself is declaring a war: a script outranks its own
+    /// truce, the AI and the player do not.
+    bool m_scriptDeclaring = false;
+    /// +1 won, -1 lost, 0 still going. Set by `win` / `lose`, once.
+    int m_scriptOutcome = 0;
+    std::string m_scriptOutcomeText;
+    /// The map dialogue a script opened: every option key taken in it, in
+    /// order, and whether it has closed. Reset when the next one opens.
+    std::vector<std::string> m_mapDialogChoices;
+    bool m_mapDialogActive = false;
+    bool m_mapDialogDone = true;
+    /// True while the load-time re-run of a save's scripts rebuilds turn 0:
+    /// no dialogue, no popup, no message -- the player has seen them.
+    bool m_scriptReplaying = false;
+    /// Set when a map dialogue closes; the next frame tells the script engine,
+    /// outside endDialogue, so a script that opens the next conversation at
+    /// once does not open it inside the teardown of the last one.
+    bool m_mapDialogNotify = false;
+    /// `puppet A of B`: puppet cid -> overlord cid. A puppet declares no war
+    /// and signs no alliance of its own, fights its overlord's wars, and is
+    /// at peace when its overlord is.
+    std::map<int, int> m_scriptOverlord;
+    /// `neutral X N`: cid -> first turn it is free again (INT_MAX: until
+    /// lifted). A neutral declares no war and joins no alliance; it may still
+    /// be attacked, and defends itself.
+    std::map<int, int> m_scriptNeutralUntil;
+    /// `demilitarize P.. N`: pid -> first turn troops may stand there again.
+    std::map<int, int> m_scriptDmz;
+    /// `aid A B N [turns T]`: paid each turn, no more than A has.
+    struct ScriptAid {
+        int from = -1, to = -1;
+        double amount = 0.0;
+        int until = 0;              ///< first turn it is no longer paid (INT_MAX: until stopped)
+    };
+    std::vector<ScriptAid> m_scriptAid;
+    /// What `secede` names the country createRebelCountry is about to make.
+    /// Empty outside that one call.
+    std::string m_secedeName, m_secedeIso;
+    bool m_secedeHasColor = false;
+    Color m_secedeColor{};
+    void resetCampaignState();
+    /// The overlord of a scripted puppet, or -1.
+    int scriptOverlordOf(int cid) const;
+    bool scriptNeutralActive(int cid) const;
+    /// Once a turn, beside the script engine's tick: aid paid, demilitarised
+    /// provinces cleared, puppets brought into line with their overlords.
+    void scriptCampaignTurn();
+    /// Puppets into their overlords' wars and out of wars their overlords are not in.
+    void scriptSyncPuppets();
+    /// Everyone standing on demilitarised ground walks off it, or is stood down.
+    void scriptClearDmz();
+    /// War between a and b just began: puppets follow their overlords in, and
+    /// an overlord comes to a puppet's defence.
+    void scriptPuppetsJoinWar(const std::string& attackerIso, const std::string& defenderIso);
+    /// Peace between a and b: their puppets' wars with the other side end too.
+    void scriptPuppetsMakePeace(const std::string& isoA, const std::string& isoB);
+
+    /// Is war between these two forbidden by a script's truce this turn?
+    bool scriptTruceActive(int cidA, int cidB) const;
+    /// The panel of objectives and meters, top centre of the map.
+    void drawCampaignHud();
+    /// `win` / `lose`: the outcome, once, and the popup that announces it.
+    void scriptEndCampaign(bool won, const std::string& text);
+    nlohmann::json campaignStateJson() const;
+    void loadCampaignStateJson(const nlohmann::json& j);
 
     // Moved into sim::WorldState (REWORK_PLAN item 4); this is a reference-alias
     // into m_world so existing m_turnNumber call sites are unchanged. m_world is

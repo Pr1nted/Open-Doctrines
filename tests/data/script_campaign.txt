@@ -1,0 +1,279 @@
+#OD/MapEngine/6
+# The campaign statements (OD/MapEngine/6), checked from inside the language.
+# Run by tests/script_campaign_test.sh, which fails on any "FAIL" line, on any
+# script error, and on a missing final "done". The map it runs in carries
+# dialog/en/talks.oddlg, whose one question offers refuse, cede and neutral.
+
+# ── objectives ──
+objective hold "Hold {country.USA.name}"
+objective talk "Talk to the envoy"
+if objective.hold == "open" and objective.talk == "open"
+  print "ok objectives added"
+else
+  print "FAIL objectives {objective.hold} {objective.talk}"
+endif
+objective hold done
+objective talk failed
+if objective.hold == "done" and objective.talk == "failed"
+  print "ok objectives marked"
+else
+  print "FAIL objectives marked {objective.hold} {objective.talk}"
+endif
+objective talk remove
+if objective.talk == "" and objective.nothing == ""
+  print "ok objective removed; an unknown one reads empty"
+else
+  print "FAIL objective removed {objective.talk}"
+endif
+
+# ── meters ──
+meter aid "Foreign aid" 40 200
+if meter.aid == 40 and meter.aid.max == 200
+  print "ok meter shown"
+else
+  print "FAIL meter {meter.aid} of {meter.aid.max}"
+endif
+meter aid meter.aid + 15
+if meter.aid == 55 and meter.unset == 0
+  print "ok meter moved by an expression; an unset one reads 0"
+else
+  print "FAIL meter moved {meter.aid}"
+endif
+
+# ── money ──
+set country.USA.treasury 1000
+set country.CAN.treasury 0
+pay USA CAN 300
+if country.CAN.treasury == 300 and country.USA.treasury == 700
+  print "ok pay"
+else
+  print "FAIL pay USA {country.USA.treasury} CAN {country.CAN.treasury}"
+endif
+pay CAN USA 99999
+if country.CAN.treasury == 0 and country.USA.treasury == 1000
+  print "ok pay is capped at what the payer has"
+else
+  print "FAIL pay cap USA {country.USA.treasury} CAN {country.CAN.treasury}"
+endif
+
+# ── truce ──
+truce USA CAN 5
+if truce.USA.CAN == 5 and truce.CAN.USA == 5 and truce.USA.MEX == 0
+  print "ok truce set, either way round"
+else
+  print "FAIL truce {truce.USA.CAN} {truce.CAN.USA}"
+endif
+truce USA CAN 0
+if truce.USA.CAN == 0
+  print "ok truce lifted"
+else
+  print "FAIL truce lifted {truce.USA.CAN}"
+endif
+
+# ── cede ──
+set var.mx = 0
+foreach province in country.MEX
+  if var.mx == 0
+    set var.mx = province.id
+  endif
+next
+cede var.mx to USA
+if province.{var.mx}.owner == "USA"
+  print "ok cede"
+else
+  print "FAIL cede: province {var.mx} is {province.{var.mx}.owner}"
+endif
+
+# ── peace with terms ──
+set var.ca = 0
+foreach province in country.CAN
+  if var.ca == 0
+    set var.ca = province.id
+  endif
+next
+set country.CAN.treasury 500
+set country.USA.at_war_with CAN true
+if country.USA.at_war_with.CAN
+  print "ok a script declares war"
+else
+  print "FAIL war was not declared"
+endif
+peace USA CAN take var.ca pay 200 truce 3
+if country.USA.at_war_with.CAN
+  print "FAIL peace left the war on"
+else
+  print "ok peace ends the war"
+endif
+if province.{var.ca}.owner == "USA"
+  print "ok peace takes ground"
+else
+  print "FAIL peace take: {var.ca} is {province.{var.ca}.owner}"
+endif
+if country.CAN.treasury == 300
+  print "ok peace takes money"
+else
+  print "FAIL peace pay: CAN has {country.CAN.treasury}"
+endif
+if truce.USA.CAN == 3
+  print "ok peace sets a truce"
+else
+  print "FAIL peace truce {truce.USA.CAN}"
+endif
+# A computed reference inside a compound condition: only the real parser
+# takes `and`, so this fails if the lexer splits province.{..}.owner apart.
+if province.{var.ca}.owner == "USA" and province.{var.mx}.owner == "USA"
+  print "ok computed references in a compound condition"
+else
+  print "FAIL computed references"
+endif
+set province.{var.mx}.owner MEX
+if province.{var.mx}.owner == "MEX"
+  print "ok a computed reference can be set"
+else
+  print "FAIL set through a computed reference"
+endif
+# A script outranks its own truce.
+set country.CAN.at_war_with USA true
+if country.CAN.at_war_with.USA
+  print "ok a script may break its own truce"
+else
+  print "FAIL the truce stopped the script"
+endif
+set country.CAN.at_war_with USA false
+
+# ── secession ──
+set var.s1 = 0
+set var.s2 = 0
+set var.s3 = 0
+foreach province in country.MEX
+  if var.s1 == 0
+    set var.s1 = province.id
+  else
+    if var.s2 == 0
+      set var.s2 = province.id
+    else
+      if var.s3 == 0
+        set var.s3 = province.id
+      endif
+    endif
+  endif
+next
+secede var.s1 as YUC "Republic of Yucatan" color #3c8d5a
+if province.{var.s1}.owner == "YUC" and country.YUC.name == "Republic of Yucatan" and country.MEX.at_war_with.YUC
+  print "ok secede: its own name and code, at war with its parent"
+else
+  print "FAIL secede: {var.s1} is {province.{var.s1}.owner}, named {country.YUC.name}"
+endif
+secede var.s2 as SON "Sonora" in peace
+if province.{var.s2}.owner == "SON" and not country.MEX.at_war_with.SON and not country.MEX.guaranteed.SON
+  print "ok secede in peace, and promised nothing"
+else
+  print "FAIL peaceful secession: {var.s2} is {province.{var.s2}.owner}"
+endif
+
+# ── puppets ──
+puppet YUC of USA
+if overlord.YUC == "USA" and overlord.USA == "" and country.YUC.allied_with.USA and not country.YUC.at_war_with.MEX
+  print "ok puppet: allied to its overlord, out of a war its overlord is not in"
+else
+  print "FAIL puppet: overlord={overlord.YUC}"
+endif
+set country.USA.at_war_with CAN true
+if country.YUC.at_war_with.CAN
+  print "ok a puppet follows its overlord into a war"
+else
+  print "FAIL the puppet stayed out of its overlord's war"
+endif
+peace USA CAN
+if country.YUC.at_war_with.CAN
+  print "FAIL the puppet's war outlived its overlord's peace"
+else
+  print "ok and makes peace with it"
+endif
+puppet YUC free
+if overlord.YUC == ""
+  print "ok a puppet set free"
+else
+  print "FAIL puppet free: overlord={overlord.YUC}"
+endif
+
+# ── neutrality ──
+set country.CAN.allied_with MEX true
+neutral CAN 4
+if neutral.CAN == 4 and not country.CAN.allied_with.MEX
+  print "ok neutral: its alliances lapse"
+else
+  print "FAIL neutral {neutral.CAN}, allied={country.CAN.allied_with.MEX}"
+endif
+neutral CAN off
+if neutral.CAN == 0
+  print "ok neutrality lifted"
+else
+  print "FAIL neutral off {neutral.CAN}"
+endif
+
+# ── reinforcements and demilitarised ground ──
+reinforce MEX 5000 at var.s3
+if province.{var.s3}.troops >= 5000
+  print "ok reinforce at a province"
+else
+  print "FAIL reinforce at: {province.{var.s3}.troops}"
+endif
+demilitarize var.s3 turns 3
+if province.{var.s3}.troops == 0 and demilitarized.{var.s3} == 3
+  print "ok demilitarize clears the ground"
+else
+  print "FAIL demilitarize: {province.{var.s3}.troops} troops, {demilitarized.{var.s3}} turns"
+endif
+demilitarize var.s3 off
+set var.t0 = country.CAN.troops
+reinforce CAN 3000 as militia
+if country.CAN.troops == var.t0 + 3000 and country.CAN.troops.militia >= 3000
+  print "ok reinforce, by kind, where the country has room"
+else
+  print "FAIL reinforce: {var.t0} -> {country.CAN.troops}"
+endif
+
+# ── aid ──
+aid USA CAN 50 turns 2
+if aid.USA.CAN == 50 and aid.CAN.USA == 0
+  print "ok aid set"
+else
+  print "FAIL aid {aid.USA.CAN}"
+endif
+aid USA CAN stop
+if aid.USA.CAN == 0
+  print "ok aid stopped"
+else
+  print "FAIL aid stop {aid.USA.CAN}"
+endif
+
+# ── joining a war ──
+set country.USA.at_war_with MEX true
+join CAN MEX
+if country.CAN.at_war_with.USA
+  print "ok join: into an ally's war"
+else
+  print "FAIL join"
+endif
+peace USA MEX
+peace USA CAN
+
+# ── dialogue answers ──
+# Headless, nobody answers: the first option on the question is taken.
+dialog talks wait
+if dialog.done and dialog.choice == "refuse" and dialog.chose.refuse and not dialog.chose.cede
+  print "ok a dialogue's answer reaches the script"
+else
+  print "FAIL dialogue done={dialog.done} choice={dialog.choice}"
+endif
+
+# ── the end ──
+win "Held"
+lose "Should not count"
+if campaign.outcome == "won"
+  print "ok win, once"
+else
+  print "FAIL outcome {campaign.outcome}"
+endif
+print "done"

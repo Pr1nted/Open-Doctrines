@@ -5740,7 +5740,14 @@ void Game::runMapScripts() {
     if (m_scriptEngine) delete m_scriptEngine;
     m_scriptEngine = new ScriptEngine(this);
     m_scriptErrors.clear();
+    // A fresh run starts a fresh campaign. Loading a save re-runs the scripts
+    // only to rebuild turn zero, so it does so SILENTLY -- no conversation, no
+    // briefing the player has already read -- and state.json then puts back
+    // where the campaign had got to.
+    resetCampaignState();
+    m_scriptReplaying = !m_loadingSavePath.empty();
     bool ok = m_scriptEngine->runScripts(m_odmJsonData);
+    m_scriptReplaying = false;
     if (!ok) {
         m_scriptErrors = m_scriptEngine->getErrors();
         m_scriptErrorTimer = 3.0f; // show for 3 seconds

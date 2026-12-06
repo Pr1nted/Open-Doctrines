@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# A world the dedicated server GENERATES has its provinces.
+#
+#   tests/server_generated_map_test.sh [build-dir]
+#
+# The server links its own raylib (src/server/ServerRaylib*.cpp), and for a
+# long time MemAlloc there was a stub that returned nullptr. Loading a shipped
+# map never calls it, so every server test passed. The map generator does --
+# ProvinceMap::loadFromPixels allocates through it -- so every world the server
+# generated (--train-ai on a headless box, which is what it is for) came out
+# with almost no province raster: 4 provinces in 300 had a neighbour, half the
+# countries had nothing to play, and nobody could reach anybody.
+#
+# This generates one world through the server, plays a turn, and asks how much
+# of it is connected. A generated world is mostly land provinces with
+# neighbours, so the bar is low on purpose: at least half of the provinces that
+# start owned must have a neighbour. Broken, it was about 2%.
+#
+# Sandboxed: training writes its model and its generated map, so the data
+# directory is a copy, and nothing in the real data/ is touched.
+set -u
+root="$(cd "$(dirname "$0")/.." && pwd)"
+build="${1:-$root/build}"
+srv="$build/OpenDoctrinesServer"
+[ -x "$srv" ] || { echo "missing $srv -- build OpenDoctrinesServer"; exit 1; }
+
+work="$build/server-generated-map"
+rm -rf "$work" && mkdir -p "$work/data/ai" "$work/data/custom_maps" "$work/data/saves"
+for e in "$root/data"/*; do
+    b="$(basename "$e")"
+    case "$b" in ai|custom_maps|saves|config.json|account.json|servers.json) continue ;; esac
+    ln -s "$e" "$work/data/$b"
+done
+cp "$root/data/ai/model.bin" "$work/data/ai/model.bin"
+echo '{"accountAgreed": true}' > "$work/data/config.json"
+
+OD_EXILE=1 OD_EXILE_TRACE=1 "$srv" --train-ai 1 1 0 777 --data "$work/data/" \
+    < /dev/null > "$work/server.log" 2>&1
+line="$(grep -m1 'EXILE-TRACE\] turn 0:' "$work/server.log")"
+if [ -z "$line" ]; then
+    echo "  the server generated and played a world                         FAILED"
+    tail -20 "$work/server.log"
+    exit 1
+fi
+linked="$(echo "$line" | sed -n 's/.*: \([0-9]*\) provinces with neighbours.*/\1/p')"
+owned="$(echo "$line" | sed -n 's/.*, \([0-9]*\) homes.*/\1/p')"
+echo "  generated world: $linked provinces with neighbours, $owned owned at the start"
+if [ -n "$linked" ] && [ -n "$owned" ] && [ "$owned" -gt 0 ] && [ $((linked * 2)) -ge "$owned" ]; then
+    echo "  a generated world is connected                                   ok"
+    rm -rf "$work"
+    exit 0
+fi
+echo "  a generated world is connected                                   FAILED"
+exit 1

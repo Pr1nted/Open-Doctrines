@@ -14,6 +14,7 @@
 // the window rather than to wherever it was aimed -- silently.
 
 #include "Game.h"
+#include "ScriptEngine.h"
 #include "util/LoadLog.h"
 #include "Audio.h"
 #include "GameInternals.h"
@@ -392,12 +393,31 @@ bool Game::beginMapDialogue(const std::string& name) {
         auto d = m_odmJsonData.find(*pth);
         if (d == m_odmJsonData.end()) continue;
         dlg::Script sc = dlg::parse(d->second);
+        // What the script will read back: the options taken in THIS
+        // conversation, and whether it has closed.
+        m_mapDialogChoices.clear();
+        m_mapDialogDone = false;
+        m_mapDialogActive = true;
+        // Nobody to ask -- a headless run, or a save re-running its opening to
+        // rebuild turn zero. The first option on every question is taken, so
+        // a campaign still plays through, the same way every time.
+        if (m_headless || m_scriptReplaying) {
+            for (const dlg::Page& pg : sc.pages)
+                if (!pg.choices.empty()) m_mapDialogChoices.push_back(pg.choices.front().key);
+            m_mapDialogActive = false;
+            m_mapDialogDone = true;
+            return true;
+        }
         beginDialogue("");                       // wire the resolvers and reset state
         // The speaker needs somewhere to appear.
         if (ensureCommsBuilt()) m_commsOpen = true;
         m_dialogScript = name;
         m_dialog.openScript(std::move(sc));
         m_dialogOpen = true;
+        // So updateDialogue sees page 0 as a change on the next frame and puts
+        // its speaker on the link. Left at the last conversation's page, a
+        // map dialogue opened on whoever had spoken last -- or on nobody.
+        m_dialogPage = -1;
         return true;
     }
     return false;
@@ -555,6 +575,12 @@ void Game::beginDialogue(const std::string& script) {
         LoadLog() << "[dialogue] no such action \"" << id << "\" for {key=}" << std::endl;
         return "?";
     });
+    // No script: the caller only wanted the resolvers wired. A map's dialogue
+    // (beginMapDialogue) does exactly this and opens its own script from the
+    // archive -- and used to fall through to the open below, fail to find a
+    // file called "", and put "No dialogue script:" in red on the screen
+    // every time a map spoke.
+    if (script.empty()) return;
     // THE ACTIVE LANGUAGE, not "en".
     //
     // This was hardcoded, which meant data/dialog/<lang>/ was a mechanism that
@@ -1009,6 +1035,11 @@ void Game::drawTutorialPointer() {
 void Game::endDialogue() {
     m_dialog.close();
     m_dialogOpen = false;
+    if (m_mapDialogActive) {
+        m_mapDialogActive = false;
+        m_mapDialogDone = true;
+        m_mapDialogNotify = true;     // the script hears of it next frame
+    }
 
     // Take the link down FIRST, before anything that might open a new one.
     //
@@ -1051,6 +1082,8 @@ void Game::endDialogue() {
 bool Game::consumePickedChoice() {
     const std::string key = m_dialog.pickedKey();
     if (key.empty()) return false;
+    // A map script asked this question and will read the answer back.
+    if (m_mapDialogActive) m_mapDialogChoices.push_back(key);
 
     // The intro's fork, remembered before the intro is closed and replaced.
     if (m_introRunning) m_tutorialTrack = key;
@@ -1123,6 +1156,12 @@ void Game::updateDialogue(float dt) {
         m_config.fogTutorialSeen = true;
         m_config.save(m_configPath);
         beginDialogue("tut_fog");
+    }
+    // A map dialogue closed last frame: the script that waited on it resumes
+    // now, outside the teardown, and may open the next one straight away.
+    if (m_mapDialogNotify) {
+        m_mapDialogNotify = false;
+        if (m_scriptEngine) m_scriptEngine->onDialogueClosed();
     }
     m_pointerT += dt;
     ++m_uiFrame;

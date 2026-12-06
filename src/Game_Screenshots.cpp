@@ -398,11 +398,21 @@ const Shot SHOTS[] = {
     // Pledges & Information screen in both looks.
     {"news",              20, true},
     {"news-ai",           20, true},
+    {"news-classic",      20, true},
     {"docs",              20, false},
     {"docs-classic",      20, false},
     {"exile-popup",       25, true},
     {"exile",             25, true},
     {"exile-classic",     25, true},
+    // Classic's splash at three moments: P., opening, the whole credit.
+    {"splash-classic-1",   2, false},
+    {"splash-classic-2",   2, false},
+    {"splash-classic-3",   2, false},
+    // A campaign: objectives, meters and a faceless speaker asking a question
+    // (OD/MapEngine/6), in both looks, and the end-of-campaign popup.
+    {"campaign",         130, true},
+    {"campaign-classic", 130, true},
+    {"campaign-end",      20, true},
 };
 const int SHOT_COUNT = (int)(sizeof(SHOTS) / sizeof(SHOTS[0]));
 
@@ -1106,6 +1116,12 @@ bool Game::tickScreenshotTour() {
             }
         } else if (name == "multiplayer") {
             openMultiplayerMenu();
+        } else if (name.rfind("splash-classic-", 0) == 0) {
+            static const float kAt[] = {0.3f, 0.95f, 2.0f};
+            applyMenuTheme(std::string(odmenu::kClassic));
+            m_popupQueue.clear();
+            m_currentScreen = SCREEN_SPLASH;
+            m_splashTimer = kAt[std::clamp(name.back() - '1', 0, 2)];
         } else if (name.rfind("splash-", 0) == 0) {
             static const float kAt[] = {0.55f, 1.45f, 2.35f, 3.1f};
             m_currentScreen = SCREEN_SPLASH;
@@ -2523,29 +2539,88 @@ bool Game::tickScreenshotTour() {
             m_inResearch = m_inEconomy = m_inPolitics = false;
             m_activeViewTab = 0;
             beginDialogue("tutorial");
-        } else if (name == "news" || name == "news-ai") {
-            m_currentScreen = SCREEN_PLAYING;
-            m_paused = false;
-            m_inSettings = false;
-            applyMenuTheme("New Doctrine");
+        } else if (name == "campaign" || name == "campaign-classic" || name == "campaign-end") {
+            applyMenuTheme(name == "campaign" ? std::string("New Doctrine") : std::string(odmenu::kClassic));
+            m_popupQueue.clear();
+            m_inResearch = m_inEconomy = m_inPolitics = false;
+            m_activeViewTab = 0;
+            if (m_dialogOpen) endDialogue();
+            resetCampaignState();
+            m_scriptObjectives.push_back({"prepare", "Mobilise before the border opens", 1});
+            m_scriptObjectives.push_back({"hold", "Hold the capital for six turns", 0});
+            m_scriptObjectives.push_back({"talks", "Keep the talks from collapsing", 2});
+            m_scriptMeters.push_back({"aid", "Foreign aid", 62, 100});
+            m_scriptMeters.push_back({"morale", "Morale", 21, 100});
+            if (name == "campaign-end") {
+                scriptEndCampaign(true, T("The capital held. The invasion has failed, and the "
+                                          "border is where it was."));
+            } else {
+                // Through the real path: a map's cast and dialogue, out of
+                // the archive's bytes, played by beginMapDialogue.
+                m_odmJsonData["comms/cast.json"] =
+                    R"({"characters": {"Envoy": {"display": "The Envoy", "role": "Opposing delegation", "faceless": true}}})";
+                m_odmJsonData["dialog/en/shot_talks.oddlg"] =
+                    "@Envoy\nOur terms have not changed. The east, and your neutrality.\n"
+                    "> Refuse -> refuse\n> Give up the east -> cede\n> Promise neutrality -> neutral\n";
+                beginMapDialogue("shot_talks");
+            }
+        } else if (name == "news" || name == "news-ai" || name == "news-classic") {
+            applyMenuTheme(name == "news-classic" ? std::string(odmenu::kClassic) : std::string("New Doctrine"));
             m_popupQueue.clear();
             NewsStory story;
             story.masthead = T("The Daily Doctrine");
-            const std::string me = newsName(m_playerCountryId);
-            if (name == "news") {
-                story.headline = TextFormat(T("%s declares a national nap day"), me.c_str());
-                story.body = T("Productivity is unchanged. Nobody can tell whether that is good news.");
-            } else {
+            const int me = m_playerCountryId;
+            const std::string meName = newsName(me);
+            // A real place on this map: the player's most populous province
+            // that borders another country, and that country.
+            int pid = 0, other = 0;
+            long long best = -1;
+            for (const auto& [id, pr] : m_provinces.getAllProvinces()) {
+                if (pr.countryId != me) continue;
+                auto nb = m_provinceNeighbors.find(id);
+                if (nb == m_provinceNeighbors.end()) continue;
+                for (int q : nb->second) {
+                    const Province* o = m_provinces.getProvinceById(q);
+                    if (!o || o->countryId == me || o->countryId <= 0 || o->countryId == UNC_CID || o->countryId == BLC_CID) continue;
+                    auto pop = m_provincePopulations.find(id);
+                    const long long n = pop == m_provincePopulations.end() ? 0 : pop->second;
+                    if (n > best) { best = n; pid = id; other = o->countryId; }
+                    break;
+                }
+            }
+            const Province* pr = m_provinces.getProvinceById(pid);
+            const std::string place = pr && !pr->name.empty() ? od::i18n::properName(pr->name) : std::string(TextFormat(T("province %d"), pid));
+            const std::string them = newsName(other);
+            story.pid = pid;
+            story.place = place + ", " + meName;
+            if (name != "news-ai" && pid && other) {
+                // The real desk, on a real change: the ledger is told the
+                // province used to be the neighbour's, and the desk finds out.
+                m_newsForce = true;
+                newsSnapshot(m_newsLedger);
+                m_newsLedger.owner[pid] = other;
+                m_newsLedger.provinces[me]--;
+                m_newsLedger.provinces[other]++;
+                newsAfterTurn();
+                m_newsForce = false;
+            } else if (name == "news-ai") {
                 // What a model's edition looks like; the words are this file's.
                 story.ai = true;
-                story.headline = TextFormat("%s Ministry of Maps Admits It Has Been Holding Them Upside Down", me.c_str());
+                story.headline = TextFormat("%s Ministry of Maps Admits It Has Been Holding Them Upside Down", meName.c_str());
                 story.body = "Officials say the error explains several recent campaigns. "
                              "The army has been asked to turn around.";
+                story.fact = TextFormat(T("The two armies face each other across the border at %s."), place.c_str());
+            } else {
+                story.headline = TextFormat(T("%s and %s are at war"), meName.c_str(), them.c_str());
+                story.body = T("Both governments insist the other one started it. Historians have been asked to settle the matter in about two hundred years.");
+                story.fact = TextFormat(T("The two armies face each other across the border at %s."), place.c_str());
             }
-            const bool was = m_config.breakingNews;
-            m_config.breakingNews = true;
-            pushNewsStory(story);
-            m_config.breakingNews = was;
+            if (m_popupQueue.empty()) {
+                const bool was = m_config.breakingNews;
+                m_config.breakingNews = true;
+                pushNewsStory(story);
+                m_config.breakingNews = was;
+            }
         } else if (name == "docs" || name == "docs-classic") {
             m_popupQueue.clear();
             applyMenuTheme(name == "docs-classic" ? std::string(odmenu::kClassic) : std::string("New Doctrine"));

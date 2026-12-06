@@ -37,6 +37,7 @@ inline void profileFromJson(const nlohmann::json& c, const std::string& imageDir
     p.eyeH       = c.value("eye_h", p.eyeH);
     p.hat        = c.value("hat", p.hat);
     p.eyes       = c.value("eyes", p.eyes);
+    p.faceless   = c.value("faceless", p.faceless);
     p.lidBottom  = c.value("lid_bottom", p.lidBottom);
     p.lidRest    = c.value("lid_rest", p.lidRest);
     p.lashes     = c.value("lashes", p.lashes);

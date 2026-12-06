@@ -139,6 +139,7 @@ bool ScriptEngine::runScripts(const std::unordered_map<std::string, std::string>
         }
 
         printf("[SCRIPT] Running script: %s\n", name.c_str());
+        m_entrySource[name] = source;
         std::vector<std::string> lines;
         std::vector<std::string> stack;
         if (preprocess(name, source, lines, stack))
@@ -202,6 +203,19 @@ bool ScriptEngine::preprocess(const std::string& name, const std::string& conten
                 continue;
             }
             preprocess(inc, it->second, outLines, includeStack); // errors already recorded
+            continue;
+        }
+        // ── `dialog NAME wait` (6) is a dialogue and a wait for its end ──
+        //
+        // Rewritten here into the two statements it means, so there is one
+        // implementation of each: the dialogue opens, and the flow parks on
+        // the ordinary top-level waitUntil, which onDialogueClosed() re-tests
+        // the moment the player answers. Being a real waitUntil, it is held to
+        // the same rule -- top level only -- and reported the same way.
+        if (m_scriptVersion >= 6 && tokens.size() == 3 && tokens[0] == "dialog" &&
+            tokens[2] == "wait") {
+            outLines.push_back("dialog " + tokens[1]);
+            outLines.push_back("waitUntil dialog.done");
             continue;
         }
         outLines.push_back(line);
@@ -280,6 +294,7 @@ void ScriptEngine::runLines(const std::string& name, std::vector<std::string> li
             if (n < 1) n = 1;
             SuspendedScript sus{name, std::move(lines), pc};
             sus.waitUntilTurn = m_game->m_turnNumber + (int)n;
+            sus.version = m_scriptVersion;
             m_suspended.push_back(std::move(sus));
             return;
         }
@@ -293,7 +308,9 @@ void ScriptEngine::runLines(const std::string& name, std::vector<std::string> li
             std::unordered_map<std::string, ScriptValue> lv;
             if (!evalExpr(expr, lv).asBool()) {
                 // Park here; tick() re-tests the condition each turn
-                m_suspended.push_back({name, std::move(lines), pc});
+                SuspendedScript sus{name, std::move(lines), pc};
+                sus.version = m_scriptVersion;
+                m_suspended.push_back(std::move(sus));
                 return;
             }
             pc++;
@@ -390,6 +407,7 @@ void ScriptEngine::tick() {
         if (s.waitUntilTurn >= 0) {
             if (m_game->m_turnNumber >= s.waitUntilTurn) {
                 printf("[SCRIPT] Resuming script: %s\n", s.name.c_str());
+                m_scriptVersion = s.version;
                 runLines(s.name, std::move(s.lines), s.resumeLine + 1);
             } else {
                 m_suspended.push_back(std::move(s));
@@ -398,6 +416,7 @@ void ScriptEngine::tick() {
         }
         std::string expr = waitCondition(s.lines[s.resumeLine]);
         std::unordered_map<std::string, ScriptValue> lv;
+        m_scriptVersion = s.version;
         if (evalExpr(expr, lv).asBool()) {
             printf("[SCRIPT] Resuming script: %s\n", s.name.c_str());
             runLines(s.name, std::move(s.lines), s.resumeLine + 1);
@@ -533,6 +552,13 @@ bool ScriptEngine::executeBlock(const std::vector<std::string>& lines, int& line
             if (!m_game->beginMapDialogue(tokens[1]))
                 addError(scriptName, lineIdx + 1,
                          "dialog: no dialog/" + tokens[1] + ".oddlg in this map");
+            lineIdx++;
+            continue;
+        }
+
+        // The campaign statements (6): objective, meter, win, lose, message,
+        // peace, truce, cede, pay. See ScriptEngine_Campaign.cpp.
+        if (execCampaignStmt(kw, tokens, line, scriptName, lineIdx + 1, localVars)) {
             lineIdx++;
             continue;
         }
@@ -1502,6 +1528,11 @@ int ScriptEngine::statementMinVersion(const std::string& kw) {
     // and has neither, so a script using them declares 4 and is refused there
     // with "needs engine version 4" instead of failing on an unknown word.
     static const char* const kV4[] = {"morph", "terrain"};
+    // i18n-ignore -- campaigns (docs/design/campaigns-plan.md)
+    static const char* const kV6[] = {"objective", "meter", "win", "lose", "message",
+                                      "peace", "truce", "cede", "pay", "secede", "puppet",
+                                      "neutral", "demilitarize", "aid", "join", "reinforce"};
+    for (const char* k : kV6) if (kw == k) return 6;
     for (const char* k : kV4) if (kw == k) return 4;
     for (const char* k : kV3) if (kw == k) return 3;
     for (const char* k : kV2) if (kw == k) return 2;
@@ -1714,6 +1745,15 @@ int militaryBranchFromKey(const std::string& k) {
 
 ScriptValue ScriptEngine::resolveRef(const std::string& ref,
                                      const std::unordered_map<std::string, ScriptValue>& localVars) {
+    // ── A computed reference: province.{var.target}.owner ──
+    //
+    // The holes are filled first and the result resolved as if it had been
+    // written out. Braces never meant anything inside a reference, so no
+    // script that worked before can change meaning.
+    if (ref.find('{') != std::string::npos && !(ref.front() == '"' && ref.back() == '"')) {
+        const std::string filled = interpolate(ref, localVars);
+        if (filled != ref) return resolveRef(filled, localVars);
+    }
     {
         std::string redirected;
         if (loopRedirect(m_game, ref, localVars, redirected)) return resolveRef(redirected, localVars);
@@ -1735,6 +1775,12 @@ ScriptValue ScriptEngine::resolveRef(const std::string& ref,
     // Quoted string
     if (ref.size() >= 2 && ref.front() == '"' && ref.back() == '"')
         return ScriptValue::makeStr(ref.substr(1, ref.size() - 2));
+
+    // dialog.*, meter.*, objective.*, truce.*, turn -- ScriptEngine_Campaign.cpp
+    {
+        ScriptValue cv;
+        if (resolveCampaignRef(ref, cv)) return cv;
+    }
 
     // ── random.N and random.A.B ──
     //
@@ -2378,6 +2424,10 @@ ScriptValue ScriptEngine::resolveRef(const std::string& ref,
 
 bool ScriptEngine::setRef(const std::string& ref, const ScriptValue& val,
                            const std::unordered_map<std::string, ScriptValue>& localVars) {
+    if (ref.find('{') != std::string::npos) {
+        const std::string filled = interpolate(ref, localVars);
+        if (filled != ref) return setRef(filled, val, localVars);
+    }
     {
         std::string redirected;
         if (loopRedirect(m_game, ref, localVars, redirected)) return setRef(redirected, val, localVars);
@@ -2553,8 +2603,14 @@ bool ScriptEngine::setRef(const std::string& ref, const ScriptValue& val,
             }
             const bool on = val.asBool();
             if (prop == "at_war_with") {
-                if (on) m_game->declareWar(iso, other, true);
-                else    m_game->makePeace(iso, other);
+                if (on) {
+                    // A script outranks a truce it set itself.
+                    m_game->m_scriptDeclaring = true;
+                    m_game->declareWar(iso, other, true);
+                    m_game->m_scriptDeclaring = false;
+                } else {
+                    m_game->makePeace(iso, other);
+                }
                 return true;
             }
             if (on && m_game->hasRelation(iso, other, &CountryRelation::war)) {
@@ -2566,7 +2622,12 @@ bool ScriptEngine::setRef(const std::string& ref, const ScriptValue& val,
                 prop == "allied_with"    ? (on ? "request_alliance"  : "break_alliance")
               : prop == "non_aggression" ? (on ? "request_nap"       : "break_nap")
               :                            (on ? "request_guarantee" : "break_guarantee");
-            return m_game->applyTreatyAction(iso, other, action);
+            // A script outranks its own neutrality and puppetry, as it does
+            // its own truce.
+            m_game->m_scriptDeclaring = true;
+            const bool applied = m_game->applyTreatyAction(iso, other, action);
+            m_game->m_scriptDeclaring = false;
+            return applied;
         }
 
         // set country.ISO.claims_province.ID true/false -- the game's own grant

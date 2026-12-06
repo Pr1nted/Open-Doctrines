@@ -69,7 +69,24 @@ bool lex(const std::string& s, std::vector<Tok>& out, std::string& err) {
 
         if (identStart(c)) {
             size_t j = i;
-            while (j < s.size() && identBody(s[j])) ++j;
+            // A `{...}` inside a reference is part of it -- province.{var.x}.owner
+            // -- and the resolver fills it in. Balanced, so a hole may itself
+            // hold a reference with braces.
+            while (j < s.size()) {
+                if (identBody(s[j])) { ++j; continue; }
+                if (s[j] == '{') {
+                    int depth = 0;
+                    size_t k = j;
+                    for (; k < s.size(); ++k) {
+                        if (s[k] == '{') ++depth;
+                        else if (s[k] == '}' && --depth == 0) break;
+                    }
+                    if (k >= s.size()) break;          // unbalanced: stop before it
+                    j = k + 1;
+                    continue;
+                }
+                break;
+            }
             std::string word = s.substr(i, j - i);
             // The word forms of the boolean operators. `true`/`false` stay
             // literals; everything else is a reference for the caller.

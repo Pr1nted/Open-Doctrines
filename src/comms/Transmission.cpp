@@ -521,6 +521,33 @@ void Transmission::renderSignal() {
     BeginTextureMode(m_target);
     ClearBackground(kVoid);
 
+    // ── VOICE ONLY ──
+    //
+    // A level meter across the middle, driven by the same opening the mouth
+    // would have used -- so it moves with the words and rests between them --
+    // and a camera with a line through it above. Grey only, like everything
+    // here: the filter makes it the player's colour.
+    if (p.faceless) {
+        const int bars = 23;
+        const float span = W * 0.70f, gap = span / bars, bw = gap * 0.55f;
+        const float x0 = (W - span) * 0.5f + (gap - bw) * 0.5f, mid = H * 0.60f;
+        for (int i = 0; i < bars; ++i) {
+            const float edge = 1.0f - std::fabs((i - (bars - 1) * 0.5f) / ((bars - 1) * 0.5f));
+            const float wob = 0.55f + 0.45f * std::sin(m_clock * 11.0f + i * 1.9f) *
+                                              std::sin(m_clock * 4.3f + i * 0.7f);
+            const float h = H * (0.018f + 0.30f * m_open * wob * (0.35f + 0.65f * edge));
+            DrawRectangleRec({x0 + i * gap, mid - h, bw, h * 2.0f}, kBody);
+        }
+        const float cw = W * 0.16f, ch = cw * 0.62f, cx = W * 0.5f - cw * 0.6f, cy = H * 0.26f;
+        DrawRectangleRec({cx, cy, cw, ch}, kDark);
+        DrawTriangle({cx + cw, cy + ch * 0.5f}, {cx + cw * 1.35f, cy + ch}, {cx + cw * 1.35f, cy},
+                     kDark);
+        DrawLineEx({cx - cw * 0.15f, cy + ch * 1.25f}, {cx + cw * 1.5f, cy - ch * 0.25f},
+                   std::max(2.0f, W * 0.012f), kBody);
+        EndTextureMode();
+        return;
+    }
+
     // A little backscatter, so the figure sits in a lit room rather than a
     // hole. Kept dim: the bloom in the filter will lift it.
     DrawEllipse((int)(W * 0.5f), (int)(H * 0.55f), W * 0.72f, H * 0.55f, Color{20, 20, 20, 255});

@@ -32,9 +32,12 @@
 #include "Audio.h"
 #include "i18n/Text.h"
 #include "Mail.h"
+#include "Sheet.h"
 
 #include <algorithm>
 #include <cstdio>
+#include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -125,6 +128,16 @@ const Template FILLER[] = {
      "An inquiry has been opened. Its findings are already known to everyone involved."},
 };
 
+// One province changing hands. Headline: %s province, %s the new owner.
+const Template TAKEN[] = {
+    {"%s falls to %s",
+     "Residents were told to change the flags by Friday. The flag shop has never been busier."},
+    {"%s changes hands: %s moves in",
+     "The new governor has promised continuity. He has already renamed the main square after himself."},
+    {"%s is %s's now",
+     "Local maps are being corrected with a pencil, just in case."},
+};
+
 // The extractor reads T("...") literals, one per line; this is never called.
 [[maybe_unused]] void newsI18nAnchor() {
     (void)T("%s and %s are at war");
@@ -187,6 +200,28 @@ const Template FILLER[] = {
     (void)T("The law is four hundred pages long.");
     (void)T("Spies of %s found to be reading each other's mail");
     (void)T("An inquiry has been opened. Its findings are already known to everyone involved.");
+    (void)T("%s falls to %s");
+    (void)T("Residents were told to change the flags by Friday. The flag shop has never been busier.");
+    (void)T("%s changes hands: %s moves in");
+    (void)T("The new governor has promised continuity. He has already renamed the main square after himself.");
+    (void)T("%s is %s's now");
+    (void)T("Local maps are being corrected with a pencil, just in case.");
+    (void)T("The two armies face each other across the border at %s.");
+    (void)T("They share no border, so the fighting will have to go by sea.");
+    (void)T("The front line ran past %s.");
+    (void)T("Not a shot was fired across a border they never shared.");
+    (void)T("Its last province, %s, fell to %s.");
+    (void)T("Its flag flies again over %s.");
+    (void)T("The rebels hold %d provinces around %s, taken from %s.");
+    (void)T("The rebels hold %d provinces around %s.");
+    (void)T("It holds %d provinces and cannot pay for any of them.");
+    (void)T("It took %d provinces this month, %s and %s among them, most of them from %s.");
+    (void)T("It took %d provinces this month, %s and %s among them.");
+    (void)T("It took %d provinces this month.");
+    (void)T("%s took %s from %s. %s now holds %d provinces; %s is down to %d.");
+    (void)T("%s holds %d provinces and is at war with %d countries.");
+    (void)T("%s holds %d provinces and is at peace with everyone.");
+    (void)T("Show on map");
     (void)T("The Daily Doctrine");
     (void)T("The Evening Annex");
     (void)T("The Morning Front");
@@ -212,6 +247,7 @@ bool Game::newsWanted() const {
     // Only where somebody is reading: not in training, evaluation, a bench, the
     // screenshot tour or any of the scripted walks, and not on a multiplayer
     // client (the host resolves the turn there; see newsAfterTurn's caller).
+    if (m_newsForce) return true;
     return m_config.breakingNews && !m_aiTraining && !m_headless && !m_shotTour &&
            m_benchPlayUntilTurn == 0 && !m_netSession && !m_ojhFps && !m_walk && !m_llmLetter;
 }
@@ -219,8 +255,10 @@ bool Game::newsWanted() const {
 void Game::newsSnapshot(NewsLedger& out) const {
     out = NewsLedger{};
     out.valid = true;
-    for (const auto& [pid, p] : m_provinces.getAllProvinces())
+    for (const auto& [pid, p] : m_provinces.getAllProvinces()) {
+        out.owner[pid] = p.countryId;
         if (playable(p.countryId)) out.provinces[p.countryId]++;
+    }
     for (const auto& [cid, n] : out.provinces) out.alive.insert(cid);
     for (const auto& [a, row] : m_relations)
         for (const auto& [b, rel] : row) {
@@ -246,31 +284,94 @@ void Game::newsAfterTurn() {
     m_newsLedger = now;
     if (!before.valid || m_turnNumber < 3) return;   // nothing to compare yet
 
+    // ── The map, read for the paper ──
+    const auto& all = m_provinces.getAllProvinces();
+    auto provName = [&](int pid) -> std::string {
+        auto it = all.find(pid);
+        if (it == all.end()) return std::string();
+        // Unnamed on a generated map: called what the territory sheet calls it.
+        const std::string n = it->second.name.empty() ? std::string() : od::i18n::properName(it->second.name);
+        return n.empty() ? std::string(TextFormat(T("province %d"), pid)) : n;
+    };
+    auto popOf = [&](int pid) -> long long {
+        auto it = m_provincePopulations.find(pid);
+        return it == m_provincePopulations.end() ? 0 : it->second;
+    };
+    // Where a country lives: its most populous province.
+    auto heartOf = [&](int cid) {
+        int best = 0; long long bp = -1;
+        for (const auto& [pid, owner] : now.owner)
+            if (owner == cid && popOf(pid) > bp) { bp = popOf(pid); best = pid; }
+        return best;
+    };
+    // Where two countries meet: a province of `a` beside one of `b`, the most
+    // populous such, since that is the one a reader has heard of.
+    auto frontOf = [&](int a, int b) {
+        int best = 0; long long bp = -1;
+        for (const auto& [pid, owner] : now.owner) {
+            if (owner != a) continue;
+            auto nb = m_provinceNeighbors.find(pid);
+            if (nb == m_provinceNeighbors.end()) continue;
+            for (int q : nb->second) {
+                auto o = now.owner.find(q);
+                if (o != now.owner.end() && o->second == b && popOf(pid) > bp) { bp = popOf(pid); best = pid; break; }
+            }
+        }
+        return best;
+    };
+    // Every province that changed hands since the last look.
+    struct Change { int pid, from, to; };
+    std::vector<Change> changes;
+    for (const auto& [pid, owner] : now.owner) {
+        auto it = before.owner.find(pid);
+        if (it != before.owner.end() && it->second != owner && playable(owner)) changes.push_back({pid, it->second, owner});
+    }
+    auto biggest = [&](auto keep) {   // the most populous change that passes `keep`
+        const Change* c = nullptr;
+        for (const auto& ch : changes) if (keep(ch) && (!c || popOf(ch.pid) > popOf(c->pid))) c = &ch;
+        return c;
+    };
+    std::set<int> reported;   // provinces some lead already names
+
     // ── What happened since the last look ──
-    struct Lead { int weight; std::string headline, body, facts; };
+    struct Lead { int weight = 0; std::string headline, body, fact, facts; int pid = 0; };
     std::vector<Lead> leads;
     const int me = m_playerCountryId;
     auto bonus = [&](int a, int b = 0) { return (a == me || b == me) ? 3 : 1; };
     auto two = [&](const Template& t, int a, int b) {
         const std::string na = newsName(a), nb = newsName(b);
-        return Lead{0, TextFormat(T(t.headline), na.c_str(), nb.c_str()), T(t.body), ""};
+        Lead l; l.headline = TextFormat(T(t.headline), na.c_str(), nb.c_str()); l.body = T(t.body); return l;
     };
     auto one = [&](const Template& t, int a) {
         const std::string na = newsName(a);
-        return Lead{0, TextFormat(T(t.headline), na.c_str()), T(t.body), ""};
+        Lead l; l.headline = TextFormat(T(t.headline), na.c_str()); l.body = T(t.body); return l;
     };
     for (const auto& w : now.wars)
         if (!before.wars.count(w)) {
             Lead l = two(pick(WAR, m_newsRng), w.first, w.second);
             l.weight = 6 * bonus(w.first, w.second);
-            l.facts = newsName(w.first) + " and " + newsName(w.second) + " have gone to war.";
+            int at = frontOf(w.first, w.second);
+            if (!at) at = frontOf(w.second, w.first);
+            if (at) {
+                l.pid = at;
+                l.fact = TextFormat(T("The two armies face each other across the border at %s."), provName(at).c_str());
+            } else {
+                l.pid = heartOf(w.first);
+                l.fact = T("They share no border, so the fighting will have to go by sea.");
+            }
+            l.facts = newsName(w.first) + " and " + newsName(w.second) + " have gone to war. " + l.fact;
             leads.push_back(l);
         }
     for (const auto& w : before.wars)
         if (!now.wars.count(w) && now.alive.count(w.first) && now.alive.count(w.second)) {
             Lead l = two(pick(PEACE, m_newsRng), w.first, w.second);
             l.weight = 4 * bonus(w.first, w.second);
-            l.facts = "The war between " + newsName(w.first) + " and " + newsName(w.second) + " has ended.";
+            int at = frontOf(w.first, w.second);
+            if (!at) at = frontOf(w.second, w.first);
+            l.pid = at ? at : heartOf(w.first);
+            l.fact = at ? TextFormat(T("The front line ran past %s."), provName(at).c_str())
+                        : std::string(T("Not a shot was fired across a border they never shared."));
+            l.facts = "The war between " + newsName(w.first) + " and " + newsName(w.second) + " has ended. " + l.fact;
             leads.push_back(l);
         }
     for (int cid : before.alive)
@@ -278,29 +379,47 @@ void Game::newsAfterTurn() {
             const bool exiled = now.exiles.count(cid) > 0;
             Lead l = one(exiled ? pick(EXILED, m_newsRng) : pick(FALLEN, m_newsRng), cid);
             l.weight = 7 * bonus(cid);
-            l.facts = newsName(cid) + (exiled ? " has been conquered; its government fled into exile."
-                                              : " has been conquered and wiped off the map.");
+            if (const Change* c = biggest([&](const Change& ch) { return ch.from == cid; })) {
+                l.pid = c->pid;
+                reported.insert(c->pid);
+                l.fact = TextFormat(T("Its last province, %s, fell to %s."), provName(c->pid).c_str(), newsName(c->to).c_str());
+            }
+            l.facts = newsName(cid) + (exiled ? " has been conquered; its government fled into exile. "
+                                              : " has been conquered and wiped off the map. ") + l.fact;
             leads.push_back(l);
         }
     for (int cid : before.exiles)
         if (!now.exiles.count(cid) && now.alive.count(cid)) {
             Lead l = one(pick(RETURNED, m_newsRng), cid);
             l.weight = 7 * bonus(cid);
-            l.facts = "The government in exile of " + newsName(cid) + " has returned home.";
+            const Change* c = biggest([&](const Change& ch) { return ch.to == cid; });
+            l.pid = c ? c->pid : heartOf(cid);
+            if (l.pid) l.fact = TextFormat(T("Its flag flies again over %s."), provName(l.pid).c_str());
+            l.facts = "The government in exile of " + newsName(cid) + " has returned home. " + l.fact;
             leads.push_back(l);
         }
     for (int cid : now.alive)
         if (cid >= REBEL_CID_MIN && !before.alive.count(cid)) {
             Lead l = one(pick(REBELS, m_newsRng), cid);
             l.weight = 5;
-            l.facts = "Rebels have founded a breakaway state called " + newsName(cid) + ".";
+            const Change* c = biggest([&](const Change& ch) { return ch.to == cid; });
+            l.pid = c ? c->pid : heartOf(cid);
+            const int held = now.provinces.count(cid) ? now.provinces.at(cid) : 0;
+            if (c && playable(c->from))
+                l.fact = TextFormat(T("The rebels hold %d provinces around %s, taken from %s."), held,
+                                    provName(c->pid).c_str(), newsName(c->from).c_str());
+            else if (l.pid)
+                l.fact = TextFormat(T("The rebels hold %d provinces around %s."), held, provName(l.pid).c_str());
+            l.facts = "Rebels have founded a breakaway state called " + newsName(cid) + ". " + l.fact;
             leads.push_back(l);
         }
     for (int cid : now.bankrupt)
         if (!before.bankrupt.count(cid) && now.alive.count(cid)) {
             Lead l = one(pick(BROKE, m_newsRng), cid);
             l.weight = 4 * bonus(cid);
-            l.facts = newsName(cid) + " has gone bankrupt.";
+            l.pid = heartOf(cid);
+            l.fact = TextFormat(T("It holds %d provinces and cannot pay for any of them."), now.provinces.at(cid));
+            l.facts = newsName(cid) + " has gone bankrupt. " + l.fact;
             leads.push_back(l);
         }
     {
@@ -313,18 +432,56 @@ void Game::newsAfterTurn() {
         if (grower > 0 && gained >= 4) {
             Lead l = one(pick(GREW, m_newsRng), grower);
             l.weight = 3 * bonus(grower);
-            l.facts = newsName(grower) + " has taken " + std::to_string(gained) + " provinces this month.";
+            // The two best-known provinces it took, and whom it took most from.
+            std::vector<const Change*> took;
+            std::map<int, int> from;
+            for (const auto& ch : changes) if (ch.to == grower) { took.push_back(&ch); from[ch.from]++; }
+            std::sort(took.begin(), took.end(), [&](const Change* a, const Change* b) { return popOf(a->pid) > popOf(b->pid); });
+            int victim = 0, most = 0;
+            for (const auto& [cid, n] : from) if (n > most) { most = n; victim = cid; }
+            if (took.size() >= 2) {
+                l.pid = took[0]->pid;
+                reported.insert(took[0]->pid);
+                reported.insert(took[1]->pid);
+                l.fact = playable(victim)
+                    ? TextFormat(T("It took %d provinces this month, %s and %s among them, most of them from %s."), gained,
+                                 provName(took[0]->pid).c_str(), provName(took[1]->pid).c_str(), newsName(victim).c_str())
+                    : TextFormat(T("It took %d provinces this month, %s and %s among them."), gained,
+                                 provName(took[0]->pid).c_str(), provName(took[1]->pid).c_str());
+            } else {
+                l.pid = heartOf(grower);
+                l.fact = TextFormat(T("It took %d provinces this month."), gained);
+            }
+            l.facts = newsName(grower) + " has expanded. " + l.fact;
             leads.push_back(l);
         }
+    }
+    // One province taken from one country by another: the everyday news of a
+    // war, and the most common thing to have happened on a turn at all.
+    if (const Change* c = biggest([&](const Change& ch) {
+            return playable(ch.from) && !reported.count(ch.pid) && now.alive.count(ch.from); })) {
+        Lead l;
+        const Template& t = pick(TAKEN, m_newsRng);
+        const std::string winner = newsName(c->to), loser = newsName(c->from), place = provName(c->pid);
+        l.headline = TextFormat(T(t.headline), place.c_str(), winner.c_str());
+        l.body = T(t.body);
+        l.weight = 2 * bonus(c->to, c->from);
+        l.pid = c->pid;
+        l.fact = TextFormat(T("%s took %s from %s. %s now holds %d provinces; %s is down to %d."), winner.c_str(),
+                            place.c_str(), loser.c_str(), winner.c_str(), now.provinces.at(c->to), loser.c_str(),
+                            now.provinces.at(c->from));
+        l.facts = l.fact;
+        leads.push_back(l);
     }
 
     // ── Whether there is a paper this turn ──
     std::uniform_real_distribution<float> u(0.0f, 1.0f);
     const float chance = leads.empty() ? 0.12f : 0.35f;
-    if (m_turnNumber - m_newsLastTurn < 4 || u(m_newsRng) >= chance) return;
+    if (!m_newsForce && (m_turnNumber - m_newsLastTurn < 4 || u(m_newsRng) >= chance)) return;
 
     if (leads.empty()) {
-        // A quiet month: filler, about the player's own country half the time.
+        // A quiet month: filler, about the player's own country half the time,
+        // set in a real place and closed with a true line about that country.
         std::vector<int> pool;
         for (int cid : now.alive) if (cid < REBEL_CID_MIN) pool.push_back(cid);
         if (pool.empty()) return;
@@ -332,8 +489,14 @@ void Game::newsAfterTurn() {
         if (now.alive.count(me) && u(m_newsRng) < 0.5f) who = me;
         Lead l = one(pick(FILLER, m_newsRng), who);
         l.weight = 1;
-        l.facts = "Nothing much happened this month. Invent a harmless, absurd local story about " +
-                  newsName(who) + ".";
+        l.pid = heartOf(who);
+        int wars = 0;
+        for (const auto& w : now.wars) if (w.first == who || w.second == who) ++wars;
+        const int held = now.provinces.at(who);
+        l.fact = wars ? TextFormat(T("%s holds %d provinces and is at war with %d countries."), newsName(who).c_str(), held, wars)
+                      : TextFormat(T("%s holds %d provinces and is at peace with everyone."), newsName(who).c_str(), held);
+        l.facts = "Nothing much happened this month. Invent a harmless, absurd local story set in " +
+                  provName(l.pid) + ", " + newsName(who) + ". " + l.fact;
         leads.push_back(l);
     }
     int total = 0;
@@ -348,11 +511,21 @@ void Game::newsAfterTurn() {
     NewsStory story;
     story.masthead = T(MASTHEADS[std::uniform_int_distribution<size_t>(0, std::size(MASTHEADS) - 1)(m_newsRng)]);
     story.headline = chosen->headline;
+    // "province 573 falls...": a headline starts with a capital.
+    if (!story.headline.empty() && story.headline[0] >= 'a' && story.headline[0] <= 'z') story.headline[0] -= 32;
     story.body = chosen->body;
+    story.fact = chosen->fact;
+    story.pid = chosen->pid;
+    if (chosen->pid) {
+        auto it = all.find(chosen->pid);
+        const std::string where = provName(chosen->pid);
+        const std::string whose = it != all.end() ? newsName(it->second.countryId) : std::string();
+        story.place = (whose.empty() || whose == where) ? where : where + ", " + whose;
+    }
     m_newsLastTurn = m_turnNumber;
 
     // Now and then, the integration writes it instead -- see the top of the file.
-    if (llmConfigured() && m_turnNumber - m_newsLlmLastTurn >= 12 && u(m_newsRng) < 0.34f) {
+    if (!m_newsForce && llmConfigured() && m_turnNumber - m_newsLlmLastTurn >= 12 && u(m_newsRng) < 0.34f) {
         m_newsLlmLastTurn = m_turnNumber;
         requestNewsFromLlm(chosen->facts, story);
         return;
@@ -361,29 +534,62 @@ void Game::newsAfterTurn() {
 }
 
 void Game::pushNewsStory(const NewsStory& story) {
-    if (!m_config.breakingNews) return;
+    if (!m_config.breakingNews && !m_newsForce) return;
     PopupEntry p;
     p.type = PopupType::NEWS;
     p.title = story.headline;
     p.message = story.body;
     p.masthead = story.masthead;
     p.aiWritten = story.ai;
+    p.newsFact = story.fact;
+    p.newsPlace = story.place;
+    p.newsProvince = story.pid;
     p.countryId = 0;
     p.id = ++m_popupNextId;
     m_popupQueue.push_back(p);   // its sound plays when it reaches the screen (announceFrontPopup)
 }
 
 // ── The paper ───────────────────────────────────────────────────────────────
+//
+// Two layouts, one per family of menu themes, and both drawn in that family's
+// own materials rather than as a prop of their own:
+//
+//   New Doctrine -- a wire dispatch on the sheet ground: a header band with the
+//     slug on the left and the paper's name on the right, everything flush
+//     left, the true line marked by the accent rule the sheets use for state,
+//     square sheet buttons along the bottom.
+//   Classic      -- exactly the classic popup (Game_UI.cpp drawPopup): the
+//     rounded slate box, the headline as its centred title, the paper and
+//     the dateline under it, the same rounded buttons.
+//
+// Both show where it happened, and "Show on map" flies there.
 
 namespace {
-struct NewsLayout { Rectangle paper, carryOn, stop; };
-NewsLayout newsLayout(int screenW, int screenH) {
-    const float w = std::min(620.0f, screenW - 40.0f), h = 360.0f;
+struct NewsLayout { Rectangle paper, show, carryOn, stop; bool hasShow = false; };
+
+NewsLayout newsLayout(bool sheet, int screenW, int screenH, bool hasPlace) {
     NewsLayout L;
-    L.paper = {(screenW - w) / 2.0f, (screenH - h) / 2.0f, w, h};
-    const float bw = 190, bh = 38, by = L.paper.y + h - bh - 18;
-    L.carryOn = {L.paper.x + w / 2 - bw - 8, by, bw, bh};
-    L.stop = {L.paper.x + w / 2 + 8, by, bw, bh};
+    L.hasShow = hasPlace;
+    if (sheet) {
+        const float w = std::min(600.0f, screenW - 40.0f), h = 350.0f;
+        L.paper = {(screenW - w) / 2.0f, (screenH - h) / 2.0f, w, h};
+        const float bh = 32, by = L.paper.y + h - bh - 14, gap = 8;
+        const float bw = std::min(150.0f, (w - 40 - 2 * gap) / 3);
+        L.carryOn = {L.paper.x + w - 20 - bw, by, bw, bh};
+        L.stop = {L.carryOn.x - gap - bw, by, bw, bh};
+        L.show = {L.paper.x + 20, by, bw, bh};
+    } else {
+        // The classic popup's own frame and buttons (Game_UI.cpp drawPopup).
+        const float w = std::min(540.0f, screenW - 40.0f), h = 360.0f;
+        L.paper = {(screenW - w) / 2.0f, (screenH - h) / 2.0f, w, h};
+        const int n = hasPlace ? 3 : 2;
+        const float gap = 14, bh = 40, by = L.paper.y + h - bh - 20;
+        const float bw = std::min(150.0f, (w - 40 - gap * (n - 1)) / n);
+        float x = L.paper.x + (w - (bw * n + gap * (n - 1))) / 2;
+        if (hasPlace) { L.show = {x, by, bw, bh}; x += bw + gap; }
+        L.carryOn = {x, by, bw, bh};
+        L.stop = {x + bw + gap, by, bw, bh};
+    }
     return L;
 }
 // Greedy word wrap to `width` pixels at `fs`, newlines kept. A word wider
@@ -424,88 +630,155 @@ std::vector<std::string> wrapWords(const std::string& text, int width, int fs) {
     if (!line.empty()) out.push_back(line);
     return out;
 }
+
+// Wrapped at the largest size from `big` down to `small` that fits `lines`.
+std::vector<std::string> wrapToFit(const std::string& text, int width, int big, int small, size_t lines, int& fs) {
+    fs = big;
+    std::vector<std::string> out = wrapWords(text, width, fs);
+    while (out.size() > lines && fs > small) out = wrapWords(text, width, --fs);
+    return out;
+}
 }  // namespace
 
 void Game::drawNewsPopup(const PopupEntry& p) {
-    const NewsLayout L = newsLayout(m_screenW, m_screenH);
-    DrawRectangle(0, 0, m_screenW, m_screenH, Color{0, 0, 0, 120});
-    // Newsprint: off-white, ink-black, one red banner. The same paper in every
-    // menu theme -- it is a prop in the world, not a panel of the interface.
-    const Color paper{238, 232, 216, 255}, ink{28, 26, 24, 255}, faded{96, 90, 80, 255};
-    const Color red{178, 30, 36, 255};
-    DrawRectangleRec({L.paper.x + 6, L.paper.y + 8, L.paper.width, L.paper.height}, Color{0, 0, 0, 90});
-    DrawRectangleRec(L.paper, paper);
-    const float x = L.paper.x + 24, w = L.paper.width - 48;
-    float y = L.paper.y + 16;
-
-    // Masthead, rules above and below, the date on the right.
-    int fs = 30;
-    const std::string mast = odText::fitToWidth(p.masthead, (int)w, fs, 18);
-    DrawText(mast.c_str(), (int)(L.paper.x + (L.paper.width - MeasureText(mast.c_str(), fs)) / 2), (int)y, fs, ink);
-    y += fs + 8;
-    DrawRectangleRec({x, y, w, 2}, ink);
+    const bool sheet = sheetsOn();
+    const NewsLayout L = newsLayout(sheet, m_screenW, m_screenH, p.newsProvince > 0);
+    DrawRectangle(0, 0, m_screenW, m_screenH, Color{0, 0, 0, 140});
+    const Rectangle r = L.paper;
     const std::string date = shownMapDate();
-    if (!date.empty()) DrawText(date.c_str(), (int)(x + w - MeasureText(date.c_str(), 13)), (int)y + 6, 13, faded);
-    DrawText(TextFormat(T("Turn %d"), m_turnNumber), (int)x, (int)y + 6, 13, faded);
-    y += 24;
-    DrawRectangleRec({x, y, w, 1}, ink);
-    y += 10;
-
-    // The banner.
-    const char* banner = T("BREAKING NEWS");
-    const int bw = MeasureText(banner, 16) + 20;
-    DrawRectangleRec({x, y, (float)bw, 24}, red);
-    DrawText(banner, (int)x + 10, (int)y + 4, 16, Color{255, 246, 235, 255});
-    y += 34;
-
-    // Headline, as large as fits on two lines.
-    int hs = 28;
-    std::vector<std::string> head = wrapWords(p.title, (int)w, hs);
-    while (head.size() > 2 && hs > 18) head = wrapWords(p.title, (int)w, --hs);
-    for (const auto& l : head) { DrawText(l.c_str(), (int)x, (int)y, hs, ink); y += hs + 4; }
-    y += 6;
-    // The story, smaller rather than cut short: some languages need half as
-    // many words again as English to say the same joke.
-    const float room = L.carryOn.y - 34 - y;
-    int bs = 16;
-    std::vector<std::string> body = wrapWords(p.message, (int)w, bs);
-    while (bs > 12 && body.size() * (bs + 5) > room) body = wrapWords(p.message, (int)w, --bs);
-    for (const auto& l : body) {
-        if (y + bs > L.carryOn.y - 34) break;
-        DrawText(l.c_str(), (int)x, (int)y, bs, faded);
-        y += bs + 5;
-    }
-
-    // Who wrote it. A model's story says so, always (AI-PLEDGE.md).
+    std::string when = TextFormat(T("Turn %d"), m_turnNumber);
+    if (!date.empty()) when += "  \xC2\xB7  " + date;
     const std::string by = p.aiWritten
         ? std::string(T("Written by an AI correspondent")) + "  [" + mail::botTag() + "]"
         : std::string(T("By our own correspondent"));
-    DrawText(by.c_str(), (int)x, (int)(L.carryOn.y - 26), 13, p.aiWritten ? red : faded);
+    const float bottom = L.carryOn.y - 12;   // the story stops above the buttons
 
-    const Vector2 m = getMouse();
-    auto button = [&](Rectangle r, const char* label, bool primary) {
-        const bool hov = CheckCollisionPointRec(m, r);
-        DrawRectangleRec(r, primary ? (hov ? Color{60, 56, 52, 255} : ink) : (hov ? Color{226, 218, 198, 255} : paper));
-        DrawRectangleLinesEx(r, 1.5f, ink);
-        int lfs = 17;
-        const std::string t = odText::fitToWidth(label, (int)r.width - 14, lfs, 11);
-        DrawText(t.c_str(), (int)(r.x + (r.width - MeasureText(t.c_str(), lfs)) / 2),
-                 (int)(r.y + (r.height - lfs) / 2), lfs, primary ? paper : ink);
+    if (sheet) {
+        using namespace odSheet;
+        const Color accent = hexToColor(m_config.accent());
+        DrawRectangleRec(r, kGround);
+        DrawRectangleLinesEx(r, 1.0f, kEdge);
+        // Header band: the slug, and whose paper it is.
+        DrawRectangleRec({r.x + 1, r.y + 1, r.width - 2, 36}, kBand);
+        DrawRectangleRec({r.x + 1, r.y + 37, r.width - 2, 1}, kRule);
+        DrawRectangleRec({r.x + 20, r.y + 14, 8, 8}, kWarn);
+        const char* slug = T("BREAKING NEWS");
+        DrawText(slug, (int)r.x + 36, (int)r.y + 11, 15, kWarn);
+        const float slugEnd = r.x + 36 + MeasureText(slug, 15) + 20;
+        {
+            int fs = 15;
+            const std::string mast = odText::fitToWidth(p.masthead, (int)(r.x + r.width - 20 - slugEnd), fs, 11);
+            right(mast.c_str(), r.x + r.width - 20, r.y + 11, fs, kDim);
+        }
+        const float x = r.x + 20, w = r.width - 40;
+        float y = r.y + 52;
+        // Dateline: where, then when.
+        const std::string dl = p.newsPlace.empty() ? when : p.newsPlace + "  \xC2\xB7  " + when;
+        fitted(dl, x, y, w, 13, kDim, 10);
+        y += 24;
+        int hs;
+        for (const auto& l : wrapToFit(p.title, (int)w, 26, 17, 2, hs)) { DrawText(l.c_str(), (int)x, (int)y, hs, kInk); y += hs + 4; }
+        y += 8;
+        // What really happened, marked as the sheets mark live state.
+        if (!p.newsFact.empty()) {
+            int fs;
+            const auto fact = wrapToFit(p.newsFact, (int)w - 14, 15, 12, 3, fs);
+            const float fh = fact.size() * (fs + 4) - 4;
+            DrawRectangleRec({x, y - 2, 3, fh + 4}, accent);
+            for (const auto& l : fact) { DrawText(l.c_str(), (int)x + 14, (int)y, fs, kInk); y += fs + 4; }
+            y += 10;
+        }
+        const float room = bottom - 30 - y;
+        int bs = 15;
+        auto body = wrapWords(p.message, (int)w, bs);
+        while (bs > 11 && body.size() * (bs + 5) > room) body = wrapWords(p.message, (int)w, --bs);
+        for (const auto& l : body) {
+            if (y + bs > bottom - 30) break;
+            DrawText(l.c_str(), (int)x, (int)y, bs, kDim);
+            y += bs + 5;
+        }
+        fitted(by, x, bottom - 18, w, 12, p.aiWritten ? kWarn : kDim, 10);
+        DrawRectangleRec({r.x + 1, bottom, r.width - 2, 1}, kRule);
+        if (L.hasShow) sheetButton(L.show, T("Show on map"), true, false, 14);
+        sheetButton(L.stop, T("Stop the presses"), true, false, 14);
+        sheetButton(L.carryOn, T("Carry on"), true, true, 14);
+        return;
+    }
+
+    // ── Classic: the same box, type and buttons as every other classic popup ──
+    DrawRectangle(0, 0, m_screenW, m_screenH, Color{0, 0, 0, 60});   // on top of the 140 above: the popups' 180
+    DrawRectangleRounded(r, 0.1f, 8, Color{30, 30, 40, 255});
+    DrawRectangleRoundedLines(r, 0.1f, 8, Color{80, 80, 100, 255});
+    const float x = r.x + 30, w = r.width - 60, cx = r.x + r.width / 2;
+    const Color sub{150, 150, 165, 255};
+    auto centred = [&](const std::string& s, float yy, int fs, Color c) {
+        DrawText(s.c_str(), (int)(cx - MeasureText(s.c_str(), fs) / 2.0f), (int)yy, fs, c);
     };
-    button(L.carryOn, T("Carry on"), true);
-    button(L.stop, T("Stop the presses"), false);
+    float y = r.y + 20;
+    int hs;
+    for (const auto& l : wrapToFit(p.title, (int)w, 22, 16, 2, hs)) { centred(l, y, hs, WHITE); y += hs + 4; }
+    {
+        // Which paper, where and when -- the line a popup's subtitle sits on.
+        static const char* const kDot = "  \xC2\xB7  ";   // i18n-ignore: a separator
+        std::string kicker = std::string(T("BREAKING NEWS")) + kDot + p.masthead;
+        int fs = 14;
+        centred(odText::fitToWidth(kicker, (int)w, fs, 10), y + 4, fs, Color{225, 205, 150, 255});
+        y += 24;
+        fs = 14;
+        const std::string dl = p.newsPlace.empty() ? when : p.newsPlace + "  \xC2\xB7  " + when;
+        centred(odText::fitToWidth(dl, (int)w, fs, 10), y, fs, sub);
+        y += 22;
+    }
+    DrawLine((int)x, (int)y, (int)(x + w), (int)y, Color{70, 70, 95, 255});
+    y += 12;
+    if (!p.newsFact.empty()) {
+        int fs;
+        for (const auto& l : wrapToFit(p.newsFact, (int)w, 16, 12, 3, fs)) { DrawText(l.c_str(), (int)x, (int)y, fs, WHITE); y += fs + 6; }
+        y += 6;
+    }
+    const float room = bottom - 26 - y;
+    int bs = 16;
+    auto body = wrapWords(p.message, (int)w, bs);
+    while (bs > 12 && body.size() * (bs + 6) > room) body = wrapWords(p.message, (int)w, --bs);
+    for (const auto& l : body) {
+        if (y + bs > bottom - 26) break;
+        DrawText(l.c_str(), (int)x, (int)y, bs, LIGHTGRAY);
+        y += bs + 6;
+    }
+    {
+        int fs = 14;
+        DrawText(odText::fitToWidth(by, (int)w, fs, 10).c_str(), (int)x, (int)(bottom - 18), fs,
+                 p.aiWritten ? Color{225, 205, 150, 255} : sub);
+    }
+    const Vector2 m = getMouse();
+    auto button = [&](Rectangle br, const char* label) {
+        const bool hover = CheckCollisionPointRec(m, br);
+        DrawRectangleRounded(br, 0.15f, 6, hover ? Color{60, 60, 80, 255} : Color{40, 40, 60, 220});
+        DrawRectangleRoundedLines(br, 0.15f, 6, hover ? Color{100, 100, 130, 255} : Color{70, 70, 90, 200});
+        int fs = 18;
+        const std::string t = odText::fitToWidth(label, (int)br.width - 12, fs, 11);
+        DrawText(t.c_str(), (int)(br.x + (br.width - MeasureText(t.c_str(), fs)) / 2),
+                 (int)(br.y + (br.height - fs) / 2), fs, WHITE);
+    };
+    if (L.hasShow) button(L.show, T("Show on map"));
+    button(L.carryOn, T("Carry on"));
+    button(L.stop, T("Stop the presses"));
 }
 
 bool Game::updateNewsPopup() {
-    const NewsLayout L = newsLayout(m_screenW, m_screenH);
+    const PopupEntry& p = m_popupQueue.front();
+    const NewsLayout L = newsLayout(sheetsOn(), m_screenW, m_screenH, p.newsProvince > 0);
     const Vector2 m = getMouse();
     const bool click = IsMouseButtonReleased(MOUSE_BUTTON_LEFT);
     const bool carryOn = (click && CheckCollisionPointRec(m, L.carryOn)) ||
                          IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_SPACE);
     const bool stop = click && CheckCollisionPointRec(m, L.stop);
-    if (!carryOn && !stop) return false;
+    const bool show = L.hasShow && click && CheckCollisionPointRec(m, L.show);
+    if (!carryOn && !stop && !show) return false;
     Audio::get().playSfx("click_light");
+    const int pid = p.newsProvince;
     m_popupQueue.erase(m_popupQueue.begin());
+    if (show && m_renderer) flyToProvince(pid);
     if (stop) {
         m_config.breakingNews = false;
         m_config.save(m_configPath);

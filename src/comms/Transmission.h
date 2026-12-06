@@ -61,6 +61,16 @@ struct Profile {
     /// the point of them.
     bool  eyes = true;
     /**
+     * No picture at all: the link carries a voice and nothing else.
+     *
+     * For somebody the game will not draw -- a real head of state under a
+     * changed name, in a campaign. The plate still says who it is; the window
+     * shows a level meter that moves with the words and a camera-off mark,
+     * which reads as "they did not turn their camera on" rather than as a
+     * missing portrait.
+     */
+    bool  faceless = false;
+    /**
      * Close the eye from BELOW instead of from above.
      *
      * A lid that rides low and comes up reads as a smile reaching the eyes;

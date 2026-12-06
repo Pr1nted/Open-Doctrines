@@ -1,6 +1,6 @@
 # OpenDoctrines Map Scripting Engine
 
-## Version: 5 (OD/MapEngine/5)
+## Version: 6 (OD/MapEngine/6)
 
 Version 1, 2 and 3 files still run: everything a later version ADDS is backward
 compatible.
@@ -13,6 +13,12 @@ surprises you at load.
 
 Version 5 adds `foreach neighbour` and `foreach province in array.NAME` — see
 **Spreading across the map** — and `random.N`.
+
+Version 6 adds what a campaign needs — see **Campaigns**: `dialog NAME wait`
+and the answer it gets back, `objective`, `meter`, `win`, `lose`, `message`,
+`peace` with terms, `truce`, `cede` and `pay`. Computed references such as
+`province.{var.target}.owner` work in every version. And from 1.4 a script's
+variables and waiting flows are **saved with the game**: see **Saving**.
 
 ## Overview
 
@@ -917,6 +923,165 @@ with `{values}`. Each template is a line the parser already understands, so a
 block dropped from the palette is ordinary script text from the moment it
 lands.
 
+## Campaigns
+
+Version 6. Everything a hard, scripted scenario needs from its script. The plan
+these serve is `docs/design/campaigns-plan.md`.
+
+### Asking the player, and hearing the answer
+
+```
+#OD/MapEngine/6
+dialog talks wait                 # plays dialog/<lang>/talks.oddlg and waits
+if dialog.choice == "cede"
+    peace RUS UKR take array.east truce 10
+elseif dialog.chose.neutral       # taken at any point in that conversation
+    truce RUS UKR 4
+endif
+```
+
+`dialog NAME wait` opens the conversation and parks the script until it
+closes; the script resumes the moment the player answers, not at the next
+turn. It is a `dialog` followed by `waitUntil dialog.done`, so like any
+`waitUntil` it must be at top level. A plain `dialog NAME` (version 2) still
+opens a conversation without waiting.
+
+| reference | |
+|---|---|
+| `dialog.choice` | the key of the last option taken in the latest conversation |
+| `dialog.chose.KEY` | whether KEY was taken at any point in it |
+| `dialog.done` | false while it is open |
+
+The options are the `> Label -> key` lines of the `.oddlg`. With nobody to ask
+— a headless server, an AI training run — the first option on every question
+is taken, so a campaign still plays through, the same way every time.
+
+### A speaker with no face
+
+In the map's `comms/cast.json`, `"faceless": true` shows the speaker's name and
+role on the plate and no picture: the link carries a voice and a camera-off
+mark. For real people under changed names.
+
+```json
+"Envoy": { "display": "The Envoy", "role": "Kremlin", "faceless": true }
+```
+
+### Objectives and meters
+
+```
+objective hold "Hold Kyiv until spring"
+objective hold done                 # or failed, open, remove
+meter aid "Foreign aid" 40 100      # label, value, max (100 if left out)
+meter aid meter.aid - 10            # a new value; any expression
+meter aid remove
+```
+
+They appear in a panel at the top right of the map, objectives first. A meter
+warms from green to amber to red as it drains. `objective.KEY` reads `open`,
+`done`, `failed`, or empty for one that does not exist; `meter.KEY` its value
+(0 if never set) and `meter.KEY.max` its maximum.
+
+### The end
+
+```
+win "Kyiv held. The invasion has failed."
+lose "The government has fallen."
+message "Briefing" "Three turns until the border opens."
+```
+
+`win` and `lose` decide the campaign once — a later `win` or `lose` is
+ignored — and offer the player **Keep playing** or **Main menu**.
+`campaign.outcome` reads `won`, `lost`, or empty. `message` is a plain briefing
+with an OK button.
+
+### Treaties
+
+```
+peace RUS UKR take 120 121 array.donbas pay 500 truce 12
+peace GER POL give 33 grant 200
+truce USA CAN 5
+cede array.crimea to RUS
+pay USA UKR 300
+```
+
+`peace A B` ends their war through the same settlement a negotiated ceasefire
+uses, read from A's side: `take` provinces from B, `give` provinces to B, be
+paid `pay` N by B, `grant` N to B, and forbid war between them for `truce` N
+turns. Money is capped at what the payer holds. `truce A B N` alone forbids
+either declaring war for N turns (0 lifts it); `truce.A.B` reads the turns
+left. A truce binds the AI and the player, not the script that made it.
+`cede` moves provinces without a war. `pay` moves money, never more than the
+payer has.
+
+Province lists take ids, `province.N`, variables, expressions and
+`array.NAME`. A province that does not exist is an error, not skipped: a treaty
+that quietly hands over one province fewer is a campaign that cannot be won.
+
+### States, sides and standing terms
+
+```
+secede array.baltic as LIT "Lithuania" color #c9a227
+secede 401 402 as UKR "Ukraine" in peace
+puppet BLR of RUS              puppet BLR free
+neutral FIN 20                 neutral FIN off       (no N: until lifted)
+demilitarize array.rhine turns 15                    demilitarize array.rhine off
+aid USA UKR 40 turns 10        aid USA UKR stop
+join POL GBR against GER       join FRA POL
+reinforce UKR 20000 as militia     reinforce RUS 50000 at 120 121
+```
+
+`secede` makes a new country from provinces of one owner, with the code, name
+and colour given; the flag is generated. It starts at war with its parent
+unless `in peace`, and a peaceful one is guaranteed by nobody -- add that with
+`set` if the story wants it. A code already in use is an error.
+
+A **puppet** declares no war and signs no alliance of its own. It is allied to
+its overlord, enters its overlord's wars, is defended by it, and is at peace
+when its overlord is -- however that peace came about. Its overlord may not
+attack it. `overlord.X` reads the overlord's code, or `""`.
+
+A **neutral** declares no war and joins no alliance; its alliances lapse when
+it is made neutral, and so do the guarantees it gave. It may still be
+attacked, and guarantees of it stand. `neutral.X` reads the turns left (9999
+for indefinitely).
+
+**Demilitarised** provinces are cleared at once and every turn after: anyone
+standing there, the owner included, walks to a neighbouring province of their
+own, or is stood down if there is none. `demilitarized.PID` reads the turns
+left.
+
+`aid A B N` pays N a turn, never more than A has; `aid.A.B` reads it. `join A B`
+puts A into every war B is in, on B's side (or one, with `against`).
+`reinforce` adds men -- at the provinces given, else spread over the country's
+provinces facing an enemy, else its most populous one -- as `line`, `militia`,
+`assault` or `mech`.
+
+All of these bind the AI and the player, never the script: a script may still
+declare war for a neutral, or sign an alliance for a puppet.
+
+### Computed references
+
+```
+set var.target = 120
+if province.{var.target}.owner == "RUS"
+    set province.{var.target}.troops 50000
+endif
+```
+
+A `{...}` inside a reference is filled in first, then the reference is read or
+set as if it had been written out.
+
+### Saving
+
+From 1.4 a save carries the script's variables, arrays and lists, every
+waiting flow (by script and line), and the objectives, meters, truces,
+puppets, neutrals, demilitarised provinces, aid and outcome. Reopening a save still runs the entry scripts from the top — that is
+what rebuilds the world as it was at turn zero — but silently: no dialogue,
+no message. Then the saved state replaces what that run built, and each flow
+resumes where it had got to. If the map's script has changed since the save
+and a flow's line no longer says what it said, that flow is dropped and the
+error says so.
+
 ## Economy, monuments and doctrines
 
 ```
@@ -1143,7 +1308,7 @@ this section as one of the places to update.
 - Conditions are full expressions (see **Expressions**). What is still missing
   is user-defined functions.
 - `waitUntil` must be at top level.
-- Suspended scripts are **not** saved into save games: when a save is loaded,
-  entry scripts run again from the top and re-suspend at their first false
-  `waitUntil`. Keep code before a `waitUntil` idempotent (safe to re-run).
+- Entry scripts still run from the top when a save is loaded, to rebuild turn
+  zero, before the saved state replaces what they built (see **Saving**). Code
+  before the first `waitUntil` should still be safe to re-run.
 - The script IDE has no text selection or undo yet.

@@ -6576,6 +6576,9 @@ void Game::drawInner() {
         drawHudTabPanel();
         drawHudCountryProfile();
     }
+    // A campaign's objectives and meters (OD/MapEngine/6). Nothing on a map
+    // whose script set neither.
+    if (!m_paused) drawCampaignHud();
     if (m_paused) drawPauseMenu();
     // Turn history sits above the pause menu it was opened from
     if (m_inHistory) drawHistoryScreen();

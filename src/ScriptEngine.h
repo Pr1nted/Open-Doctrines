@@ -55,6 +55,26 @@ public:
     void tick();
     bool hasSuspended() const { return !m_suspended.empty(); }
 
+    // ── OD/MapEngine/6: campaigns (src/ScriptEngine_Campaign.cpp) ──
+
+    /// A map dialogue just closed: re-test every script parked on a condition
+    /// NOW, rather than at the next turn, so `dialog NAME wait` resumes the
+    /// moment the player answers.
+    void onDialogueClosed();
+
+    /**
+     * Everything a script has built up, as JSON for state.json: variables,
+     * arrays, lists and every parked flow (by script name and line, never by
+     * text -- the text is re-read from the map on load).
+     */
+    std::string saveState() const;
+    /**
+     * Put a saved state back over a freshly run engine. Called after the
+     * load-time re-run, which rebuilt the turn-0 world; this replaces the
+     * flows that re-run parked with the ones the save had reached.
+     */
+    void loadState(const std::string& json);
+
     // True when the first non-blank line carries the #OD/MapEngine/ header
     // (shared with the map editor's script browser badges).
     static bool isEntrypoint(const std::string& content);
@@ -85,10 +105,16 @@ public:
     // references have never been: one that names nothing has always read as an
     // empty value rather than as an error.
     //
+    // 6 adds campaigns: `dialog NAME wait` and dialog.*, objective, meter, win,
+    // lose, message, peace with terms, truce, cede and pay. The refs that came
+    // with it (dialog.*, meter.*, objective.*, truce.*, campaign.outcome) and
+    // computed references -- province.{var.x}.owner -- are not gated, for the
+    // reason given for random.N. See docs/design/campaigns-plan.md.
+    //
     // Version 1 and 2 files still run: everything added is backward compatible,
     // and a file that declares an older version GETS that version's language,
     // which is what makes pinning mean something.
-    static const int ENGINE_VERSION = 5;
+    static const int ENGINE_VERSION = 6;
     static const int MIN_ENGINE_VERSION = 1;
 
     /**
@@ -121,7 +147,24 @@ private:
         /// Set by `wait N turns`: resume on this turn rather than on a
         /// condition. -1 means the parked line is an ordinary waitUntil.
         int waitUntilTurn = -1;
+        /// The header version the script declared, so a resumed flow -- and
+        /// a restored one -- gets its own language back, not whichever
+        /// script happened to be preprocessed last.
+        int version = ENGINE_VERSION;
     };
+    /// Each entrypoint's source after any dialect translation, by name, so a
+    /// saved flow can be re-read and resumed at the same line.
+    std::unordered_map<std::string, std::string> m_entrySource;
+
+    /// The v6 statements. True when `kw` was one of them (handled, or
+    /// reported as an error); false to let the caller carry on looking.
+    bool execCampaignStmt(const std::string& kw, const std::vector<std::string>& tokens,
+                          const std::string& line, const std::string& scriptName, int lineNum,
+                          const std::unordered_map<std::string, ScriptValue>& localVars);
+    /// The v6 references: dialog.*, meter.*, objective.*, truce.*, turn.
+    bool resolveCampaignRef(const std::string& ref, ScriptValue& out);
+    /// Re-test the condition-parked flows (not the turn-parked ones).
+    void resumeConditionWaits();
     std::vector<SuspendedScript> m_suspended;
 
     // ── Tasks: several flows in one script, without a thread ──

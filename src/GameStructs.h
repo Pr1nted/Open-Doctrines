@@ -68,7 +68,9 @@ enum class PopupType {
     DIPLOMATIC_REQUEST, // incoming alliance/guarantee/NAP request; Approve/Reject
     CEASEFIRE_REQUEST, // incoming ceasefire offer with terms; Approve/Reject
     EXILE,             // the player's country has fallen: lead it in exile, or spectate
-    NEWS               // breaking news (src/Game_News.cpp); Carry on / Stop the presses
+    NEWS,              // breaking news (src/Game_News.cpp); Carry on / Stop the presses
+    SCRIPT_MESSAGE,    // a map script's `message`; OK only
+    CAMPAIGN_END       // a map script's `win` / `lose`; Keep playing / Main menu
 };
 
 // ─── Why somebody said no ───────────────────────────────────
@@ -282,6 +284,8 @@ struct PopupEntry {
     /// NEWS only: the paper's name, and whether a language model wrote the story.
     std::string masthead;
     bool aiWritten = false;
+    std::string newsFact, newsPlace;   ///< the real event, and where it happened
+    int newsProvince = 0;              ///< "Show on map" flies here
 };
 
 // ─── Relations System ───────────────────────────────────────

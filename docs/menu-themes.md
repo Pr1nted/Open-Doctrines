@@ -107,8 +107,8 @@ drawn. Hiding a part removes it and its clicks.
 | `native:main_continue` | your most recently played world, with its map: click to carry on. With no saves, a New World card with Quick Start and Tutorial |
 | `native:world_preview` | the save under the pointer in Load World (or the selected one), with its map: click to play it |
 | `native:main_news` | the announcement board, filling its rectangle (nothing when there is no news) |
-| `native:splash_presents` | "Pr1nted presents", with the hat and sunglasses (Classic's splash) |
-| `native:splash_od` | the mark, then O.D. opening into OpenDoctrines (New Doctrine's splash) |
+| `native:splash_presents` | "Pr1nted presents" in the pixel wordmark, P. opening into Pr1nted (Classic's splash) |
+| `native:splash_od` | the same credit, quicker, then O.D. opening into OpenDoctrines (New Doctrine's splash) |
 | `native:loading_bar` | the progress bar, filling its rectangle: `text` is the filled part, `fill` the track |
 | `native:loading_throbber` | the squares walking round: `text` is their colour |
 | `native:loading_world` | in `turn`, the map as it stood when the turn began; in `loading`, the preview of the world being opened |

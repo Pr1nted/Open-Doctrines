@@ -12,6 +12,7 @@
 // Regenerate after a raylib upgrade:  python3 tools/gen_server_raylib_stubs.py
 
 #include "raylib.h"
+#include <cstdlib>
 
 void AttachAudioMixedProcessor(AudioCallback processor) { }
 void AttachAudioStreamProcessor(AudioStream stream, AudioCallback processor) { }
@@ -439,9 +440,15 @@ float * LoadWaveSamples(Wave wave) { return nullptr; }
 int MakeDirectory(const char *dirPath) { return 0; }
 void MaximizeWindow(void) { }
 Vector2 MeasureTextCodepoints(Font font, const int *codepoints, int length, float fontSize, float spacing) { return Vector2{}; }
-void * MemAlloc(unsigned int size) { return nullptr; }
-void MemFree(void *ptr) { }
-void * MemRealloc(void *ptr, unsigned int size) { return nullptr; }
+// NOT stubs: real allocation, as raylib's own (RL_CALLOC/RL_REALLOC/RL_FREE).
+// ProvinceMap::loadFromPixels allocates its raster with MemAlloc, and the map
+// generator goes through it -- a nullptr here made every generated world on
+// the server load with almost no province raster, so --train-ai on the server
+// played on maps where 4 provinces in 300 had neighbours. Paired with free(),
+// which is what this server's UnloadImage uses.
+void * MemAlloc(unsigned int size) { return calloc(size, 1); }
+void MemFree(void *ptr) { free(ptr); }
+void * MemRealloc(void *ptr, unsigned int size) { return realloc(ptr, size); }
 void MinimizeWindow(void) { }
 void OpenURL(const char *url) { }
 void PauseAudioStream(AudioStream stream) { }

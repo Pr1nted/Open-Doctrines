@@ -3208,6 +3208,7 @@ void Game::unloadGameData() {
     m_resourceTableIdx = -1;
     // Clean up script engine
     if (m_scriptEngine) { delete m_scriptEngine; m_scriptEngine = nullptr; }
+    resetCampaignState();
     m_scriptErrors.clear();
     m_scriptErrorTimer = 0;
 
