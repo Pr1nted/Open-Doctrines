@@ -66,7 +66,8 @@ enum class PopupType {
     REBELLION,         // breakaway state formed; OK only
     WAR_DECLARED,      // war declared on player; OK only
     DIPLOMATIC_REQUEST, // incoming alliance/guarantee/NAP request; Approve/Reject
-    CEASEFIRE_REQUEST  // incoming ceasefire offer with terms; Approve/Reject
+    CEASEFIRE_REQUEST, // incoming ceasefire offer with terms; Approve/Reject
+    EXILE              // the player's country has fallen: lead it in exile, or spectate
 };
 
 // ─── Why somebody said no ───────────────────────────────────

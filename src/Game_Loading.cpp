@@ -3179,6 +3179,9 @@ void Game::unloadGameData() {
     // Fog belongs to the world being unloaded. The next one sets it at its own
     // door (new world) or from its own save (loaded world).
     m_fogOfWar = false;
+    m_exileWorld = false;
+    m_exiles.clear();
+    m_provinceHomeOwner.clear();
     readSpyState(nlohmann::json::object());   // clears every operation and grant
     // Persist the AI model before tearing the world down (destructor saves)
     if (m_ai) { delete m_ai; m_ai = nullptr; }
@@ -4388,6 +4391,10 @@ void Game::takeNewWorldFog() {
     m_fogOfWar = m_newWorldFog;
     m_newWorldFog = false;
     if (const char* e = std::getenv("OD_FOG")) m_fogOfWar = (*e && *e != '0');
+
+    // Governments in exile: the player's setting, OD_EXILE for the bench.
+    m_exileWorld = m_config.exileWorlds;
+    if (const char* e = std::getenv("OD_EXILE")) m_exileWorld = (*e && *e != '0');
 
     // Random events, taken the same way (docs/design/random-events-plan.md).
     // OD_EVENTS overrides the choice for the bench/trainer, same as OD_FOG.

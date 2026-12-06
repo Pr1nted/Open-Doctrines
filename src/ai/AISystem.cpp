@@ -1934,6 +1934,9 @@ AISystem::AISystem(Game* game, const std::string& modelPath)
     // to [-1, 1] the way a tanh'd embedding is. See m_featDynamics / journal 545.
     m_featDynamics = NeuralNet({FEATURE_COUNT + DYN_ACTION_ONEHOT, 256, FEATURE_COUNT}, 801);
     m_air = std::make_shared<AirBrain>(TRUNK_OUT, FEATURE_COUNT);
+    // Seeded nets of its own and an RNG of its own: constructing it draws
+    // nothing from anything shared, so a world without exiles cannot tell.
+    m_exile = std::make_shared<ExileBrain>();
     // An empty path is a scratch model used for merging peer files, not a
     // model anybody is training. It loads nothing, saves nothing, and should
     // say nothing.
@@ -12183,7 +12186,12 @@ void dumpDynDiag() {
 
 void AISystem::endTurn() {
     Game& g = *m_g;
-    if (!g.m_config.aiLearning) { m_pending.clear(); if (m_air) m_air->forget(); return; }
+    if (!g.m_config.aiLearning) {
+        m_pending.clear();
+        if (m_air) m_air->forget();
+        if (m_exile) m_exile->forget();
+        return;
+    }
 
 
     // Refresh post-turn stats for reward deltas: the same cheap single passes
@@ -13317,6 +13325,7 @@ void AISystem::endTurn() {
     m_featDynamics.flushBatch(LR_VALUE * lrScale());
     m_diplo.flushBatch(LR_DIPLO);
     if (m_air && AirBrain::enabled()) m_air->train(LR_DIPLO);
+    if (m_exile) m_exile->train(LR_DIPLO);   // a no-op with nothing credited
 
     // How far that step actually moved the policy, and therefore how big the
     // next one may be. See AISystem::KLProbe.
@@ -15034,6 +15043,9 @@ void AISystem::saveModel() {
     // Beside the model, never inside it: see AirBrain.h. Written only when the
     // air brain is on, so a run without OD_AI_AIR creates no file at all.
     if (m_air && AirBrain::enabled()) m_air->save(m_modelPath + ".air");
+    // Likewise only once it has something in it: a run that never met an
+    // exile writes no file.
+    if (m_exile && m_exile->touched()) m_exile->save(m_modelPath + ".exile");
     m_lastSaveBytes = out.size();
     printf("[AI] Model saved (%zu bytes, %llu updates)\n", out.size(),
            (unsigned long long)m_policy[0].updateCount());
@@ -15103,6 +15115,9 @@ bool AISystem::mergeModelFiles(const std::string& outPath,
         }
         bool ok = acc.blendAllToward(peer, share);
         if (ok && AirBrain::enabled() && acc.m_air && peer.m_air) ok = acc.m_air->blendToward(*peer.m_air, share);
+        // A peer that never met an exile has an untrained brain: not averaged in.
+        if (ok && acc.m_exile && peer.m_exile && peer.m_exile->ready())
+            ok = acc.m_exile->blendToward(*peer.m_exile, share);
         if (!ok) {
             fprintf(stderr, "[AI] merge: %s has a different architecture — skipped\n",
                     inPaths[i].c_str());
@@ -15838,7 +15853,34 @@ bool AISystem::loadModel() {
         if (m_air->load(m_modelPath + ".air"))
             printf("[AI] air brain loaded (%s.air)\n", m_modelPath.c_str());
     }
+    if (m_exile && !m_modelPath.empty()) {
+        // A player's game reads model.local.bin, which a fresh install seeds
+        // from model.bin but never gives an .exile of its own -- so it falls
+        // back to the one shipped beside model.bin.
+        std::string exilePath = m_modelPath + ".exile";
+        const std::string local = "model.local.bin";
+        FILE* probe = std::fopen(exilePath.c_str(), "rb");
+        if (probe) std::fclose(probe);
+        if (!probe && m_modelPath.size() >= local.size() &&
+            m_modelPath.compare(m_modelPath.size() - local.size(), local.size(), local) == 0)
+            exilePath = m_modelPath.substr(0, m_modelPath.size() - local.size()) + "model.bin.exile";
+        if (m_exile->load(exilePath))
+            printf("[AI] exile brain loaded (%s)\n", exilePath.c_str());
+    }
     return true;
+}
+
+bool AISystem::exileDecide(int cid, const ExileBrain::View& v, int& action, int& target) {
+    if (!m_exile || !m_g) return false;
+    if (!m_exile->ready() && !m_g->m_aiTraining) return false;
+    float temp = 1.0f, eps = 0.0f;
+    difficultyParams(temp, eps);
+    return m_exile->decide(cid, v, temp, eps, !s_readOnlyModel && m_g->m_config.aiLearning,
+                           action, target);
+}
+
+void AISystem::exileCredit(int cid, float reward, bool terminal) {
+    if (m_exile) m_exile->credit(cid, reward, terminal);
 }
 
 std::vector<std::string> AISystem::debugLines(int maxLines) const {

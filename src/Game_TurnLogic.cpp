@@ -586,6 +586,8 @@ void Game::resolveTurnCore(const std::function<void(float, const char*)>& progre
     decayRebellionCooldowns();
     auto t6 = std::chrono::steady_clock::now();
     drawFrame(0.60f, "Eliminating defeated countries...");
+    // Exiles act before the count, so one that returns this turn is alive for it.
+    processExiles();
     eliminateDefeatedCountries();
     // Last, so both halves of the question are settled for the turn: who owns
     // each province, and who is still at war with whom.
@@ -609,6 +611,9 @@ void Game::resolveTurnCore(const std::function<void(float, const char*)>& progre
 void Game::processTurn() {
     // Last turn's fights stop being last turn's the moment this one starts.
     m_lastTurnBattles.clear();
+    // An exile's homeland is what it held when the world began: taken before
+    // the first turn moves anything.
+    if (exileActive() && m_provinceHomeOwner.empty()) exileSnapshotHomes();
 
     // ── OD_SEED_KINDS=1: PUT THE OTHER KINDS INTO A WORLD THAT CANNOT RAISE
     //    THEM YET ──
@@ -2726,8 +2731,16 @@ void Game::processRebellions(int countryId) {
             continue;
         }
 
-        int rebelCid = allocateRebelCid();
-        createRebelCountry(rebelCid, countryId, faction);
+        // A revolt in a government in exile's homeland brings THAT country
+        // back, rather than founding a new one beside it.
+        int rebelCid = exileForUprising(faction);
+        if (rebelCid > 0) {
+            if (m_ai) m_ai->noteRevolt(countryId);
+            reviveExile(rebelCid, faction, false);
+        } else {
+            rebelCid = allocateRebelCid();
+            createRebelCountry(rebelCid, countryId, faction);
+        }
         m_rebelsSpawnedThisTurn++;
         m_rebellionsThisTurnByCid[countryId]++;
         // This province has now had its revolt. Whatever happens to it next --
@@ -4740,6 +4753,7 @@ void Game::eliminateDefeatedCountries() {
         }
 
         if (cid >= REBEL_CID_MIN) deadRebels.push_back(cid);
+        else beginExile(cid);   // no-op unless this world has exiles
         if (m_config.aiDebug)
             printf("[ELIMINATE] %s (%s) fully conquered — navy dissolved, armies disbanded\n",
                    c.name.c_str(), c.isoA3.c_str());

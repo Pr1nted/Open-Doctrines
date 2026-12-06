@@ -252,6 +252,9 @@ struct Config {
     // Experimental: offer "Fog of War" in the New World map popup. Hidden until
     // the display, AI and save-sealing phases land (docs/design/fog-of-war-plan.md).
     bool fogOfWarWorlds = false;
+    // New worlds let a fallen country fight on as a government in exile
+    // (src/Game_Exile.cpp). Read when a world is created; a world keeps its rule.
+    bool exileWorlds = true;
 
     // Where Greater Diplomacy 5 lives, if the player has told us.
     //

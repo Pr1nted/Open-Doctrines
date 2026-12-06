@@ -59,6 +59,7 @@ struct Policy;
 // per-country summaries for the in-game overlay (config.aiDebug), and [AI]
 // console logging.
 class AirBrain;
+#include "ExileBrain.h"
 
 class AISystem : public AIPlayer {
 public:
@@ -4560,7 +4561,17 @@ private:
      * OD_AI_AIR is set.
      */
     std::shared_ptr<AirBrain> m_air;
+    /** Governments in exile: see ExileBrain.h. Its own file, `<model>.exile`. */
+    std::shared_ptr<ExileBrain> m_exile;
 public:
+    /**
+     * An exile's choice from the exile brain. False when the brain is not
+     * ready (nothing loaded or trained) and this is not a training run: the
+     * caller then plays the fixed rule instead. `action` is a Game::ExileAction.
+     */
+    bool exileDecide(int cid, const ExileBrain::View& v, int& action, int& target);
+    /** The outcome of `cid`'s oldest uncredited exile turn. */
+    void exileCredit(int cid, float reward, bool terminal);
     /** The research node the air brain wants next for `cid`, or -1. */
     int airResearchWish(int cid) const;
 private:

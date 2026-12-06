@@ -311,6 +311,8 @@ void Game::update(float dt) {
     }
 
     updateComms(dt);
+    // The exile panel takes its own clicks before the map can.
+    if (!m_paused && updateExilePanel()) return;
     // Keybind capture mode — freezes all other input
     if (m_waitingForKey) {
         int pressed = GetKeyPressed();

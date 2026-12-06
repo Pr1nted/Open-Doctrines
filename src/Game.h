@@ -16,6 +16,7 @@
 #include "AirStructures.h"
 #include "AirParts.h"
 #include "AirMissions.h"
+#include "ai/ExileBrain.h"   // ExileBrain::View, the exile turn handed to the AI
 #include "Splash.h"
 #include "ReleaseRules.h"
 #include "net/Announcements.h"
@@ -3749,6 +3750,59 @@ public:
     // browser's choice, consumed and cleared exactly like m_newWorldFog.
     bool m_events = false;
     bool m_newWorldEvents = false;
+
+    // GOVERNMENTS IN EXILE (src/Game_Exile.cpp), a world rule fixed at
+    // creation like the two above. Off in a world that does not say otherwise,
+    // so every older save and the bench (unless OD_EXILE) are unchanged.
+    enum ExileAction { EXILE_NONE = 0, EXILE_STIR, EXILE_APPEAL, EXILE_RISE };
+    struct ExileState {
+        int cid = 0;
+        int sinceTurn = 0;
+        float standing = 0.0f;
+        std::vector<int> homeland;     // sorted: the provinces it held when the world began
+        std::string people;            // the homeland's largest group when it fell
+        int backerCid = 0;
+        int action = EXILE_NONE;       // queued for this turn
+        int actionTarget = 0;          // a province (stir, rise) or a country (appeal)
+        int appealCooldown = 0;
+        // The exile brain's bookkeeping, not saved: its pending turns die with
+        // the AISystem anyway. See exilePotential.
+        float lastPotential = 0.0f;
+        bool awaitingCredit = false;
+    };
+    bool m_exileWorld = false;
+    // Training only (OD_EXILE_SEED): countries to occupy whole on the first
+    // exile pass, so the exile brain has exiles to learn from.
+    int m_exileSeedPending = 0;
+    uint32_t m_exileSeedRng = 0;
+    void exileSeedConquests(int want, uint32_t seed);
+    std::map<int, ExileState> m_exiles;
+    // Who held each province when the world began: an exile's homeland.
+    std::unordered_map<int, int> m_provinceHomeOwner;
+    bool exileActive() const;
+    void exileSnapshotHomes();
+    std::vector<int> exileHomeland(int cid) const;
+    float exilePeopleShare(const ExileState& e) const;
+    float exileRiseChance(const ExileState& e, int pid) const;
+    void beginExile(int cid);
+    void exileTakeProvince(int pid, int toCid);
+    void reviveExile(int cid, const std::vector<int>& pids, bool raiseGarrison);
+    int exileForUprising(const std::vector<int>& faction) const;
+    std::vector<int> exileHeldHomeland(const ExileState& e) const;
+    bool exileCanBack(const ExileState& e, int backerCid) const;
+    bool exileAiWouldBack(const ExileState& e, int backerCid) const;
+    void acceptExileAppeal(int exileCid, int backerCid);
+    void exileAiChoose(ExileState& e);
+    float exilePotential(const ExileState& e) const;
+    void exileView(const ExileState& e, ExileBrain::View& v) const;
+    void processExiles();
+    void writeExileState(nlohmann::json& j) const;
+    void readExileState(const nlohmann::json& j);
+    Rectangle exilePanelRect() const;
+    int exilePanelAppealTarget(const ExileState& e) const;
+    void drawExilePanel();
+    bool updateExilePanel();
+    void exileBecomeSpectator();
     // The parsed od-events/1 packs. Empty when no pack is loaded, so
     // processEvents() iterates nothing and is a no-op (byte-identical to a world
     // without events). See src/Events.cpp and docs/design/random-events-plan.md.

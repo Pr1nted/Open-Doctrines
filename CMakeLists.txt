@@ -1856,6 +1856,7 @@ set(GAME_SOURCES
     src/Game_Policies.cpp
     src/Game_Parties.cpp
     src/Game_Assimilation.cpp
+    src/Game_Exile.cpp
     src/Game_Nationalisation.cpp
     # Monuments: the game half. The rules are src/Monuments.cpp, which has no
     # world in it and is linked by its own test as well as here.
@@ -1973,6 +1974,7 @@ set(GAME_SOURCES
     src/ai/NeuralNet.cpp
     src/ai/AISystem.cpp
     src/ai/AirBrain.cpp
+    src/ai/ExileBrain.cpp
     # The AIPlayer seam's trace sink (OD_AI_TRACE) and the one Order type.
     # See docs/ai/REWORK_PLAN.md, groundwork items 1, 2 and 6.
     src/ai/AITrace.cpp

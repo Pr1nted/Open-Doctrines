@@ -117,6 +117,8 @@ void popupGeometry(const PopupEntry& p, bool showTerms, int& w, int& h) {
     } else {
         w = 480;
         h = 260;
+        // Longer letters: what an exile is, and what backing one commits you to.
+        if (p.type == PopupType::EXILE || p.action == "exile_appeal") h = 330;
     }
 }
 
@@ -152,8 +154,23 @@ void Game::drawPopup() {
     while (pos < msg.size()) {
         size_t nl = msg.find('\n', pos);
         std::string line = (nl == std::string::npos) ? msg.substr(pos) : msg.substr(pos, nl - pos);
-        DrawText(line.c_str(), msgX, msgY, 16, LIGHTGRAY);
-        msgY += 22;
+        // Wrapped at words as well as at newlines: a sentence wider than the
+        // popup used to run off its right edge.
+        if (line.empty()) msgY += 22;   // a blank line is a paragraph break
+        while (!line.empty()) {
+            size_t cut = line.size();
+            // Not a ceasefire: its terms are laid out under a line count taken
+            // from the newlines alone (ceasefireLayout).
+            while (cut > 0 && popup.type != PopupType::CEASEFIRE_REQUEST &&
+                   MeasureText(line.substr(0, cut).c_str(), 16) > msgW) {
+                const size_t sp = line.rfind(' ', cut - 1);
+                if (sp == std::string::npos || sp == 0) break;
+                cut = sp;
+            }
+            DrawText(line.substr(0, cut).c_str(), msgX, msgY, 16, LIGHTGRAY);
+            msgY += 22;
+            line = cut < line.size() ? line.substr(cut + 1) : std::string();
+        }
         if (nl == std::string::npos) break;
         pos = nl + 1;
     }
@@ -303,6 +320,19 @@ void Game::drawPopup() {
         DrawRectangleRoundedLines(rejectBtn, 0.15f, 6, rejHover ? Color{240, 70, 70, 255} : Color{170, 50, 50, 200});
         int rejW = MeasureText(T("Reject"), 18);
         DrawText(T("Reject"), (int)(rejectBtn.x + (btnW - rejW) / 2), (int)(rejectBtn.y + 10), 18, WHITE);
+    } else if (popup.type == PopupType::EXILE) {
+        Rectangle leadBtn = {(float)(popX + popW / 2 - btnW - 10), (float)btnY, (float)btnW, (float)btnH};
+        Rectangle specBtn = {(float)(popX + popW / 2 + 10), (float)btnY, (float)btnW, (float)btnH};
+        const Vector2 mouse = getMouse();
+        for (int i = 0; i < 2; ++i) {
+            const Rectangle r = i == 0 ? leadBtn : specBtn;
+            const bool hover = CheckCollisionPointRec(mouse, r);
+            DrawRectangleRounded(r, 0.15f, 6, hover ? Color{70, 66, 50, 255} : Color{48, 46, 40, 230});
+            DrawRectangleRoundedLines(r, 0.15f, 6, Color{150, 135, 95, 220});
+            const char* lbl = i == 0 ? T("Lead in exile") : T("Spectate");
+            const int lw = MeasureText(lbl, 18);
+            DrawText(lbl, (int)(r.x + (btnW - lw) / 2), (int)(r.y + 10), 18, WHITE);
+        }
     } else {
         // OK button (REBELLION, WAR_DECLARED)
         Rectangle okBtn = {(float)(popX + (popW - btnW) / 2), (float)btnY, (float)btnW, (float)btnH};
@@ -416,6 +446,8 @@ void Game::updatePopup() {
             if (popup.action == "request_alliance")      { fwd.alliance = true;      rev.alliance = true; }
             else if (popup.action == "request_guarantee"){ fwd.guarantee = true;     rev.guarantee = true; }
             else if (popup.action == "request_nap")      { fwd.nonAggression = true; rev.nonAggression = true; }
+            else if (popup.action == "exile_appeal")
+                acceptExileAppeal(cidForIso(popup.sourceIso), m_playerCountryId);
             else if (popup.action == "call_to_arms") {
                 // Honouring the alliance: war with the aggressor, and unrest at
                 // home for the years that follow. Not chained -- see the note
@@ -497,6 +529,18 @@ void Game::updatePopup() {
             m_popupShowTerms = false;
             m_popupRefusalReason = REFUSE_NONE;
             printf("[CEASEFIRE] Player rejected offer from %s\n", popup.sourceIso.c_str());
+        }
+    } else if (popup.type == PopupType::EXILE) {
+        Rectangle leadBtn = {(float)(popX + popW / 2 - btnW - 10), (float)btnY, (float)btnW, (float)btnH};
+        Rectangle specBtn = {(float)(popX + popW / 2 + 10), (float)btnY, (float)btnW, (float)btnH};
+        const bool lead = CheckCollisionPointRec(mouse, leadBtn);
+        if (lead || CheckCollisionPointRec(mouse, specBtn)) {
+            Audio::get().playSfx("click_light");
+            m_popupQueue.erase(m_popupQueue.begin());
+            m_popupShowTerms = false;
+            m_popupRefusalReason = REFUSE_NONE;
+            // The exile carries on either way; spectating hands it to the AI.
+            if (!lead) exileBecomeSpectator();
         }
     } else {
         // OK button (REBELLION, WAR_DECLARED)
@@ -2013,6 +2057,7 @@ std::string Game::saveStateJson() {
     // save written before any of this existed.
     j["goodsEconomy"] = m_goodsEconomy;
     j["fogOfWar"]     = m_fogOfWar;
+    writeExileState(j);
     writeSpyState(j);
     j["autoSellPct"]  = m_autoSellPct;
     // Stockpiles are national and therefore have no province to ride on -- the
@@ -2669,6 +2714,7 @@ void Game::loadStateJsonBody(const std::string& json) {
     // OR, never assignment: fog can be switched on by a save, never off.
     if (j.contains("fogOfWar") && j["fogOfWar"].is_boolean() && j["fogOfWar"].get<bool>())
         m_fogOfWar = true;
+    readExileState(j);
     readSpyState(j);
     if (j.contains("autoSellPct"))
         m_autoSellPct = std::clamp(j["autoSellPct"].get<int>(), 0, 100);

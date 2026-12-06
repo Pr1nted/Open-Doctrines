@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -390,6 +391,12 @@ const Shot SHOTS[] = {
     {"splash-3",           2, false},
     {"splash-4",           2, false},
     {"new-world",         30, false},
+    // A player whose country has fallen and who leads its government in exile:
+    // the popup that offers it, then the panel in both of the game's looks.
+    // Last, because exile-classic leaves the Classic theme applied.
+    {"exile-popup",       25, true},
+    {"exile",             25, true},
+    {"exile-classic",     25, true},
 };
 const int SHOT_COUNT = (int)(sizeof(SHOTS) / sizeof(SHOTS[0]));
 
@@ -2510,6 +2517,44 @@ bool Game::tickScreenshotTour() {
             m_inResearch = m_inEconomy = m_inPolitics = false;
             m_activeViewTab = 0;
             beginDialogue("tutorial");
+        } else if (name == "exile-popup" || name == "exile" || name == "exile-classic") {
+            m_currentScreen = SCREEN_PLAYING;
+            m_paused = false;
+            m_inSettings = false;
+            applyMenuTheme(name == "exile-classic" ? std::string(odmenu::kClassic) : std::string("New Doctrine"));
+            const int me = m_playerCountryId;
+            if (!m_exiles.count(me)) {
+                // The player's whole country taken by its largest neighbour,
+                // the way the exile seed occupies one in training.
+                m_exileWorld = true;
+                exileSnapshotHomes();
+                const std::vector<int> home = exileHomeland(me);
+                std::map<int, int> nb;
+                for (int pid : home)
+                    if (auto nIt = m_provinceNeighbors.find(pid); nIt != m_provinceNeighbors.end())
+                        for (int nid : nIt->second)
+                            if (const Province* np = m_provinces.getProvinceById(nid);
+                                np && np->countryId != me && np->countryId > 0 && np->countryId < REBEL_CID_MIN &&
+                                np->countryId != UNC_CID && np->countryId != BLC_CID)
+                                nb[np->countryId] = (int)provincesOf(np->countryId).size();
+                int occ = 0;
+                for (const auto& [cid, n] : nb) if (!occ || n > nb[occ]) occ = cid;
+                if (occ > 0 && !home.empty()) {
+                    for (int pid : home) {
+                        transferProvinceOwnership(pid, me, occ);
+                        m_provinceOccupationAnger[pid] = OCCUPATION_SHOCK;
+                        m_conqueredProvincePrevOwner[pid] = me;
+                    }
+                    // One province stirred to the edge, so Rise is offered.
+                    m_provinceOccupationAnger[home.front()] = MINORITY_DRIFT_LIMIT;
+                    generatePoliticalTexture();
+                    computeCountryLabels();
+                    beginExile(me);
+                    if (auto it = m_exiles.find(me); it != m_exiles.end()) it->second.standing = 42;
+                    if (m_renderer) m_renderer->setSelectedProvince(home.front());
+                }
+            }
+            if (name != "exile-popup") m_popupQueue.clear();
         } else if (name == "comms") {
             m_activeSidebarTab = 0;
             m_inResearch = m_inEconomy = m_inPolitics = false;

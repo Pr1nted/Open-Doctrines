@@ -8278,6 +8278,7 @@ void Game::drawHudBulk() {
 
 void Game::drawHudCountryPanel() {
     if (sheetOpen()) return;
+    drawExilePanel();   // only while the player leads a government in exile
     if (m_renderer->getSelectedProvinceId() > 0 || !m_selectedShipIndices.empty()) drawCountryPanel();
 }
 

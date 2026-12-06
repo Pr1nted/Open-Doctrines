@@ -3600,6 +3600,9 @@ void Game::run() {
             // coming. See Game_TutorialWalk.cpp.
             if (m_walk) walkDismissPopup();
             if (m_ojhFps) m_popupQueue.clear();
+            // And the screenshot tour, for the same reason: a shot of a popup
+            // (exile-popup) would otherwise wait here for ever.
+            if (m_shotTour && !tickScreenshotTour()) m_running = false;
             continue;
         }
         // The queue is empty: the picture has done its job.

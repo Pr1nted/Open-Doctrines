@@ -11,6 +11,7 @@
 #include <array>
 #include <cstdio>
 #include <random>
+#include <unordered_set>
 #include <string>
 #include <unordered_map>
 
@@ -410,6 +411,15 @@ void Game::runAITraining(int numMaps, int turnsPerMap, int numCountries, unsigne
         // the dashboard's reward graphs empty because nothing fed them.
         m_config.aiLearning = true;
 
+        // Governments in exile, as in the eval below: OD_EXILE only, so a
+        // training run without it is unchanged. This is how the exile brain
+        // (src/ai/ExileBrain.h) gets its games.
+        m_exiles.clear();
+        m_provinceHomeOwner.clear();
+        m_exileWorld = false;
+        if (const char* e = std::getenv("OD_EXILE")) m_exileWorld = (*e && *e != '0');
+        if (m_exileWorld) printf("[EXILE] governments in exile: %s\n", exileActive() ? "on" : "BLOCKED");
+
         // ── 2b. Teach the net to live with UNCLAIMED and BLOCKED land ──
         // The procedural generator fills EVERY province, so the shipped net never
         // trained against empty or impassable ground -- which is exactly why it
@@ -461,6 +471,24 @@ void Game::runAITraining(int numMaps, int turnsPerMap, int numCountries, unsigne
                 printf("[TRAIN]   unclaimed/blocked: vacated %d countr(ies) -> UNC, %d blocked tiles\n",
                        vacate, blocked);
             }
+        }
+
+        // ── 2c. OD_EXILE_SEED=k: k governments in exile from the first turn ──
+        //
+        // The exile brain learns only from exiles, and the shipped model rarely
+        // finishes a country off: a 200-turn map can end with none. So for the
+        // exile brain's own training, k countries per map are handed whole to
+        // their largest neighbour before the first turn, with the shock a real
+        // conquest leaves (occupation anger, the previous-owner record). Their
+        // homelands are taken first, so each falls into exile on turn one with
+        // its land occupied. Exile worlds with OD_EXILE_SEED only.
+        if (m_exileWorld) {
+            exileSnapshotHomes();
+            const char* seedEnv = std::getenv("OD_EXILE_SEED");
+            // Done on the first exile pass, not here: the adjacency it needs is
+            // built once turns are running. See Game::exileSeedConquests.
+            m_exileSeedPending = seedEnv ? std::max(0, atoi(seedEnv)) : 0;
+            m_exileSeedRng = p.seed;
         }
 
         // ── 3. Self-play ──
@@ -1277,6 +1305,11 @@ bool Game::runAIEvaluation(int numMaps, int turnsPerMap, unsigned int baseSeed,
         // impossible here. Honour OD_FOG and run the SAME one-time init the other
         // doors use; the per-turn recomputeFog() in the turn loop (Game_TurnLogic
         // :578) carries it from there. Gated on env => byte-identical when unset.
+        // OD_EXILE: governments in exile, the same way. Unset => off.
+        m_exiles.clear();
+        m_provinceHomeOwner.clear();
+        m_exileWorld = false;
+        if (const char* e = std::getenv("OD_EXILE")) m_exileWorld = (*e && *e != '0');
         if (const char* e = std::getenv("OD_FOG")) {
             m_fogOfWar = (*e && *e != '0');
             if (m_fogOfWar) { fogBeginWorld(); recomputeFog(); }
