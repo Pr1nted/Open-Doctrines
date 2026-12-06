@@ -3220,6 +3220,27 @@ public:
      * Empty for an ordinary Quick Start, which should keep choosing.
      */
     std::string m_forcedStartIso;
+    /// A campaign map's metadata: "campaign_id" (stamped on the saves made from
+    /// it, which is what puts the flame in the world browser) and "player" (the
+    /// country it is played as; country select is skipped). Empty on any other map.
+    std::string m_mapCampaignId, m_mapPlayerIso;
+    /// --simulate: nobody is at the keyboard, so a map dialogue is answered
+    /// the way a headless run answers it (see beginMapDialogue).
+    bool m_simulating = false;
+    int m_dialogPickAt = 0;      // OD_DIALOG_PICK: questions answered so far
+    /// The Campaigns screen's list: data/STDmaps/campaigns_index.json, which
+    /// tools/generate_scenario.py writes for every scenario with a "campaign".
+    struct CampaignEntry {
+        std::string id, name, file, date, player, playerName, description, thumb;
+    };
+    std::vector<CampaignEntry> m_campaignEntries;
+    bool m_campaignsScanned = false;
+    int m_campaignHover = -1;
+    void scanCampaigns();
+    void startCampaign(const CampaignEntry& e);
+    /// Where card i sits on the Campaigns screen; one function, so drawing and
+    /// clicking cannot disagree about it.
+    Rectangle campaignCardRect(int i) const;
 
     // Where each named piece of the interface was drawn, and on which frame.
     //

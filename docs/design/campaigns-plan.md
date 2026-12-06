@@ -10,7 +10,7 @@ Every one is meant to be very hard to get out of, with more than one way out.
 
 | Campaign | Play as | Map | The way out |
 |---|---|---|---|
-| Ukraine, Nov 2021 | Ukraine | Modern Day | three turns to prepare; aid arrives only while Kyiv holds; talks with a renamed, faceless opposing leader |
+| Ukraine, Nov 2021 — **built** (`ukraine2021`) | Ukraine | Modern Day | three turns to prepare; aid arrives only while Kyiv holds; talks with a renamed, faceless opposing leader |
 | Poland, Aug 1939 | Poland | 1939 | Germany now, the Soviets on a timer; drag the Allies in, cut a deal, or fight on in exile |
 | Tibet, 1950 | Tibet | 1945 (adjusted) | make terms with China, bring India in, or set the two against each other |
 | Constantinople, 1453 | Byzantium | new | the walls, Venetian and Genoese help, church union (aid against unrest) |

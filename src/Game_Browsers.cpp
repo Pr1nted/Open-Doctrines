@@ -235,6 +235,8 @@ void Game::loadMapEntries() {
                 if (entry.is_directory()) continue;
                 std::string name = entry.path().filename().string();
                 if (name.size() < 6 || name.substr(name.size() - 6) != ".odmap") continue;
+                // Campaigns are listed on their own screen, not here.
+                if (name.rfind("campaign_", 0) == 0) continue;
 
                 std::string fullPath = stdDir + name;
                 std::ifstream file(fullPath, std::ios::binary | std::ios::ate);

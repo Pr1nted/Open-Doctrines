@@ -84,6 +84,13 @@ if ! grep -q '^\[SCRIPT\] script_campaign: done$' "$out"; then
     tail -15 "$out"
     fail=1
 fi
+for want in "ok a task spawned before a wait still runs" "ok a jump inside an if leaves at once" "ok a stop inside an if"; do
+    if ! grep -qE "${pat}${want}" "$out"; then echo "  FAIL  missing: $want"; fail=1; fi
+done
+if ! grep -qE "${pat}ok a task spawned before a wait still runs" "$out"; then
+    echo "  FAIL  a task spawned by a flow that then waits never ran"
+    fail=1
+fi
 echo "  $oks checks passed"
 
 # ── A campaign survives a save ──

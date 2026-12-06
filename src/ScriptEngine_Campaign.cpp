@@ -152,6 +152,20 @@ bool ScriptEngine::resolveCampaignRef(const std::string& ref, ScriptValue& out) 
         out = ScriptValue::makeFloat(amt);
         return true;
     }
+    // campaign.started: the player is in the game (or nobody is coming: a
+    // headless run or a simulation). False while a save re-runs its scripts,
+    // so the re-run parks before anything a campaign does to the world.
+    if (ref == "campaign.started") {
+        out = ScriptValue::makeBool(!g.m_scriptReplaying &&
+                                    (g.m_playerCountryId > 0 || g.m_headless || g.m_simulating));
+        return true;
+    }
+    if (ref == "campaign.player") {
+        const Country* c = g.m_countries.getCountry(g.m_playerCountryId);
+        out = ScriptValue::makeStr(c ? c->isoA3 : std::string());
+        return true;
+    }
+    if (ref == "campaign.id") { out = ScriptValue::makeStr(g.m_mapCampaignId); return true; }
     if (ref == "campaign.outcome") {
         out = ScriptValue::makeStr(g.m_scriptOutcome > 0 ? "won" : g.m_scriptOutcome < 0 ? "lost" : "");
         return true;
@@ -749,6 +763,7 @@ void ScriptEngine::resumeConditionWaits() {
 }
 
 void ScriptEngine::onDialogueClosed() { resumeConditionWaits(); }
+void ScriptEngine::onPlayerChosen() { resumeConditionWaits(); }
 
 // ─── surviving a save ──────────────────────────────────────────────────────
 

@@ -3105,6 +3105,7 @@ bool Game::runHeadlessSimulation(const std::string& mapPath, int turns,
     // so chooseWorldSeed finds a seed already chosen and keeps it.
     if (m_worldSeed == 0) m_worldSeed = 1337u;
     m_seedPinned = true;   // a stopwatch reuses its seed; see chooseWorldSeed
+    m_simulating = true;
 
     // The menu's own new-world path, so this exercises what a player exercises
     // rather than a second loader that could drift away from it.

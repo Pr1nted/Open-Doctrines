@@ -1,0 +1,17 @@
+{
+ "_": "The campaign's own speakers. Real leaders are not portrayed: the Russian president here is a fictional character and, like every foreign speaker in a campaign, has no face -- the link shows the voice only. Ukraine's side is spoken for by the game's own Advisor and Signals Officer.",
+ "characters": {
+  "Aldanov": {
+   "faceless": true,
+   "display": "President Aldanov",
+   "role": "Russian Federation",
+   "voice": "unknown"
+  },
+  "Hale": {
+   "faceless": true,
+   "display": "Ambassador Hale",
+   "role": "for the Western allies",
+   "voice": "analyst"
+  }
+ }
+}

@@ -277,3 +277,36 @@ else
   print "FAIL outcome {campaign.outcome}"
 endif
 print "done"
+
+# ── jump and stop inside an if ──
+# Both end the block they are in, at once: nothing after the endif runs.
+set var.fell = 0
+if 1 == 1
+  jump if_jumped
+endif
+set var.fell = 1
+label if_jumped
+if var.fell == 0
+  print "ok a jump inside an if leaves at once"
+else
+  print "FAIL a jump inside an if ran the line after its endif"
+endif
+spawn stop_in_if
+
+# ── a task spawned by a flow that then PARKS ──
+# Last, because it parks. The task must start now, not be lost because its
+# spawner went to sleep on a wait instead of reaching the end.
+spawn after_park
+wait 1 turns
+stop
+label after_park
+print "ok a task spawned before a wait still runs"
+stop
+
+label stop_in_if
+if 1 == 1
+  print "ok a stop inside an if"
+  stop
+endif
+print "FAIL a stop inside an if ran the line after its endif"
+stop

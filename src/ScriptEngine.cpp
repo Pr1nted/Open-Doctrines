@@ -266,6 +266,28 @@ std::string ScriptEngine::waitCondition(const std::string& line) {
 }
 
 void ScriptEngine::runLines(const std::string& name, std::vector<std::string> lines, int startLine) {
+    runFlow(name, std::move(lines), startLine);
+
+    // Tasks spawned along the way run once the spawner is done with its own
+    // segment -- and that includes a spawner that PARKS. The drain used to sit
+    // at the end of the flow, which every `wait` and `waitUntil` returns past,
+    // so a script that spawned its watchers and then waited for anything
+    // silently lost them all. Drained iteratively rather than recursively so a
+    // task that spawns a task does not grow the C++ stack.
+    while (!m_pendingTasks.empty()) {
+        PendingTask t = std::move(m_pendingTasks.front());
+        m_pendingTasks.erase(m_pendingTasks.begin());
+        int at = -1;
+        for (int i2 = 0; i2 < (int)t.lines.size(); ++i2) {
+            auto lt = tokenize(t.lines[i2]);
+            if (lt.size() >= 2 && lt[0] == "label" && lt[1] == t.label) { at = i2; break; }
+        }
+        if (at < 0) { addError(t.name, 0, "spawn: no label '" + t.label + "'"); continue; }
+        runFlow(t.name + " [" + t.label + "]", std::move(t.lines), at + 1);
+    }
+}
+
+void ScriptEngine::runFlow(const std::string& name, std::vector<std::string> lines, int startLine) {
     int pc = startLine;
     long long jumps = 0;
     while (pc < (int)lines.size()) {
@@ -381,21 +403,6 @@ void ScriptEngine::runLines(const std::string& name, std::vector<std::string> li
             continue;
         }
         pc = end;
-    }
-
-    // Tasks spawned along the way run once the spawner is done with its own
-    // segment. Drained iteratively rather than recursively so a task that
-    // spawns a task does not grow the C++ stack.
-    while (!m_pendingTasks.empty()) {
-        PendingTask t = std::move(m_pendingTasks.front());
-        m_pendingTasks.erase(m_pendingTasks.begin());
-        int at = -1;
-        for (int i2 = 0; i2 < (int)t.lines.size(); ++i2) {
-            auto lt = tokenize(t.lines[i2]);
-            if (lt.size() >= 2 && lt[0] == "label" && lt[1] == t.label) { at = i2; break; }
-        }
-        if (at < 0) { addError(t.name, 0, "spawn: no label '" + t.label + "'"); continue; }
-        runLines(t.name + " [" + t.label + "]", std::move(t.lines), at + 1);
     }
 }
 
@@ -799,6 +806,12 @@ bool ScriptEngine::executeBlock(const std::vector<std::string>& lines, int& line
             }
             lineIdx = endIdx + 1;
             if (m_loopSignal != LoopSignal::NONE) return true;   // let the loop see it
+            // A `jump` or `stop` in the body ends this block too. Without it
+            // the lines after the endif kept running: a jump took effect only
+            // when the segment ran out -- after whatever came next, and lost
+            // outright if a later jump overwrote it -- and `if done / stop /
+            // endif` carried on through the rest of the loop it was meant to end.
+            if (!m_jumpLabel.empty() || m_stopped) return true;
             continue;
         }
 

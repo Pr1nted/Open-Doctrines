@@ -1,0 +1,86 @@
+{
+  "$comment": "The first campaign. November 2021: Crimea has been Russian-held for seven years, the Donbas front has been frozen since the Minsk ceasefires, and Russian divisions are arriving on the border and in Belarus for what Moscow calls exercises. On this map the whole Donbas is one province, so the two separatist republics are one state holding it -- coarser than the real 2021 front line, which ran through the middle of that province. Leaders are not named; the opposing president is a fictional character. The script is tools/data/campaigns/ukraine2021/.",
+  "schema": 1,
+  "id": "ukraine2021",
+  "name": "The Winter Before",
+  "date": "November 2021 AD",
+  "author": "OpenDoctrines",
+  "description": "Ukraine, November 2021. A hundred thousand Russian soldiers on the border and more arriving in Belarus. Three months until the ground freezes hard enough for armour. The West is listening, but it has not decided anything, and a demand from Moscow is on its way.",
+  "independent_default": true,
+  "population_scale": 1.0,
+  "industry_scale": 1.0,
+  "rebuild_geometry": false,
+
+  "campaign": {
+    "id": "ukraine2021",
+    "player": "UKR",
+    "player_name": "Ukraine",
+    "order": 1,
+    "places": {
+      "$comment": "Longitude, latitude. Resolved to province ids at build time into scripts/places.txt.",
+      "kyiv": [30.52, 50.45],
+      "kharkiv": [36.23, 49.99],
+      "odesa": [30.73, 46.48],
+      "donbas": [37.8, 48.0],
+      "crimea": [[34.5, 45.29], [33.16, 45.53]],
+      "east": [[36.23, 49.99], [35.14, 47.84], [34.8, 50.9]],
+      "coast": [[35.14, 47.84], [32.6, 46.6], [30.73, 46.48]],
+      "staging_south": [[36.6, 50.6], [36.2, 51.7], [39.7, 47.2], [39.2, 51.7]],
+      "staging_north": [[30.98, 52.44], [29.2, 52.05], [26.1, 52.1]],
+      "russia_border": [[36.6, 50.6], [36.2, 51.7], [34.4, 53.2], [39.7, 47.2]]
+    }
+  },
+
+  "powers": [
+    {
+      "iso": "UKR",
+      "name": "Ukraine",
+      "color": "#d9b43a",
+      "$comment": "Mainland Ukraine without Crimea and the Donbas province.",
+      "owns": ["UKR"],
+      "flag_from": "UKR",
+      "army": 900000,
+      "compass": {"left": 5, "auth": 25},
+      "policies": ["conscription"]
+    },
+    {
+      "iso": "RUS",
+      "name": "Russian Federation",
+      "color": "#5b6f8f",
+      "owns": ["RUS"],
+      "boxes": [
+        {"from": "UKR", "bbox": [32.3, 44.2, 36.8, 45.95]}
+      ],
+      "flag_from": "RUS",
+      "army": 6500000,
+      "navy": 15,
+      "compass": {"left": 10, "auth": 85},
+      "policies": ["conscription", "state_industry"]
+    },
+    {
+      "iso": "DLR",
+      "name": "Donetsk and Luhansk Republics",
+      "color": "#7c3a3a",
+      "$comment": "The two separatist republics, as one state, because the Donbas is one province here. A Russian puppet from the first turn (the script says so).",
+      "boxes": [
+        {"from": "UKR", "bbox": [36.9, 46.9, 40.3, 50.2]}
+      ],
+      "flag": {"type": "hstripes_3", "colors": ["#1b1b1b", "#2a4f9e", "#b02a2a"]},
+      "army": 250000,
+      "compass": {"left": 30, "auth": 80}
+    }
+  ],
+
+  "relations": {
+    "$comment": "NATO and the CSTO. No war yet: the Donbas front is under a ceasefire, and the script keeps it so until it does not.",
+    "alliances": [
+      ["USA", "GBR", "FRA", "DEU", "ITA", "CAN", "NLD", "BEL", "NOR", "DNK", "PRT", "GRC", "TUR", "ISL", "LUX", "ESP", "POL", "CZE", "HUN", "SVK", "SVN", "ROU", "BGR", "LTU", "LVA", "EST", "HRV", "ALB"],
+      ["RUS", "BLR", "ARM", "KAZ", "KGZ", "TJK"]
+    ]
+  },
+  "claims": [
+    {"by": "UKR", "on": "DLR"},
+    {"by": "UKR", "on": "RUS", "bbox": [32.3, 44.2, 36.8, 45.95], "note": "Crimea"},
+    {"by": "RUS", "on": "UKR"}
+  ]
+}

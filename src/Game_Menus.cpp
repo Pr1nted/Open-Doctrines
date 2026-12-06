@@ -15,6 +15,9 @@
 #include "mods/ModUpdates.h"
 #include "GameUpdates.h"
 #include "OdState.h"
+#include "ScriptEngine.h"
+#include "OdFile.h"
+#include "i18n/Locale.h"
 #include "SaveManager.h"
 #include "miniz.h"
 #include "miniz_zip.h"
@@ -2562,11 +2565,61 @@ void Game::openLoadWorld() {
 // ────────────────────────────────────────────────────────────────────────────
 // drawCampaignsMenu / updateCampaignsMenu
 //
-// Challenging scenarios will live here. There are none yet, so the screen is an
-// honest empty state rather than a stub that pretends otherwise: it exists so
-// the entry point on the main menu is real and the save plumbing (the flame
-// badge in the Load World browser) has somewhere to point once campaigns ship.
+// Hard, scripted scenarios, each played as one country. The list is
+// data/STDmaps/campaigns_index.json -- written by tools/generate_scenario.py
+// for every scenario with a "campaign" block -- so the screen draws without
+// opening an archive, the way the new-world browser reads maps_index.json.
+// A world started here carries the campaign's id, which is what puts the
+// flame on it in Load World.
 // ────────────────────────────────────────────────────────────────────────────
+void Game::scanCampaigns() {
+    m_campaignsScanned = true;
+    m_campaignEntries.clear();
+    const std::string text = odFile::readAll(m_dataDir + "STDmaps/campaigns_index.json");
+    if (text.empty()) return;
+    try {
+        for (const auto& e : nlohmann::json::parse(text)) {
+            CampaignEntry c;
+            c.id = e.value("id", "");
+            c.name = e.value("name", "");
+            c.file = e.value("filename", "");
+            c.date = e.value("date", "");
+            c.player = e.value("player", "");
+            c.playerName = e.value("player_name", c.player);
+            c.description = e.value("description", "");
+            c.thumb = e.value("thumbnail", "");
+            if (!c.file.empty() && !c.player.empty()) m_campaignEntries.push_back(std::move(c));
+        }
+    } catch (...) {
+        LoadLog() << "[Campaigns] campaigns_index.json is unreadable" << std::endl;
+        m_campaignEntries.clear();
+    }
+}
+
+void Game::startCampaign(const CampaignEntry& e) {
+    // Named for the campaign, numbered if played before, like Quick Start.
+    std::string name = e.name;
+    std::string savePath = m_dataDir + "saves/" + name + ".odsv";
+    struct stat chkStat;
+    for (int suffix = 1; stat(savePath.c_str(), &chkStat) == 0; ++suffix) {
+        name = e.name + " (" + std::to_string(suffix) + ")";
+        savePath = m_dataDir + "saves/" + name + ".odsv";
+    }
+    // Rides the Quick Start loader: country select is skipped and the
+    // campaign's country committed and framed. The map's own "player" says
+    // the same, so a campaign opened any other way is played the same way.
+    m_quickStartPending = true;
+    Audio::get().playSfx("confirm");
+    startNewGameWithName(m_dataDir + "STDmaps/" + e.file, name);
+    m_forcedStartIso = e.player;   // startNewGameWithName clears it
+}
+
+Rectangle Game::campaignCardRect(int i) const {
+    const float w = std::min(760.0f, (float)m_screenW - 80.0f);
+    const float h = 112.0f, gap = 14.0f;
+    return {std::round((m_screenW - w) * 0.5f), 200.0f + i * (h + gap), w, h};
+}
+
 void Game::drawCampaignsMenu() {
     // The theme's "campaigns" screen if it has one (Classic: the background, and
     // the body below over the whole window); else exactly that, directly.
@@ -2576,6 +2629,7 @@ void Game::drawCampaignsMenu() {
 }
 
 void Game::drawCampaignsBody() {
+    if (!m_campaignsScanned) scanCampaigns();
     int centerX = m_screenW / 2;
 
     DrawRectangleGradientV(0, 0, m_screenW, 200, {0, 0, 0, 200}, {0, 0, 0, 0});
@@ -2584,19 +2638,71 @@ void Game::drawCampaignsBody() {
     const char* title = T("Campaigns");
     int titleSize = 50;
     int titleW = MeasureText(title, titleSize);
-    drawFlameIcon(centerX - titleW / 2 - 28, 120 + titleSize / 2, 20.0f);
-    DrawText(title, centerX - titleW / 2, 120, titleSize, hexToColor(m_config.accent()));
+    drawFlameIcon(centerX - titleW / 2 - 28, 110 + titleSize / 2, 20.0f);
+    DrawText(title, centerX - titleW / 2, 110, titleSize, hexToColor(m_config.accent()));
 
-    // Empty state, centred.
-    const char* line1 = T("No campaigns yet");
-    const char* line2 = T("Challenging scenarios are coming soon.");
-    int l1 = MeasureText(line1, 26);
-    int l2 = MeasureText(line2, 18);
-    DrawText(line1, centerX - l1 / 2, m_screenH / 2 - 20, 26, WHITE);
-    DrawText(line2, centerX - l2 / 2, m_screenH / 2 + 16, 18, Color{160, 160, 170, 255});
+    if (m_campaignEntries.empty()) {
+        const char* line1 = T("No campaigns yet");
+        const char* line2 = T("Challenging scenarios are coming soon.");
+        int l1 = MeasureText(line1, 26);
+        int l2 = MeasureText(line2, 18);
+        DrawText(line1, centerX - l1 / 2, m_screenH / 2 - 20, 26, WHITE);
+        DrawText(line2, centerX - l2 / 2, m_screenH / 2 + 16, 18, Color{160, 160, 170, 255});
+    }
+
+    const Color accent = hexToColor(m_config.accent());
+    const Color dim{160, 160, 170, 255};
+    Vector2 mouse = getMouse();
+    for (int i = 0; i < (int)m_campaignEntries.size(); ++i) {
+        const CampaignEntry& c = m_campaignEntries[i];
+        const Rectangle r = campaignCardRect(i);
+        if (r.y + r.height > m_screenH - 100) break;
+        const bool hot = CheckCollisionPointRec(mouse, r);
+        DrawRectangleRounded(r, 0.08f, 8, hot ? Color{40, 40, 56, 235} : Color{24, 24, 34, 220});
+        DrawRectangleRoundedLines(r, 0.08f, 8, hot ? accent : Color{70, 70, 90, 255});
+
+        // The map as it starts, at the left.
+        const Rectangle th{r.x + 12, r.y + 16, 160, 80};
+        Texture2D tex = c.thumb.empty() ? Texture2D{} : getThumbTexture(m_dataDir + "STDmaps/" + c.thumb);
+        if (tex.id > 0) {
+            DrawTexturePro(tex, {0, 0, (float)tex.width, (float)tex.height}, th, {0, 0}, 0.0f, WHITE);
+        } else {
+            DrawRectangleRec(th, Color{40, 40, 52, 255});
+        }
+        DrawRectangleLinesEx(th, 1.0f, Color{70, 70, 90, 255});
+
+        const float tx = th.x + th.width + 16, tw = r.x + r.width - tx - 16;
+        DrawText(c.name.c_str(), (int)tx, (int)r.y + 14, 24, hot ? accent : WHITE);
+        const std::string sub = TextFormat(T("%s -- play as %s"), c.date.c_str(),
+                                           od::i18n::properName(c.playerName).c_str());
+        DrawText(sub.c_str(), (int)tx, (int)r.y + 42, 15, dim);
+
+        // The description, as many lines as fit.
+        std::string line;
+        float ly = r.y + 64;
+        size_t i0 = 0;
+        const std::string& d = c.description;
+        while (i0 <= d.size() && ly + 15 <= r.y + r.height - 6) {
+            size_t sp = d.find(' ', i0);
+            if (sp == std::string::npos) sp = d.size();
+            const std::string word = d.substr(i0, sp - i0);
+            const std::string trial = line.empty() ? word : line + " " + word;
+            if (!line.empty() && MeasureText(trial.c_str(), 14) > tw) {
+                const bool last = ly + 2 * 17 > r.y + r.height - 6;
+                if (last) line += "...";
+                DrawText(line.c_str(), (int)tx, (int)ly, 14, Color{200, 200, 210, 255});
+                ly += 17;
+                line = word;
+                if (last) { line.clear(); break; }
+            } else {
+                line = trial;
+            }
+            i0 = sp + 1;
+        }
+        if (!line.empty()) DrawText(line.c_str(), (int)tx, (int)ly, 14, Color{200, 200, 210, 255});
+    }
 
     // Back button (bottom-centre, matching the singleplayer submenu).
-    Vector2 mouse = getMouse();
     int backY = m_screenH - 80;
     const char* backLabel = T("Back");
     int backW = MeasureText(backLabel, 22);
@@ -2614,7 +2720,13 @@ void Game::updateCampaignsMenu() {
         return;
     }
     if (isMouseOverConsole()) return;
-    if (IsKeyPressed(KEY_ESCAPE)) { Audio::get().playSfx("back"); m_currentScreen = SCREEN_MENU; return; }
+    if (IsKeyPressed(KEY_ESCAPE)) {
+        Audio::get().playSfx("back");
+        m_campaignsScanned = false;   // re-read next time: a campaign may have been built since
+        m_currentScreen = SCREEN_MENU;
+        return;
+    }
+    if (!m_campaignsScanned) scanCampaigns();
 
     Vector2 mouse = getMouse();
     int centerX = m_screenW / 2;
@@ -2623,15 +2735,28 @@ void Game::updateCampaignsMenu() {
     int backW = MeasureText(backLabel, 22);
     bool backHovered = CheckCollisionPointRec(mouse, { (float)(centerX - backW/2 - 15), (float)(backY - 5), (float)(backW + 30), 34 });
 
-    const int hoverNow = backHovered ? 1000 : -1;
+    int card = -1;
+    for (int i = 0; i < (int)m_campaignEntries.size(); ++i) {
+        const Rectangle r = campaignCardRect(i);
+        if (r.y + r.height > m_screenH - 100) break;
+        if (CheckCollisionPointRec(mouse, r)) { card = i; break; }
+    }
+
+    const int hoverNow = backHovered ? 1000 : card;
     if (hoverNow != m_lastMenuHover) {
         if (hoverNow >= 0) Audio::get().playSfx("hover");
         m_lastMenuHover = hoverNow;
     }
 
-    if (clickReleasedHere() && backHovered) {
-        Audio::get().playSfx("back");
-        m_currentScreen = SCREEN_MENU;
+    if (clickReleasedHere()) {
+        if (backHovered) {
+            Audio::get().playSfx("back");
+            m_campaignsScanned = false;
+            m_currentScreen = SCREEN_MENU;
+        } else if (card >= 0) {
+            const CampaignEntry e = m_campaignEntries[card];   // a copy: the load clears state
+            startCampaign(e);
+        }
     }
 }
 
@@ -2983,6 +3108,7 @@ void Game::commitPlayerCountry(int countryId) {
     if (!m_currentSavePath.empty()) {
         SaveManager::updatePlayerCountry(m_currentSavePath, m_playerCountryId);
     }
+    if (m_scriptEngine) m_scriptEngine->onPlayerChosen();
     m_dpiScale = pointerScale();
     m_screenW = GetScreenWidth();
     m_screenH = GetScreenHeight();

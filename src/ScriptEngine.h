@@ -61,6 +61,9 @@ public:
     /// NOW, rather than at the next turn, so `dialog NAME wait` resumes the
     /// moment the player answers.
     void onDialogueClosed();
+    /// The player has their country: a script waiting on `campaign.started`
+    /// goes on now, not at the end of the first turn.
+    void onPlayerChosen();
 
     /**
      * Everything a script has built up, as JSON for state.json: variables,
@@ -244,6 +247,9 @@ private:
     // Run preprocessed lines from `startLine`, suspending on a false
     // top-level `waitUntil`.
     void runLines(const std::string& name, std::vector<std::string> lines, int startLine);
+    // One flow, up to where it parks, stops or ends; runLines wraps it so the
+    // tasks it spawned start whichever way it got there.
+    void runFlow(const std::string& name, std::vector<std::string> lines, int startLine);
 
     // waitUntil helpers
     static bool isWaitLine(const std::string& line);

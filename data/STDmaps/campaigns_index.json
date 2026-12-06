@@ -1,0 +1,13 @@
+[
+  {
+    "id": "ukraine2021",
+    "name": "The Winter Before",
+    "filename": "campaign_ukraine2021.odmap",
+    "date": "November 2021 AD",
+    "player": "UKR",
+    "player_name": "Ukraine",
+    "description": "Ukraine, November 2021. A hundred thousand Russian soldiers on the border and more arriving in Belarus. Three months until the ground freezes hard enough for armour. The West is listening, but it has not decided anything, and a demand from Moscow is on its way.",
+    "thumbnail": "campaign_ukraine2021_thumb.png",
+    "order": 1
+  }
+]

@@ -953,8 +953,43 @@ opens a conversation without waiting.
 | `dialog.done` | false while it is open |
 
 The options are the `> Label -> key` lines of the `.oddlg`. With nobody to ask
-— a headless server, an AI training run — the first option on every question
-is taken, so a campaign still plays through, the same way every time.
+— a headless server, a `--simulate` run, an AI training run — the first option
+on every question is taken, so a campaign still plays through, the same way
+every time. `OD_DIALOG_PICK=neutral,accept,refuse` walks a different route:
+one key per question, in the order the questions are asked, so the first
+answers `neutral`, the second `accept` and the third `refuse`. A key that
+question does not offer, and every question past the end of the list, takes
+the first option.
+
+### A campaign map
+
+A campaign is a map whose `metadata.json` says which campaign it is and who
+plays it:
+
+```json
+{"campaign_id": "ukraine2021", "player": "UKR", "has_scripts": true, ...}
+```
+
+Country select is skipped and that country committed; every save made from
+the map carries `campaign_id`, which is what puts the flame on it in Load
+World. The Campaigns screen lists `data/STDmaps/campaigns_index.json`.
+`tools/generate_scenario.py` writes both from a scenario with a `"campaign"`
+block — see the top of that file, and `tools/data/campaigns/ukraine2021/`.
+
+The scripts of a new world run while it loads, before the player has a
+country. Wait for one before the first conversation:
+
+```
+waitUntil campaign.started
+dialog briefing wait
+```
+
+| reference | |
+|---|---|
+| `campaign.started` | the player is in the game (always, headless or simulated; never while a save re-runs its scripts) |
+| `campaign.player` | the player's country code |
+| `campaign.id` | the map's `campaign_id`, or `""` |
+| `campaign.outcome` | `"won"`, `"lost"` or `""` |
 
 ### A speaker with no face
 

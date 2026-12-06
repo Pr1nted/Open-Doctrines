@@ -398,12 +398,40 @@ bool Game::beginMapDialogue(const std::string& name) {
         m_mapDialogChoices.clear();
         m_mapDialogDone = false;
         m_mapDialogActive = true;
-        // Nobody to ask -- a headless run, or a save re-running its opening to
-        // rebuild turn zero. The first option on every question is taken, so
-        // a campaign still plays through, the same way every time.
-        if (m_headless || m_scriptReplaying) {
-            for (const dlg::Page& pg : sc.pages)
-                if (!pg.choices.empty()) m_mapDialogChoices.push_back(pg.choices.front().key);
+        // Nobody to ask -- a headless run, a simulation, or a save re-running
+        // its opening to rebuild turn zero. The first option on every question
+        // is taken, so a campaign still plays through, the same way every
+        // time -- unless OD_DIALOG_PICK names keys to prefer ("cede,stall"),
+        // which is how a test walks a campaign down a route other than the
+        // first.
+        if (m_headless || m_scriptReplaying || m_simulating) {
+            std::vector<std::string> prefer;
+            if (const char* pick = getenv("OD_DIALOG_PICK"); pick && !m_scriptReplaying) {
+                std::string s = pick;
+                for (size_t at = 0; at <= s.size();) {
+                    size_t comma = s.find(',', at);
+                    if (comma == std::string::npos) comma = s.size();
+                    if (comma > at) prefer.push_back(s.substr(at, comma - at));
+                    at = comma + 1;
+                }
+            }
+            // A SEQUENCE, one key per question in the order they are asked
+            // ("neutral,accept,refuse": the first question answered neutral,
+            // the second accept...). A set of preferred keys could not walk a
+            // campaign whose questions reuse a key -- "refuse" an ultimatum,
+            // later "refuse" a peace offer -- and silently took whichever
+            // option the question happened to list first.
+            for (const dlg::Page& pg : sc.pages) {
+                if (pg.choices.empty()) continue;
+                std::string key = pg.choices.front().key;
+                if (m_dialogPickAt < (int)prefer.size()) {
+                    const std::string& want = prefer[m_dialogPickAt];
+                    for (const dlg::Choice& ch : pg.choices)
+                        if (ch.key == want) { key = ch.key; break; }
+                }
+                ++m_dialogPickAt;
+                m_mapDialogChoices.push_back(key);
+            }
             m_mapDialogActive = false;
             m_mapDialogDone = true;
             return true;

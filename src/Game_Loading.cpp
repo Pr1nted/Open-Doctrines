@@ -530,6 +530,7 @@ void Game::updateLoading() {
                 meta.turnCount = 0;
                 meta.provinceCount = (int)m_provincePopulations.size();
                 meta.fogOfWar = m_fogOfWar;
+                meta.campaignId = m_mapCampaignId;
                 // A fog world is sealed on disk where this build can (see SaveManager).
                 if (meta.fogOfWar) meta.sealSalt = SaveManager::newSealSalt();
                 meta.shipCount = (int)m_ships.size();
@@ -753,6 +754,12 @@ if (m_currentScreen != SCREEN_COUNTRY_SELECT) {
             // with its neighbours around it. The old flat 2.5 was twice that
             // again, and showed a border region nobody could place.
             constexpr float kQuickStartMaxZoom = 1.2f;
+            // A campaign is played as one country: the map says which, and
+            // the Quick Start path below commits and frames it.
+            if (!m_mapPlayerIso.empty() && m_currentScreen == SCREEN_COUNTRY_SELECT) {
+                m_quickStartPending = true;
+                if (m_forcedStartIso.empty()) m_forcedStartIso = m_mapPlayerIso;
+            }
             if (m_quickStartPending) {
                 m_quickStartPending = false;
                 if (m_currentScreen == SCREEN_COUNTRY_SELECT) {
@@ -2975,6 +2982,8 @@ bool Game::loadFromODM(const std::string& odmPath) {
 
     // Extract metadata
     m_mapDate.clear();
+    m_mapCampaignId.clear();
+    m_mapPlayerIso.clear();
     for (int i = 0; i < found; ++i) {
         if (entries[i].name == "metadata.json") {
             std::string metaStr(static_cast<char*>(entries[i].data), entries[i].size);
@@ -2982,6 +2991,10 @@ bool Game::loadFromODM(const std::string& odmPath) {
                 auto meta = nlohmann::json::parse(metaStr);
                 if (meta.contains("map_date") && meta["map_date"].is_string())
                     m_mapDate = meta["map_date"].get<std::string>();
+                if (meta.contains("campaign_id") && meta["campaign_id"].is_string())
+                    m_mapCampaignId = meta["campaign_id"].get<std::string>();
+                if (meta.contains("player") && meta["player"].is_string())
+                    m_mapPlayerIso = meta["player"].get<std::string>();
                 // ONLY EVER TURNS IT ON. The archive was already scanned for
                 // scripts/ entries above, and metadata is a claim about the
                 // archive rather than the archive itself: a map whose metadata
