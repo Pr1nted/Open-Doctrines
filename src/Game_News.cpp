@@ -719,7 +719,8 @@ void Game::drawNewsPopup(const PopupEntry& p) {
     for (const auto& l : wrapToFit(p.title, (int)w, 22, 16, 2, hs)) { centred(l, y, hs, WHITE); y += hs + 4; }
     {
         // Which paper, where and when -- the line a popup's subtitle sits on.
-        static const char* const kDot = "  \xC2\xB7  ";   // i18n-ignore: a separator
+        // i18n-ignore: a separator, not a label
+        static const char* const kDot = "  \xC2\xB7  ";
         std::string kicker = std::string(T("BREAKING NEWS")) + kDot + p.masthead;
         int fs = 14;
         centred(odText::fitToWidth(kicker, (int)w, fs, 10), y + 4, fs, Color{225, 205, 150, 255});
