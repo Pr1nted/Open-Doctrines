@@ -14,6 +14,9 @@
 #include "ai/AISystem.h"
 #include "ai/AIPlayer.h"
 #include "sim/Order.h"
+#include "flag/FlagGen.h"
+#include "flag/FlagLookalike.h"
+#include "renderer/FlagColor.h"
 #include "raymath.h"
 #include <bit>          // std::popcount -- MSVC has no __builtin_popcount
 #include <iostream>
@@ -2320,408 +2323,55 @@ void Game::createRebelCountry(int rebelCid, int parentCid,
     int rebelNum = rebelCid - 60000;
     std::string isoA3 = (rebelNum < 10) ? "R0" + std::to_string(rebelNum) : "R" + std::to_string(rebelNum);
 
-    // ── Rich flag generation (HSL-based harmonious palettes) ──
-    Color c1, c2;
+    // ── The flag: the shared generator (src/flag/FlagGen.h) ──
+    //
+    // Seeded from who broke away from whom, where and when -- never from the
+    // world's random stream, so designing a flag cannot move anything else in
+    // the world. The parent's colours are offered as a possible nod (one at
+    // most), and every flag already flying is what the design must not repeat.
+    Color c1;
+    FlagPattern flag, flagCensored;
     {
-        // Pick a primary hue based on ideology
-        int hue;
-        int sat = 70 + simRand() % 25;     // 70-95%
-        int lig = 40 + simRand() % 20;     // 40-60%
-
-        if (avgEcon < -30) {
-            // Far-left: reds (0±20)
-            hue = (simRand() % 40 - 20 + 360) % 360;
-        } else if (avgEcon > 30) {
-            // Far-right: deep blues (220±20)
-            hue = 220 + simRand() % 40 - 20;
-        } else if (avgSoc < -30) {
-            // Authoritarian: dark greens (120±25)
-            hue = 120 + simRand() % 50 - 25;
-            sat = 60 + simRand() % 25;     // more muted greens
-            lig = 30 + simRand() % 20;     // darker
-        } else if (avgSoc > 30) {
-            // Libertarian: golds/yellows (45±20)
-            hue = 45 + simRand() % 40 - 20;
-            lig = 45 + simRand() % 15;     // 45-60%
-        } else if (avgEcon < -20) {
-            // Center-left: warm reds/oranges (10±15)
-            hue = 10 + simRand() % 30 - 15;
-        } else if (avgEcon > 20) {
-            // Center-right: moderate blues (210±15)
-            hue = 210 + simRand() % 30 - 15;
-        } else {
-            // Centrist: purples or teals (random, muted)
-            int ci = simRand() % 3;
-            if (ci == 0) { hue = 270 + simRand() % 40 - 20; }     // purple
-            else if (ci == 1) { hue = 180 + simRand() % 40 - 20; } // teal
-            else { hue = simRand() % 360; }                         // any
-            sat = 40 + simRand() % 30;     // more muted
-            lig = 35 + simRand() % 25;     // wider range
-        }
-
-        // Convert HSL to RGB
-        auto hslToRgb = [](int h, int s, int l) -> Color {
-            float H = h / 360.0f;
-            float S = s / 100.0f;
-            float L = l / 100.0f;
-            float C = (1.0f - fabsf(2.0f * L - 1.0f)) * S;
-            float X = C * (1.0f - fabsf(fmodf(H * 6.0f, 2.0f) - 1.0f));
-            float m = L - C / 2.0f;
-            float r, g, b;
-            int hi = (int)(H * 6.0f) % 6;
-            switch (hi) {
-                case 0: r=C; g=X; b=0; break;
-                case 1: r=X; g=C; b=0; break;
-                case 2: r=0; g=C; b=X; break;
-                case 3: r=0; g=X; b=C; break;
-                case 4: r=X; g=0; b=C; break;
-                default: r=C; g=0; b=X; break;
+        flaggen::Input in;
+        in.econ = avgEcon;
+        in.social = avgSoc;
+        in.provinces = (int)provinceIds.size();
+        // Only an extreme radical may raise a hate symbol, and then rarely.
+        in.allowHate = (avgEcon < -60 || avgEcon > 60 || avgSoc < -60 || avgSoc > 60);
+        auto pit = m_countries.getAll().find(parentCid);
+        if (pit != m_countries.getAll().end()) {
+            const FlagPattern& pf = pit->second.flagActual;
+            if (!pf.colors.empty()) {
+                in.parentColors = pf.colors;
+            } else if (!pf.imagePath.empty()) {
+                // A real country flies an image, which has no colour list: the
+                // colours it is painted in are read off its pixels instead.
+                Image im = FlagRenderer::renderImage(pf, 64, 32, m_dataDir, &m_odmJsonData);
+                if (im.data) {
+                    in.parentColors = flagcolor::dominantColors(im, 0, 0, im.width, im.height, 0.08f, 4);
+                    UnloadImage(im);
+                }
             }
-            return {(uint8_t)((r + m) * 255), (uint8_t)((g + m) * 255), (uint8_t)((b + m) * 255), 255};
-        };
-
-        c1 = hslToRgb(hue, sat, lig);
-
-        // Secondary color: choose a harmonious counterpart
-        // Options: complementary (hue+180), split-complementary, analogous, or neutral
-        int c2choice = simRand() % 100;
-        if (c2choice < 30) {
-            // Complementary: hue + 150..210
-            int cHue = (hue + 150 + simRand() % 60) % 360;
-            c2 = hslToRgb(cHue, std::min(100, sat + 10), std::min(100, lig + 15));
-        } else if (c2choice < 55) {
-            // Analogous: hue ±20..40
-            int offset = (simRand() % 2 == 0) ? 20 + simRand() % 20 : -(20 + simRand() % 20);
-            int cHue = (hue + offset + 360) % 360;
-            c2 = hslToRgb(cHue, std::max(30, sat - 20), std::min(100, lig + 10));
-        } else if (c2choice < 75) {
-            // Triadic: hue + 110..130
-            int cHue = (hue + 110 + simRand() % 20) % 360;
-            c2 = hslToRgb(cHue, sat, lig);
-        } else if (c2choice < 90) {
-            // White/off-white
-            c2 = (simRand() % 2 == 0) ? WHITE : Color{255, 255, 230, 255};
-        } else {
-            // Dark neutral (black, dark gray)
-            int gv = 20 + simRand() % 40;
-            c2 = Color{(uint8_t)gv, (uint8_t)gv, (uint8_t)gv, 255};
         }
+        std::vector<FlagPattern> existing;
+        existing.reserve(m_countries.getAll().size());
+        flaggen::LookalikeIndex lookalikes;   // image flags too: no breakaway flies Denmark's
+        for (auto& [cid, c] : m_countries.getAll()) {
+            existing.push_back(c.flagActual);
+            lookalikes.add(c.flagActual, m_dataDir, &m_odmJsonData);
+        }
+        in.existing = &existing;
+        in.looksTaken = [&](const FlagPattern& f) { return lookalikes.tooClose(f, m_dataDir, &m_odmJsonData); };
+        uint32_t seed = 2166136261u;
+        for (uint32_t v : {(uint32_t)rebelCid, (uint32_t)parentCid, (uint32_t)m_turnNumber,
+                           (uint32_t)(provinceIds.empty() ? 0 : provinceIds.front())}) {
+            seed ^= v; seed *= 16777619u;
+        }
+        const flaggen::Result r = flaggen::generate(in, seed);
+        c1 = r.primary;
+        flag = r.actual;
+        flagCensored = r.censored;
     }
-
-    // ── Parent country color influence ──
-    {
-        auto& parentCountry = m_countries.getAll()[parentCid];
-        auto& parentFlagColors = parentCountry.flagActual.colors;
-        if (parentFlagColors.size() >= 1 && simRand() % 100 < 60) {
-            Color pc = parentFlagColors[0];
-            float blend = 0.2f + (float)(simRand() % 30) / 100.0f;
-            c1 = {
-                (uint8_t)(c1.r * (1.0f - blend) + pc.r * blend),
-                (uint8_t)(c1.g * (1.0f - blend) + pc.g * blend),
-                (uint8_t)(c1.b * (1.0f - blend) + pc.b * blend),
-                255
-            };
-        }
-        if (parentFlagColors.size() >= 2 && simRand() % 100 < 40) {
-            Color pc = parentFlagColors[1];
-            float blend = 0.2f + (float)(simRand() % 20) / 100.0f;
-            c2 = {
-                (uint8_t)(c2.r * (1.0f - blend) + pc.r * blend),
-                (uint8_t)(c2.g * (1.0f - blend) + pc.g * blend),
-                (uint8_t)(c2.b * (1.0f - blend) + pc.b * blend),
-                255
-            };
-        }
-    }
-
-    FlagPattern flag;
-    flag.censored = false;
-
-    // Extreme radical check (only for hate symbol eligibility)
-    bool extremeRadical = (avgEcon < -60 || avgEcon > 60 || avgSoc < -60 || avgSoc > 60);
-
-    // Helper: pick a symbol color that contrasts with the background colors
-    auto contrastColor = [&]() -> Color {
-        int ar = 0, ag = 0, ab = 0, an = 0;
-        auto addCol = [&](Color col) { ar += col.r; ag += col.g; ab += col.b; an++; };
-        addCol(c1); addCol(c2);
-        if (an == 0) return WHITE;
-        ar /= an; ag /= an; ab /= an;
-        float bright = (ar * 0.299f + ag * 0.587f + ab * 0.114f) / 255.0f;
-        if (bright > 0.55f) {
-            int ci = simRand() % 3;
-            if (ci == 0) return Color{20, 20, 20, 255};
-            else if (ci == 1) return Color{180, 30, 30, 255};
-            else return Color{20, 40, 120, 255};
-        } else {
-            int ci = simRand() % 3;
-            if (ci == 0) return WHITE;
-            else if (ci == 1) return Color{255, 230, 100, 255};
-            else return Color{220, 220, 220, 255};
-        }
-    };
-
-    struct FlagPatternChoice { FlagType ft; float weight; };
-    auto pickPattern = [&](const std::vector<FlagPatternChoice>& choices) -> FlagType {
-        float total = 0;
-        for (auto& c : choices) total += c.weight;
-        float roll = (float)simRand() / (float)RAND_MAX * total;
-        float accum = 0;
-        for (auto& c : choices) {
-            accum += c.weight;
-            if (roll <= accum) return c.ft;
-        }
-        return choices.back().ft;
-    };
-
-    std::vector<Color> flagColors;
-    FlagSymbol symbol;
-    symbol.type = SymbolType::NONE;
-    symbol.x = 0.5f;
-    symbol.y = 0.5f;
-
-    // Helper: pick SVG symbol path by name
-    auto pickSVG = [&](const char* name) {
-        symbol.text = std::string("symbols/") + name;
-        symbol.type = SymbolType::SVG_FILE;
-    };
-    Color symColor = contrastColor();
-
-    // Helper: vary symbol placement based on flag pattern
-    auto placeSymbol = [&](FlagType ft) {
-        if (ft == FlagType::CANTON) {
-            symbol.x = 0.20f;
-            symbol.y = 0.20f;
-        } else if (ft == FlagType::TRIANGLE || ft == FlagType::TRIANGLE_DOUBLE) {
-            symbol.x = 0.35f;
-            symbol.y = 0.5f;
-        } else if (ft == FlagType::PALE) {
-            symbol.x = 0.5f;
-            symbol.y = 0.5f;
-        } else if (ft == FlagType::FESS) {
-            symbol.x = 0.5f;
-            symbol.y = 0.5f;
-        } else if (ft == FlagType::CROSS_NORDIC || ft == FlagType::CROSS_GREEK) {
-            symbol.x = 0.5f;
-            symbol.y = 0.5f;
-        } else if (ft == FlagType::SUNBURST) {
-            symbol.x = 0.5f;
-            symbol.y = 0.5f;
-        } else {
-            symbol.x = 0.5f;
-            symbol.y = 0.5f;
-        }
-    };
-
-    // ── FAR LEFT (avgEcon < -30) ──
-    if (avgEcon < -30) {
-        FlagType ft = pickPattern({
-            {FlagType::HSTRIPES_3, 4.0f},
-            {FlagType::HSTRIPES_2, 2.0f},
-            {FlagType::VSTRIPES_3, 1.0f},
-            {FlagType::TRIANGLE, 1.5f},
-            {FlagType::SOLID, 1.0f},
-        });
-        flag.type = ft;
-        if (ft == FlagType::HSTRIPES_3) flagColors = {c1, c2, c1};
-        else if (ft == FlagType::HSTRIPES_2) flagColors = {c1, c2};
-        else if (ft == FlagType::VSTRIPES_3) flagColors = {c1, c2, c1};
-        else if (ft == FlagType::TRIANGLE) flagColors = {c2, c1};
-        else flagColors = {c1};
-
-        placeSymbol(ft);
-        int symRoll = simRand() % 100;
-        if (extremeRadical && symRoll < 3) {  // <--- MUCH rarer: 3% instead of 50%
-            pickSVG("hammer_sickle.svg");
-            symbol.size = 0.35f;
-        } else if (symRoll < 30) {
-            pickSVG("star5.svg");
-            symbol.size = 0.35f;
-        } else if (symRoll < 55) {
-            pickSVG("gear.svg");
-            symbol.size = 0.32f;
-        } else if (symRoll < 75) {
-            pickSVG("rose.svg");
-            symbol.size = 0.32f;
-        } else if (symRoll < 88) {
-            pickSVG("torch.svg");
-            symbol.size = 0.38f;
-        } else if (symRoll < 95) {
-            pickSVG("crossed_swords.svg");
-            symbol.size = 0.30f;
-        } else if (symRoll < 98) {
-            pickSVG("torch.svg");
-            symbol.size = 0.28f;
-        } else {
-            pickSVG("rose.svg");
-            symbol.size = 0.30f;
-        }
-// ── FAR RIGHT (avgEcon > 30) ──
-    } else if (avgEcon > 30) {
-        FlagType ft = pickPattern({
-            {FlagType::HSTRIPES_3, 3.0f},
-            {FlagType::FESS, 2.0f},
-            {FlagType::CANTON, 1.5f},
-            {FlagType::QUARTERED, 1.0f},
-            {FlagType::SOLID, 1.0f},
-            {FlagType::SALTIR, 1.0f},
-        });
-        flag.type = ft;
-        if (ft == FlagType::HSTRIPES_3) flagColors = {c1, c2, c1};
-        else if (ft == FlagType::FESS) flagColors = {c1, c2, c1};
-        else if (ft == FlagType::CANTON) flagColors = {c2, c1};
-        else if (ft == FlagType::QUARTERED) flagColors = {c1, c2, c2, c1};
-        else if (ft == FlagType::SALTIR) flagColors = {c1, c2, c2, c1};
-        else flagColors = {c1};
-
-        placeSymbol(ft);
-        int symRoll = simRand() % 100;
-        if (extremeRadical && symRoll < 3) {  // <--- MUCH rarer: 3% instead of 30%
-            // Both are censored symbols, and both are reached only here.
-            pickSVG(simRand() % 2 == 0 ? "swastika.svg" : "eagle_nazi.svg");
-            symbol.size = 0.35f;
-        } else if (symRoll < 30) {
-            pickSVG("cross_latin.svg");
-            symbol.size = 0.38f;
-        } else if (symRoll < 55) {
-            // There is no generic eagle. The hand-drawn one did not read as a
-            // bird at any size a flag is drawn, and Wikimedia's heraldic eagles
-            // are 100 KB of linework that nanosvg renders as noise -- so it was
-            // removed rather than shipped looking wrong. eagle_nazi.svg stays,
-            // because a silhouette with a wreath survives being small.
-            pickSVG(simRand() % 2 == 0 ? "sun.svg" : "star5.svg");
-            symbol.size = 0.35f;
-        } else if (symRoll < 75) {
-            pickSVG("fasces.svg");
-            symbol.size = 0.32f;
-        } else if (symRoll < 88) {
-                        pickSVG("cross_saltir.svg");
-            symbol.size = 0.30f;
-        } else if (symRoll < 96) {
-            pickSVG("cross_pattee.svg");
-            symbol.size = 0.32f;
-        } else {
-            pickSVG("torch.svg");
-            symbol.size = 0.28f;
-        }
-// ── LIBERTARIAN (avgSoc > 25) ──
-    } else if (avgSoc > 25) {
-        flag.type = pickPattern({
-            {FlagType::HSTRIPES_3, 3.0f},
-            {FlagType::VSTRIPES_3, 2.0f},
-            {FlagType::PALE, 2.0f},
-            {FlagType::QUARTERED, 1.0f},
-            {FlagType::SOLID, 1.0f},
-            {FlagType::SUNBURST, 1.5f},
-        });
-        if (flag.type == FlagType::HSTRIPES_3) flagColors = {c2, c1, c2};
-        else if (flag.type == FlagType::VSTRIPES_3) flagColors = {c2, c1, c2};
-        else if (flag.type == FlagType::PALE) flagColors = {c2, c1, c2};
-        else if (flag.type == FlagType::QUARTERED) flagColors = {c1, c2, c2, c1};
-        else if (flag.type == FlagType::SUNBURST) flagColors = {c1, c2};
-        else flagColors = {c1};
-
-        placeSymbol(flag.type);
-        int symRoll = simRand() % 100;
-        if (symRoll < 30) {
-            pickSVG(simRand() % 2 == 0 ? "sun.svg" : "sun_wavy.svg");
-            symbol.size = 0.38f;
-        } else if (symRoll < 55) {
-            pickSVG("torch.svg");
-            symbol.size = 0.38f;
-        } else if (symRoll < 70) {
-            pickSVG("crescent.svg");
-            symbol.size = 0.32f;
-        } else if (symRoll < 82) {
-            pickSVG(simRand() % 2 == 0 ? "star5.svg" : "diamond.svg");
-            symbol.size = 0.32f;
-        } else if (symRoll < 92) {
-                        pickSVG("anchor.svg");
-            symbol.size = 0.30f;
-        } else if (symRoll < 94) {
-            pickSVG("gear.svg");
-            symbol.size = 0.28f;
-        } else {
-            pickSVG("star_4.svg");
-            symbol.size = 0.28f;
-        }
-// ── CENTRIST (other) ──
-    } else {
-        FlagType ft = pickPattern({
-            {FlagType::HSTRIPES_3, 3.0f},
-            {FlagType::FESS, 1.5f},
-            {FlagType::PALE, 1.5f},
-            {FlagType::DIAGONAL_L, 1.0f},
-            {FlagType::TRIANGLE, 1.0f},
-            {FlagType::SOLID, 2.0f},
-            {FlagType::SALTIR, 1.0f},
-        });
-        flag.type = ft;
-        if (ft == FlagType::HSTRIPES_3 || ft == FlagType::FESS) flagColors = {c1, c2, c1};
-        else if (ft == FlagType::PALE) flagColors = {c2, c1, c2};
-        else if (ft == FlagType::DIAGONAL_L) flagColors = {c1, c2};
-        else if (ft == FlagType::TRIANGLE) flagColors = {c2, c1};
-        else if (ft == FlagType::SALTIR) flagColors = {c1, c2, c2, c1};
-        else flagColors = {c1};
-
-        placeSymbol(ft);
-        int symRoll = simRand() % 100;
-        if (symRoll < 25) {
-            pickSVG("star5.svg");
-            symbol.size = 0.32f;
-        } else if (symRoll < 45) {
-            pickSVG("cross_latin.svg");
-            symbol.size = 0.32f;
-        } else if (symRoll < 60) {
-            pickSVG("crescent.svg");
-            symbol.size = 0.32f;
-        } else if (symRoll < 75) {
-            pickSVG(simRand() % 2 == 0 ? "diamond.svg" : "circle_stars.svg");
-            symbol.size = 0.28f;
-        } else if (symRoll < 88) {
-            pickSVG("tree.svg");
-            symbol.size = 0.30f;
-        } else if (symRoll < 94) {
-            pickSVG("gear.svg");
-            symbol.size = 0.28f;
-        } else {
-            pickSVG("star_4.svg");
-            symbol.size = 0.28f;
-        }
-    }
-// Apply symbol color
-    if (symbol.type == SymbolType::SVG_FILE) {
-        symbol.colors = {symColor};
-    }
-
-    // Safety: if extreme radical and no symbol was selected, force a generic symbol (not hate)
-    if (symbol.type == SymbolType::NONE) {
-        pickSVG("star5.svg");
-        symbol.colors = {contrastColor()};
-        symbol.size = 0.35f;
-    }
-
-    flag.colors = flagColors;
-    if (symbol.type != SymbolType::NONE) flag.symbols = {symbol};
-
-    // Build censored version
-    FlagPattern flagCensored = flag;
-    bool hasHate = false;
-    for (auto& sym : flagCensored.symbols) {
-        // Matched on the FILENAME. "eagle_nazi" is tested rather than "eagle"
-        // so that the match stays exact if a generic eagle is ever added back:
-        // "eagle.svg" does not contain "eagle_nazi", so it could not be
-        // censored by accident. There is no generic eagle at present.
-        if (sym.type == SymbolType::SVG_FILE &&
-            (sym.text.find("swastika") != std::string::npos ||
-             sym.text.find("eagle_nazi") != std::string::npos ||
-             sym.text.find("hammer_sickle") != std::string::npos)) {
-            hasHate = true;
-            sym.type = SymbolType::CENSOR_BAR;
-            sym.colors = {BLANK};
-        }
-    }
-    flagCensored.censored = hasHate;
 
     Country rebel;
     rebel.id = rebelCid;

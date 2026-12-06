@@ -1,6 +1,8 @@
 #include "ProceduralGenerator.h"
 #include "util/LoadLog.h"
 #include "json.hpp"
+#include "flag/FlagGen.h"
+#include "GameInternals.h"   // flagPatternToJsonString
 #include <algorithm>
 #include <cmath>
 #include <random>
@@ -808,77 +810,20 @@ ProceduralOutput generateProcedural(
     }
     // ── Step 7: Build countries.json ──
     nlohmann::json countriesJson;
+    // The shared generator (src/flag/FlagGen.h), seeded by the country id so
+    // a map regenerates with the same flags. Each country's flag is checked
+    // against the ones generated before it, so no two come out alike.
+    std::vector<FlagPattern> generatedFlags;
     auto genFlag = [&](int cid, int rr, int gg, int bb) -> nlohmann::json {
-        std::mt19937 frng((unsigned int)(cid * 99991u));
-        std::uniform_int_distribution<int> patDist(0, 14);
-        int pattern = patDist(frng);
-        auto h = [](int r, int g, int b) {
-            char buf[8]; snprintf(buf, sizeof(buf), "#%02x%02x%02x", r, g, b);
-            return std::string(buf);
-        };
-        // Generate contrasting colors: lightened and darkened variants
-        int r2 = std::min(rr + 60, 255), g2 = std::min(gg + 60, 255), b2 = std::min(bb + 60, 255);
-        int r3 = std::max(rr - 40, 0), g3 = std::max(gg - 40, 0), b3 = std::max(bb - 40, 0);
-        int r4 = std::max(rr - 80, 0), g4 = std::max(gg - 80, 0), b4 = std::max(bb - 80, 0);
-        // Complementary-ish color for accent
-        int rc = 255 - rr, gc = 255 - gg, bc = 255 - bb;
-        int rw = 255, gw = 255, bw = 255; // white
-
-        nlohmann::json f;
-        switch (pattern) {
-            case 0: f["type"] = "solid"; f["colors"] = {h(rr,gg,bb)}; break;
-            case 1: f["type"] = "hstripes_3"; f["colors"] = {h(r3,g3,b3), h(rr,gg,bb), h(r3,g3,b3)}; break;
-            case 2: f["type"] = "vstripes_3"; f["colors"] = {h(r3,g3,b3), h(rr,gg,bb), h(r3,g3,b3)}; break;
-            case 3: f["type"] = "diagonal_r"; f["colors"] = {h(rr,gg,bb), h(r4,g4,b4)}; break;
-            case 4: f["type"] = "diagonal_l"; f["colors"] = {h(r2,g2,b2), h(rr,gg,bb)}; break;
-            case 5: f["type"] = "pale"; f["colors"] = {h(r3,g3,b3), h(rr,gg,bb), h(r3,g3,b3)}; break;
-            case 6: f["type"] = "fess"; f["colors"] = {h(r3,g3,b3), h(rr,gg,bb), h(r3,g3,b3)}; break;
-            case 7: f["type"] = "cross_greek"; f["colors"] = {h(rr,gg,bb), h(rw,gw,bw)}; break;
-            case 8: f["type"] = "saltir"; f["colors"] = {h(rr,gg,bb), h(rw,gw,bw)}; break;
-            case 9: f["type"] = "triangle"; f["colors"] = {h(r2,g2,b2), h(rr,gg,bb)}; break;
-            case 10: f["type"] = "canton"; f["colors"] = {h(rr,gg,bb), h(r2,g2,b2)}; break;
-            case 11: f["type"] = "quartered"; f["colors"] = {h(rr,gg,bb), h(r2,g2,b2), h(r2,g2,b2), h(rr,gg,bb)}; break;
-            case 12: f["type"] = "cross_nordic"; f["colors"] = {h(rr,gg,bb), h(rw,gw,bw)}; break;
-            case 13: f["type"] = "sunburst"; f["colors"] = {h(rr,gg,bb), h(r2,g2,b2)}; break;
-            default: f["type"] = "solid"; f["colors"] = {h(rr,gg,bb)}; break;
-        }
-
-        // ── Overlay symbol: like rebellion flags, every generated country gets a
-        //    symbol, chosen from a compass-biased set and drawn in a contrasting
-        //    color so it stays visible on both light and dark fields. ──
-        {
-            // Recover this country's political compass (same formula as the
-            // countries.json entry) to bias the symbol toward its ideology.
-            float econ = (float)((cid * 7 + 3) % 201 - 100) * 0.5f;  // -50..+50
-            float soc  = (float)((cid * 13 + 7) % 201 - 100) * 0.5f; // -50..+50
-
-            // SVG-backed symbols that render cleanly (no hate symbols).
-            static const char* leftSyms[]   = {"star_5","star_6","gear","sun","crossed_swords","sword"};
-            static const char* rightSyms[]  = {"cross_latin","cross_saltir","cross_maltese","diamond","star_5"};
-            static const char* libSyms[]    = {"sun","sun_rays","tree","crescent","diamond","star_5"};
-            static const char* centerSyms[] = {"star_5","crescent","cross_latin","mountain","diamond","tree","sun"};
-
-            const char** set = centerSyms; int setN = 7;
-            if (econ < -15.0f)      { set = leftSyms;  setN = 6; }
-            else if (econ > 15.0f)  { set = rightSyms; setN = 5; }
-            else if (soc > 15.0f)   { set = libSyms;   setN = 6; }
-
-            nlohmann::json sym;
-            sym["type"] = set[patDist(frng) % setN];
-
-            // Contrast color: white on dark fields, near-black on light fields.
-            float lum = (0.299f * rr + 0.587f * gg + 0.114f * bb) / 255.0f;
-            if (lum > 0.6f) sym["colors"] = {h(26, 26, 34)};
-            else            sym["colors"] = {h(rw, gw, bw)};
-
-            sym["x"] = 0.5; sym["y"] = 0.5;
-            sym["size"] = 0.28 + (patDist(frng) % 5) * 0.02f;
-            // Canton flags get a smaller symbol tucked into the upper-hoist corner.
-            if (pattern == 10) { sym["x"] = 0.25; sym["y"] = 0.25; sym["size"] = 0.18; }
-            f["symbols"] = {sym};
-        }
-
-        return f;
+        flaggen::Input in;
+        // The same compass the countries.json entry below is given.
+        in.econ   = (float)((cid * 7 + 3) % 201 - 100) * 0.5f;
+        in.social = (float)((cid * 13 + 7) % 201 - 100) * 0.5f;
+        in.base   = Color{(unsigned char)rr, (unsigned char)gg, (unsigned char)bb, 255};
+        in.existing = &generatedFlags;
+        const flaggen::Result r = flaggen::generate(in, (uint32_t)cid * 99991u);
+        generatedFlags.push_back(r.actual);
+        return nlohmann::json::parse(flagPatternToJsonString(r.actual));
     };
     std::unordered_set<std::string> usedIso = {"UNC", "BLC", "SPC"};
     std::map<int, std::string> nameByCid; // for ethnic-group naming in Step 12
@@ -897,9 +842,9 @@ ProceduralOutput generateProcedural(
         entry["color"] = std::string(hex);
         entry["flag_actual"] = genFlag(cid, col.r, col.g, col.b);
         // The same flag, not a second roll of the generator. "Show actual
-        // flags" censors; it does not reshuffle. genFlag picks from a symbol
-        // set with no hate symbols in it (see the note above the sets), so a
-        // generated country has nothing to censor and its entry is its flag.
+        // flags" censors; it does not reshuffle. A generated country is never
+        // given a hate symbol (allowHate is off), so it has nothing to censor
+        // and its entry is its flag.
         entry["flag_censored"] = entry["flag_actual"];
         entry["treasury"] = 5000.0;
         entry["compass_economic"] = (float)((cid * 7 + 3) % 201 - 100) * 0.5f; // -50..+50

@@ -28,6 +28,9 @@
 #include "i18n/Locale.h"
 #include "TextInput.h"
 #include "ProceduralGenerator.h"
+#include "flag/FlagGen.h"
+#include "flag/FlagLookalike.h"
+#include "GameInternals.h"   // flagPatternToJsonString
 #include "util/PngWrite.h"
 #include "util/FileDialog.h"
 #include "util/WebAssets.h"
@@ -2230,55 +2233,24 @@ void MapEditor::createNewProvince() {
 }
 
 void MapEditor::regenerateFlag(Country& c) {
-    std::mt19937 rng((unsigned)rand());
-    auto ri = [&](int n) { return (int)(rng() % (unsigned)n); };
-    int rr = c.color.r, gg = c.color.g, bb = c.color.b;
-    Color main = {(uint8_t)rr, (uint8_t)gg, (uint8_t)bb, 255};
-    Color light = {(uint8_t)std::min(rr + 60, 255), (uint8_t)std::min(gg + 60, 255), (uint8_t)std::min(bb + 60, 255), 255};
-    Color dark = {(uint8_t)std::max(rr - 40, 0), (uint8_t)std::max(gg - 40, 0), (uint8_t)std::max(bb - 40, 0), 255};
-    Color darker = {(uint8_t)std::max(rr - 80, 0), (uint8_t)std::max(gg - 80, 0), (uint8_t)std::max(bb - 80, 0), 255};
-    Color white = {255, 255, 255, 255};
+    // The shared generator (src/flag/FlagGen.h): the country's colour as the
+    // lean, its compass as the mood, every other pattern flag on the map as
+    // what not to repeat. Seeded fresh each click -- this button is a reroll.
+    std::vector<FlagPattern> existing;
+    flaggen::LookalikeIndex lookalikes;
+    for (auto& [cid, other] : m_editCountries.getAll())
+        if (cid != c.id) { existing.push_back(other.flagActual); lookalikes.add(other.flagActual, m_dataDir); }
+    flaggen::Input in;
+    in.econ = c.compassEconomic;
+    in.social = c.compassSocial;
+    in.base = c.color;
+    in.existing = &existing;
+    in.looksTaken = [&](const FlagPattern& f) { return lookalikes.tooClose(f, m_dataDir); };
+    in.alwaysCharge = false;
+    const flaggen::Result r = flaggen::generate(in, (uint32_t)rand() ^ ((uint32_t)c.id * 2654435761u));
 
-    FlagPattern f;
-    switch (ri(14)) {
-        case 0: f.type = FlagType::SOLID; f.colors = {main}; break;
-        case 1: f.type = FlagType::HSTRIPES_3; f.colors = {dark, main, dark}; break;
-        case 2: f.type = FlagType::VSTRIPES_3; f.colors = {dark, main, dark}; break;
-        case 3: f.type = FlagType::DIAGONAL_R; f.colors = {main, darker}; break;
-        case 4: f.type = FlagType::DIAGONAL_L; f.colors = {light, main}; break;
-        case 5: f.type = FlagType::PALE; f.colors = {dark, main, dark}; break;
-        case 6: f.type = FlagType::FESS; f.colors = {dark, main, dark}; break;
-        case 7: f.type = FlagType::CROSS_GREEK; f.colors = {main, white}; break;
-        case 8: f.type = FlagType::SALTIR; f.colors = {main, white}; break;
-        case 9: f.type = FlagType::TRIANGLE; f.colors = {light, main}; break;
-        case 10: f.type = FlagType::CANTON; f.colors = {main, light}; break;
-        case 11: f.type = FlagType::QUARTERED; f.colors = {main, light, light, main}; break;
-        case 12: f.type = FlagType::CROSS_NORDIC; f.colors = {main, white}; break;
-        default: f.type = FlagType::SUNBURST; f.colors = {main, light}; break;
-    }
-
-    // Always add a symbol (SVG-backed types only), in a contrasting color
-    FlagSymbol s;
-    static const SymbolType symTypes[] = {
-        SymbolType::STAR_5, SymbolType::STAR_6, SymbolType::CRESCENT, SymbolType::SUN,
-        SymbolType::GEAR, SymbolType::MOUNTAIN, SymbolType::TREE, SymbolType::DIAMOND,
-        SymbolType::CROSS_LATIN, SymbolType::CROSS_SALTIR,
-        // The rest of data/symbols/, which a generated flag could not reach
-        // while no SymbolType named them.
-        SymbolType::ANCHOR, SymbolType::TORCH, SymbolType::ROSE,
-        SymbolType::CROSS_PATTEE, SymbolType::STAR_4, SymbolType::STAR_7,
-        SymbolType::CROSS_MALTESE, SymbolType::CRESCENT_STAR};
-    s.type = symTypes[ri((int)(sizeof(symTypes) / sizeof(symTypes[0])))];
-    float lum = (0.299f * rr + 0.587f * gg + 0.114f * bb) / 255.0f;
-    s.colors = { lum > 0.6f ? Color{26, 26, 34, 255} : white };
-    s.x = 0.5f;
-    s.y = 0.5f;
-    s.size = 0.28f + ri(5) * 0.02f;
-    if (f.type == FlagType::CANTON) { s.x = 0.25f; s.y = 0.25f; s.size = 0.18f; }
-    f.symbols = {s};
-
-    c.flagActual = f;
-    c.flagCensored = f;
+    c.flagActual = r.actual;
+    c.flagCensored = r.censored;
     m_flagPreviewCountry = -1; // refresh cached preview
     trackChange();
 }
@@ -3009,85 +2981,10 @@ std::string MapEditor::buildCountriesJson() const {
         for (auto& r : c.research) rarr.push_back(r);
         e["research"] = rarr;
         // Rebuild flag JSON from FlagPattern
+        // The game's own writer, not a copy of it: the copy here had fallen
+        // behind (no N-stripe types, half the emblems written as "star_5").
         auto flagToJson = [](const FlagPattern& fp) -> nlohmann::json {
-            nlohmann::json f;
-            if (!fp.imagePath.empty()) { f["image"] = fp.imagePath; return f; }
-            const char* tn = "solid";
-            switch (fp.type) {
-                case FlagType::SOLID: tn = "solid"; break;
-                case FlagType::HSTRIPES_2: tn = "hstripes_2"; break;
-                case FlagType::HSTRIPES_3: tn = "hstripes_3"; break;
-                case FlagType::VSTRIPES_2: tn = "vstripes_2"; break;
-                case FlagType::VSTRIPES_3: tn = "vstripes_3"; break;
-                case FlagType::DIAGONAL_L: tn = "diagonal_l"; break;
-                case FlagType::DIAGONAL_R: tn = "diagonal_r"; break;
-                case FlagType::TRIANGLE: tn = "triangle"; break;
-                case FlagType::TRIANGLE_DOUBLE: tn = "triangle_double"; break;
-                case FlagType::QUARTERED: tn = "quartered"; break;
-                case FlagType::SALTIR: tn = "saltir"; break;
-                case FlagType::CANTON: tn = "canton"; break;
-                case FlagType::PALE: tn = "pale"; break;
-                case FlagType::FESS: tn = "fess"; break;
-                case FlagType::CROSS_NORDIC: tn = "cross_nordic"; break;
-                case FlagType::CROSS_GREEK: tn = "cross_greek"; break;
-                case FlagType::STRIPED_EDGE: tn = "striped_edge"; break;
-                case FlagType::SUNBURST: tn = "sunburst"; break;
-                default: tn = "solid"; break;
-            }
-            f["type"] = tn;
-            nlohmann::json cols = nlohmann::json::array();
-            for (auto& cl : fp.colors) {
-                char buf[8]; snprintf(buf, sizeof(buf), "#%02x%02x%02x", cl.r, cl.g, cl.b);
-                cols.push_back(std::string(buf));
-            }
-            f["colors"] = cols;
-            f["starCount"] = fp.starCount;
-            if (!fp.symbols.empty()) {
-                nlohmann::json syms = nlohmann::json::array();
-                for (auto& sym : fp.symbols) {
-                    nlohmann::json s;
-                    const char* st = "star_5";
-                    switch (sym.type) {
-                        case SymbolType::STAR_5: st = "star_5"; break;
-                        case SymbolType::STAR_6: st = "star_6"; break;
-                        case SymbolType::CRESCENT: st = "crescent"; break;
-                        case SymbolType::CRESCENT_STAR: st = "crescent_star"; break;
-                        case SymbolType::CROSS_LATIN: st = "cross_latin"; break;
-                        case SymbolType::CROSS_SALTIR: st = "cross_saltir"; break;
-                        case SymbolType::CIRCLE: st = "circle"; break;
-                        case SymbolType::DIAMOND: st = "diamond"; break;
-                        case SymbolType::SUN: st = "sun"; break;
-                        case SymbolType::GEAR: st = "gear"; break;
-                        case SymbolType::WREATH: st = "wreath"; break;
-                        case SymbolType::HAMMER: st = "hammer"; break;
-                        case SymbolType::LIGHTNING: st = "lightning"; break;
-                        case SymbolType::SUN_SPLENDOUR: st = "sun_splendour"; break;
-                        case SymbolType::ANCHOR: st = "anchor"; break;
-                        case SymbolType::TORCH: st = "torch"; break;
-                        case SymbolType::ROSE: st = "rose"; break;
-                        case SymbolType::FASCES: st = "fasces"; break;
-                        case SymbolType::CROSS_PATTEE: st = "cross_pattee"; break;
-                        case SymbolType::STAR_4: st = "star_4"; break;
-                        case SymbolType::STAR_OF_DAVID: st = "star_of_david"; break;
-                        case SymbolType::MOUNTAIN: st = "mountain"; break;
-                        case SymbolType::TREE: st = "tree"; break;
-                        case SymbolType::TEXT_BLOCK: st = "text_block"; break;
-                        default: st = "star_5"; break;
-                    }
-                    s["type"] = st;
-                    s["x"] = sym.x; s["y"] = sym.y; s["size"] = sym.size;
-                    s["count"] = sym.count;
-                    nlohmann::json sc = nlohmann::json::array();
-                    for (auto& cl : sym.colors) {
-                        char buf[8]; snprintf(buf, sizeof(buf), "#%02x%02x%02x", cl.r, cl.g, cl.b);
-                        sc.push_back(std::string(buf));
-                    }
-                    s["colors"] = sc;
-                    syms.push_back(s);
-                }
-                f["symbols"] = syms;
-            }
-            return f;
+            return nlohmann::json::parse(flagPatternToJsonString(fp));
         };
         e["flag_actual"] = flagToJson(c.flagActual);
         e["flag_censored"] = flagToJson(c.flagCensored);

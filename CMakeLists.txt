@@ -1991,6 +1991,8 @@ set(GAME_SOURCES
     src/map/SkyFile.cpp
     src/map/HistoryFile.cpp
     src/renderer/FlagRenderer.cpp
+    src/flag/FlagGen.cpp
+    src/flag/FlagLookalike.cpp
     src/renderer/NanoSVGWrapper.cpp
     src/mods/ModPackage.cpp
     src/net/ModAttest.cpp
@@ -4097,6 +4099,19 @@ add_executable(PngWriteTest EXCLUDE_FROM_ALL
     tools/map_generator/miniz_tinfl.c)
 target_include_directories(PngWriteTest PRIVATE src tools/map_generator
                            ${raylib_SOURCE_DIR}/src/external)
+
+# Flags rendered headless through the game's renderer into one contact-sheet
+# PNG: tests/flag_sheet.cpp. For looking at what the generators and restyles
+# actually produce, two hundred at a time.
+add_executable(FlagSheet EXCLUDE_FROM_ALL
+    tests/flag_sheet.cpp
+    src/flag/FlagGen.cpp
+    src/flag/FlagLookalike.cpp
+    src/renderer/FlagRenderer.cpp
+    src/renderer/NanoSVGWrapper.cpp
+    src/PoliticalIdentity.cpp)
+target_include_directories(FlagSheet PRIVATE src src/renderer tools/map_generator)
+target_link_libraries(FlagSheet raylib)
 
 # Rasterises two SVGs through the game's own nanosvg and compares the pixels.
 # What tools/optimize_flag_svgs.py is checked with -- see the header of either

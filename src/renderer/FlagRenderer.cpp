@@ -1,4 +1,5 @@
 #include "FlagRenderer.h"
+#include "FlagColor.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -656,9 +657,12 @@ void FlagRenderer::drawTriangle(Image* img, int w, int h, bool doubleTri, const 
     Color bg = getColor(colors, 0, DARKGRAY);
     Color tri = getColor(colors, 1, WHITE);
     fillImage(img, bg);
-    // Triangle from left edge to center
+    // Triangle from the hoist to a point at 0.45 of the width, halfway down.
+    // The width used to be y/h*0.45w + (h-y)/h*0.45w, which is 0.45w on every
+    // row: every "triangle" flag was a plain band at the hoist.
     for (int y = 0; y < h; ++y) {
-        int triW = (int)((float)y / h * w * 0.45f + (float)(h - y) / h * w * 0.45f);
+        const float t = (y + 0.5f) / (float)h;
+        int triW = (int)((1.0f - std::fabs(2.0f * t - 1.0f)) * w * 0.45f);
         if (triW < 0) triW = 0;
         for (int x = 0; x < triW && x < w; ++x)
             ImageDrawPixel(img, x, y, tri);
@@ -688,33 +692,33 @@ void FlagRenderer::drawQuartered(Image* img, int w, int h, const std::vector<Col
 }
 
 void FlagRenderer::drawSaltir(Image* img, int w, int h, const std::vector<Color>& colors) {
-    // X cross splitting flag into 4 triangles
-    Color c1 = getColor(colors, 0, DARKGRAY);
-    Color c2 = getColor(colors, 1, WHITE);
-    Color c3 = getColor(colors, 2, c1);
-    Color c4 = getColor(colors, 3, c2);
-    int cx = w / 2, cy = h / 2;
-    // Top, right, bottom, left triangles
+    // An X from corner to corner: [field, cross] or, with a third colour,
+    // [hoist and fly triangles, cross, top and bottom triangles] (Jamaica).
+    //
+    // It used to run its arms at 45 degrees from the top-left corner, which on
+    // a 2:1 flag ends halfway along the bottom edge, and to draw them in the
+    // TRIANGLES' colours -- every saltire on every generated map was a field
+    // with two crooked stripes of itself and one of white.
+    const Color sides = getColor(colors, 0, DARKGRAY);
+    const Color cross = getColor(colors, 1, WHITE);
+    const Color ends  = getColor(colors, 2, sides);
+    const float half = h * 0.09f;
+    const float len = std::sqrt((float)w * w + (float)h * h);
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
-            // Which side of the X?  Sign of (x - cx) and (y - cy) determines
-            if (abs(x - cx) > abs(y - cy)) {
-                // Left/right of X — check left triangle or right
-                ImageDrawPixel(img, x, y, (x < cx) ? c1 : c2);
-            } else {
-                ImageDrawPixel(img, x, y, (y < cy) ? c3 : c4);
+            const float fx = x + 0.5f, fy = y + 0.5f;
+            // Distances to the two diagonals.
+            const float d1 = std::fabs(fx * h - fy * w) / len;
+            const float d2 = std::fabs(fx * h + fy * w - (float)w * h) / len;
+            Color c;
+            if (d1 <= half || d2 <= half) c = cross;
+            else {
+                // Above both diagonals or below both: the top or bottom triangle.
+                const bool belowD1 = fy * w > fx * h, belowD2 = fy * w > (float)w * h - fx * h;
+                c = (belowD1 == belowD2) ? ends : sides;
             }
+            ImageDrawPixel(img, x, y, c);
         }
-    // Draw the X stripes
-    int bw = std::max(1, w / 14);
-    for (int t = -bw/2; t <= bw/2; ++t) {
-        for (int y = 0; y < h; ++y) {
-            int xx1 = y + t;
-            int xx2 = (h - y) + t;
-            if (xx1 >= 0 && xx1 < w) ImageDrawPixel(img, xx1, y, c3);
-            if (xx2 >= 0 && xx2 < w) ImageDrawPixel(img, xx2, y, c4);
-        }
-    }
 }
 
 void FlagRenderer::drawCanton(Image* img, int w, int h, const std::vector<Color>& colors) {
@@ -789,6 +793,67 @@ void FlagRenderer::drawBorder(Image* img, int w, int h, const std::vector<Color>
     fillRect(img, 0, h - bw, w, bw, border);
     fillRect(img, 0, 0, bw, h, border);
     fillRect(img, w - bw, 0, bw, h, border);
+}
+
+// A Y laid on its side, opening to the fly: two fields, the pall between them,
+// and a triangle in the hoist it encloses. South Africa's construction.
+void FlagRenderer::drawPall(Image* img, int w, int h, const std::vector<Color>& colors) {
+    const Color top = getColor(colors, 0, DARKGRAY), bottom = getColor(colors, 1, LIGHTGRAY);
+    const Color pall = getColor(colors, 2, WHITE), hoist = getColor(colors, 3, BLACK);
+    const float cx = w * 0.40f, cy = h * 0.5f, half = h * 0.10f;   // the arms' half-width
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const float fy = y + 0.5f, fx = x + 0.5f;
+            Color c = fy < cy ? top : bottom;
+            // The stem: a horizontal band from the junction to the fly.
+            const bool stem = fx >= cx && std::fabs(fy - cy) <= half;
+            // The arms: from the hoist corners to the junction.
+            const float ty = cy + (fy < cy ? -1.0f : 1.0f) * (cy * (1.0f - fx / cx));
+            const bool arm = fx < cx + half && std::fabs(fy - ty) <= half * 1.25f;
+            // Inside the arms, at the hoist: the triangle.
+            const float spread = cy * (1.0f - fx / cx) - half * 1.25f;
+            if (fx < cx && std::fabs(fy - cy) < spread) c = hoist;
+            else if (stem || arm) c = pall;
+            ImageDrawPixel(img, x, y, c);
+        }
+}
+
+// A band at the hoist whose edge is a row of teeth into the field.
+void FlagRenderer::drawSerrated(Image* img, int w, int h, const std::vector<Color>& colors) {
+    const Color band = getColor(colors, 0, WHITE), field = getColor(colors, 1, MAROON);
+    const int teeth = 7;
+    const float base = w * 0.26f, depth = w * 0.07f, period = (float)h / teeth;
+    for (int y = 0; y < h; ++y) {
+        const float ph = std::fmod(y + 0.5f, period) / period;           // 0..1 within a tooth
+        const float edge = base + depth * (1.0f - std::fabs(2.0f * ph - 1.0f));
+        for (int x = 0; x < w; ++x) ImageDrawPixel(img, x, y, (x + 0.5f) < edge ? band : field);
+    }
+}
+
+// A band from the lower hoist to the upper fly, between two fields.
+void FlagRenderer::drawBend(Image* img, int w, int h, const std::vector<Color>& colors) {
+    const Color upper = getColor(colors, 0, DARKGRAY), band = getColor(colors, 1, WHITE);
+    const Color lower = getColor(colors, 2, upper);
+    // Distance from the diagonal (0,h)-(w,0), in units of the flag's height.
+    const float len = std::sqrt((float)w * w + (float)h * h);
+    const float half = h * 0.17f;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const float d = ((x + 0.5f) * h + (y + 0.5f) * w - (float)w * h) / len;
+            ImageDrawPixel(img, x, y, std::fabs(d) <= half ? band : (d < 0 ? upper : lower));
+        }
+}
+
+// Three bands with a thin line between each: outer, line, centre, bottom.
+void FlagRenderer::drawTribandFimbriated(Image* img, int w, int h, const std::vector<Color>& colors) {
+    const Color top = getColor(colors, 0, DARKGRAY), line = getColor(colors, 1, WHITE);
+    const Color mid = getColor(colors, 2, BLUE), bottom = getColor(colors, 3, top);
+    fillImage(img, mid);
+    const int band = h * 6 / 18, fim = std::max(1, h / 18);
+    fillRect(img, 0, 0, w, band, top);
+    fillRect(img, 0, band, w, fim, line);
+    fillRect(img, 0, h - band - fim, w, fim, line);
+    fillRect(img, 0, h - band, w, band, bottom);
 }
 
 void FlagRenderer::drawSunburst(Image* img, int w, int h, const std::vector<Color>& colors) {
@@ -867,6 +932,10 @@ void FlagRenderer::drawFlagBackground(Image* img, const FlagPattern& pattern, in
         case FlagType::CROSS_GREEK:   drawGreekCross(img, width, height, pattern.colors); break;
         case FlagType::STRIPED_EDGE:  drawBorder(img, width, height, pattern.colors); break;
         case FlagType::SUNBURST:      drawSunburst(img, width, height, pattern.colors); break;
+        case FlagType::PALL:          drawPall(img, width, height, pattern.colors); break;
+        case FlagType::SERRATED:      drawSerrated(img, width, height, pattern.colors); break;
+        case FlagType::BEND:          drawBend(img, width, height, pattern.colors); break;
+        case FlagType::TRIBAND_FIMBRIATED: drawTribandFimbriated(img, width, height, pattern.colors); break;
     }
 }
 
@@ -1116,14 +1185,52 @@ void FlagRenderer::drawSymbol(Image* img, const FlagSymbol& sym, int width, int 
         }
         const int fx = best->x, fy = best->y, fw = best->w, fh = best->h;
 
-        fillRectMasked(img, fx, fy, fw, fh, s.fieldColor);
+        // ── The field's colour: asked for, then checked against the flag ──
+        //
+        // The identity asks for its own solid -- gold for a liberal -- and that
+        // was painted whatever the flag already was. A liberal restyle had just
+        // turned the Union Jack's red to almost exactly that gold, so the field
+        // vanished into the crosses and the emblem floated on nothing. The
+        // asked-for colour is kept when it stands apart from every colour the
+        // flag is painted in and carries the emblem; otherwise its own family,
+        // darker or lighter, then black or white, whichever separates best.
+        const std::vector<Color> flagCols = flagcolor::dominantColors(*img, b.x, b.y, b.w, b.h);
+        Color fill = s.fieldColor;
+        {
+            std::vector<Color> cands = {s.fieldColor};
+            // Deeper shades only: a pastel of the identity's colour -- pink for a
+            // red canton on a red flag -- reads as faded, not as a field.
+            for (float L : {0.12f, 0.20f, 0.28f, 0.38f})
+                cands.push_back(flagcolor::withLightness(s.fieldColor, L));
+            cands.push_back({22, 24, 30, 255});
+            cands.push_back({245, 245, 242, 255});
+            float bestScore = -1.0f;
+            for (size_t i = 0; i < cands.size(); ++i) {
+                const Color c = cands[i];
+                if (!flagcolor::readableOn(sc, c)) continue;
+                const float sep = std::min(60.0f, flagcolor::nearestDelta(c, flagCols));
+                // The asked-for colour wins anything close, its family next.
+                const float score = sep + (i == 0 ? 12.0f : i <= 4 ? 6.0f : 0.0f);
+                if (sep >= 30.0f && i == 0) { fill = c; break; }
+                if (score > bestScore) { bestScore = score; fill = c; }
+            }
+        }
+        // What borders the field, measured before it is painted over.
+        const int ring = std::max(4, b.h / 8);
+        const std::vector<Color> around = flagcolor::dominantColors(
+            *img, fx - ring, fy - ring, fw + 2 * ring, fh + 2 * ring);
+
+        fillRectMasked(img, fx, fy, fw, fh, fill);
 
         // Where it does not separate itself, fimbriate it -- the same answer as
         // for an emblem that will not show against its ground, and the reason
-        // real flags outline a canton at all.
-        if (std::fabs(luminanceOf(s.fieldColor) - under.mean) < 0.16f) {
-            const Color edge = (luminanceOf(s.fieldColor) > 0.5f) ? Color{20, 22, 28, 255}
-                                                                    : Color{245, 245, 242, 255};
+        // real flags outline a canton at all. Judged against the colours that
+        // actually border it, not the mean of what it covers: the mean of navy,
+        // white and gold is a grey no gold canton is ever close to.
+        if (flagcolor::nearestDelta(fill, around) < 25.0f ||
+            std::fabs(luminanceOf(fill) - under.mean) < 0.16f) {
+            const Color dark{20, 22, 28, 255}, light{245, 245, 242, 255};
+            const Color edge = flagcolor::deltaE(fill, dark) > flagcolor::deltaE(fill, light) ? dark : light;
             const int t = std::max(2, b.h / 48);
             // Only the edges that face the rest of the flag: an edge on the
             // flag's own border is a line drawn on nothing.
@@ -1155,7 +1262,12 @@ void FlagRenderer::drawSymbol(Image* img, const FlagSymbol& sym, int width, int 
         // emblem on its own field is judged against that field.
         const FieldStats stats = measureField(*img, cx, cy, extent);
         const float symLum = luminanceOf(sc);
-        if (std::fabs(symLum - stats.mean) < 0.30f || stats.variance > 0.02f) {
+        // Luminance misses a hue clash -- a white star on pale gold, a red one
+        // on blue -- so the colour the emblem mostly sits on is judged too.
+        const std::vector<Color> ground =
+            flagcolor::dominantColors(*img, cx - extent, cy - extent, 2 * extent + 1, 2 * extent + 1, 0.15f, 3);
+        const bool clash = !ground.empty() && !flagcolor::readableOn(sc, ground[0]);
+        if (clash || std::fabs(symLum - stats.mean) < 0.30f || stats.variance > 0.02f) {
             outlineColor = (stats.mean > 0.5f) ? Color{20, 22, 28, 255}
                                                : Color{245, 245, 242, 255};
             // ...unless the outline would be the emblem's own colour, in which
@@ -1341,6 +1453,18 @@ Image svgImg = rasterizeSVG(svgName, r * 2, r * 2, baseDir, odmData);
 
 Texture2D FlagRenderer::render(const FlagPattern& pattern, int width, int height, const std::string& baseDir,
                                  const std::unordered_map<std::string, std::string>* odmData) {
+    Image img = renderImage(pattern, width, height, baseDir, odmData);
+    Texture2D tex = LoadTextureFromImage(img);
+    UnloadImage(img);
+    return tex;
+}
+
+/**
+ * The finished flag as pixels, with no GPU involved -- what render() uploads,
+ * and what a headless tool (tests/flag_sheet.cpp) writes to a PNG.
+ */
+Image FlagRenderer::renderImage(const FlagPattern& pattern, int width, int height, const std::string& baseDir,
+                                const std::unordered_map<std::string, std::string>* odmData) {
     if (!pattern.imagePath.empty()) {
         std::string fileExt;
         std::string::size_type dot = pattern.imagePath.rfind('.');
@@ -1365,9 +1489,8 @@ Texture2D FlagRenderer::render(const FlagPattern& pattern, int width, int height
                 } else {
                     dst = svgImg;
                 }
-                Texture2D tex = compose(&dst, pattern, width, height, baseDir, odmData);
-                UnloadImage(dst);
-                return tex;
+                composeImage(&dst, pattern, width, height, baseDir, odmData);
+                return dst;
             }
         } else {
             std::string fullPath = baseDir.empty() ? pattern.imagePath : baseDir + "/" + pattern.imagePath;
@@ -1387,18 +1510,16 @@ Texture2D FlagRenderer::render(const FlagPattern& pattern, int width, int height
             }
             if (src.data != nullptr) {
                 ImageResize(&src, width, height);
-                Texture2D tex = compose(&src, pattern, width, height, baseDir, odmData);
-                UnloadImage(src);
-                return tex;
+                composeImage(&src, pattern, width, height, baseDir, odmData);
+                return src;
             }
         }
     }
 
     Image img = GenImageColor(width, height, BLANK);
     drawFlagBackground(&img, pattern, width, height);
-    Texture2D tex = compose(&img, pattern, width, height, baseDir, odmData);
-    UnloadImage(img);
-    return tex;
+    composeImage(&img, pattern, width, height, baseDir, odmData);
+    return img;
 }
 
 /**
@@ -1415,6 +1536,13 @@ Texture2D FlagRenderer::render(const FlagPattern& pattern, int width, int height
 Texture2D FlagRenderer::compose(Image* img, const FlagPattern& pattern, int width, int height,
                                  const std::string& baseDir,
                                  const std::unordered_map<std::string, std::string>* odmData) {
+    composeImage(img, pattern, width, height, baseDir, odmData);
+    return LoadTextureFromImage(*img);
+}
+
+void FlagRenderer::composeImage(Image* img, const FlagPattern& pattern, int width, int height,
+                                const std::string& baseDir,
+                                const std::unordered_map<std::string, std::string>* odmData) {
     recolorFlag(img, pattern.recolor);
 
     // Symbols go ON TOP of a real flag image, they are not skipped by it. The
@@ -1427,7 +1555,6 @@ Texture2D FlagRenderer::compose(Image* img, const FlagPattern& pattern, int widt
         drawSymbol(img, sym, width, height, baseDir, odmData);
 
     if (pattern.censored) imageBlur(img, 4);
-    return LoadTextureFromImage(*img);
 }
 
 // ══════════════════════════════════════════════════════

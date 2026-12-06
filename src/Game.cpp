@@ -5616,6 +5616,10 @@ std::string flagPatternToJsonString(const FlagPattern& fp) {
         case FlagType::CROSS_GREEK:     tn = "cross_greek"; break;
         case FlagType::STRIPED_EDGE:    tn = "striped_edge"; break;
         case FlagType::SUNBURST:        tn = "sunburst"; break;
+        case FlagType::PALL:            tn = "pall"; break;
+        case FlagType::SERRATED:        tn = "serrated"; break;
+        case FlagType::BEND:            tn = "bend"; break;
+        case FlagType::TRIBAND_FIMBRIATED: tn = "triband_fimbriated"; break;
         case FlagType::SOLID: default:  tn = "solid"; break;
     }
     f["type"] = tn;
@@ -5672,6 +5676,10 @@ std::string flagPatternToJsonString(const FlagPattern& fp) {
                 case SymbolType::TEXT_BLOCK:     st = "text_block"; break;
                 case SymbolType::COAT_ARMS:      st = "coat_arms"; break;
                 case SymbolType::CENSOR_BAR:     st = "censor_bar"; break;
+                // A rebel's charge is usually an SVG by path. With no name
+                // here it was dropped from every save, and a breakaway state
+                // reloaded with a bare field.
+                case SymbolType::SVG_FILE:       st = "svg_file"; break;
                 default: break;   // NONE and anything new: nothing to write
             }
             if (!st) continue;
@@ -5683,6 +5691,19 @@ std::string flagPatternToJsonString(const FlagPattern& fp) {
             s["y"] = sym.y;
             s["size"] = sym.size;
             s["rotation"] = sym.rotation;
+            if (sym.layout != SymbolLayout::SINGLE) {
+                const char* ln = "single";
+                switch (sym.layout) {
+                    case SymbolLayout::ROW: ln = "row"; break;
+                    case SymbolLayout::ARC: ln = "arc"; break;
+                    case SymbolLayout::CIRCLE: ln = "circle"; break;
+                    case SymbolLayout::GRID: ln = "grid"; break;
+                    case SymbolLayout::ESCORTED: ln = "escorted"; break;
+                    default: break;
+                }
+                s["layout"] = ln;
+            }
+            if (sym.autoContrast) s["autoContrast"] = true;
             nlohmann::json sc = nlohmann::json::array();
             for (auto& c : sym.colors) sc.push_back(hexOf(c));
             s["colors"] = sc;

@@ -26,7 +26,12 @@ enum class FlagType {
     CROSS_NORDIC,    // Nordic cross offset to hoist (Denmark, Sweden)
     CROSS_GREEK,     // Greek cross centered (Switzerland)
     STRIPED_EDGE,    // border/stripe around edge
-    SUNBURST         // rays radiating from center
+    SUNBURST,        // rays radiating from center
+    // Appended, so no existing value moves.
+    PALL,            // a Y on its side (South Africa): top, bottom, pall, hoist triangle
+    SERRATED,        // a hoist band with a zigzag edge (Qatar, Bahrain): band, field
+    BEND,            // a diagonal band between two fields (Tanzania): upper, band, lower
+    TRIBAND_FIMBRIATED // three bands with thin lines between (Gambia): outer, line, centre, bottom
 };
 
 // ── Symbols that can be overlaid ──
@@ -206,6 +211,13 @@ public:
     static Texture2D render(const FlagPattern& pattern, int width, int height, const std::string& baseDir = "",
                              const std::unordered_map<std::string, std::string>* odmData = nullptr);
 
+    /** render() without the upload: the finished flag as an Image the caller unloads. */
+    static Image renderImage(const FlagPattern& pattern, int width, int height, const std::string& baseDir = "",
+                             const std::unordered_map<std::string, std::string>* odmData = nullptr);
+    static void composeImage(Image* img, const FlagPattern& pattern, int width, int height,
+                             const std::string& baseDir,
+                             const std::unordered_map<std::string, std::string>* odmData);
+
     // SVG rasterization with cache (public: the map editor previews dropped-in
     // custom flag SVGs through it)
     static Image rasterizeSVG(const std::string& filePath, int width, int height, const std::string& baseDir,
@@ -235,6 +247,10 @@ private:
     static void drawGreekCross(Image* img, int w, int h, const std::vector<Color>& colors);
     static void drawBorder(Image* img, int w, int h, const std::vector<Color>& colors);
     static void drawSunburst(Image* img, int w, int h, const std::vector<Color>& colors);
+    static void drawPall(Image* img, int w, int h, const std::vector<Color>& colors);
+    static void drawSerrated(Image* img, int w, int h, const std::vector<Color>& colors);
+    static void drawBend(Image* img, int w, int h, const std::vector<Color>& colors);
+    static void drawTribandFimbriated(Image* img, int w, int h, const std::vector<Color>& colors);
 
     // Symbol drawing helpers (all now use SVG_FILE from Wikipedia)
     // Only procedural fallbacks remain for symbols without SVG equivalents

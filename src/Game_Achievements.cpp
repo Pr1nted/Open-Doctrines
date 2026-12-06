@@ -21,6 +21,7 @@
 #include "achievements/Achievements.h"
 #include "achievements/AchievementCatalog.gen.h"
 #include "Sheet.h"
+#include "Theme.h"
 #include "i18n/Text.h"
 #include "net/AccountClient.h"
 #include "platform/SteamBridge.h"

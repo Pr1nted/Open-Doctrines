@@ -2723,9 +2723,10 @@ void Game::loadStateJsonBody(const std::string& json) {
             if (cit == all.end()) continue;
             Country& c = cit->second;
             if (!c.rootSaved) {
-                c.rootName  = c.name;
-                c.rootFlag  = c.flagActual;
-                c.rootSaved = true;
+                c.rootName         = c.name;
+                c.rootFlag         = c.flagActual;
+                c.rootFlagCensored = c.flagCensored;
+                c.rootSaved        = true;
             }
             c.identityQuadrant  = node.value("quadrant", 0);
             c.identityIntensity = node.value("intensity", 0);
@@ -2735,8 +2736,13 @@ void Game::loadStateJsonBody(const std::string& json) {
             id.quadrant  = (IdeologyQuadrant)c.identityQuadrant;
             id.intensity = (IdeologyIntensity)c.identityIntensity;
             c.name          = politid::applyName(c.rootName, id);
-            c.flagActual    = politid::applyFlag(c.rootFlag, id);
-            c.flagCensored  = c.flagActual;
+            // The same seed and the same two builds as the live restyle
+            // (Game_Policies.cpp), or a reload redraws the emblem: unseeded,
+            // every restyled country came back with its vocabulary's first
+            // charge, and the censored flag was a copy of the actual one.
+            const uint32_t seed = politid::seedFromName(c.rootName);
+            c.flagActual    = politid::applyFlag(c.rootFlag, id, seed, false);
+            c.flagCensored  = politid::applyFlag(c.rootFlagCensored, id, seed, true);
         }
         // The label layer and the flag textures are both built from what has
         // just changed. The textures cannot be rebuilt HERE: the .odmap entries

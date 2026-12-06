@@ -42,6 +42,7 @@ static SymbolType parseSymbolType(const std::string& s) {
     if (s == "text" || s == "text_block") return SymbolType::TEXT_BLOCK;
     if (s == "coat_arms") return SymbolType::COAT_ARMS;
     if (s == "censor_bar") return SymbolType::CENSOR_BAR;
+    if (s == "svg_file") return SymbolType::SVG_FILE;   // the path is in "text"
     return SymbolType::NONE;
 }
 
@@ -72,6 +73,10 @@ static FlagPattern parseFlag(const nlohmann::json& j) {
     else if (type == "cross_greek" || type == "cross") fp.type = FlagType::CROSS_GREEK;
     else if (type == "striped_edge") fp.type = FlagType::STRIPED_EDGE;
     else if (type == "sunburst")     fp.type = FlagType::SUNBURST;
+    else if (type == "pall")         fp.type = FlagType::PALL;
+    else if (type == "serrated")     fp.type = FlagType::SERRATED;
+    else if (type == "bend")         fp.type = FlagType::BEND;
+    else if (type == "triband_fimbriated") fp.type = FlagType::TRIBAND_FIMBRIATED;
     else fp.type = FlagType::SOLID;
 
     if (j.contains("colors")) {
@@ -91,6 +96,13 @@ static FlagPattern parseFlag(const nlohmann::json& j) {
             fs.y = s.value("y", 0.5);
             fs.size = s.value("size", 0.3);
             fs.rotation = s.value("rotation", 0.0);
+            // Written by flagPatternToJsonString since generated flags began
+            // arranging their charges; absent on everything older.
+            const std::string lay = s.value("layout", "single");
+            fs.layout = lay == "row" ? SymbolLayout::ROW : lay == "arc" ? SymbolLayout::ARC
+                      : lay == "circle" ? SymbolLayout::CIRCLE : lay == "grid" ? SymbolLayout::GRID
+                      : lay == "escorted" ? SymbolLayout::ESCORTED : SymbolLayout::SINGLE;
+            fs.autoContrast = s.value("autoContrast", false);
             if (s.contains("colors")) {
                 for (auto& c : s["colors"]) {
                     fs.colors.push_back(hexToColor(c.get<std::string>()));
