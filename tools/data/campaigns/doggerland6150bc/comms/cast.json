@@ -1,0 +1,8 @@
+{
+ "_": "The campaign's own speakers. Nobody here is a real person, and nobody's name survives from 6150 BC: the elder, the speaker and the headman are characters and, like every foreign speaker in a campaign, have no face -- the link shows the voice only. The Dogger folk's side is spoken for by the game's own Advisor and Signals Officer.",
+ "characters": {
+  "Elder": {"faceless": true, "display": "The River Elder", "role": "The River People", "voice": "analyst"},
+  "Speaker": {"faceless": true, "display": "The Hill Speaker", "role": "The Hill People", "voice": "unknown"},
+  "Headman": {"faceless": true, "display": "The Fjord Headman", "role": "The Fjord People", "voice": "quartermaster"}
+ }
+}

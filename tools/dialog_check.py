@@ -95,35 +95,52 @@ def compare(en, tr, label, problems):
 DEV_ONLY = {"markup_demo.oddlg", "tutorial_pointer.oddlg"}
 
 
+def roots():
+    """The game's own dialogue, then each campaign's (tools/data/campaigns/
+    <id>/dialog/), which is translated and checked the same way."""
+    yield "", DIALOG
+    camps = os.path.join(ROOT, "tools", "data", "campaigns")
+    if os.path.isdir(camps):
+        for cid in sorted(os.listdir(camps)):
+            d = os.path.join(camps, cid, "dialog")
+            if os.path.isdir(os.path.join(d, "en")):
+                yield cid + ":", d
+
+
 def main():
     only = sys.argv[1] if len(sys.argv) > 1 else None
-    en_dir = os.path.join(DIALOG, "en")
-    scripts = sorted(f for f in os.listdir(en_dir) if f.endswith(".oddlg"))
-    # THE TEST CARDS ARE NOT CONTENT. markup_demo.oddlg and
-    # tutorial_pointer.oddlg exist to exercise the textbox markup and the
-    # pointer against a script that uses every feature once; only
-    # Game_Screenshots.cpp opens them, and the tutorial walk skips them on
-    # purpose. Counting them as untranslated left a permanent "40 not yet
-    # translated" on a run where every line a player can reach was done.
-    scripts = [s for s in scripts if s not in DEV_ONLY]
-
-    langs = sorted(d for d in os.listdir(DIALOG)
-                   if d != "en" and os.path.isdir(os.path.join(DIALOG, d)))
-    if only:
-        langs = [only]
-
     problems, checked, missing = [], 0, 0
-    for lang in langs:
-        for s in scripts:
-            path = os.path.join(DIALOG, lang, s)
-            if not os.path.exists(path):
-                missing += 1          # falls back to English; not an error
-                continue
-            en = open(os.path.join(en_dir, s), encoding="utf-8").read()
-            tr = open(path, encoding="utf-8").read()
-            compare(en, tr, f"{lang}/{s}", problems)
-            problems.extend(markup_problems(tr, f"{lang}/{s}"))
-            checked += 1
+    for tag, root in roots():
+        en_dir = os.path.join(root, "en")
+        scripts = sorted(f for f in os.listdir(en_dir) if f.endswith(".oddlg"))
+        # THE TEST CARDS ARE NOT CONTENT. markup_demo.oddlg and
+        # tutorial_pointer.oddlg exist to exercise the textbox markup and the
+        # pointer against a script that uses every feature once; only
+        # Game_Screenshots.cpp opens them, and the tutorial walk skips them on
+        # purpose. Counting them as untranslated left a permanent "40 not yet
+        # translated" on a run where every line a player can reach was done.
+        scripts = [s for s in scripts if s not in DEV_ONLY]
+
+        langs = sorted(d for d in os.listdir(root)
+                       if d != "en" and os.path.isdir(os.path.join(root, d)))
+        if only:
+            langs = [only] if os.path.isdir(os.path.join(root, only)) or not tag else []
+
+        for lang in langs:
+            for s in scripts:
+                path = os.path.join(root, lang, s)
+                if not os.path.exists(path):
+                    missing += 1          # falls back to English; not an error
+                    continue
+                en = open(os.path.join(en_dir, s), encoding="utf-8").read()
+                tr = open(path, encoding="utf-8").read()
+                compare(en, tr, f"{tag}{lang}/{s}", problems)
+                problems.extend(markup_problems(tr, f"{tag}{lang}/{s}"))
+                checked += 1
+            # A translation of a script the English no longer has is dead.
+            for s in sorted(os.listdir(os.path.join(root, lang)) if os.path.isdir(os.path.join(root, lang)) else []):
+                if s.endswith(".oddlg") and s not in scripts and s not in DEV_ONLY:
+                    problems.append(f"{tag}{lang}/{s}: no English original (stale)")
 
     for p in problems:
         print(p)

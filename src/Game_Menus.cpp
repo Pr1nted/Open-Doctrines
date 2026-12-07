@@ -2638,7 +2638,7 @@ void Game::drawCampaignsBody() {
     const char* title = T("Campaigns");
     int titleSize = 50;
     int titleW = MeasureText(title, titleSize);
-    drawFlameIcon(centerX - titleW / 2 - 28, 110 + titleSize / 2, 20.0f);
+    drawFlameIcon(centerX - titleW / 2 - 30, 110 + titleSize / 2, 24.0f);
     DrawText(title, centerX - titleW / 2, 110, titleSize, hexToColor(m_config.accent()));
 
     if (m_campaignEntries.empty()) {

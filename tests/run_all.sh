@@ -502,6 +502,12 @@ run "translatable strings" python3 "$root/tools/i18n_extract.py" --check
 # and a Latin letter inside a Cyrillic word is invisible by eye. Both are
 # cheap to check and neither is catchable by reading.
 run "translation lint"     python3 "$root/tools/i18n_sync.py" --lint
+# Campaigns: a wait inside a block or a jump to nowhere is only reported when
+# a player reaches it; a translated dialogue that lost a choice key, or an
+# ending whose {placeholder} was translated, breaks in one language only.
+run "campaign scripts lint"   python3 "$root/tools/campaign_builders/lint.py"
+run "campaign dialogue"       python3 "$root/tools/dialog_check.py"
+run "campaign strings"        python3 "$root/tools/campaign_strings.py" --all --check
 
 step "the same seed plays the same game"
 "$root/tests/determinism_check.sh" "$build" || note_fail "determinism"

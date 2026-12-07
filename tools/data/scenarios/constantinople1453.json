@@ -1,0 +1,890 @@
+{
+  "$comment": "The sixth campaign. October 1452: the Sultan has built his fortress on the Bosporus and is casting guns. The walled city is far smaller than a province of the base map, so the script carves it out of its province at turn 0 (morph), handing the rest of Thrace and the whole Asian shore to the Sultan; Crete is joined to Venice's islands the same way. The Morea province also covers Attica at this resolution. No flag files: every power flies a banner drawn from its colour. Real people are not portrayed. The script is tools/data/campaigns/constantinople1453/.",
+  "schema": 1,
+  "id": "constantinople1453",
+  "name": "The Queen of Cities",
+  "date": "October 1452 AD",
+  "author": "OpenDoctrines",
+  "description": "Constantinople, 1452. A thousand years of Rome come down to one city, fourteen miles of wall and eight thousand men. The Sultan has a new fortress on the Bosporus, a new gun, and a hundred thousand soldiers. Rome has its walls, its faith, and a few months to find friends.",
+  "population_scale": 0.06,
+  "industry_scale": 0.015,
+  "industry_level_cap": 1,
+  "rebuild_geometry": false,
+  "powers": [
+    {
+      "iso": "BYZ",
+      "name": "Eastern Roman Empire",
+      "color": "#7a1f5c",
+      "boxes": [
+        {
+          "from": "TUR",
+          "bbox": [
+            29.3,
+            40.3,
+            29.6,
+            40.6
+          ],
+          "note": "Constantinople: the script carves the walled city out of this province at turn 0"
+        },
+        {
+          "from": "GRC",
+          "bbox": [
+            22.5,
+            36.5,
+            24.0,
+            37.8
+          ],
+          "note": "the Despotate of the Morea"
+        }
+      ],
+      "army": 8000,
+      "navy": 26,
+      "compass": {
+        "left": 0,
+        "auth": 70
+      },
+      "policies": [
+        "traditionalism"
+      ],
+      "population": 120000
+    },
+    {
+      "iso": "OTT",
+      "name": "Ottoman Sultanate",
+      "color": "#b5452a",
+      "owns": [
+        "TUR",
+        "BGR",
+        "MKD"
+      ],
+      "boxes": [
+        {
+          "from": "GRC",
+          "bbox": [
+            19.5,
+            38.5,
+            26.5,
+            42.0
+          ],
+          "note": "Thessaly, Macedonia, Thrace"
+        }
+      ],
+      "army": 100000,
+      "navy": 120,
+      "compass": {
+        "left": 0,
+        "auth": 80
+      },
+      "policies": [
+        "conscription"
+      ]
+    },
+    {
+      "iso": "TRE",
+      "name": "Empire of Trebizond",
+      "color": "#c9a227",
+      "boxes": [
+        {
+          "from": "TUR",
+          "bbox": [
+            37.5,
+            39.5,
+            40.5,
+            41.5
+          ]
+        }
+      ],
+      "army": 4000,
+      "compass": {
+        "left": 0,
+        "auth": 70
+      }
+    },
+    {
+      "iso": "KAR",
+      "name": "Beylik of Karaman",
+      "color": "#6b8e23",
+      "boxes": [
+        {
+          "from": "TUR",
+          "bbox": [
+            32.5,
+            36.5,
+            35.5,
+            38.9
+          ]
+        }
+      ],
+      "army": 20000,
+      "compass": {
+        "left": 0,
+        "auth": 75
+      }
+    },
+    {
+      "iso": "AQQ",
+      "name": "Aq Qoyunlu",
+      "color": "#8c6d46",
+      "boxes": [
+        {
+          "from": "TUR",
+          "bbox": [
+            39.5,
+            36.5,
+            45.0,
+            40.5
+          ]
+        }
+      ],
+      "army": 20000,
+      "compass": {
+        "left": 0,
+        "auth": 75
+      }
+    },
+    {
+      "iso": "QAR",
+      "name": "Qara Qoyunlu",
+      "color": "#4b5d67",
+      "owns": [
+        "IRQ",
+        "IRN",
+        "AZE",
+        "ARM"
+      ],
+      "army": 30000,
+      "compass": {
+        "left": 0,
+        "auth": 75
+      }
+    },
+    {
+      "iso": "GEO",
+      "name": "Kingdom of Georgia",
+      "color": "#8b3a3a",
+      "owns": [
+        "GEO"
+      ],
+      "army": 8000,
+      "compass": {
+        "left": 0,
+        "auth": 65
+      }
+    },
+    {
+      "iso": "MAM",
+      "name": "Mamluk Sultanate",
+      "color": "#d4b483",
+      "owns": [
+        "EGY",
+        "SYR",
+        "LBN",
+        "ISR",
+        "PSE",
+        "JOR",
+        "LBY"
+      ],
+      "army": 40000,
+      "navy": 20,
+      "compass": {
+        "left": 0,
+        "auth": 80
+      }
+    },
+    {
+      "iso": "HAF",
+      "name": "Hafsid Sultanate",
+      "color": "#5f8a6a",
+      "owns": [
+        "TUN",
+        "DZA"
+      ],
+      "army": 15000,
+      "compass": {
+        "left": 0,
+        "auth": 70
+      }
+    },
+    {
+      "iso": "MRN",
+      "name": "Marinid Sultanate",
+      "color": "#7a5a2a",
+      "owns": [
+        "MAR"
+      ],
+      "army": 15000,
+      "compass": {
+        "left": 0,
+        "auth": 70
+      }
+    },
+    {
+      "iso": "SRB",
+      "name": "Serbian Despotate",
+      "color": "#9b2335",
+      "owns": [
+        "SRB",
+        "MNE"
+      ],
+      "army": 10000,
+      "compass": {
+        "left": 0,
+        "auth": 65
+      }
+    },
+    {
+      "iso": "BOS",
+      "name": "Kingdom of Bosnia",
+      "color": "#2a4a8a",
+      "owns": [
+        "BIH"
+      ],
+      "army": 6000,
+      "compass": {
+        "left": 0,
+        "auth": 60
+      }
+    },
+    {
+      "iso": "ALB",
+      "name": "League of Lezhë",
+      "color": "#c0392b",
+      "owns": [
+        "ALB"
+      ],
+      "army": 10000,
+      "compass": {
+        "left": 0,
+        "auth": 60
+      }
+    },
+    {
+      "iso": "HUN",
+      "name": "Kingdom of Hungary",
+      "color": "#2f5d3a",
+      "owns": [
+        "HUN",
+        "SVK"
+      ],
+      "boxes": [
+        {
+          "from": "HRV",
+          "bbox": [
+            15.0,
+            45.0,
+            19.5,
+            46.5
+          ]
+        },
+        {
+          "from": "ROU",
+          "bbox": [
+            21.0,
+            45.5,
+            26.4,
+            47.15
+          ],
+          "note": "Transylvania"
+        }
+      ],
+      "army": 30000,
+      "compass": {
+        "left": 0,
+        "auth": 65
+      }
+    },
+    {
+      "iso": "WAL",
+      "name": "Wallachia",
+      "color": "#c0a060",
+      "boxes": [
+        {
+          "from": "ROU",
+          "bbox": [
+            22.0,
+            43.5,
+            27.5,
+            45.4
+          ]
+        }
+      ],
+      "army": 8000,
+      "compass": {
+        "left": 0,
+        "auth": 70
+      }
+    },
+    {
+      "iso": "MOL",
+      "name": "Moldavia",
+      "color": "#4060a0",
+      "owns": [
+        "MDA"
+      ],
+      "boxes": [
+        {
+          "from": "ROU",
+          "bbox": [
+            27.5,
+            45.0,
+            30.0,
+            48.5
+          ]
+        },
+        {
+          "from": "ROU",
+          "bbox": [
+            25.3,
+            47.2,
+            26.5,
+            48.5
+          ]
+        }
+      ],
+      "army": 8000,
+      "compass": {
+        "left": 0,
+        "auth": 70
+      }
+    },
+    {
+      "iso": "VEN",
+      "name": "Republic of Venice",
+      "color": "#2a6f97",
+      "boxes": [
+        {
+          "from": "ITA",
+          "bbox": [
+            11.0,
+            45.0,
+            13.5,
+            46.5
+          ]
+        },
+        {
+          "from": "HRV",
+          "bbox": [
+            15.5,
+            42.5,
+            17.0,
+            44.3
+          ],
+          "note": "Dalmatia"
+        },
+        {
+          "from": "GRC",
+          "bbox": [
+            27.0,
+            35.5,
+            28.5,
+            36.8
+          ],
+          "note": "the Aegean islands; Crete is joined to them at turn 0"
+        }
+      ],
+      "army": 12000,
+      "navy": 60,
+      "compass": {
+        "left": 30,
+        "auth": 50
+      }
+    },
+    {
+      "iso": "GEN",
+      "name": "Republic of Genoa",
+      "color": "#b22234",
+      "boxes": [
+        {
+          "from": "ITA",
+          "bbox": [
+            9.0,
+            44.0,
+            10.5,
+            44.8
+          ]
+        },
+        {
+          "from": "UKR",
+          "bbox": [
+            34.0,
+            44.5,
+            36.0,
+            45.6
+          ],
+          "note": "Caffa"
+        }
+      ],
+      "army": 6000,
+      "navy": 30,
+      "compass": {
+        "left": 30,
+        "auth": 50
+      }
+    },
+    {
+      "iso": "MIL",
+      "name": "Duchy of Milan",
+      "color": "#3b7d4f",
+      "boxes": [
+        {
+          "from": "ITA",
+          "bbox": [
+            7.0,
+            44.8,
+            11.0,
+            46.5
+          ]
+        }
+      ],
+      "army": 15000,
+      "compass": {
+        "left": 0,
+        "auth": 65
+      }
+    },
+    {
+      "iso": "FLO",
+      "name": "Republic of Florence",
+      "color": "#c76b29",
+      "boxes": [
+        {
+          "from": "ITA",
+          "bbox": [
+            10.5,
+            42.8,
+            12.5,
+            44.0
+          ]
+        }
+      ],
+      "army": 6000,
+      "compass": {
+        "left": 20,
+        "auth": 50
+      }
+    },
+    {
+      "iso": "PAP",
+      "name": "Papal States",
+      "color": "#e8c547",
+      "boxes": [
+        {
+          "from": "ITA",
+          "bbox": [
+            12.5,
+            41.8,
+            14.0,
+            43.0
+          ]
+        }
+      ],
+      "army": 6000,
+      "navy": 4,
+      "compass": {
+        "left": 0,
+        "auth": 75
+      }
+    },
+    {
+      "iso": "ARA",
+      "name": "Crown of Aragon",
+      "color": "#d9a441",
+      "boxes": [
+        {
+          "from": "ITA",
+          "bbox": [
+            8.0,
+            36.0,
+            18.5,
+            41.5
+          ],
+          "note": "Naples, Sicily and Sardinia"
+        },
+        {
+          "from": "ESP",
+          "bbox": [
+            -1.2,
+            38.5,
+            4.5,
+            43.0
+          ]
+        }
+      ],
+      "army": 20000,
+      "navy": 30,
+      "compass": {
+        "left": 0,
+        "auth": 65
+      }
+    },
+    {
+      "iso": "CAS",
+      "name": "Crown of Castile",
+      "color": "#a33b2b",
+      "owns": [
+        "ESP"
+      ],
+      "army": 25000,
+      "navy": 20,
+      "compass": {
+        "left": 0,
+        "auth": 70
+      }
+    },
+    {
+      "iso": "GRA",
+      "name": "Emirate of Granada",
+      "color": "#2e8b57",
+      "boxes": [
+        {
+          "from": "ESP",
+          "bbox": [
+            -4.0,
+            37.5,
+            -2.5,
+            38.6
+          ]
+        }
+      ],
+      "army": 10000,
+      "compass": {
+        "left": 0,
+        "auth": 70
+      }
+    },
+    {
+      "iso": "POR",
+      "name": "Kingdom of Portugal",
+      "color": "#1f5f8b",
+      "owns": [
+        "PRT"
+      ],
+      "army": 8000,
+      "navy": 15,
+      "compass": {
+        "left": 0,
+        "auth": 65
+      }
+    },
+    {
+      "iso": "FRA",
+      "name": "Kingdom of France",
+      "color": "#2c4f9e",
+      "owns": [
+        "FRA"
+      ],
+      "army": 40000,
+      "compass": {
+        "left": 0,
+        "auth": 70
+      }
+    },
+    {
+      "iso": "ENG",
+      "name": "Kingdom of England",
+      "color": "#b03030",
+      "owns": [
+        "GBR"
+      ],
+      "army": 20000,
+      "navy": 20,
+      "compass": {
+        "left": 0,
+        "auth": 65
+      }
+    },
+    {
+      "iso": "HRE",
+      "name": "Holy Roman Empire",
+      "color": "#c8b23a",
+      "owns": [
+        "DEU",
+        "AUT",
+        "CZE",
+        "CHE",
+        "NLD",
+        "BEL",
+        "LUX",
+        "SVN"
+      ],
+      "army": 40000,
+      "compass": {
+        "left": 0,
+        "auth": 60
+      }
+    },
+    {
+      "iso": "POL",
+      "name": "Kingdom of Poland",
+      "color": "#c74b5a",
+      "owns": [
+        "POL"
+      ],
+      "boxes": [
+        {
+          "from": "UKR",
+          "bbox": [
+            22.0,
+            48.0,
+            26.0,
+            51.0
+          ],
+          "note": "Red Ruthenia"
+        }
+      ],
+      "army": 20000,
+      "compass": {
+        "left": 0,
+        "auth": 60
+      }
+    },
+    {
+      "iso": "LIT",
+      "name": "Grand Duchy of Lithuania",
+      "color": "#6a8c3a",
+      "owns": [
+        "LTU",
+        "BLR"
+      ],
+      "boxes": [
+        {
+          "from": "UKR",
+          "bbox": [
+            27.0,
+            49.0,
+            35.0,
+            52.5
+          ]
+        }
+      ],
+      "army": 20000,
+      "compass": {
+        "left": 0,
+        "auth": 65
+      }
+    },
+    {
+      "iso": "MOS",
+      "name": "Grand Duchy of Moscow",
+      "color": "#7b4a2a",
+      "boxes": [
+        {
+          "from": "RUS",
+          "bbox": [
+            30.0,
+            53.0,
+            45.0,
+            59.0
+          ]
+        }
+      ],
+      "army": 25000,
+      "compass": {
+        "left": 0,
+        "auth": 80
+      }
+    },
+    {
+      "iso": "CRI",
+      "name": "Crimean Khanate",
+      "color": "#a0844b",
+      "boxes": [
+        {
+          "from": "UKR",
+          "bbox": [
+            32.0,
+            44.3,
+            34.0,
+            46.0
+          ]
+        },
+        {
+          "from": "UKR",
+          "bbox": [
+            29.0,
+            45.0,
+            39.0,
+            48.7
+          ],
+          "note": "the steppe"
+        }
+      ],
+      "army": 20000,
+      "compass": {
+        "left": 0,
+        "auth": 75
+      }
+    }
+  ],
+  "relations": {
+    "$comment": "Autumn 1452. Nobody is at war with the city yet; the script decides when the siege begins.",
+    "alliances": [
+      [
+        "HUN",
+        "WAL"
+      ],
+      [
+        "VEN",
+        "PAP"
+      ]
+    ],
+    "wars": [],
+    "non_aggression": [
+      [
+        "OTT",
+        "HUN"
+      ],
+      [
+        "OTT",
+        "SRB"
+      ],
+      [
+        "OTT",
+        "VEN"
+      ]
+    ]
+  },
+  "claims": [
+    {
+      "by": "OTT",
+      "on": "BYZ",
+      "note": "all of it"
+    },
+    {
+      "by": "BYZ",
+      "on": "OTT",
+      "bbox": [
+        19.5,
+        36.0,
+        30.0,
+        42.5
+      ],
+      "note": "Thrace and Greece"
+    }
+  ],
+  "ethnic_overrides": {
+    "$comment": "Anatolia in 1453: Turkish-speaking, with the Greek and Armenian communities it kept for another four centuries.",
+    "TUR": [
+      [
+        "Turkish",
+        70
+      ],
+      [
+        "Greek",
+        18
+      ],
+      [
+        "Armenian",
+        8
+      ],
+      [
+        "Kurdish",
+        4
+      ]
+    ]
+  },
+  "ethnic_by_power": {
+    "$comment": "The walled city sits inside modern Turkey; its people were Greek, with Armenian, Jewish and Italian quarters. Trebizond likewise.",
+    "BYZ": [
+      [
+        "Greek",
+        88
+      ],
+      [
+        "Armenian",
+        4
+      ],
+      [
+        "Jewish",
+        3
+      ],
+      [
+        "Italian",
+        5
+      ]
+    ],
+    "TRE": [
+      [
+        "Greek",
+        70
+      ],
+      [
+        "Laz",
+        15
+      ],
+      [
+        "Armenian",
+        10
+      ],
+      [
+        "Turkish",
+        5
+      ]
+    ]
+  },
+  "campaign": {
+    "id": "constantinople1453",
+    "player": "BYZ",
+    "player_name": "Byzantium",
+    "order": 8,
+    "places": {
+      "$comment": "Longitude, latitude.",
+      "city": [
+        28.97,
+        41.01
+      ],
+      "morea": [
+        22.37,
+        37.07
+      ],
+      "thrace": [
+        26.56,
+        41.68
+      ],
+      "bithynia": [
+        31.53,
+        40.91
+      ],
+      "islands": [
+        27.62,
+        36.3
+      ],
+      "greece": [
+        [
+          22.2,
+          39.77
+        ],
+        [
+          20.88,
+          40.0
+        ],
+        [
+          22.73,
+          39.39
+        ],
+        [
+          25.25,
+          40.42
+        ]
+      ],
+      "albania": [
+        19.8,
+        41.3
+      ],
+      "hungary_border": [
+        [
+          21.68,
+          45.95
+        ],
+        [
+          19.04,
+          47.5
+        ]
+      ],
+      "venice": [
+        12.08,
+        45.59
+      ]
+    }
+  }
+}

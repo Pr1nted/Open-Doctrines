@@ -1,0 +1,16 @@
+@Signals Officer
+*the dike at Muiden, with the sluice-keepers*
+---
+@Signals Officer
+The French are across the Rhine and into the Betuwe. The garrisons on the
+IJssel surrendered without a fight. **The water takes a month to rise.** If we
+open the sluices now, it is up before they reach Utrecht. If we wait, the
+farmers keep their harvest, and we hope.
+---
+@Advisor
+The whole line, from the Zuiderzee to the rivers, closes Holland off. The
+northern half alone -- Muiden to Gorinchem -- saves half the cost, and leaves
+the rivers to the south as the only way in.
+> Open every sluice. The whole line. -> full
+> The northern line only. -> north
+> Wait. Not yet. -> wait

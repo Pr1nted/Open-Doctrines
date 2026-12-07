@@ -12,7 +12,29 @@
 #include <algorithm>
 #include <cmath>
 
+std::string Game::mapText(const std::string& english) const {
+    if (english.empty()) return english;
+    const std::string& lang = od::i18n::language();
+    if (m_mapLangFor != lang) {
+        m_mapLangFor = lang;
+        m_mapLang.clear();
+        auto it = m_odmJsonData.find("lang/" + lang + ".json");
+        if (it != m_odmJsonData.end()) {
+            try {
+                for (auto& [k, v] : nlohmann::json::parse(it->second).items())
+                    if (v.is_string() && !v.get<std::string>().empty()) m_mapLang[k] = v.get<std::string>();
+            } catch (...) {
+                printf("[CAMPAIGN] lang/%s.json does not parse; showing English\n", lang.c_str());
+            }
+        }
+    }
+    if (auto hit = m_mapLang.find(english); hit != m_mapLang.end()) return hit->second;
+    return T(english);
+}
+
 void Game::resetCampaignState() {
+    m_mapLangFor.clear();                         // a new map may carry new words
+    m_mapLang.clear();
     m_scriptObjectives.clear();
     m_scriptMeters.clear();
     m_scriptTruces.clear();
@@ -44,6 +66,8 @@ void Game::scriptEndCampaign(bool won, const std::string& text) {
     m_scriptOutcome = won ? 1 : -1;
     m_scriptOutcomeText = text;
     printf("[SCRIPT] campaign %s: %s\n", won ? "WON" : "LOST", text.c_str());
+    if (getenv("OD_SCRIPT_COVER"))                // for tools/campaign_routes.py
+        fprintf(stderr, "[ENDING] %s turn=%d\n", won ? "win" : "lose", m_turnNumber);
     if (m_scriptReplaying || m_headless) return;
     pushPopup(PopupType::CAMPAIGN_END, won ? T("Victory") : T("Defeat"), text, 0,
               won ? "win" : "lose");

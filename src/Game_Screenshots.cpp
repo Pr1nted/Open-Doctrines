@@ -401,6 +401,10 @@ const Shot SHOTS[] = {
     {"news-classic",      20, true},
     {"docs",              20, false},
     {"docs-classic",      20, false},
+    // A campaign, from the save the tour was given (a campaign's save): its
+    // objectives and meters over the player's country, framed on it, and --
+    // with OD_SHOT_DIALOG=name -- one of the campaign's own conversations open.
+    {"campaign-live",    240, true},
     {"exile-popup",       25, true},
     {"exile",             25, true},
     {"exile-classic",     25, true},
@@ -668,6 +672,16 @@ bool Game::tickScreenshotTour() {
                 int best = 0, bestN = 0;
                 for (int cid = 1; cid < (int)byCountry.size(); ++cid)
                     if (byCountry[cid] > bestN) { bestN = byCountry[cid]; best = cid; }
+                // A campaign is played as one country, and its HUD is that
+                // country's: photograph it as the campaign is played.
+                // OD_SHOT_ISO names it where the save does not (a save's
+                // own metadata does not carry the campaign's player).
+                std::string camp = m_mapPlayerIso;
+                if (const char* iso = std::getenv("OD_SHOT_ISO")) camp = iso;
+                if (!camp.empty()) {
+                    const int c = cidForIso(camp);
+                    if (c > 0) { best = c; bestN = c < (int)byCountry.size() ? byCountry[c] : 0; }
+                }
                 m_playerCountryId = best;
                 fogPlayerChanged();
                 printf("[SHOT] playing as country %d (%d provinces)\n", best, bestN);
@@ -1499,6 +1513,28 @@ bool Game::tickScreenshotTour() {
             }
         } else if (name == "world-map") {
             m_activeViewTab = 0;          // no panel: this shot is the map itself
+        } else if (name == "campaign-live") {
+            m_activeViewTab = 0;
+            // Framed on the player's country: the middle of its provinces.
+            float sx = 0.0f, sy = 0.0f;
+            int n = 0;
+            for (auto& [pid, prov] : m_provinces.getAllProvinces()) {
+                if (prov.countryId != m_playerCountryId) continue;
+                auto c = m_provinceCenters.find(pid);
+                if (c == m_provinceCenters.end()) continue;
+                sx += c->second.x; sy += c->second.y; ++n;
+            }
+            float zoom = 6.0f;
+            if (const char* z = std::getenv("OD_SHOT_ZOOM")) zoom = (float)std::atof(z);
+            if (n > 0 && m_renderer)
+                m_renderer->snapTo(sx / n, sy / n, m_renderer->getMinZoom() * zoom);
+            if (const char* d = std::getenv("OD_SHOT_DIALOG")) {
+                // OD_SHOT_DIALOG_PAGE=N opens it at page N (from 0), so a
+                // question on the last page can be photographed.
+                if (*d && beginMapDialogue(d))
+                    if (const char* pg = std::getenv("OD_SHOT_DIALOG_PAGE"))
+                        m_dialog.jumpTo(std::atoi(pg));
+            }
         } else if (name == "globe" || name == "globe-names" ||
                    name.rfind("globe-unroll", 0) == 0 ||
                    name.rfind("globe-", 0) == 0) {

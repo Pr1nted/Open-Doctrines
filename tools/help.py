@@ -279,7 +279,7 @@ GROUPS = [
         "plan9_package.py", "plan9_9front.py",
     ]),
     ("Building the world data", [
-        "run_pipeline.py", "generate_scenario.py", "overlay_real_data.py",
+        "run_pipeline.py", "generate_scenario.py", "campaign_routes.py", "overlay_real_data.py",
         "download_external_data.py",
         "province_geo.py", "analyze_provinces.py", "build_iso_map.py",
         "generate_province_populations.py", "generate_minorities.py",
@@ -339,6 +339,8 @@ GROUPS = [
         # wrapped around machinery -- page breaks, :: directives, choice keys --
         # and the machinery has to survive translation intact.
         "dialog_check.py", "odmenu_check.py",
+        # A campaign's objectives, meters, endings and cast: lang/<code>.json.
+        "campaign_strings.py",
     ]),
     ("Licensing and provenance", [
         "gen_notices.py", "audit_flag_licenses.py", "check_data_licences.py",

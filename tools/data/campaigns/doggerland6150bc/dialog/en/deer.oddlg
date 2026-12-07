@@ -1,0 +1,11 @@
+@Speaker
+*the Hill People's hunting ground, in a hard winter*
+---
+@Speaker
+The deer are thin and few, and your hunters are in our woods. **Share what
+you kill with our families, or keep to the fens.**
+---
+@Advisor
+Our own children are hungry too.
+> Share the kill. -> share
+> Our hunters feed our families first. -> keep

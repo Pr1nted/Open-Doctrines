@@ -169,6 +169,7 @@ private:
     /// Re-test the condition-parked flows (not the turn-parked ones).
     void resumeConditionWaits();
     std::vector<SuspendedScript> m_suspended;
+    void coverLabel(const std::string& flow, const std::string& label) const;
 
     // ── Tasks: several flows in one script, without a thread ──
     //

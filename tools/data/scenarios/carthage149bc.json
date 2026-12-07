@@ -1,0 +1,475 @@
+{
+  "$comment": "The fifth campaign. Spring 149 BC: Carthage has paid off the indemnity of the last war, raised an army against Numidia without Rome's leave, and given Rome the excuse it wanted. Borders are approximated with the modern province layer, as for every ancient scenario; Utica is in Carthage's own province on this map, so its defection is drawn as the north-west province going over to Rome. No flag files: every power flies a banner drawn from its colour. Real people are not portrayed. The script is tools/data/campaigns/carthage149bc/.",
+  "schema": 1,
+  "id": "carthage149bc",
+  "name": "The Third Demand",
+  "date": "March 149 BC",
+  "author": "OpenDoctrines",
+  "description": "Carthage, 149 BC. A Roman army has landed at Utica, and the consuls have a list. Carthage has given Rome everything it has asked for since Zama, and Rome has never yet run out of things to ask for.",
+  "population_scale": 0.04,
+  "industry_scale": 0.012,
+  "industry_level_cap": 1,
+  "rebuild_geometry": false,
+  "powers": [
+    {
+      "iso": "ROM",
+      "name": "Roman Republic",
+      "color": "#7c3048",
+      "owns": [
+        "ITA",
+        "ALB"
+      ],
+      "boxes": [
+        {
+          "from": "ESP",
+          "bbox": [
+            -6.5,
+            36.0,
+            0.6,
+            41.0
+          ],
+          "note": "Hispania Citerior and Ulterior, the coast"
+        },
+        {
+          "from": "ESP",
+          "bbox": [
+            0.5,
+            41.0,
+            3.5,
+            43.0
+          ],
+          "note": "Tarraco"
+        },
+        {
+          "from": "TUN",
+          "bbox": [
+            7.5,
+            35.95,
+            9.5,
+            37.6
+          ],
+          "note": "Utica and the north-west, gone over"
+        }
+      ],
+      "army": 150000,
+      "navy": 120,
+      "compass": {
+        "left": 0,
+        "auth": 60
+      },
+      "policies": [
+        "conscription",
+        "traditionalism",
+        "patriotic_education"
+      ]
+    },
+    {
+      "iso": "CAR",
+      "name": "Carthage",
+      "color": "#6a3d8f",
+      "boxes": [
+        {
+          "from": "TUN",
+          "bbox": [
+            9.5,
+            34.0,
+            11.5,
+            37.6
+          ]
+        },
+        {
+          "from": "TUN",
+          "bbox": [
+            8.5,
+            34.0,
+            9.5,
+            35.0
+          ]
+        }
+      ],
+      "army": 60000,
+      "navy": 30,
+      "population": 700000,
+      "compass": {
+        "left": 10,
+        "auth": 45
+      },
+      "policies": [
+        "merchant_marine",
+        "traditionalism"
+      ]
+    },
+    {
+      "iso": "NUM",
+      "name": "Kingdom of Numidia",
+      "color": "#b08d57",
+      "owns": [
+        "DZA"
+      ],
+      "boxes": [
+        {
+          "from": "TUN",
+          "bbox": [
+            7.0,
+            30.0,
+            11.5,
+            34.0
+          ],
+          "note": "the Emporia, taken from Carthage"
+        },
+        {
+          "from": "LBY",
+          "bbox": [
+            10.0,
+            30.5,
+            16.5,
+            34.0
+          ]
+        }
+      ],
+      "army": 50000,
+      "navy": 4,
+      "compass": {
+        "left": 0,
+        "auth": 75
+      },
+      "policies": [
+        "traditionalism",
+        "continental_army"
+      ]
+    },
+    {
+      "iso": "MAU",
+      "name": "Mauretania",
+      "color": "#cd853f",
+      "owns": [
+        "MAR"
+      ],
+      "army": 15000,
+      "navy": 3,
+      "compass": {
+        "left": 0,
+        "auth": 70
+      },
+      "policies": [
+        "traditionalism"
+      ]
+    },
+    {
+      "iso": "MAC",
+      "name": "Macedon",
+      "color": "#3d5a8f",
+      "owns": [
+        "MKD",
+        "BGR"
+      ],
+      "boxes": [
+        {
+          "from": "GRC",
+          "bbox": [
+            20.5,
+            39.6,
+            26.5,
+            41.8
+          ]
+        }
+      ],
+      "army": 30000,
+      "navy": 6,
+      "compass": {
+        "left": 0,
+        "auth": 80
+      },
+      "policies": [
+        "traditionalism",
+        "continental_army"
+      ]
+    },
+    {
+      "iso": "ACH",
+      "name": "Achaean League",
+      "color": "#4f8f8a",
+      "boxes": [
+        {
+          "from": "GRC",
+          "bbox": [
+            19.5,
+            34.5,
+            29.0,
+            39.6
+          ]
+        }
+      ],
+      "army": 25000,
+      "navy": 12,
+      "compass": {
+        "left": 10,
+        "auth": 40
+      },
+      "policies": [
+        "merchant_marine"
+      ]
+    },
+    {
+      "iso": "PRG",
+      "name": "Kingdom of Pergamon",
+      "color": "#8f6a3d",
+      "boxes": [
+        {
+          "from": "TUR",
+          "bbox": [
+            25.5,
+            36.0,
+            31.0,
+            41.0
+          ]
+        }
+      ],
+      "army": 20000,
+      "navy": 20,
+      "compass": {
+        "left": 5,
+        "auth": 70
+      },
+      "policies": [
+        "merchant_marine",
+        "traditionalism"
+      ]
+    },
+    {
+      "iso": "SEL",
+      "name": "Seleucid Empire",
+      "color": "#7b4a1e",
+      "owns": [
+        "SYR",
+        "LBN",
+        "ISR",
+        "PSE",
+        "JOR",
+        "IRQ"
+      ],
+      "army": 60000,
+      "navy": 20,
+      "compass": {
+        "left": 10,
+        "auth": 80
+      },
+      "policies": [
+        "traditionalism"
+      ]
+    },
+    {
+      "iso": "AEG",
+      "name": "Ptolemaic Egypt",
+      "color": "#d4af37",
+      "owns": [
+        "EGY"
+      ],
+      "boxes": [
+        {
+          "from": "LBY",
+          "bbox": [
+            19.0,
+            29.0,
+            25.5,
+            33.5
+          ]
+        }
+      ],
+      "army": 40000,
+      "navy": 60,
+      "compass": {
+        "left": 10,
+        "auth": 85
+      },
+      "policies": [
+        "traditionalism",
+        "agrarian_priority",
+        "state_industry"
+      ]
+    },
+    {
+      "iso": "LUS",
+      "name": "Lusitanians",
+      "color": "#5a7a3a",
+      "owns": [
+        "PRT"
+      ],
+      "boxes": [
+        {
+          "from": "ESP",
+          "bbox": [
+            -9.5,
+            38.8,
+            -5.0,
+            44.0
+          ]
+        }
+      ],
+      "army": 30000,
+      "compass": {
+        "left": -10,
+        "auth": 40
+      },
+      "policies": [
+        "decentralization"
+      ]
+    },
+    {
+      "iso": "CEL",
+      "name": "Celtiberians",
+      "color": "#8a7a5a",
+      "boxes": [
+        {
+          "from": "ESP",
+          "bbox": [
+            -5.0,
+            39.5,
+            0.0,
+            44.0
+          ]
+        }
+      ],
+      "army": 40000,
+      "compass": {
+        "left": -10,
+        "auth": 40
+      },
+      "policies": [
+        "decentralization"
+      ]
+    },
+    {
+      "iso": "GAU",
+      "name": "Gallic Tribes",
+      "color": "#6f8a9a",
+      "owns": [
+        "FRA",
+        "BEL",
+        "CHE"
+      ],
+      "army": 100000,
+      "compass": {
+        "left": -15,
+        "auth": 40
+      },
+      "policies": [
+        "decentralization",
+        "traditionalism"
+      ]
+    }
+  ],
+  "relations": {
+    "$comment": "Spring 149 BC. Rome's friends in Africa and Asia; Andriscus has just been proclaimed in Macedonia, and the Lusitanians have been at war with Rome for six years.",
+    "alliances": [
+      [
+        "ROM",
+        "NUM"
+      ],
+      [
+        "ROM",
+        "PRG"
+      ]
+    ],
+    "wars": [
+      [
+        "ROM",
+        "MAC"
+      ],
+      [
+        "ROM",
+        "LUS"
+      ]
+    ],
+    "non_aggression": [
+      [
+        "ROM",
+        "ACH"
+      ],
+      [
+        "ROM",
+        "AEG"
+      ]
+    ]
+  },
+  "claims": [
+    {
+      "by": "ROM",
+      "on": "CAR",
+      "note": "all of it"
+    },
+    {
+      "by": "CAR",
+      "on": "NUM",
+      "bbox": [
+        7.0,
+        30.0,
+        11.5,
+        34.0
+      ],
+      "note": "the Emporia"
+    },
+    {
+      "by": "MAC",
+      "on": "ACH"
+    }
+  ],
+  "campaign": {
+    "id": "carthage149bc",
+    "player": "CAR",
+    "player_name": "Carthage",
+    "order": 5,
+    "places": {
+      "$comment": "Longitude, latitude.",
+      "carthage": [
+        10.32,
+        36.85
+      ],
+      "utica": [
+        9.0,
+        36.5
+      ],
+      "byzacena": [
+        9.2,
+        34.36
+      ],
+      "balearics": [
+        2.89,
+        39.59
+      ],
+      "siege": [
+        [
+          9.0,
+          36.5
+        ]
+      ],
+      "pella": [
+        22.2,
+        39.77
+      ],
+      "cirta": [
+        6.61,
+        36.36
+      ],
+      "sicily": [
+        14.0,
+        37.5
+      ],
+      "numidia_border": [
+        [
+          8.2,
+          33.67
+        ],
+        [
+          6.61,
+          36.36
+        ]
+      ],
+      "africa": [
+        "TUN",
+        "LBY",
+        "DZA"
+      ]
+    }
+  }
+}

@@ -11,18 +11,40 @@ Every one is meant to be very hard to get out of, with more than one way out.
 | Campaign | Play as | Map | The way out |
 |---|---|---|---|
 | Ukraine, Nov 2021 — **built** (`ukraine2021`) | Ukraine | Modern Day | three turns to prepare; aid arrives only while Kyiv holds; talks with a renamed, faceless opposing leader |
-| Poland, Aug 1939 | Poland | 1939 | Germany now, the Soviets on a timer; drag the Allies in, cut a deal, or fight on in exile |
-| Tibet, 1950 | Tibet | 1945 (adjusted) | make terms with China, bring India in, or set the two against each other |
-| Constantinople, 1453 | Byzantium | new | the walls, Venetian and Genoese help, church union (aid against unrest) |
-| USSR, 1990-91 | Soviet Union | 1990 | each republic on a loyalty clock; hold it by force or by concessions; a scripted coup |
-| Dutch Water Line, 1672 | Dutch Republic | new | flood your own lowlands (terrain morph): it stops the invasion and wrecks the economy |
-| Yellow River, 1938 | Republic of China | 1939 (adjusted) | breach the dike: the plain floods, Japan stops, your own people pay |
-| Carthage, 149 BC | Carthage | Rome map tech | every concession to Rome leads to the next demand |
-| Paraguay, 1864 | Paraguay | new | alone against Brazil, Argentina and Uruguay |
-| Doggerland, 6000 BC | a Doggerland people | new | the sea rises on a schedule; race it inland |
-| Old World Order | British Empire | from the WW1 contest | hold a broken empire together |
+| Poland, Aug 1939 — **built** (`poland1939`) | Poland | 1939 | Germany now, the Soviets on a timer; drag the Allies in, cut a deal, or fight on in exile |
+| Tibet, 1950 — **built** (`tibet1950`) | Tibet | 1945 (adjusted) | make terms with China, bring India in, or set the two against each other |
+| Constantinople, 1453 — **built** (`constantinople1453`) | Byzantium | new | the walls, Venetian and Genoese help, church union (aid against unrest) |
+| USSR, 1990-91 — **built** (`ussr1990`) | Soviet Union | 1990 | each republic on a loyalty clock; hold it by force or by concessions; a scripted coup |
+| Dutch Water Line, 1672 — **built** (`waterline1672`) | Dutch Republic | new | flood your own lowlands (terrain morph): it stops the invasion and wrecks the economy |
+| Yellow River, 1938 — **built** (`yellowriver1938`) | Republic of China | 1939 (adjusted) | breach the dike: the plain floods, Japan stops, your own people pay |
+| Carthage, 149 BC — **built** (`carthage149bc`) | Carthage | Rome map tech | every concession to Rome leads to the next demand |
+| Paraguay, 1864 — **built** (`paraguay1864`) | Paraguay | new | alone against Brazil, Argentina and Uruguay |
+| Doggerland, 6150 BC — **built** (`doggerland6150bc`) | the Dogger Folk | Modern Day with land raised (`land`) | the sea rises on a schedule; race it inland |
+| Old World Order — **built** (`britain1919`) | British Empire | from the WW1 contest | hold a broken empire together |
 
 Real leaders are renamed and get no portrait.
+
+### What building them taught
+
+- **Wars are fought by the script, not the armies.** Left to the AI, armies
+  grow into the millions within a year (Carthage: Rome 18M, Carthage 10M), and a
+  French AI landed 450,000 men in Holland on turn 1. Every campaign with a war
+  at its centre now keeps the belligerents under a truce and fights the war as
+  meters: Rome's resolve against the grain in Carthage, the Sultan's will
+  against the walls, the French advance against the flood, the Japanese drives
+  against China's will. The map shows the result (`cede`), never decides it.
+- **Garrison and front caps.** Where real armies do matter -- a city's
+  defenders, the Allied front in Paraguay -- the script caps them each month,
+  so recruitment cannot outgrow the story.
+- **People are the scenario's, not the modern map's.** Constantinople inherited
+  modern Istanbul's population, which rebelled against a Greek emperor on turn
+  two. `ethnic_by_power` (tools/generate_scenario.py) sets a power's
+  composition outright.
+- **Land the modern map does not have.** `land` in a scenario raises an outline
+  to ground and cuts it into named provinces before anything else reads the
+  map; Doggerland is built on it.
+- **A country that is gone reads as empty.** `country.X.province_count` is 0
+  for a country that does not exist (yet, or any more), not an error.
 
 ## Engine: OD/MapEngine/6
 

@@ -1,0 +1,13 @@
+@Signals Officer
+*a report from the eastern frontier*
+---
+@Signals Officer
+The army has rifles for one man in three. There are two ways to fix that, and
+the council will only fund one.
+---
+@Advisor
+India will sell us modern rifles and mortars, and train men to use them. Or
+the monasteries will give us men: tens of thousands, badly armed, who will
+not run.
+> Buy rifles from India. -> india
+> Raise the monastery levies. -> levies

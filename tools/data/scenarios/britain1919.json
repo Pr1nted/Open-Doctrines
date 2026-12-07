@@ -1,0 +1,1243 @@
+{
+  "$comment": "The sixth campaign. January 1919: the war is won and the Empire is at its greatest extent, and it is bankrupt, and every part of it has been promised something. Built on the 1918 scenario after the armistice: Germany back inside its own borders, Austria-Hungary gone into its successors, the Ottoman Arab provinces under British and French occupation. The Dominions are drawn as part of the Empire, because in 1919 London still answered for their foreign policy. Leaders are not named. The script is tools/data/campaigns/britain1919/.",
+  "schema": 1,
+  "id": "britain1919",
+  "name": "Old World Order",
+  "date": "January 1919 AD",
+  "author": "OpenDoctrines",
+  "description": "The British Empire, January 1919. A quarter of the world, the largest navy on Earth, and a war debt to Washington that will take a century to pay. Ireland has elected a parliament that sits in Dublin. Egypt wants to be heard at Versailles. India was promised something for its million soldiers, and is waiting to find out what.",
+  "population_scale": 0.28,
+  "industry_scale": 0.14,
+  "industry_level_cap": 6,
+  "powers": [
+    {
+      "iso": "GER",
+      "name": "German Republic",
+      "color": "#8bc64b",
+      "owns": [
+        "DEU"
+      ],
+      "boxes": [],
+      "population": 62000000,
+      "army": 400000,
+      "navy": 20,
+      "compass": {
+        "left": -20,
+        "auth": 85
+      },
+      "policies": [
+        "national_unity",
+        "conscription",
+        "patriotic_education"
+      ],
+      "flag_from": "DEU"
+    },
+    {
+      "iso": "RUS",
+      "name": "Russian SFSR",
+      "color": "#c62121",
+      "owns": [
+        "RUS",
+        "KAZ",
+        "UZB",
+        "TKM",
+        "TJK",
+        "KGZ",
+        "MDA"
+      ],
+      "population": 95000000,
+      "army": 800000,
+      "navy": 14,
+      "compass": {
+        "left": 95,
+        "auth": 92
+      },
+      "policies": [
+        "state_industry",
+        "land_reform",
+        "censorship",
+        "secret_police",
+        "conscription",
+        "national_unity"
+      ],
+      "flag_file": "RUS_SFSR"
+    },
+    {
+      "iso": "OTT",
+      "name": "Ottoman Empire",
+      "color": "#c68f4b",
+      "owns": [
+        "TUR"
+      ],
+      "population": 13000000,
+      "army": 200000,
+      "navy": 4,
+      "compass": {
+        "left": -20,
+        "auth": 92
+      },
+      "policies": [
+        "censorship",
+        "national_unity",
+        "conscription"
+      ],
+      "flag_file": "OTT"
+    },
+    {
+      "iso": "GBR",
+      "name": "British Empire",
+      "color": "#c65d4b",
+      "owns": [
+        "ARE",
+        "AUS",
+        "BGD",
+        "BHS",
+        "BLZ",
+        "BRN",
+        "BTN",
+        "BWA",
+        "CAN",
+        "CYP",
+        "EGY",
+        "FJI",
+        "FLK",
+        "GBR",
+        "GHA",
+        "GMB",
+        "GUY",
+        "HKG",
+        "IMN",
+        "IND",
+        "IRL",
+        "IRQ",
+        "ISR",
+        "JAM",
+        "JOR",
+        "KEN",
+        "KWT",
+        "LKA",
+        "LSO",
+        "MMR",
+        "MUS",
+        "MWI",
+        "MYS",
+        "NAM",
+        "NGA",
+        "NPL",
+        "NZL",
+        "OMN",
+        "PAK",
+        "PNG",
+        "PSE",
+        "QAT",
+        "SAU",
+        "SDN",
+        "SGS",
+        "SLB",
+        "SLE",
+        "SOM",
+        "SWZ",
+        "TTO",
+        "TZA",
+        "UGA",
+        "XNC",
+        "XSO",
+        "YEM",
+        "ZAF",
+        "ZMB",
+        "ZWE"
+      ],
+      "flag_from": "GBR",
+      "population": 430000000,
+      "army": 2500000,
+      "navy": 34,
+      "compass": {
+        "left": 10,
+        "auth": 35
+      },
+      "policies": [
+        "free_press",
+        "deregulation",
+        "naval_supremacy"
+      ]
+    },
+    {
+      "iso": "FRA",
+      "name": "French Republic",
+      "color": "#4b76c6",
+      "owns": [
+        "FRA",
+        "DZA",
+        "MAR",
+        "TUN",
+        "MRT",
+        "MLI",
+        "NER",
+        "TCD",
+        "SEN",
+        "GIN",
+        "CIV",
+        "BFA",
+        "BEN",
+        "TGO",
+        "CMR",
+        "CAF",
+        "COG",
+        "GAB",
+        "DJI",
+        "MDG",
+        "COM",
+        "VNM",
+        "LAO",
+        "KHM",
+        "NCL",
+        "PYF",
+        "VUT",
+        "ATF",
+        "SYR",
+        "LBN"
+      ],
+      "flag_from": "FRA",
+      "population": 96000000,
+      "army": 4300000,
+      "navy": 18,
+      "compass": {
+        "left": 20,
+        "auth": 25
+      },
+      "policies": [
+        "free_press",
+        "conscription",
+        "worker_rights"
+      ]
+    },
+    {
+      "iso": "ITA",
+      "name": "Kingdom of Italy",
+      "color": "#4bc667",
+      "owns": [
+        "ITA",
+        "LBY",
+        "ERI"
+      ],
+      "population": 38000000,
+      "army": 2200000,
+      "navy": 10,
+      "compass": {
+        "left": -10,
+        "auth": 70
+      },
+      "policies": [
+        "national_unity",
+        "conscription",
+        "patriotic_education"
+      ],
+      "flag_file": "ITA_KINGDOM"
+    },
+    {
+      "iso": "JPN",
+      "name": "Empire of Japan",
+      "color": "#c66c47",
+      "owns": [
+        "JPN",
+        "KOR",
+        "PRK",
+        "TWN"
+      ],
+      "population": 68000000,
+      "army": 800000,
+      "navy": 14,
+      "compass": {
+        "left": -30,
+        "auth": 90
+      },
+      "policies": [
+        "national_unity",
+        "conscription",
+        "patriotic_education"
+      ],
+      "flag_file": "JPN_EMPIRE"
+    },
+    {
+      "iso": "USA",
+      "name": "United States",
+      "color": "#4b82c6",
+      "owns": [
+        "USA",
+        "PRI",
+        "PHL"
+      ],
+      "flag_from": "USA",
+      "population": 106000000,
+      "army": 2400000,
+      "navy": 16,
+      "compass": {
+        "left": 5,
+        "auth": -5
+      },
+      "policies": [
+        "free_press",
+        "deregulation",
+        "decentralization"
+      ]
+    },
+    {
+      "iso": "CHN",
+      "name": "Republic of China",
+      "color": "#c8a149",
+      "owns": [
+        "CHN",
+        "MNG"
+      ],
+      "population": 437000000,
+      "army": 900000,
+      "navy": 2,
+      "compass": {
+        "left": 0,
+        "auth": 75
+      },
+      "policies": [
+        "censorship",
+        "national_unity",
+        "conscription"
+      ],
+      "flag_file": "CHN_1912"
+    },
+    {
+      "iso": "BEL",
+      "name": "Belgium",
+      "color": "#c6b44b",
+      "owns": [
+        "BEL",
+        "COD",
+        "RWA",
+        "BDI",
+        "LUX"
+      ],
+      "flag_from": "BEL",
+      "population": 22000000,
+      "army": 200000,
+      "navy": 1,
+      "compass": {
+        "left": 10,
+        "auth": 20
+      },
+      "policies": [
+        "free_press",
+        "deregulation",
+        "decentralization"
+      ]
+    },
+    {
+      "iso": "YUG",
+      "name": "Kingdom of Serbs, Croats and Slovenes",
+      "color": "#4b8cc6",
+      "owns": [
+        "SRB",
+        "MKD",
+        "SVN",
+        "HRV",
+        "BIH",
+        "MNE"
+      ],
+      "population": 12000000,
+      "army": 445000,
+      "compass": {
+        "left": 0,
+        "auth": 70
+      },
+      "policies": [
+        "national_unity",
+        "conscription",
+        "patriotic_education"
+      ],
+      "flag_file": "YUG_KINGDOM"
+    },
+    {
+      "iso": "ROU",
+      "name": "Kingdom of Romania",
+      "color": "#c6a23f",
+      "owns": [
+        "ROU"
+      ],
+      "population": 7700000,
+      "army": 200000,
+      "navy": 1,
+      "compass": {
+        "left": -15,
+        "auth": 75
+      },
+      "policies": [
+        "national_unity",
+        "conscription",
+        "patriotic_education"
+      ],
+      "flag_file": "ROU_KINGDOM"
+    },
+    {
+      "iso": "BGR",
+      "name": "Kingdom of Bulgaria",
+      "color": "#82c64b",
+      "owns": [
+        "BGR"
+      ],
+      "population": 4800000,
+      "army": 400000,
+      "compass": {
+        "left": -10,
+        "auth": 75
+      },
+      "policies": [
+        "national_unity",
+        "conscription",
+        "patriotic_education"
+      ],
+      "flag_file": "BGR_KINGDOM"
+    },
+    {
+      "iso": "GRC",
+      "name": "Kingdom of Greece",
+      "color": "#4b82c6",
+      "owns": [
+        "GRC"
+      ],
+      "population": 4800000,
+      "army": 300000,
+      "navy": 2,
+      "compass": {
+        "left": -15,
+        "auth": 70
+      },
+      "policies": [
+        "national_unity",
+        "conscription",
+        "patriotic_education"
+      ],
+      "flag_file": "GRC_KINGDOM"
+    },
+    {
+      "iso": "ALB",
+      "name": "Principality of Albania",
+      "color": "#c64b4b",
+      "owns": [
+        "ALB"
+      ],
+      "population": 800000,
+      "army": 20000,
+      "compass": {
+        "left": -10,
+        "auth": 80
+      },
+      "flag_file": "ALB_1914"
+    },
+    {
+      "iso": "IRN",
+      "name": "Sublime State of Persia",
+      "color": "#4bc690",
+      "owns": [
+        "IRN"
+      ],
+      "population": 11000000,
+      "army": 40000,
+      "compass": {
+        "left": -15,
+        "auth": 85
+      },
+      "flag_file": "IRN_PERSIA"
+    },
+    {
+      "iso": "MEX",
+      "name": "Mexico",
+      "color": "#4bc66a",
+      "owns": [
+        "MEX"
+      ],
+      "population": 15000000,
+      "compass": {
+        "left": 45,
+        "auth": 40
+      },
+      "flag_from": "MEX",
+      "army": 55000,
+      "navy": 1
+    },
+    {
+      "iso": "BRA",
+      "name": "Brazil",
+      "color": "#6bc64b",
+      "owns": [
+        "BRA"
+      ],
+      "population": 25000000,
+      "compass": {
+        "left": -20,
+        "auth": 80
+      },
+      "flag_from": "BRA",
+      "army": 90000,
+      "navy": 3
+    },
+    {
+      "iso": "ARG",
+      "name": "Argentina",
+      "color": "#4badc6",
+      "owns": [
+        "ARG"
+      ],
+      "population": 7900000,
+      "compass": {
+        "left": 0,
+        "auth": 40
+      },
+      "flag_from": "ARG",
+      "army": 70000,
+      "navy": 3
+    },
+    {
+      "iso": "CHL",
+      "name": "Chile",
+      "color": "#c64b4b",
+      "owns": [
+        "CHL"
+      ],
+      "population": 3500000,
+      "compass": {
+        "left": 10,
+        "auth": 30
+      },
+      "flag_from": "CHL",
+      "army": 40000,
+      "navy": 2
+    },
+    {
+      "iso": "COL",
+      "name": "Colombia",
+      "color": "#c6b74b",
+      "owns": [
+        "COL",
+        "PAN"
+      ],
+      "population": 5500000,
+      "compass": {
+        "left": -5,
+        "auth": 35
+      },
+      "flag_from": "COL",
+      "army": 15000
+    },
+    {
+      "iso": "PER",
+      "name": "Peru",
+      "color": "#c6624b",
+      "owns": [
+        "PER"
+      ],
+      "population": 4500000,
+      "compass": {
+        "left": -10,
+        "auth": 50
+      },
+      "flag_from": "PER",
+      "army": 25000,
+      "navy": 1
+    },
+    {
+      "iso": "VEN",
+      "name": "Venezuela",
+      "color": "#c6b74b",
+      "owns": [
+        "VEN"
+      ],
+      "population": 2700000,
+      "compass": {
+        "left": -15,
+        "auth": 60
+      },
+      "flag_from": "VEN",
+      "army": 15000
+    },
+    {
+      "iso": "BOL",
+      "name": "Bolivia",
+      "color": "#86c64b",
+      "owns": [
+        "BOL"
+      ],
+      "population": 2200000,
+      "compass": {
+        "left": 5,
+        "auth": 55
+      },
+      "flag_from": "BOL",
+      "army": 20000
+    },
+    {
+      "iso": "URY",
+      "name": "Uruguay",
+      "color": "#4b92c6",
+      "owns": [
+        "URY"
+      ],
+      "population": 1200000,
+      "compass": {
+        "left": 20,
+        "auth": 10
+      },
+      "flag_from": "URY",
+      "army": 10000
+    },
+    {
+      "iso": "PRY",
+      "name": "Paraguay",
+      "color": "#c6ac4b",
+      "owns": [
+        "PRY"
+      ],
+      "population": 800000,
+      "compass": {
+        "left": -10,
+        "auth": 65
+      },
+      "flag_from": "PRY",
+      "army": 15000
+    },
+    {
+      "iso": "ECU",
+      "name": "Ecuador",
+      "color": "#c69a4b",
+      "owns": [
+        "ECU"
+      ],
+      "population": 1600000,
+      "compass": {
+        "left": -5,
+        "auth": 45
+      },
+      "flag_from": "ECU",
+      "army": 10000
+    },
+    {
+      "iso": "CUB",
+      "name": "Cuba",
+      "color": "#c6764b",
+      "owns": [
+        "CUB"
+      ],
+      "population": 2500000,
+      "compass": {
+        "left": -10,
+        "auth": 55
+      },
+      "flag_from": "CUB",
+      "army": 15000
+    },
+    {
+      "iso": "GTM",
+      "name": "Guatemala",
+      "color": "#9bc64b",
+      "owns": [
+        "GTM"
+      ],
+      "population": 2000000,
+      "compass": {
+        "left": -20,
+        "auth": 70
+      },
+      "flag_from": "GTM",
+      "army": 8000
+    },
+    {
+      "iso": "HND",
+      "name": "Honduras",
+      "color": "#4b72c6",
+      "owns": [
+        "HND"
+      ],
+      "population": 600000,
+      "compass": {
+        "left": -15,
+        "auth": 60
+      },
+      "flag_from": "HND",
+      "army": 5000
+    },
+    {
+      "iso": "NIC",
+      "name": "Nicaragua",
+      "color": "#b4c64b",
+      "owns": [
+        "NIC"
+      ],
+      "population": 600000,
+      "compass": {
+        "left": -15,
+        "auth": 70
+      },
+      "flag_from": "NIC",
+      "army": 4000
+    },
+    {
+      "iso": "CRI",
+      "name": "Costa Rica",
+      "color": "#4bc693",
+      "owns": [
+        "CRI"
+      ],
+      "population": 400000,
+      "compass": {
+        "left": 10,
+        "auth": 5
+      },
+      "flag_from": "CRI",
+      "army": 2000
+    },
+    {
+      "iso": "SLV",
+      "name": "El Salvador",
+      "color": "#c64b82",
+      "owns": [
+        "SLV"
+      ],
+      "population": 1100000,
+      "compass": {
+        "left": -20,
+        "auth": 70
+      },
+      "flag_from": "SLV",
+      "army": 5000
+    },
+    {
+      "iso": "DOM",
+      "name": "Dominican Republic",
+      "color": "#824bc6",
+      "owns": [
+        "DOM"
+      ],
+      "population": 800000,
+      "compass": {
+        "left": -25,
+        "auth": 85
+      },
+      "flag_from": "DOM",
+      "army": 5000
+    },
+    {
+      "iso": "HTI",
+      "name": "Haiti",
+      "color": "#4bc6c6",
+      "owns": [
+        "HTI"
+      ],
+      "population": 2000000,
+      "compass": {
+        "left": -5,
+        "auth": 60
+      },
+      "flag_from": "HTI",
+      "army": 3000
+    },
+    {
+      "iso": "LBR",
+      "name": "Liberia",
+      "color": "#4bc6c6",
+      "owns": [
+        "LBR"
+      ],
+      "population": 1000000,
+      "compass": {
+        "left": 0,
+        "auth": 45
+      },
+      "flag_from": "LBR",
+      "army": 2000
+    },
+    {
+      "iso": "CHE",
+      "name": "Switzerland",
+      "color": "#c64b4e",
+      "owns": [
+        "CHE"
+      ],
+      "population": 3900000,
+      "compass": {
+        "left": 5,
+        "auth": -25
+      },
+      "flag_from": "CHE",
+      "army": 250000,
+      "policies": [
+        "free_press",
+        "decentralization"
+      ]
+    },
+    {
+      "iso": "SWE",
+      "name": "Sweden",
+      "color": "#4b9ac6",
+      "owns": [
+        "SWE",
+        "ALA"
+      ],
+      "population": 5700000,
+      "compass": {
+        "left": 30,
+        "auth": -5
+      },
+      "flag_from": "SWE",
+      "army": 300000,
+      "navy": 4,
+      "policies": [
+        "free_press",
+        "decentralization"
+      ]
+    },
+    {
+      "iso": "NOR",
+      "name": "Norway",
+      "color": "#c64b66",
+      "owns": [
+        "NOR"
+      ],
+      "population": 2500000,
+      "compass": {
+        "left": 25,
+        "auth": -15
+      },
+      "flag_from": "NOR",
+      "army": 50000,
+      "navy": 2,
+      "policies": [
+        "free_press",
+        "decentralization"
+      ]
+    },
+    {
+      "iso": "DNK",
+      "name": "Denmark",
+      "color": "#c64b4f",
+      "owns": [
+        "DNK",
+        "FRO",
+        "ISL",
+        "GRL"
+      ],
+      "population": 3000000,
+      "compass": {
+        "left": 20,
+        "auth": -10
+      },
+      "flag_from": "DNK",
+      "army": 40000,
+      "navy": 2,
+      "policies": [
+        "free_press",
+        "decentralization"
+      ]
+    },
+    {
+      "iso": "NLD",
+      "name": "Netherlands",
+      "color": "#c98a3a",
+      "owns": [
+        "NLD",
+        "IDN",
+        "SUR"
+      ],
+      "population": 55000000,
+      "compass": {
+        "left": 15,
+        "auth": 5
+      },
+      "flag_from": "NLD",
+      "army": 200000,
+      "navy": 6,
+      "policies": [
+        "free_press",
+        "deregulation",
+        "decentralization"
+      ]
+    },
+    {
+      "iso": "ESP",
+      "name": "Spain",
+      "color": "#c69c44",
+      "owns": [
+        "ESP",
+        "ESH",
+        "GNQ"
+      ],
+      "population": 20500000,
+      "compass": {
+        "left": -25,
+        "auth": 75
+      },
+      "army": 200000,
+      "navy": 5,
+      "policies": [
+        "national_unity",
+        "conscription",
+        "patriotic_education"
+      ],
+      "flag_file": "ESP_1938"
+    },
+    {
+      "iso": "PRT",
+      "name": "Portugal",
+      "color": "#4bc677",
+      "owns": [
+        "PRT",
+        "AGO",
+        "MOZ",
+        "GNB",
+        "CPV",
+        "STP"
+      ],
+      "population": 15000000,
+      "compass": {
+        "left": -15,
+        "auth": 70
+      },
+      "army": 60000,
+      "navy": 3,
+      "policies": [
+        "censorship",
+        "national_unity"
+      ],
+      "flag_file": "PRT_1911"
+    },
+    {
+      "iso": "AFG",
+      "name": "Afghanistan",
+      "color": "#c6a04b",
+      "owns": [
+        "AFG"
+      ],
+      "population": 6000000,
+      "compass": {
+        "left": -15,
+        "auth": 85
+      },
+      "army": 70000,
+      "flag": {
+        "type": "solid",
+        "colors": [
+          "#000000"
+        ]
+      }
+    },
+    {
+      "iso": "THA",
+      "name": "Siam",
+      "color": "#ac4bc6",
+      "owns": [
+        "THA"
+      ],
+      "population": 8300000,
+      "compass": {
+        "left": -25,
+        "auth": 85
+      },
+      "army": 60000,
+      "navy": 2,
+      "flag_file": "THA_SIAM"
+    },
+    {
+      "iso": "ETH",
+      "name": "Ethiopian Empire",
+      "color": "#c68e4b",
+      "owns": [
+        "ETH"
+      ],
+      "population": 9000000,
+      "compass": {
+        "left": -30,
+        "auth": 92
+      },
+      "army": 100000,
+      "flag_file": "ETH_EMPIRE"
+    },
+    {
+      "iso": "GEO",
+      "name": "Democratic Republic of Georgia",
+      "color": "#acc64b",
+      "owns": [
+        "GEO"
+      ],
+      "population": 2500000,
+      "army": 30000,
+      "compass": {
+        "left": 10,
+        "auth": 60
+      },
+      "policies": [
+        "free_press",
+        "conscription",
+        "worker_rights"
+      ],
+      "flag_file": "GEO_DR"
+    },
+    {
+      "iso": "ARM",
+      "name": "First Republic of Armenia",
+      "color": "#c67a4b",
+      "owns": [
+        "ARM"
+      ],
+      "flag_from": "ARM",
+      "population": 1300000,
+      "army": 30000,
+      "compass": {
+        "left": 10,
+        "auth": 60
+      },
+      "policies": [
+        "free_press",
+        "conscription",
+        "worker_rights"
+      ]
+    },
+    {
+      "iso": "AZE",
+      "name": "Azerbaijan Democratic Republic",
+      "color": "#4bc6ac",
+      "owns": [
+        "AZE"
+      ],
+      "flag_from": "AZE",
+      "population": 2300000,
+      "army": 30000,
+      "compass": {
+        "left": 10,
+        "auth": 60
+      },
+      "policies": [
+        "free_press",
+        "conscription",
+        "worker_rights"
+      ]
+    },
+    {
+      "iso": "FIN",
+      "name": "Kingdom of Finland",
+      "color": "#4b9ac6",
+      "owns": [
+        "FIN"
+      ],
+      "population": 3100000,
+      "army": 60000,
+      "compass": {
+        "left": -10,
+        "auth": 70
+      },
+      "policies": [
+        "national_unity",
+        "conscription",
+        "patriotic_education"
+      ],
+      "flag_file": "FIN_1918"
+    },
+    {
+      "iso": "POL",
+      "name": "Republic of Poland",
+      "color": "#c64b60",
+      "owns": [
+        "POL"
+      ],
+      "flag_file": "POL_1928",
+      "army": 300000,
+      "population": 26000000,
+      "compass": {
+        "left": -5,
+        "auth": 55
+      }
+    },
+    {
+      "iso": "CSK",
+      "name": "Czechoslovakia",
+      "color": "#4b7cc6",
+      "owns": [
+        "CZE",
+        "SVK"
+      ],
+      "flag_from": "CZE",
+      "army": 150000,
+      "population": 13000000,
+      "compass": {
+        "left": 10,
+        "auth": 25
+      }
+    },
+    {
+      "iso": "HUN",
+      "name": "Hungary",
+      "color": "#6a9a4a",
+      "owns": [
+        "HUN"
+      ],
+      "flag_file": "HUN_1915",
+      "army": 100000,
+      "population": 8000000,
+      "compass": {
+        "left": 0,
+        "auth": 60
+      }
+    },
+    {
+      "iso": "AUT",
+      "name": "Republic of German-Austria",
+      "color": "#c6c6c6",
+      "owns": [
+        "AUT"
+      ],
+      "flag_from": "AUT",
+      "army": 50000,
+      "population": 6400000,
+      "compass": {
+        "left": 20,
+        "auth": 20
+      }
+    }
+  ],
+  "relations": {
+    "$comment": "January 1919: the armistice holds in the west, the Peace Conference opens in Paris this month, and Russia's civil war is nobody's on this map.",
+    "alliances": [
+      [
+        "GBR",
+        "FRA"
+      ],
+      [
+        "GBR",
+        "USA"
+      ],
+      [
+        "FRA",
+        "USA"
+      ],
+      [
+        "GBR",
+        "JPN"
+      ],
+      [
+        "GBR",
+        "ITA"
+      ]
+    ],
+    "wars": [],
+    "non_aggression": [
+      [
+        "GBR",
+        "GER"
+      ],
+      [
+        "FRA",
+        "GER"
+      ]
+    ]
+  },
+  "claims": [
+    {
+      "by": "AFG",
+      "on": "GBR",
+      "bbox": [
+        66.0,
+        29.0,
+        74.0,
+        36.5
+      ],
+      "note": "the Pashtun frontier"
+    },
+    {
+      "by": "OTT",
+      "on": "GBR",
+      "bbox": [
+        38.0,
+        29.0,
+        48.5,
+        37.5
+      ],
+      "note": "Mosul and the Arab provinces"
+    },
+    {
+      "by": "GER",
+      "on": "POL"
+    }
+  ],
+  "independent_default": true,
+  "independent_except": [
+    "BLC",
+    "UNC"
+  ],
+  "rebuild_geometry": false,
+  "campaign": {
+    "id": "britain1919",
+    "player": "GBR",
+    "player_name": "British Empire",
+    "order": 6,
+    "places": {
+      "$comment": "Modern country codes are every province of that country; points are longitude, latitude.",
+      "ireland": "IRL",
+      "egypt": "EGY",
+      "iraq": "IRQ",
+      "india": [
+        "IND",
+        "PAK",
+        "BGD"
+      ],
+      "canada": "CAN",
+      "australia": "AUS",
+      "new_zealand": "NZL",
+      "south_africa": [
+        "ZAF",
+        "NAM"
+      ],
+      "khyber": [
+        [
+          71.5,
+          34.0
+        ],
+        [
+          73.0,
+          33.6
+        ]
+      ],
+      "afghan_border": [
+        [
+          69.2,
+          34.5
+        ],
+        [
+          66.0,
+          31.6
+        ]
+      ],
+      "dublin": [
+        -6.26,
+        53.35
+      ],
+      "cairo": [
+        31.24,
+        30.04
+      ],
+      "baghdad": [
+        44.36,
+        33.31
+      ],
+      "chanak": [
+        [
+          26.4,
+          40.15
+        ]
+      ],
+      "straits": [
+        [
+          29.0,
+          41.0
+        ],
+        [
+          26.4,
+          40.15
+        ]
+      ]
+    }
+  }
+}

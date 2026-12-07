@@ -1,0 +1,17 @@
+@Elder
+*a dugout from the south, at the turn of the tide*
+---
+@Elder
+The marsh road will not be a road by the summer. The River People have land on
+the north shore that floods in winter; build your houses on mounds, as we do,
+and it is yours. **Come now, while you can still walk it.**
+---
+@Elder
+We are not giving it away. Our young men go to the Forest People's border
+every year, and some do not come back. Yours will go with them.
+---
+@Advisor
+It is the easiest road we will be offered. It may also be the last time
+anybody asks us what we want.
+> Go south, all of us, before the marsh closes. -> south
+> Not yet. The Dogger folk do not go anywhere as somebody's young men. -> stay

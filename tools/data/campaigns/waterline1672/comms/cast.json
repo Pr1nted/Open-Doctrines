@@ -1,0 +1,10 @@
+{
+ "_": "The campaign's own speakers. Real people are not portrayed: the envoy, the admiral, the young prince, the elector and the bishop are fictional characters and, like every foreign speaker in a campaign, have no face -- the link shows the voice only. The Republic's side is spoken for by the game's own Advisor and Signals Officer.",
+ "characters": {
+  "Envoy": {"faceless": true, "display": "The French Envoy", "role": "Kingdom of France", "voice": "unknown"},
+  "Admiral": {"faceless": true, "display": "The Admiral", "role": "The States' fleet", "voice": "quartermaster"},
+  "Prince": {"faceless": true, "display": "The Young Prince", "role": "Captain-General", "voice": "analyst"},
+  "Elector": {"faceless": true, "display": "The Elector", "role": "Brandenburg-Prussia", "voice": "unknown"},
+  "Bishop": {"faceless": true, "display": "The Bishop", "role": "Münster", "voice": "unknown"}
+ }
+}

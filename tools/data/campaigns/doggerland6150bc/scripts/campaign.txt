@@ -1,0 +1,519 @@
+#OD/MapEngine/6
+# The Drowning Land -- Doggerland, 6150 BC.
+#
+# One turn is a month, and the sea keeps a faster calendar here than it did:
+# what took the real North Sea centuries takes this one two and a half years.
+# The land drowns in five stages, four of them on a schedule everybody can
+# read in the tides:
+#
+#   month 4    the south: the marsh road to the River People
+#   month 9    the east, all at once -- the wave nobody saw coming
+#   month 15   the west: the walk to the Hill People
+#   month 22   the plain
+#   month 30   the Dogger Hills, and the end
+#
+# One number decides it: the People, a hundred now. Floods, hunger, the boats
+# and every bargain cost some of them. At the end the Dogger folk need a home
+# that is not under the sea, and enough of themselves left to live in it.
+#
+# Every way out:
+#
+#   go south with the River People, and pay their price     the Dogger name ends
+#   settle the Fens beside the Hill People, and keep their welcome
+#   take a shore from the Fjord People by boat
+#   sail north to the empty fjords, with boats enough
+#
+# and every way to lose: the People run out, or the hills drown with them on.
+include "places"
+
+# ── The board, at turn zero ──────────────────────────────────────────────────
+# Nobody fights anybody: there is nothing to fight for yet but the land that is
+# going. What the Dogger folk take, they take in this script.
+foreach country in world
+    if country.iso != "DOG"
+        truce DOG country.iso 999
+    endif
+    if country.iso != "BRI"
+        truce BRI country.iso 999
+    endif
+    if country.iso != "RHI"
+        truce RHI country.iso 999
+    endif
+    if country.iso != "JUT"
+        truce JUT country.iso 999
+    endif
+next
+
+set var.home = ""
+set var.boats = 0
+set var.raid = 0
+set var.raid_turn = 0
+set var.hill_asked = 0
+set var.hill_spurned = 0
+set var.river_spurned = 0
+set var.reprisal = 0
+set var.tongue = 0
+set var.welcome_on = 0
+set var.next = 4
+
+objective home "Find the People a home the sea will not take"
+meter people "The People" 100 100
+meter sea "Months before the sea comes again" 4 4
+
+jump opening
+
+label opening
+waitUntil campaign.started
+dialog briefing wait
+
+# ── Every month, in one flow: the sea, hunger, the bargains ─────────────────
+# ONE flow for every conversation, because the engine has a single dialogue
+# slot and two flows asking at once would take each other's answers.
+label month
+wait 1 turns
+if campaign.outcome != ""
+    stop
+endif
+set var.t = map.turn
+set var.loss = 0
+# Hunger: the less land, the less to eat, until there is somewhere to go.
+if var.home == ""
+    set var.n = 0
+    foreach province in array.doggerland
+        if province.owner == "DOG"
+            set var.n = var.n + 1
+        endif
+    next
+    if var.n <= 5
+        set var.loss = var.loss + 1
+    endif
+    if var.n <= 2
+        set var.loss = var.loss + 1
+    endif
+endif
+# The price of every home.
+if var.home == "river"
+    set var.loss = var.loss + 1
+endif
+# The first winters anywhere new are hard; the north's are harder.
+if var.home != "" and var.t - var.home_turn <= 6
+    set var.loss = var.loss + 1
+endif
+if var.home == "north" and var.t - var.home_turn <= 6
+    set var.loss = var.loss + 1
+endif
+if var.raid == 1
+    set var.loss = var.loss + 2
+endif
+meter people clamp(meter.people - var.loss, 0, 100)
+if var.next > var.t
+    meter sea var.next - var.t
+endif
+print "month {var.t}: people {meter.people} (-{var.loss}); home {var.home}; boats {var.boats}; raid {var.raid}; DOG {country.DOG.province_count} provinces"
+if meter.people <= 0
+    objective home failed
+    lose "There is nobody left to carry the stories. The sea took the land, and hunger and the long walks took the people, and the Dogger folk are a name nobody is left to say."
+    stop
+endif
+# The Hill People's welcome: strangers wear it down, and crowds faster.
+if var.home == "fens"
+    set var.w = 2
+    if meter.people > 60
+        set var.w = 3
+    endif
+    meter welcome clamp(meter.welcome - var.w, 0, 100)
+    if meter.welcome <= 0
+        jump driven_out
+    endif
+endif
+label after_welcome
+# The raid on the Fjord People's shore.
+if var.raid == 1
+    set var.f = var.boats * 4 + round(meter.people / 10) - 10
+    meter foothold clamp(meter.foothold + var.f, 0, 100)
+    if meter.foothold >= 100
+        jump raid_won
+    endif
+    if meter.people < 30
+        jump raid_failed
+    endif
+endif
+label after_raid
+if var.t == 4
+    jump flood_south
+endif
+if var.t == 9
+    jump wave
+endif
+if var.t == 15
+    jump flood_west
+endif
+if var.t == 22
+    jump flood_plain
+endif
+if var.t >= 30
+    jump the_end
+endif
+
+# ── What the month brings ────────────────────────────────────────────────────
+label events
+if var.t == 1
+    jump river
+endif
+if var.t == 2 and var.home == ""
+    jump fen_edge
+endif
+if var.t == 3 and var.home == "" and var.river_spurned == 1
+    jump marsh_closing
+endif
+if var.t == 5 or var.t == 12 or var.t == 18
+    jump boats
+endif
+if (var.t == 7 or var.t == 13 or var.t == 19) and var.home == "" and var.raid == 0
+    jump fjord
+endif
+if var.t == 8 and var.home == "river"
+    jump levy
+endif
+if (var.t == 10 or var.t == 16) and var.home == "" and var.hill_spurned == 0
+    jump fen_edge
+endif
+if var.t == 11 and var.home == "fens"
+    jump deer
+endif
+if var.t == 17 and var.home == "fens"
+    jump ford
+endif
+if var.t == 20 and var.home == "" and var.boats >= 4
+    jump north
+endif
+if var.t == 20 and var.home == "river"
+    jump tongue
+endif
+if var.t == 23 and var.home == "fens"
+    jump warband
+endif
+if var.t == 26 and var.home == ""
+    jump hills_only
+endif
+if var.reprisal > 0 and var.t == var.reprisal
+    jump reprisal
+endif
+jump month
+
+# ── The sea ──────────────────────────────────────────────────────────────────
+label flood_south
+set var.next = 15
+foreach province in array.south
+    set province.troops 0
+    set province.population 0
+next
+cede array.south to UNC
+terrain sea svg "M 0.791 53.4814 L 5.0098 53.4814 L 5.0098 53.4375 L 0.791 53.4375 Z M 0.791 53.4375 L 5.0098 53.4375 L 5.0098 53.3936 L 0.791 53.3936 Z M 0.791 53.3936 L 5.0098 53.3936 L 5.0098 53.3496 L 0.791 53.3496 Z M 0.791 53.3496 L 5.0098 53.3496 L 5.0098 53.3057 L 0.791 53.3057 Z M 0.791 53.3057 L 5.0098 53.3057 L 5.0098 53.2617 L 0.791 53.2617 Z M 0.791 53.2617 L 4.9219 53.2617 L 4.9219 53.2178 L 0.791 53.2178 Z M 4.9658 53.2617 L 5.0098 53.2617 L 5.0098 53.2178 L 4.9658 53.2178 Z M 0.791 53.2178 L 4.9219 53.2178 L 4.9219 53.1738 L 0.791 53.1738 Z M 0.791 53.1738 L 4.834 53.1738 L 4.834 53.1299 L 0.791 53.1299 Z M 0.791 53.1299 L 4.79 53.1299 L 4.79 53.0859 L 0.791 53.0859 Z M 0.791 53.0859 L 4.7461 53.0859 L 4.7461 53.042 L 0.791 53.042 Z M 0.791 53.042 L 4.7461 53.042 L 4.7461 52.998 L 0.791 52.998 Z M 0.8789 52.998 L 4.7461 52.998 L 4.7461 52.9541 L 0.8789 52.9541 Z M 1.3623 52.9541 L 4.7021 52.9541 L 4.7021 52.9102 L 1.3623 52.9102 Z M 1.4062 52.9102 L 4.6582 52.9102 L 4.6582 52.8662 L 1.4062 52.8662 Z M 1.5381 52.8662 L 4.6143 52.8662 L 4.6143 52.8223 L 1.5381 52.8223 Z M 1.626 52.8223 L 3.1201 52.8223 L 3.1201 52.7783 L 1.626 52.7783 Z M 1.7139 52.7783 L 2.6367 52.7783 L 2.6367 52.7344 L 1.7139 52.7344 Z M 1.7139 52.7344 L 2.4609 52.7344 L 2.4609 52.6904 L 1.7139 52.6904 Z M 1.7578 52.6904 L 2.2852 52.6904 L 2.2852 52.6465 L 1.7578 52.6465 Z M 1.7578 52.6465 L 2.1533 52.6465 L 2.1533 52.6025 L 1.7578 52.6025 Z M 1.7578 52.6025 L 1.9775 52.6025 L 1.9775 52.5586 L 1.7578 52.5586 Z M 1.7578 52.5586 L 1.8018 52.5586 L 1.8018 52.5146 L 1.7578 52.5146 Z"
+meter people clamp(meter.people - 6, 0, 100)
+meter sea 11 11
+dialog flood_south wait
+jump events
+
+label wave
+dialog omen wait
+if dialog.choice == "drag"
+    jump wave_drag
+endif
+if dialog.choice == "gather"
+    jump wave_gather
+endif
+meter people clamp(meter.people - 5, 0, 100)
+set var.boats = max(var.boats - 2, 0)
+jump wave_hits
+
+label wave_drag
+meter people clamp(meter.people - 10, 0, 100)
+jump wave_hits
+
+label wave_gather
+meter people clamp(meter.people - 25, 0, 100)
+set var.boats = max(var.boats - 2, 0)
+
+label wave_hits
+foreach province in array.east
+    set province.troops 0
+    set province.population 0
+next
+cede array.east to UNC
+terrain sea svg "M 5.9766 56.3818 L 6.0205 56.3818 L 6.0205 56.3379 L 5.9766 56.3379 Z M 5.9766 56.3379 L 6.416 56.3379 L 6.416 56.2939 L 5.9766 56.2939 Z M 5.9766 56.2939 L 6.8115 56.2939 L 6.8115 56.25 L 5.9766 56.25 Z M 5.9766 56.25 L 7.207 56.25 L 7.207 56.2061 L 5.9766 56.2061 Z M 5.9766 56.2061 L 7.3828 56.2061 L 7.3828 56.1621 L 5.9766 56.1621 Z M 5.9766 56.1621 L 7.5586 56.1621 L 7.5586 56.1182 L 5.9766 56.1182 Z M 5.9766 56.1182 L 7.7344 56.1182 L 7.7344 56.0742 L 5.9766 56.0742 Z M 5.9766 56.0742 L 7.9102 56.0742 L 7.9102 56.0303 L 5.9766 56.0303 Z M 5.9766 56.0303 L 8.0859 56.0303 L 8.0859 55.9863 L 5.9766 55.9863 Z M 5.9766 55.9863 L 8.2617 55.9863 L 8.2617 55.9424 L 5.9766 55.9424 Z M 5.9766 55.9424 L 8.3936 55.9424 L 8.3936 55.8984 L 5.9766 55.8984 Z M 5.9766 55.8984 L 8.1738 55.8984 L 8.1738 55.8545 L 5.9766 55.8545 Z M 8.2178 55.8984 L 8.3936 55.8984 L 8.3936 55.8545 L 8.2178 55.8545 Z M 5.9766 55.8545 L 8.1738 55.8545 L 8.1738 55.8105 L 5.9766 55.8105 Z M 8.2178 55.8545 L 8.2617 55.8545 L 8.2617 55.8105 L 8.2178 55.8105 Z M 5.9766 55.8105 L 8.2178 55.8105 L 8.2178 55.7666 L 5.9766 55.7666 Z M 5.9766 55.7666 L 8.2178 55.7666 L 8.2178 55.7227 L 5.9766 55.7227 Z M 5.9766 55.7227 L 8.1738 55.7227 L 8.1738 55.6787 L 5.9766 55.6787 Z M 5.9766 55.6787 L 8.1738 55.6787 L 8.1738 55.6348 L 5.9766 55.6348 Z M 5.9766 55.6348 L 8.1299 55.6348 L 8.1299 55.5908 L 5.9766 55.5908 Z M 5.9766 55.5908 L 8.1299 55.5908 L 8.1299 55.5469 L 5.9766 55.5469 Z M 8.2617 55.5908 L 8.3496 55.5908 L 8.3496 55.5469 L 8.2617 55.5469 Z M 5.9766 55.5469 L 8.2178 55.5469 L 8.2178 55.5029 L 5.9766 55.5029 Z M 8.2617 55.5469 L 8.3936 55.5469 L 8.3936 55.5029 L 8.2617 55.5029 Z M 5.9766 55.5029 L 8.3057 55.5029 L 8.3057 55.459 L 5.9766 55.459 Z M 8.3496 55.5029 L 8.4375 55.5029 L 8.4375 55.459 L 8.3496 55.459 Z M 5.9766 55.459 L 8.3936 55.459 L 8.3936 55.415 L 5.9766 55.415 Z M 8.4375 55.459 L 8.5693 55.459 L 8.5693 55.415 L 8.4375 55.415 Z M 5.9766 55.415 L 8.4375 55.415 L 8.4375 55.3711 L 5.9766 55.3711 Z M 8.4814 55.415 L 8.5693 55.415 L 8.5693 55.3711 L 8.4814 55.3711 Z M 5.9766 55.3711 L 8.4375 55.3711 L 8.4375 55.3271 L 5.9766 55.3271 Z M 8.4814 55.3711 L 8.5693 55.3711 L 8.5693 55.3271 L 8.4814 55.3271 Z M 5.9766 55.3271 L 8.5693 55.3271 L 8.5693 55.2832 L 5.9766 55.2832 Z M 5.9766 55.2832 L 8.6133 55.2832 L 8.6133 55.2393 L 5.9766 55.2393 Z M 5.9766 55.2393 L 8.6133 55.2393 L 8.6133 55.1953 L 5.9766 55.1953 Z M 5.9766 55.1953 L 8.4814 55.1953 L 8.4814 55.1514 L 5.9766 55.1514 Z M 8.5693 55.1953 L 8.6133 55.1953 L 8.6133 55.1514 L 8.5693 55.1514 Z M 5.9766 55.1514 L 8.4814 55.1514 L 8.4814 55.1074 L 5.9766 55.1074 Z M 8.5693 55.1514 L 8.6572 55.1514 L 8.6572 55.1074 L 8.5693 55.1074 Z M 5.9766 55.1074 L 8.4814 55.1074 L 8.4814 55.0635 L 5.9766 55.0635 Z M 8.5693 55.1074 L 8.6572 55.1074 L 8.6572 55.0635 L 8.5693 55.0635 Z M 5.9766 55.0635 L 8.3936 55.0635 L 8.3936 55.0195 L 5.9766 55.0195 Z M 8.4375 55.0635 L 8.6572 55.0635 L 8.6572 55.0195 L 8.4375 55.0195 Z M 5.9766 55.0195 L 8.6572 55.0195 L 8.6572 54.9756 L 5.9766 54.9756 Z M 5.9766 54.9756 L 8.3496 54.9756 L 8.3496 54.9316 L 5.9766 54.9316 Z M 8.3936 54.9756 L 8.7012 54.9756 L 8.7012 54.9316 L 8.3936 54.9316 Z M 5.9766 54.9316 L 8.3057 54.9316 L 8.3057 54.8877 L 5.9766 54.8877 Z M 8.3936 54.9316 L 8.7012 54.9316 L 8.7012 54.8877 L 8.3936 54.8877 Z M 5.9766 54.8877 L 8.3057 54.8877 L 8.3057 54.8438 L 5.9766 54.8438 Z M 8.3496 54.8877 L 8.6572 54.8877 L 8.6572 54.8438 L 8.3496 54.8438 Z M 5.9766 54.8438 L 8.6572 54.8438 L 8.6572 54.7998 L 5.9766 54.7998 Z M 5.9766 54.7998 L 8.7012 54.7998 L 8.7012 54.7559 L 5.9766 54.7559 Z M 5.9766 54.7559 L 8.4375 54.7559 L 8.4375 54.7119 L 5.9766 54.7119 Z M 8.6133 54.7559 L 8.7012 54.7559 L 8.7012 54.7119 L 8.6133 54.7119 Z M 5.9766 54.7119 L 8.4814 54.7119 L 8.4814 54.668 L 5.9766 54.668 Z M 8.5693 54.7119 L 8.833 54.7119 L 8.833 54.668 L 8.5693 54.668 Z M 5.9766 54.668 L 8.3496 54.668 L 8.3496 54.624 L 5.9766 54.624 Z M 8.3936 54.668 L 8.877 54.668 L 8.877 54.624 L 8.3936 54.624 Z M 5.9766 54.624 L 8.833 54.624 L 8.833 54.5801 L 5.9766 54.5801 Z M 5.9766 54.5801 L 8.9209 54.5801 L 8.9209 54.5361 L 5.9766 54.5361 Z M 5.9766 54.5361 L 8.6133 54.5361 L 8.6133 54.4922 L 5.9766 54.4922 Z M 8.7012 54.5361 L 8.877 54.5361 L 8.877 54.4922 L 8.7012 54.4922 Z M 5.9766 54.4922 L 8.833 54.4922 L 8.833 54.4482 L 5.9766 54.4482 Z M 5.9766 54.4482 L 8.9209 54.4482 L 8.9209 54.4043 L 5.9766 54.4043 Z M 5.9766 54.4043 L 8.6572 54.4043 L 8.6572 54.3604 L 5.9766 54.3604 Z M 5.9766 54.3604 L 8.6133 54.3604 L 8.6133 54.3164 L 5.9766 54.3164 Z M 5.9766 54.3164 L 8.6572 54.3164 L 8.6572 54.2725 L 5.9766 54.2725 Z M 8.833 54.3164 L 8.9648 54.3164 L 8.9648 54.2725 L 8.833 54.2725 Z M 5.9766 54.2725 L 8.877 54.2725 L 8.877 54.2285 L 5.9766 54.2285 Z M 5.9766 54.2285 L 8.833 54.2285 L 8.833 54.1846 L 5.9766 54.1846 Z M 5.9766 54.1846 L 8.833 54.1846 L 8.833 54.1406 L 5.9766 54.1406 Z M 5.9766 54.1406 L 8.9648 54.1406 L 8.9648 54.0967 L 5.9766 54.0967 Z M 5.9766 54.0967 L 8.9648 54.0967 L 8.9648 54.0527 L 5.9766 54.0527 Z M 5.9766 54.0527 L 8.877 54.0527 L 8.877 54.0088 L 5.9766 54.0088 Z M 8.9648 54.0527 L 9.0088 54.0527 L 9.0088 54.0088 L 8.9648 54.0088 Z M 5.9766 54.0088 L 8.877 54.0088 L 8.877 53.9648 L 5.9766 53.9648 Z M 5.9766 53.9648 L 8.9209 53.9648 L 8.9209 53.9209 L 5.9766 53.9209 Z M 5.9766 53.9209 L 9.0088 53.9209 L 9.0088 53.877 L 5.9766 53.877 Z M 5.9766 53.877 L 8.6133 53.877 L 8.6133 53.833 L 5.9766 53.833 Z M 5.9766 53.833 L 8.3057 53.833 L 8.3057 53.7891 L 5.9766 53.7891 Z M 5.9766 53.7891 L 7.6904 53.7891 L 7.6904 53.7451 L 5.9766 53.7451 Z M 7.7783 53.7891 L 7.9541 53.7891 L 7.9541 53.7451 L 7.7783 53.7451 Z M 5.9766 53.7451 L 7.207 53.7451 L 7.207 53.7012 L 5.9766 53.7012 Z M 7.3828 53.7451 L 7.4268 53.7451 L 7.4268 53.7012 L 7.3828 53.7012 Z M 7.4707 53.7451 L 7.6025 53.7451 L 7.6025 53.7012 L 7.4707 53.7012 Z M 5.9766 53.7012 L 6.8994 53.7012 L 6.8994 53.6572 L 5.9766 53.6572 Z M 6.9873 53.7012 L 7.2949 53.7012 L 7.2949 53.6572 L 6.9873 53.6572 Z M 5.9766 53.6572 L 6.8994 53.6572 L 6.8994 53.6133 L 5.9766 53.6133 Z M 6.9434 53.6572 L 7.1191 53.6572 L 7.1191 53.6133 L 6.9434 53.6133 Z M 5.9766 53.6133 L 6.6797 53.6133 L 6.6797 53.5693 L 5.9766 53.5693 Z M 6.7676 53.6133 L 6.8555 53.6133 L 6.8555 53.5693 L 6.7676 53.5693 Z M 5.9766 53.5693 L 6.46 53.5693 L 6.46 53.5254 L 5.9766 53.5254 Z M 6.5039 53.5693 L 6.6357 53.5693 L 6.6357 53.5254 L 6.5039 53.5254 Z M 5.9766 53.5254 L 6.1963 53.5254 L 6.1963 53.4814 L 5.9766 53.4814 Z"
+if var.boats > 0
+    meter boats var.boats
+endif
+if var.boats == 0 and var.raid == 0
+    meter boats remove
+endif
+dialog wave wait
+jump events
+
+label flood_west
+set var.next = 22
+foreach province in array.west
+    if province.id != var.silverpit or var.home != "fens"
+        set province.troops 0
+        set province.population 0
+    endif
+next
+cede var.outersilverpit to UNC
+if var.home != "fens"
+    cede var.silverpit to UNC
+endif
+terrain sea svg "M 0.4834 55.5029 L 1.3184 55.5029 L 1.3184 55.459 L 0.4834 55.459 Z M 0.3516 55.459 L 1.3184 55.459 L 1.3184 55.415 L 0.3516 55.415 Z M 0.2637 55.415 L 1.3184 55.415 L 1.3184 55.3711 L 0.2637 55.3711 Z M 0.1758 55.3711 L 1.3184 55.3711 L 1.3184 55.3271 L 0.1758 55.3271 Z M 0.0439 55.3271 L 1.3184 55.3271 L 1.3184 55.2832 L 0.0439 55.2832 Z M -0.0439 55.2832 L 1.3184 55.2832 L 1.3184 55.2393 L -0.0439 55.2393 Z M -0.1318 55.2393 L 1.3184 55.2393 L 1.3184 55.1953 L -0.1318 55.1953 Z M -0.2197 55.1953 L 1.3184 55.1953 L 1.3184 55.1514 L -0.2197 55.1514 Z M -0.3516 55.1514 L 1.3184 55.1514 L 1.3184 55.1074 L -0.3516 55.1074 Z M -0.4395 55.1074 L 1.3184 55.1074 L 1.3184 55.0635 L -0.4395 55.0635 Z M -0.4395 55.0635 L 1.3184 55.0635 L 1.3184 55.0195 L -0.4395 55.0195 Z M -0.4834 55.0195 L 1.3184 55.0195 L 1.3184 54.9756 L -0.4834 54.9756 Z M -0.4834 54.9756 L 1.3184 54.9756 L 1.3184 54.9316 L -0.4834 54.9316 Z M -0.4834 54.9316 L 1.3184 54.9316 L 1.3184 54.8877 L -0.4834 54.8877 Z M -0.5273 54.8877 L 1.3184 54.8877 L 1.3184 54.8438 L -0.5273 54.8438 Z M -0.5273 54.8438 L 1.3184 54.8438 L 1.3184 54.7998 L -0.5273 54.7998 Z M -0.5273 54.7998 L 1.3184 54.7998 L 1.3184 54.7559 L -0.5273 54.7559 Z M -0.5273 54.7559 L 1.3184 54.7559 L 1.3184 54.7119 L -0.5273 54.7119 Z M -0.5713 54.7119 L 1.3184 54.7119 L 1.3184 54.668 L -0.5713 54.668 Z M -0.5713 54.668 L 1.3184 54.668 L 1.3184 54.624 L -0.5713 54.624 Z M -0.5713 54.624 L 1.3184 54.624 L 1.3184 54.5801 L -0.5713 54.5801 Z M -0.6152 54.5801 L 1.3184 54.5801 L 1.3184 54.5361 L -0.6152 54.5361 Z M -0.6152 54.5361 L 1.3184 54.5361 L 1.3184 54.4922 L -0.6152 54.4922 Z M -0.5273 54.4922 L 1.3184 54.4922 L 1.3184 54.4482 L -0.5273 54.4482 Z M -0.4834 54.4482 L 1.3184 54.4482 L 1.3184 54.4043 L -0.4834 54.4043 Z M -0.4395 54.4043 L 1.3184 54.4043 L 1.3184 54.3604 L -0.4395 54.3604 Z M -0.3955 54.3604 L 1.3184 54.3604 L 1.3184 54.3164 L -0.3955 54.3164 Z M -0.3955 54.3164 L 1.3184 54.3164 L 1.3184 54.2725 L -0.3955 54.2725 Z M -0.3516 54.2725 L 1.3184 54.2725 L 1.3184 54.2285 L -0.3516 54.2285 Z M -0.2637 54.2285 L 1.3184 54.2285 L 1.3184 54.1846 L -0.2637 54.1846 Z M -0.2197 54.1846 L 1.3184 54.1846 L 1.3184 54.1406 L -0.2197 54.1406 Z M -0.0439 54.1406 L 1.3184 54.1406 L 1.3184 54.0967 L -0.0439 54.0967 Z M -0.1758 54.0967 L 1.3184 54.0967 L 1.3184 54.0527 L -0.1758 54.0527 Z M -0.1758 54.0527 L 1.3184 54.0527 L 1.3184 54.0088 L -0.1758 54.0088 Z M -0.1758 54.0088 L 1.3184 54.0088 L 1.3184 53.9648 L -0.1758 53.9648 Z M -0.1318 53.9648 L 1.3184 53.9648 L 1.3184 53.9209 L -0.1318 53.9209 Z M -0.1318 53.9209 L 1.3184 53.9209 L 1.3184 53.877 L -0.1318 53.877 Z M -0.0879 53.877 L 1.3184 53.877 L 1.3184 53.833 L -0.0879 53.833 Z M -0.0439 53.833 L 1.3184 53.833 L 1.3184 53.7891 L -0.0439 53.7891 Z M 0.0 53.7891 L 1.3184 53.7891 L 1.3184 53.7451 L 0.0 53.7451 Z M 0.0439 53.7451 L 1.3184 53.7451 L 1.3184 53.7012 L 0.0439 53.7012 Z M 0.1318 53.7012 L 1.3184 53.7012 L 1.3184 53.6572 L 0.1318 53.6572 Z M 0.0439 53.6572 L 0.0879 53.6572 L 0.0879 53.6133 L 0.0439 53.6133 Z M 0.1758 53.6572 L 1.3184 53.6572 L 1.3184 53.6133 L 0.1758 53.6133 Z M 0.0439 53.6133 L 0.1318 53.6133 L 0.1318 53.5693 L 0.0439 53.5693 Z M 0.1758 53.6133 L 1.3184 53.6133 L 1.3184 53.5693 L 0.1758 53.5693 Z M 0.0879 53.5693 L 1.3184 53.5693 L 1.3184 53.5254 L 0.0879 53.5254 Z M 0.0879 53.5254 L 1.3184 53.5254 L 1.3184 53.4814 L 0.0879 53.4814 Z M 0.1758 53.4814 L 0.791 53.4814 L 0.791 53.4375 L 0.1758 53.4375 Z M 0.2197 53.4375 L 0.791 53.4375 L 0.791 53.3936 L 0.2197 53.3936 Z M 0.2637 53.3936 L 0.791 53.3936 L 0.791 53.3496 L 0.2637 53.3496 Z M 0.3076 53.3496 L 0.791 53.3496 L 0.791 53.3057 L 0.3076 53.3057 Z M 0.3076 53.3057 L 0.791 53.3057 L 0.791 53.2617 L 0.3076 53.2617 Z"
+meter people clamp(meter.people - 8, 0, 100)
+meter sea 7 7
+dialog flood_west wait
+jump events
+
+label flood_plain
+set var.next = 30
+foreach province in array.plain
+    set province.troops 0
+    set province.population 0
+next
+cede array.plain to UNC
+terrain sea svg "M 5.5811 56.4258 L 5.625 56.4258 L 5.625 56.3818 L 5.5811 56.3818 Z M 5.2734 56.3818 L 5.9766 56.3818 L 5.9766 56.3379 L 5.2734 56.3379 Z M 4.9658 56.3379 L 5.9766 56.3379 L 5.9766 56.2939 L 4.9658 56.2939 Z M 4.6143 56.2939 L 5.9766 56.2939 L 5.9766 56.25 L 4.6143 56.25 Z M 4.4385 56.25 L 5.9766 56.25 L 5.9766 56.2061 L 4.4385 56.2061 Z M 4.4385 56.2061 L 5.9766 56.2061 L 5.9766 56.1621 L 4.4385 56.1621 Z M 4.4385 56.1621 L 5.9766 56.1621 L 5.9766 56.1182 L 4.4385 56.1182 Z M 4.4385 56.1182 L 5.9766 56.1182 L 5.9766 56.0742 L 4.4385 56.0742 Z M 4.4385 56.0742 L 5.9766 56.0742 L 5.9766 56.0303 L 4.4385 56.0303 Z M 4.4385 56.0303 L 5.9766 56.0303 L 5.9766 55.9863 L 4.4385 55.9863 Z M 4.4385 55.9863 L 5.9766 55.9863 L 5.9766 55.9424 L 4.4385 55.9424 Z M 4.4385 55.9424 L 5.9766 55.9424 L 5.9766 55.8984 L 4.4385 55.8984 Z M 4.4385 55.8984 L 5.9766 55.8984 L 5.9766 55.8545 L 4.4385 55.8545 Z M 4.4385 55.8545 L 5.9766 55.8545 L 5.9766 55.8105 L 4.4385 55.8105 Z M 4.4385 55.8105 L 5.9766 55.8105 L 5.9766 55.7666 L 4.4385 55.7666 Z M 1.1865 55.7666 L 1.2744 55.7666 L 1.2744 55.7227 L 1.1865 55.7227 Z M 4.4385 55.7666 L 5.9766 55.7666 L 5.9766 55.7227 L 4.4385 55.7227 Z M 0.9668 55.7227 L 1.2744 55.7227 L 1.2744 55.6787 L 0.9668 55.6787 Z M 4.4385 55.7227 L 5.9766 55.7227 L 5.9766 55.6787 L 4.4385 55.6787 Z M 0.8789 55.6787 L 1.2744 55.6787 L 1.2744 55.6348 L 0.8789 55.6348 Z M 4.4385 55.6787 L 5.9766 55.6787 L 5.9766 55.6348 L 4.4385 55.6348 Z M 0.7471 55.6348 L 1.2744 55.6348 L 1.2744 55.5908 L 0.7471 55.5908 Z M 4.4385 55.6348 L 5.9766 55.6348 L 5.9766 55.5908 L 4.4385 55.5908 Z M 0.6592 55.5908 L 1.2744 55.5908 L 1.2744 55.5469 L 0.6592 55.5469 Z M 4.4385 55.5908 L 5.9766 55.5908 L 5.9766 55.5469 L 4.4385 55.5469 Z M 0.5713 55.5469 L 1.2744 55.5469 L 1.2744 55.5029 L 0.5713 55.5029 Z M 4.4385 55.5469 L 5.9766 55.5469 L 5.9766 55.5029 L 4.4385 55.5029 Z M 4.4385 55.5029 L 5.9766 55.5029 L 5.9766 55.459 L 4.4385 55.459 Z M 4.4385 55.459 L 5.9766 55.459 L 5.9766 55.415 L 4.4385 55.415 Z M 4.4385 55.415 L 5.9766 55.415 L 5.9766 55.3711 L 4.4385 55.3711 Z M 4.4385 55.3711 L 5.9766 55.3711 L 5.9766 55.3271 L 4.4385 55.3271 Z M 4.4385 55.3271 L 5.9766 55.3271 L 5.9766 55.2832 L 4.4385 55.2832 Z M 4.4385 55.2832 L 5.9766 55.2832 L 5.9766 55.2393 L 4.4385 55.2393 Z M 4.4385 55.2393 L 5.9766 55.2393 L 5.9766 55.1953 L 4.4385 55.1953 Z M 4.4385 55.1953 L 5.9766 55.1953 L 5.9766 55.1514 L 4.4385 55.1514 Z M 4.4385 55.1514 L 5.9766 55.1514 L 5.9766 55.1074 L 4.4385 55.1074 Z M 4.4385 55.1074 L 5.9766 55.1074 L 5.9766 55.0635 L 4.4385 55.0635 Z M 4.4385 55.0635 L 5.9766 55.0635 L 5.9766 55.0195 L 4.4385 55.0195 Z M 4.4385 55.0195 L 5.9766 55.0195 L 5.9766 54.9756 L 4.4385 54.9756 Z M 4.4385 54.9756 L 5.9766 54.9756 L 5.9766 54.9316 L 4.4385 54.9316 Z M 4.4385 54.9316 L 5.9766 54.9316 L 5.9766 54.8877 L 4.4385 54.8877 Z M 4.4385 54.8877 L 5.9766 54.8877 L 5.9766 54.8438 L 4.4385 54.8438 Z M 4.4385 54.8438 L 5.9766 54.8438 L 5.9766 54.7998 L 4.4385 54.7998 Z M 4.4385 54.7998 L 5.9766 54.7998 L 5.9766 54.7559 L 4.4385 54.7559 Z M 4.4385 54.7559 L 5.9766 54.7559 L 5.9766 54.7119 L 4.4385 54.7119 Z M 4.4385 54.7119 L 5.9766 54.7119 L 5.9766 54.668 L 4.4385 54.668 Z M 4.4385 54.668 L 5.9766 54.668 L 5.9766 54.624 L 4.4385 54.624 Z M 4.4385 54.624 L 5.9766 54.624 L 5.9766 54.5801 L 4.4385 54.5801 Z M 4.4385 54.5801 L 5.9766 54.5801 L 5.9766 54.5361 L 4.4385 54.5361 Z M 4.4385 54.5361 L 5.9766 54.5361 L 5.9766 54.4922 L 4.4385 54.4922 Z M 4.4385 54.4922 L 5.9766 54.4922 L 5.9766 54.4482 L 4.4385 54.4482 Z M 4.4385 54.4482 L 5.9766 54.4482 L 5.9766 54.4043 L 4.4385 54.4043 Z M 4.4385 54.4043 L 5.9766 54.4043 L 5.9766 54.3604 L 4.4385 54.3604 Z M 1.3184 54.3604 L 5.9766 54.3604 L 5.9766 54.3164 L 1.3184 54.3164 Z M 1.3184 54.3164 L 5.9766 54.3164 L 5.9766 54.2725 L 1.3184 54.2725 Z M 1.3184 54.2725 L 5.9766 54.2725 L 5.9766 54.2285 L 1.3184 54.2285 Z M 1.3184 54.2285 L 5.9766 54.2285 L 5.9766 54.1846 L 1.3184 54.1846 Z M 1.3184 54.1846 L 5.9766 54.1846 L 5.9766 54.1406 L 1.3184 54.1406 Z M 1.3184 54.1406 L 5.9766 54.1406 L 5.9766 54.0967 L 1.3184 54.0967 Z M 1.3184 54.0967 L 5.9766 54.0967 L 5.9766 54.0527 L 1.3184 54.0527 Z M 1.3184 54.0527 L 5.9766 54.0527 L 5.9766 54.0088 L 1.3184 54.0088 Z M 1.3184 54.0088 L 5.9766 54.0088 L 5.9766 53.9648 L 1.3184 53.9648 Z M 1.3184 53.9648 L 5.9766 53.9648 L 5.9766 53.9209 L 1.3184 53.9209 Z M 1.3184 53.9209 L 5.9766 53.9209 L 5.9766 53.877 L 1.3184 53.877 Z M 1.3184 53.877 L 5.9766 53.877 L 5.9766 53.833 L 1.3184 53.833 Z M 1.3184 53.833 L 5.9766 53.833 L 5.9766 53.7891 L 1.3184 53.7891 Z M 1.3184 53.7891 L 5.9766 53.7891 L 5.9766 53.7451 L 1.3184 53.7451 Z M 1.3184 53.7451 L 5.9766 53.7451 L 5.9766 53.7012 L 1.3184 53.7012 Z M 1.3184 53.7012 L 5.9766 53.7012 L 5.9766 53.6572 L 1.3184 53.6572 Z M 1.3184 53.6572 L 5.9766 53.6572 L 5.9766 53.6133 L 1.3184 53.6133 Z M 1.3184 53.6133 L 5.9766 53.6133 L 5.9766 53.5693 L 1.3184 53.5693 Z M 1.3184 53.5693 L 5.9766 53.5693 L 5.9766 53.5254 L 1.3184 53.5254 Z M 1.3184 53.5254 L 5.9766 53.5254 L 5.9766 53.4814 L 1.3184 53.4814 Z M 5.0098 53.4814 L 5.6689 53.4814 L 5.6689 53.4375 L 5.0098 53.4375 Z M 5.0098 53.4375 L 5.3613 53.4375 L 5.3613 53.3936 L 5.0098 53.3936 Z M 5.4932 53.4375 L 5.625 53.4375 L 5.625 53.3936 L 5.4932 53.3936 Z M 5.0098 53.3936 L 5.1855 53.3936 L 5.1855 53.3496 L 5.0098 53.3496 Z M 5.3174 53.3936 L 5.4932 53.3936 L 5.4932 53.3496 L 5.3174 53.3496 Z M 5.0098 53.3496 L 5.3613 53.3496 L 5.3613 53.3057 L 5.0098 53.3057 Z M 5.0537 53.3057 L 5.1855 53.3057 L 5.1855 53.2617 L 5.0537 53.2617 Z M 0.3516 53.2617 L 0.791 53.2617 L 0.791 53.2178 L 0.3516 53.2178 Z M 5.0098 53.2617 L 5.0537 53.2617 L 5.0537 53.2178 L 5.0098 53.2178 Z M 0.3955 53.2178 L 0.791 53.2178 L 0.791 53.1738 L 0.3955 53.1738 Z M 0.3955 53.1738 L 0.791 53.1738 L 0.791 53.1299 L 0.3955 53.1299 Z M 0.3516 53.1299 L 0.791 53.1299 L 0.791 53.0859 L 0.3516 53.0859 Z M 0.3516 53.0859 L 0.791 53.0859 L 0.791 53.042 L 0.3516 53.042 Z M 0.3955 53.042 L 0.791 53.042 L 0.791 52.998 L 0.3955 52.998 Z"
+meter people clamp(meter.people - 10, 0, 100)
+meter sea 8 8
+dialog flood_plain wait
+jump events
+
+# ── The end: the hills go under ──────────────────────────────────────────────
+label the_end
+foreach province in array.hills
+    set province.troops 0
+    set province.population 0
+next
+cede array.hills to UNC
+terrain sea svg "M 4.3066 56.25 L 4.4385 56.25 L 4.4385 56.2061 L 4.3066 56.2061 Z M 3.999 56.2061 L 4.4385 56.2061 L 4.4385 56.1621 L 3.999 56.1621 Z M 3.6035 56.1621 L 4.4385 56.1621 L 4.4385 56.1182 L 3.6035 56.1182 Z M 3.252 56.1182 L 4.4385 56.1182 L 4.4385 56.0742 L 3.252 56.0742 Z M 2.8564 56.0742 L 4.4385 56.0742 L 4.4385 56.0303 L 2.8564 56.0303 Z M 2.4609 56.0303 L 4.4385 56.0303 L 4.4385 55.9863 L 2.4609 55.9863 Z M 2.2412 55.9863 L 4.4385 55.9863 L 4.4385 55.9424 L 2.2412 55.9424 Z M 2.0215 55.9424 L 4.4385 55.9424 L 4.4385 55.8984 L 2.0215 55.8984 Z M 1.8018 55.8984 L 4.4385 55.8984 L 4.4385 55.8545 L 1.8018 55.8545 Z M 1.626 55.8545 L 4.4385 55.8545 L 4.4385 55.8105 L 1.626 55.8105 Z M 1.4062 55.8105 L 4.4385 55.8105 L 4.4385 55.7666 L 1.4062 55.7666 Z M 1.2744 55.7666 L 4.4385 55.7666 L 4.4385 55.7227 L 1.2744 55.7227 Z M 1.2744 55.7227 L 4.4385 55.7227 L 4.4385 55.6787 L 1.2744 55.6787 Z M 1.2744 55.6787 L 4.4385 55.6787 L 4.4385 55.6348 L 1.2744 55.6348 Z M 1.2744 55.6348 L 4.4385 55.6348 L 4.4385 55.5908 L 1.2744 55.5908 Z M 1.2744 55.5908 L 4.4385 55.5908 L 4.4385 55.5469 L 1.2744 55.5469 Z M 1.2744 55.5469 L 4.4385 55.5469 L 4.4385 55.5029 L 1.2744 55.5029 Z M 1.3184 55.5029 L 4.4385 55.5029 L 4.4385 55.459 L 1.3184 55.459 Z M 1.3184 55.459 L 4.4385 55.459 L 4.4385 55.415 L 1.3184 55.415 Z M 1.3184 55.415 L 4.4385 55.415 L 4.4385 55.3711 L 1.3184 55.3711 Z M 1.3184 55.3711 L 4.4385 55.3711 L 4.4385 55.3271 L 1.3184 55.3271 Z M 1.3184 55.3271 L 4.4385 55.3271 L 4.4385 55.2832 L 1.3184 55.2832 Z M 1.3184 55.2832 L 4.4385 55.2832 L 4.4385 55.2393 L 1.3184 55.2393 Z M 1.3184 55.2393 L 4.4385 55.2393 L 4.4385 55.1953 L 1.3184 55.1953 Z M 1.3184 55.1953 L 4.4385 55.1953 L 4.4385 55.1514 L 1.3184 55.1514 Z M 1.3184 55.1514 L 4.4385 55.1514 L 4.4385 55.1074 L 1.3184 55.1074 Z M 1.3184 55.1074 L 4.4385 55.1074 L 4.4385 55.0635 L 1.3184 55.0635 Z M 1.3184 55.0635 L 4.4385 55.0635 L 4.4385 55.0195 L 1.3184 55.0195 Z M 1.3184 55.0195 L 4.4385 55.0195 L 4.4385 54.9756 L 1.3184 54.9756 Z M 1.3184 54.9756 L 4.4385 54.9756 L 4.4385 54.9316 L 1.3184 54.9316 Z M 1.3184 54.9316 L 4.4385 54.9316 L 4.4385 54.8877 L 1.3184 54.8877 Z M 1.3184 54.8877 L 4.4385 54.8877 L 4.4385 54.8438 L 1.3184 54.8438 Z M 1.3184 54.8438 L 4.4385 54.8438 L 4.4385 54.7998 L 1.3184 54.7998 Z M 1.3184 54.7998 L 4.4385 54.7998 L 4.4385 54.7559 L 1.3184 54.7559 Z M 1.3184 54.7559 L 4.4385 54.7559 L 4.4385 54.7119 L 1.3184 54.7119 Z M 1.3184 54.7119 L 4.4385 54.7119 L 4.4385 54.668 L 1.3184 54.668 Z M 1.3184 54.668 L 4.4385 54.668 L 4.4385 54.624 L 1.3184 54.624 Z M 1.3184 54.624 L 4.4385 54.624 L 4.4385 54.5801 L 1.3184 54.5801 Z M 1.3184 54.5801 L 4.4385 54.5801 L 4.4385 54.5361 L 1.3184 54.5361 Z M 1.3184 54.5361 L 4.4385 54.5361 L 4.4385 54.4922 L 1.3184 54.4922 Z M 1.3184 54.4922 L 4.4385 54.4922 L 4.4385 54.4482 L 1.3184 54.4482 Z M 1.3184 54.4482 L 4.4385 54.4482 L 4.4385 54.4043 L 1.3184 54.4043 Z M 1.3184 54.4043 L 4.4385 54.4043 L 4.4385 54.3604 L 1.3184 54.3604 Z"
+meter sea remove
+if var.home == "" or meter.people < 20
+    jump end_lost
+endif
+objective home done
+if var.home == "river" and var.tongue == 1
+    win "There is no Doggerland any more, and no Dogger folk. There are River People who build their houses on mounds against the floods, and sing at weddings about a country under the sea that none of them has seen."
+    stop
+endif
+if var.home == "river"
+    win "The terp villages of the north shore are River People's country, and Dogger folk's. They speak their own tongue at home and the River tongue at market, and nobody remembers which was first."
+    stop
+endif
+if var.home == "fens"
+    win "The Fens are wet, flat and full of fowl, which is to say they are home. The Hill People call the newcomers the Sea People, and a generation from now will not be able to say where one people ends and the other begins."
+    stop
+endif
+if var.home == "jutland"
+    win "The shore of the Fjord People is the Dogger folk's now, bought with boats and blood. The middens grow higher every year. The sea is still rising, but here the land is rising faster."
+    stop
+endif
+win "The fjords of the north are cold, steep and empty, and the fish do not know whose they are. The Dogger folk came in boats, and stayed a people of boats; their grandchildren will sail further still."
+stop
+
+label end_lost
+objective home failed
+if var.home != ""
+    lose "The Dogger folk found a home, and too few of them lived to reach it. A handful of families on a strange shore do not make a people; in a generation they are somebody else's."
+    stop
+endif
+lose "The last of the Dogger folk stood on the hills when the sea came over them. The fishermen of later ages pull up antler and flint in their nets from a hundred miles out, and wonder who left it there."
+stop
+
+# ── The River People ─────────────────────────────────────────────────────────
+label river
+dialog river wait
+if dialog.choice == "south"
+    set var.cross = 4
+    jump go_south
+endif
+set var.river_spurned = 1
+jump month
+
+label marsh_closing
+dialog marsh_closing wait
+if dialog.choice == "south"
+    set var.cross = 8
+    jump go_south
+endif
+jump month
+
+label go_south
+set var.home = "river"
+set var.home_turn = map.turn
+cede var.frisia to DOG
+meter people clamp(meter.people - var.cross, 0, 100)
+objective home "Keep faith with the River People"
+dialog went_south wait
+jump month
+
+label levy
+dialog levy wait
+if dialog.choice == "send"
+    meter people clamp(meter.people - 8, 0, 100)
+    jump month
+endif
+jump river_lost
+
+label tongue
+dialog tongue wait
+if dialog.choice == "yes"
+    set var.tongue = 1
+    jump month
+endif
+jump river_lost
+
+label river_lost
+cede var.frisia to RHI
+set var.home = ""
+objective home "Find the People a home the sea will not take"
+dialog river_lost wait
+jump month
+
+# ── The Hill People ──────────────────────────────────────────────────────────
+label fen_edge
+set var.hill_asked = var.hill_asked + 1
+dialog fen_edge wait
+if dialog.choice != "ask"
+    if var.t >= 16
+        set var.hill_spurned = 1
+    endif
+    jump month
+endif
+set var.home = "fens"
+set var.home_turn = map.turn
+morph var.silverpit svg "M -0.35 53.62 L 0.2 53.62 L 0.42 53.1 L 0.36 52.72 L -0.3 52.72 Z"
+cede var.silverpit to DOG
+set country.DOG.treasury 0
+set var.cross = 5
+if var.t >= 15 and var.boats < 2
+    set var.cross = 10
+endif
+meter people clamp(meter.people - var.cross, 0, 100)
+set var.wel = 50
+if var.hill_asked == 2
+    set var.wel = 35
+endif
+if var.hill_asked >= 3
+    set var.wel = 25
+endif
+meter welcome "The Hill People's welcome" var.wel 100
+objective home "Keep the Hill People's welcome"
+dialog fens_given wait
+jump month
+
+label deer
+dialog deer wait
+if dialog.choice == "share"
+    meter welcome clamp(meter.welcome + 10, 0, 100)
+    meter people clamp(meter.people - 3, 0, 100)
+    jump month
+endif
+meter welcome clamp(meter.welcome - 12, 0, 100)
+jump month
+
+label ford
+dialog ford wait
+if dialog.choice == "pay"
+    meter welcome clamp(meter.welcome + 6, 0, 100)
+    meter people clamp(meter.people - 2, 0, 100)
+    jump month
+endif
+meter welcome clamp(meter.welcome - 18, 0, 100)
+jump month
+
+label warband
+dialog warband wait
+if dialog.choice == "go"
+    meter welcome clamp(meter.welcome + 15, 0, 100)
+    meter people clamp(meter.people - 6, 0, 100)
+    jump month
+endif
+meter welcome clamp(meter.welcome - 10, 0, 100)
+jump month
+
+label driven_out
+set var.home = ""
+set var.hill_spurned = 1
+meter welcome remove
+morph var.fensowner svg "M -0.35 53.62 L 0.2 53.62 L 0.42 53.1 L 0.36 52.72 L -0.3 52.72 Z"
+if province.{var.silverpit}.owner == "DOG" and var.t >= 15
+    cede var.silverpit to UNC
+endif
+meter people clamp(meter.people - 8, 0, 100)
+objective home "Find the People a home the sea will not take"
+dialog driven_out wait
+jump after_welcome
+
+# ── Boats, and the Fjord People ──────────────────────────────────────────────
+label boats
+dialog boats wait
+if dialog.choice != "build"
+    jump month
+endif
+set var.boats = var.boats + 2
+meter people clamp(meter.people - 3, 0, 100)
+meter boats "Boats" var.boats 12
+jump month
+
+label fjord
+dialog fjord wait
+if dialog.choice != "raid"
+    jump month
+endif
+if var.boats < 3
+    jump too_few_boats
+endif
+set var.raid = 1
+set var.raid_turn = map.turn
+meter foothold "A foothold on the Fjord shore" 0 100
+objective raid "Take a shore from the Fjord People"
+jump month
+
+label too_few_boats
+dialog too_few_boats wait
+jump month
+
+label raid_won
+set var.raid = 0
+set var.home = "jutland"
+set var.home_turn = map.turn
+set var.reprisal = map.turn + 6
+cede var.jutland to DOG
+meter foothold remove
+objective raid done
+dialog raid_won wait
+jump after_raid
+
+label raid_failed
+set var.raid = 0
+meter foothold remove
+objective raid failed
+dialog raid_failed wait
+jump after_raid
+
+label reprisal
+set var.reprisal = 0
+meter people clamp(meter.people - 5, 0, 100)
+dialog reprisal wait
+jump month
+
+label north
+dialog north wait
+if dialog.choice != "sail"
+    jump month
+endif
+set var.home = "north"
+set var.home_turn = map.turn
+set var.cross = max(24 - var.boats * 3, 0)
+meter people clamp(meter.people - var.cross, 0, 100)
+cede var.north to DOG
+dialog sailed_north wait
+jump month
+
+label hills_only
+dialog hills_only wait
+jump month

@@ -421,6 +421,8 @@ bool Game::beginMapDialogue(const std::string& name) {
             // campaign whose questions reuse a key -- "refuse" an ultimatum,
             // later "refuse" a peace offer -- and silently took whichever
             // option the question happened to list first.
+            if (getenv("OD_SCRIPT_COVER"))
+                fprintf(stderr, "[SHOW] dialog=%s turn=%d\n", name.c_str(), m_turnNumber);
             for (const dlg::Page& pg : sc.pages) {
                 if (pg.choices.empty()) continue;
                 std::string key = pg.choices.front().key;
@@ -428,6 +430,15 @@ bool Game::beginMapDialogue(const std::string& name) {
                     const std::string& want = prefer[m_dialogPickAt];
                     for (const dlg::Choice& ch : pg.choices)
                         if (ch.key == want) { key = ch.key; break; }
+                }
+                // OD_SCRIPT_COVER: one line per question, for
+                // tools/campaign_routes.py to know what was asked, what could
+                // have been answered, and what was.
+                if (getenv("OD_SCRIPT_COVER")) {
+                    std::string opts;
+                    for (const dlg::Choice& ch : pg.choices) opts += (opts.empty() ? "" : "|") + ch.key;
+                    fprintf(stderr, "[ASK] n=%d turn=%d dialog=%s options=%s chose=%s\n",
+                            m_dialogPickAt, m_turnNumber, name.c_str(), opts.c_str(), key.c_str());
                 }
                 ++m_dialogPickAt;
                 m_mapDialogChoices.push_back(key);
@@ -515,7 +526,7 @@ void Game::commsSpeaker(const std::string& speaker) {
     // language was active at startup.
     auto lb = m_castLabel.find(speaker);
     const std::string shown = (lb != m_castLabel.end() && !lb->second.display.empty())
-                            ? std::string(T(lb->second.display))
+                            ? mapText(lb->second.display)
                             : (speaker.empty() ? std::string(T("Transmission")) : speaker);
 
     m_commsSlot[slot] = speaker;
@@ -528,7 +539,7 @@ void Game::commsSpeaker(const std::string& speaker) {
     // it down, so calling both cancelled the swap: the window stayed on the
     // face it already had, for the rest of the conversation.
     commsAt(slot).changeSpeaker(p, shown,
-                                lb != m_castLabel.end() ? std::string(T(lb->second.role))
+                                lb != m_castLabel.end() ? mapText(lb->second.role)
                                                         : std::string(),
                                 lb != m_castLabel.end() ? lb->second.tag  : std::string());
 }
@@ -595,7 +606,7 @@ void Game::beginDialogue(const std::string& script) {
         auto it = m_castLabel.find(speaker);
         if (it == m_castLabel.end()) return {speaker, "", ""};
         // Same as the plate above: translated on the way out, not on the way in.
-        return {T(it->second.display), T(it->second.role), it->second.tag};
+        return {mapText(it->second.display), mapText(it->second.role), it->second.tag};
     });
     m_dialog.setKeyResolver([this](const std::string& id) -> std::string {
         for (int i = 0; i < ACTION_COUNT; ++i)

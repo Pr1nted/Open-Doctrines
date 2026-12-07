@@ -1,0 +1,14 @@
+@Mediator
+*a private room at the embassy*
+---
+@Mediator
+Tokyo has asked my government to carry a message. Recognise Manchukuo, accept
+Japanese garrisons in the north, and a government in Nanjing that Tokyo finds
+reasonable, and the war ends. **It would be peace this year.** Berlin thinks
+you should take it; Berlin would rather Japan were fighting the Russians.
+---
+@Advisor
+It is everything north of the Yellow River, and a puppet in our old capital.
+It would also be peace.
+> Accept. -> accept
+> Refuse. -> refuse

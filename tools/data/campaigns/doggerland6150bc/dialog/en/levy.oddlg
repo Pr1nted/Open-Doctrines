@@ -1,0 +1,13 @@
+@Elder
+*a canoe at the mound, with spears in it*
+---
+@Elder
+It is the season. The Forest People have been burning our traps on the upper
+river, and the River People's young men are going to burn theirs. **Yours too.
+That was the bargain.**
+---
+@Advisor
+They will not all come home. If we refuse, the north shore is theirs again by
+the next tide.
+> Send them. A bargain is a bargain. -> send
+> We came here to live, not to die on someone else's river. -> refuse

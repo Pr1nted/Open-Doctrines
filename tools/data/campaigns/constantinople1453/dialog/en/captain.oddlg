@@ -1,0 +1,13 @@
+@Captain
+*two galleys in the harbour, and seven hundred men in armour on the quay*
+---
+@Captain
+I came at my own cost, from Genoa and Chios. I have defended walls before. I
+will defend yours, if the Emperor will make me captain of the land walls --
+and if, when this is over, the island of Lemnos is mine.
+---
+@Advisor
+Seven hundred men who know their business, and a man who knows walls. He wants
+an island we may not have when this is over anyway.
+> Lemnos is his. Give him the land walls. -> lemnos
+> We do not give away the Empire to mercenaries. -> decline

@@ -7920,6 +7920,14 @@ private:
     /// +1 won, -1 lost, 0 still going. Set by `win` / `lose`, once.
     int m_scriptOutcome = 0;
     std::string m_scriptOutcomeText;
+    /// A campaign's own words in the active language: lang/<code>.json in the
+    /// map, {"english": "translation"}, for the text its script and cast
+    /// carry -- objectives, meters, endings, messages, speaker names. The
+    /// dialogue itself is dialog/<code>/*.oddlg. Missing a string, it falls
+    /// back to the game's table and then to the English.
+    std::string mapText(const std::string& english) const;
+    mutable std::string m_mapLangFor;             // the language m_mapLang holds
+    mutable std::unordered_map<std::string, std::string> m_mapLang;
     /// The map dialogue a script opened: every option key taken in it, in
     /// order, and whether it has closed. Reset when the next one opens.
     std::vector<std::string> m_mapDialogChoices;

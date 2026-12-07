@@ -2825,7 +2825,9 @@ bool Game::loadFromODM(const std::string& odmPath) {
                 // They are kept in memory rather than written out: the
                 // portraits are loaded from these bytes directly, so a map's
                 // art never lands on the player's disk.
-                bool isCast = entryName.rfind("comms/", 0) == 0 || entryName.rfind("dialog/", 0) == 0;
+                // lang/ is the map's own words in other languages (mapText).
+                bool isCast = entryName.rfind("comms/", 0) == 0 || entryName.rfind("dialog/", 0) == 0 ||
+                              entryName.rfind("lang/", 0) == 0;
                 if (entryName.rfind("licenses/", 0) == 0 || entryName.rfind("symbols/", 0) == 0 ||
                     // Flags travel in the archive, SVG or PNG. A scenario's own
                     // flags (e.g. the ancient powers of a 50 BC map) are PNGs that
@@ -2995,6 +2997,13 @@ bool Game::loadFromODM(const std::string& odmPath) {
                     m_mapCampaignId = meta["campaign_id"].get<std::string>();
                 if (meta.contains("player") && meta["player"].is_string())
                     m_mapPlayerIso = meta["player"].get<std::string>();
+                // A campaign whose story needs governments in exile (Poland
+                // fights on from London) says so, rather than depending on the
+                // player's Experimental setting. Only ever turns the rule ON:
+                // the new-world doors decided it before the map was read.
+                if (meta.contains("exile_world") && meta["exile_world"].is_boolean() &&
+                    meta["exile_world"].get<bool>())
+                    m_exileWorld = true;
                 // ONLY EVER TURNS IT ON. The archive was already scanned for
                 // scripts/ entries above, and metadata is a claim about the
                 // archive rather than the archive itself: a map whose metadata

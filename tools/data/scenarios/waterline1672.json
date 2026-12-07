@@ -1,0 +1,610 @@
+{
+  "$comment": "The ninth campaign. April 1672, the Disaster Year: France, England, Münster and Cologne declare war on the Republic at once. The base map has three Dutch provinces; the script carves Holland (with West Friesland and Zeeland) out of the western one at turn 0 and gives Utrecht and Brabant to the eastern one, so the line of the inundation runs between real provinces. Opening the sluices sinks two strips of land to water (terrain sea); a strip that is water is a border no army can walk across. Real people are not portrayed. The script is tools/data/campaigns/waterline1672/.",
+  "schema": 1,
+  "id": "waterline1672",
+  "name": "The Water Line",
+  "date": "April 1672 AD",
+  "author": "OpenDoctrines",
+  "description": "The Dutch Republic, 1672. The richest country in Europe has the smallest army, and four enemies have declared war in the same week. The French are coming down the Rhine with a hundred and twenty thousand men. Holland has one thing nobody else has: the sea is higher than the fields, and the sluices are in its hands.",
+  "population_scale": 0.15,
+  "industry_scale": 0.03,
+  "industry_level_cap": 2,
+  "rebuild_geometry": false,
+  "powers": [
+    {
+      "iso": "NLD",
+      "name": "Dutch Republic",
+      "color": "#e07b20",
+      "owns": [
+        "NLD"
+      ],
+      "army": 30000,
+      "navy": 80,
+      "compass": {
+        "left": 30,
+        "auth": 30
+      },
+      "policies": [
+        "merchant_marine"
+      ],
+      "flag_from": "NLD",
+      "population": 1900000
+    },
+    {
+      "iso": "FRA",
+      "name": "Kingdom of France",
+      "color": "#2c4f9e",
+      "owns": [
+        "FRA"
+      ],
+      "army": 120000,
+      "navy": 60,
+      "compass": {
+        "left": 0,
+        "auth": 90
+      },
+      "policies": [
+        "conscription"
+      ]
+    },
+    {
+      "iso": "ENG",
+      "name": "Kingdom of England",
+      "color": "#b03030",
+      "owns": [
+        "GBR",
+        "IRL"
+      ],
+      "army": 30000,
+      "navy": 80,
+      "compass": {
+        "left": 0,
+        "auth": 60
+      }
+    },
+    {
+      "iso": "MUN",
+      "name": "Prince-Bishopric of Münster",
+      "color": "#6b4c9a",
+      "boxes": [
+        {
+          "from": "DEU",
+          "bbox": [
+            6.5,
+            51.5,
+            8.0,
+            52.7
+          ],
+          "note": "Westphalia"
+        }
+      ],
+      "army": 20000,
+      "compass": {
+        "left": 0,
+        "auth": 80
+      }
+    },
+    {
+      "iso": "COL",
+      "name": "Electorate of Cologne",
+      "color": "#8a8a3a",
+      "boxes": [
+        {
+          "from": "DEU",
+          "bbox": [
+            6.5,
+            49.8,
+            8.5,
+            51.0
+          ],
+          "note": "the Rhineland"
+        }
+      ],
+      "army": 10000,
+      "compass": {
+        "left": 0,
+        "auth": 80
+      }
+    },
+    {
+      "iso": "BRD",
+      "name": "Brandenburg-Prussia",
+      "color": "#3a3a3a",
+      "boxes": [
+        {
+          "from": "DEU",
+          "bbox": [
+            11.5,
+            52.0,
+            13.0,
+            53.0
+          ],
+          "note": "the Mark"
+        },
+        {
+          "from": "POL",
+          "bbox": [
+            15.0,
+            52.8,
+            16.5,
+            54.0
+          ],
+          "note": "Farther Pomerania"
+        },
+        {
+          "from": "RUS",
+          "bbox": [
+            19.5,
+            54.2,
+            23.0,
+            55.5
+          ],
+          "note": "Ducal Prussia"
+        }
+      ],
+      "army": 25000,
+      "compass": {
+        "left": 0,
+        "auth": 75
+      }
+    },
+    {
+      "iso": "HRE",
+      "name": "German Princes",
+      "color": "#c8b23a",
+      "owns": [
+        "DEU",
+        "LUX"
+      ],
+      "army": 40000,
+      "compass": {
+        "left": 0,
+        "auth": 65
+      }
+    },
+    {
+      "iso": "SWE",
+      "name": "Swedish Empire",
+      "color": "#2a5aa0",
+      "owns": [
+        "SWE",
+        "FIN",
+        "EST",
+        "LVA"
+      ],
+      "boxes": [
+        {
+          "from": "DEU",
+          "bbox": [
+            12.5,
+            53.3,
+            14.5,
+            54.7
+          ],
+          "note": "Swedish Pomerania"
+        }
+      ],
+      "army": 40000,
+      "navy": 30,
+      "compass": {
+        "left": 0,
+        "auth": 70
+      }
+    },
+    {
+      "iso": "DNK",
+      "name": "Denmark-Norway",
+      "color": "#a02a2a",
+      "owns": [
+        "DNK",
+        "NOR",
+        "ISL"
+      ],
+      "army": 20000,
+      "navy": 30,
+      "compass": {
+        "left": 0,
+        "auth": 70
+      }
+    },
+    {
+      "iso": "AUS",
+      "name": "Habsburg Monarchy",
+      "color": "#d4c050",
+      "owns": [
+        "AUT",
+        "CZE",
+        "SVN",
+        "SVK"
+      ],
+      "boxes": [
+        {
+          "from": "HRV",
+          "bbox": [
+            15.0,
+            45.0,
+            19.5,
+            46.5
+          ]
+        }
+      ],
+      "army": 60000,
+      "compass": {
+        "left": 0,
+        "auth": 75
+      }
+    },
+    {
+      "iso": "ESP",
+      "name": "Spanish Monarchy",
+      "color": "#c9a227",
+      "owns": [
+        "ESP",
+        "BEL"
+      ],
+      "boxes": [
+        {
+          "from": "ITA",
+          "bbox": [
+            8.0,
+            36.0,
+            18.5,
+            41.5
+          ],
+          "note": "Naples, Sicily and Sardinia"
+        },
+        {
+          "from": "ITA",
+          "bbox": [
+            8.5,
+            45.0,
+            11.0,
+            46.5
+          ],
+          "note": "Milan"
+        }
+      ],
+      "army": 50000,
+      "navy": 30,
+      "compass": {
+        "left": 0,
+        "auth": 75
+      }
+    },
+    {
+      "iso": "POR",
+      "name": "Kingdom of Portugal",
+      "color": "#1f5f8b",
+      "owns": [
+        "PRT"
+      ],
+      "army": 15000,
+      "navy": 15,
+      "compass": {
+        "left": 0,
+        "auth": 65
+      }
+    },
+    {
+      "iso": "SAV",
+      "name": "Duchy of Savoy",
+      "color": "#7a3040",
+      "boxes": [
+        {
+          "from": "ITA",
+          "bbox": [
+            6.5,
+            44.5,
+            8.5,
+            46.0
+          ]
+        }
+      ],
+      "army": 10000,
+      "compass": {
+        "left": 0,
+        "auth": 70
+      }
+    },
+    {
+      "iso": "VEN",
+      "name": "Republic of Venice",
+      "color": "#2a6f97",
+      "boxes": [
+        {
+          "from": "ITA",
+          "bbox": [
+            11.0,
+            45.0,
+            13.5,
+            46.5
+          ]
+        },
+        {
+          "from": "HRV",
+          "bbox": [
+            15.5,
+            42.5,
+            17.0,
+            44.3
+          ],
+          "note": "Dalmatia"
+        }
+      ],
+      "army": 15000,
+      "navy": 40,
+      "compass": {
+        "left": 30,
+        "auth": 50
+      }
+    },
+    {
+      "iso": "GEN",
+      "name": "Republic of Genoa",
+      "color": "#b22234",
+      "boxes": [
+        {
+          "from": "ITA",
+          "bbox": [
+            9.0,
+            44.0,
+            10.5,
+            44.8
+          ]
+        }
+      ],
+      "army": 5000,
+      "navy": 10,
+      "compass": {
+        "left": 30,
+        "auth": 50
+      }
+    },
+    {
+      "iso": "TUS",
+      "name": "Grand Duchy of Tuscany",
+      "color": "#c76b29",
+      "boxes": [
+        {
+          "from": "ITA",
+          "bbox": [
+            10.5,
+            42.8,
+            12.5,
+            44.0
+          ]
+        }
+      ],
+      "army": 6000,
+      "compass": {
+        "left": 0,
+        "auth": 70
+      }
+    },
+    {
+      "iso": "PAP",
+      "name": "Papal States",
+      "color": "#e8c547",
+      "boxes": [
+        {
+          "from": "ITA",
+          "bbox": [
+            12.5,
+            41.8,
+            14.0,
+            43.0
+          ]
+        }
+      ],
+      "army": 6000,
+      "compass": {
+        "left": 0,
+        "auth": 80
+      }
+    },
+    {
+      "iso": "SUI",
+      "name": "Swiss Confederacy",
+      "color": "#d03030",
+      "owns": [
+        "CHE"
+      ],
+      "army": 15000,
+      "compass": {
+        "left": 30,
+        "auth": 40
+      }
+    },
+    {
+      "iso": "PLC",
+      "name": "Polish-Lithuanian Commonwealth",
+      "color": "#c74b5a",
+      "owns": [
+        "POL",
+        "LTU",
+        "BLR"
+      ],
+      "boxes": [
+        {
+          "from": "UKR",
+          "bbox": [
+            22.0,
+            48.0,
+            35.0,
+            52.5
+          ]
+        }
+      ],
+      "army": 50000,
+      "compass": {
+        "left": 10,
+        "auth": 50
+      }
+    },
+    {
+      "iso": "RUS",
+      "name": "Tsardom of Russia",
+      "color": "#7b4a2a",
+      "boxes": [
+        {
+          "from": "RUS",
+          "bbox": [
+            28.0,
+            50.0,
+            60.0,
+            66.0
+          ]
+        }
+      ],
+      "army": 80000,
+      "compass": {
+        "left": 0,
+        "auth": 90
+      }
+    },
+    {
+      "iso": "OTT",
+      "name": "Ottoman Empire",
+      "color": "#b5452a",
+      "owns": [
+        "TUR",
+        "GRC",
+        "BGR",
+        "MKD",
+        "ALB",
+        "SRB",
+        "BIH",
+        "MNE",
+        "ROU",
+        "HUN",
+        "EGY",
+        "SYR",
+        "LBN",
+        "ISR",
+        "PSE",
+        "JOR",
+        "IRQ",
+        "CYP"
+      ],
+      "boxes": [
+        {
+          "from": "UKR",
+          "bbox": [
+            29.0,
+            44.3,
+            39.0,
+            48.7
+          ],
+          "note": "the Crimea and the steppe"
+        }
+      ],
+      "army": 150000,
+      "navy": 60,
+      "compass": {
+        "left": 0,
+        "auth": 85
+      }
+    }
+  ],
+  "relations": {
+    "$comment": "Spring 1672. The script declares the war; it is not at war yet at turn 0.",
+    "alliances": [
+      [
+        "FRA",
+        "ENG"
+      ],
+      [
+        "FRA",
+        "MUN"
+      ],
+      [
+        "FRA",
+        "COL"
+      ],
+      [
+        "FRA",
+        "SWE"
+      ]
+    ],
+    "wars": [],
+    "non_aggression": [
+      [
+        "NLD",
+        "ESP"
+      ],
+      [
+        "NLD",
+        "BRD"
+      ]
+    ]
+  },
+  "claims": [
+    {
+      "by": "FRA",
+      "on": "NLD"
+    },
+    {
+      "by": "MUN",
+      "on": "NLD",
+      "bbox": [
+        6.0,
+        52.0,
+        7.3,
+        53.6
+      ],
+      "note": "Groningen and the Overijssel"
+    }
+  ],
+  "campaign": {
+    "id": "waterline1672",
+    "player": "NLD",
+    "player_name": "The Dutch Republic",
+    "order": 9,
+    "places": {
+      "$comment": "Longitude, latitude.",
+      "holland": [
+        4.9,
+        52.37
+      ],
+      "east": [
+        6.09,
+        52.51
+      ],
+      "north": [
+        6.57,
+        53.22
+      ],
+      "rhine": [
+        [
+          7.66,
+          50.36
+        ]
+      ],
+      "munster": [
+        [
+          7.31,
+          52.08
+        ]
+      ],
+      "republic": "NLD",
+      "berlin": [
+        [
+          12.17,
+          52.48
+        ]
+      ],
+      "vienna": [
+        [
+          16.37,
+          48.2
+        ]
+      ],
+      "brussels": [
+        [
+          4.64,
+          50.7
+        ]
+      ]
+    }
+  }
+}

@@ -951,6 +951,12 @@ opens a conversation without waiting.
 | `dialog.choice` | the key of the last option taken in the latest conversation |
 | `dialog.chose.KEY` | whether KEY was taken at any point in it |
 | `dialog.done` | false while it is open |
+| `dialog.busy` | a map conversation is on screen now, any flow's |
+
+One conversation is on screen at a time. `dialog NAME wait` waits its turn: a
+flow that asks while another flow's conversation is open parks until it
+closes, and the flow that asked first reads its own answer before the next
+one opens. A plain `dialog NAME`, without `wait`, does not queue.
 
 The options are the `> Label -> key` lines of the `.oddlg`. With nobody to ask
 — a headless server, a `--simulate` run, an AI training run — the first option
@@ -1116,6 +1122,32 @@ no message. Then the saved state replaces what that run built, and each flow
 resumes where it had got to. If the map's script has changed since the save
 and a flow's line no longer says what it said, that flow is dropped and the
 error says so.
+
+### Translating a campaign
+
+Dialogue is translated as whole files: `dialog/<code>/name.oddlg` beside
+`dialog/en/`, falling back to English per file. `tools/dialog_check.py`
+checks each against the English (pages, choice keys, speakers).
+
+Everything else the player reads — objective text, meter labels, `win` and
+`lose`, `message`, and each speaker's `display` and `role` in
+`comms/cast.json` — is looked up in the map's `lang/<code>.json`, a table
+from the exact English to the translation. It is looked up before `{...}`
+is filled in, so a translation keeps the placeholder:
+`"{var.count} republics"` → `"{var.count} республік"`. A string the table
+lacks falls back to the game's own table, then to the English. Because the
+text is translated when the statement runs, a save keeps the language it
+was played in. `tools/campaign_strings.py <id>` lists the strings;
+`--check` reports missing, stale and broken-placeholder entries.
+
+### Walking every route
+
+`tools/campaign_routes.py <id>` plays a campaign in `--simulate` until
+every option of every question has been taken once, and reports the
+dialogues, labels and endings no route reached, and any route with no
+ending. It reads the lines the game writes with `OD_SCRIPT_COVER` set:
+`[ASK]` per question, `[SHOW]` per dialogue, `[COVER]` per label passed,
+`[ENDING]` when it ends (and `--simulate` stops there).
 
 ## Economy, monuments and doctrines
 

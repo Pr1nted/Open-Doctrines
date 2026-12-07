@@ -1,0 +1,423 @@
+#OD/MapEngine/6
+# Beyond the Passes -- Tibet, January 1950.
+#
+# One turn is a month. The PLA marches when its road is finished, which is
+# October unless the player buys time or throws it away. Two clocks run
+# against Lhasa:
+#
+#   the road        months before the PLA marches
+#   Delhi's resolve at 100, India fights
+#
+# Every way out:
+#
+#   hold Lhasa through ten months of war       two winters, and Peking settles
+#   India comes in, and Tibet lasts 3 more     two fronts and one road
+#   accept Peking's terms, while Tibet holds   autonomy under a Chinese flag
+#   the government in exile comes home         any province, retaken
+#   two years of war, and Tibet never signed
+#
+# and every way to lose: sign the seventeen points before a shot is fired, or
+# let the government in exile run out of standing.
+#
+# This world has governments in exile on (the map says so).
+include "places"
+
+# ── The board, at turn zero ──────────────────────────────────────────────────
+# China fights nobody but Tibet, and India nobody at all, until the script
+# says otherwise. The war in the Taiwan Strait is on the books; the truce
+# keeps it there.
+foreach country in world
+    if country.iso != "TIB" and country.iso != "CHN"
+        truce CHN country.iso 999
+    endif
+    if country.iso != "TIB" and country.iso != "IND"
+        truce IND country.iso 999
+    endif
+next
+truce CHN TIB 99
+# Tibet fights China and nobody else: left alone, its AI walked into Nepal,
+# and India's alliance with Britain did the rest.
+foreach country in world
+    if country.iso != "TIB" and country.iso != "CHN"
+        truce TIB country.iso 999
+    endif
+next
+# The passes. Every Tibetan province is a fortress the PLA has to climb to;
+# Lhasa most of all.
+foreach province in country.TIB
+    set province.fortification 4
+next
+set province.{var.lhasa}.fortification 5
+# Every province that was Tibet's at the start: the plateau the PLA has to
+# live on once it is there.
+array create plateau
+foreach province in country.TIB
+    array push plateau province.id
+next
+
+set var.war = 0
+set var.war_start = 0
+set var.clock = 9
+set var.india_in = 0
+set var.india_turn = 0
+set var.aksai = 0
+set var.talks = 0
+set var.korea = 0
+set var.tib_held = country.TIB.province_count
+set var.was_exiled = 0
+
+objective passes "Keep the PLA beyond the passes"
+objective lhasa "Hold Lhasa"
+meter delhi "Delhi's resolve" 15 100
+meter clock "Months before the PLA marches" var.clock 9
+
+spawn delhi_watch
+spawn road
+jump opening
+
+# ── Delhi's resolve: grows while Lhasa stands, shrinks with every loss ──────
+label delhi_watch
+wait 1 turns
+if campaign.outcome != ""
+    stop
+endif
+set var.now = country.TIB.province_count
+if var.war == 1 and var.india_in == 0
+    set var.gain = 0
+    if province.{var.lhasa}.owner == "TIB"
+        set var.gain = 8
+    endif
+    if var.now < var.tib_held
+        set var.gain = var.gain - (var.tib_held - var.now) * 10
+    endif
+    if var.now > var.tib_held
+        set var.gain = var.gain + (var.now - var.tib_held) * 8
+    endif
+    meter delhi clamp(meter.delhi + var.gain, 0, 100)
+endif
+set var.tib_held = var.now
+set var.lowner = province.{var.lhasa}.owner
+print "month {map.turn}: TIB {var.now} provinces, {country.TIB.troops} men; CHN {country.CHN.troops}; IND {country.IND.troops}; delhi {meter.delhi}; clock {var.clock}; Lhasa {var.lowner}; exiled {country.TIB.exiled}"
+# What comes over the passes from India while there is a Tibet to send it to.
+if var.war == 1 and var.now > 0
+    aid IND TIB round(meter.delhi / 25)
+    set var.men = 10000 + round(meter.delhi * 300)
+    reinforce TIB var.men as militia
+endif
+if var.war == 1 and var.india_in == 0 and meter.delhi >= 100
+    jump india
+endif
+jump delhi_watch
+
+# India goes to war.
+label india
+set var.india_in = 1
+set var.india_turn = map.turn
+truce CHN IND 0
+truce IND CHN 0
+join IND TIB against CHN
+reinforce IND 300000 at array.india_border
+objective india "Hold out until India is felt"
+dialog india wait
+jump delhi_watch
+
+# ── The road: when it is finished, the PLA marches ───────────────────────────
+label road
+wait 1 turns
+if campaign.outcome != "" or var.war == 1
+    stop
+endif
+set var.clock = var.clock - 1
+meter clock max(var.clock, 0)
+if var.clock > 0
+    jump road
+endif
+jump war
+
+# ── The year before: what Lhasa can do with the time it has ─────────────────
+# ONE flow for every conversation before the war, so no two ask at once.
+label opening
+waitUntil campaign.started
+dialog briefing wait
+dialog delegation wait
+if dialog.choice == "peking"
+    jump to_peking
+endif
+if dialog.choice == "delhi"
+    jump to_delhi
+endif
+set var.clock = var.clock - 2
+meter clock var.clock
+meter delhi meter.delhi + 5
+reinforce TIB 20000 as militia
+dialog refused wait
+jump arms
+
+label to_peking
+set var.talks = 1
+set var.clock = var.clock + 2
+meter clock "Months before the PLA marches" var.clock 11
+meter delhi clamp(meter.delhi - 5, 0, 100)
+dialog peking wait
+jump arms
+
+label to_delhi
+meter delhi meter.delhi + 10
+dialog delhi wait
+
+label arms
+waitUntil map.turn >= 2 or var.war == 1
+if var.war == 1
+    stop
+endif
+dialog arms wait
+if dialog.choice == "india"
+    reinforce TIB 30000 as assault
+    meter delhi meter.delhi + 5
+endif
+if dialog.choice == "levies"
+    reinforce TIB 60000 as militia
+endif
+
+waitUntil map.turn >= 4 or var.war == 1
+if var.war == 1
+    stop
+endif
+dialog aksai wait
+if dialog.choice == "cede"
+    jump cede_aksai
+endif
+if dialog.choice == "mcmahon"
+    meter delhi meter.delhi + 10
+    jump korea
+endif
+meter delhi clamp(meter.delhi - 10, 0, 100)
+jump korea
+
+# Give India a border with China that it will have to defend.
+label cede_aksai
+set var.aksai = 1
+cede var.ngari to IND
+meter delhi meter.delhi + 30
+set var.clock = max(var.clock - 1, 1)
+meter clock var.clock
+
+label korea
+waitUntil map.turn >= 6 or var.war == 1
+if var.war == 1
+    stop
+endif
+set var.korea = 1
+dialog korea wait
+if var.talks == 0
+    stop
+endif
+# The delegation in Peking is handed a finished agreement.
+waitUntil map.turn >= 7 or var.war == 1
+if var.war == 1
+    stop
+endif
+dialog seventeen wait
+if dialog.choice == "accept"
+    puppet TIB of CHN
+    objective passes failed
+    lose "Tibet signed. There is a Chinese army in Lhasa, and an agreement that promises nothing will change. It will be nine years before anyone tests the promise."
+    stop
+endif
+# Recalled: the road is finished next month.
+set var.clock = min(var.clock, 1)
+meter clock var.clock
+meter delhi meter.delhi + 5
+stop
+
+# ── October: the war ─────────────────────────────────────────────────────────
+label war
+set var.war = 1
+set var.war_start = map.turn
+truce CHN TIB 0
+set country.CHN.at_war_with TIB true
+objective passes done
+objective months "Hold Lhasa through two winters"
+meter clock remove
+meter months "Months the plateau holds" 0 10
+reinforce CHN 150000 at array.border_east
+spawn waves
+spawn altitude
+spawn watch_lhasa
+spawn watch_exile
+spawn diary
+dialog invasion wait
+
+label front
+wait 1 turns
+if campaign.outcome != ""
+    stop
+endif
+set var.m = map.turn - var.war_start
+if province.{var.lhasa}.owner == "TIB" and not country.TIB.exiled
+    meter months "Months the plateau holds" min(var.m, 10) 10
+endif
+# Lhasa must never have fallen: a Lhasa retaken from exile is the exile's
+# victory, below, not this one.
+if objective.lhasa == "open" and var.was_exiled == 0 and var.m >= 10
+    objective months done
+    objective lhasa done
+    peace CHN TIB truce 24
+    win "Two winters, and the passes are still closed. Peking has a war in Korea and a road that ends in snow; it signs for the lines the armies hold, and calls it a victory."
+    stop
+endif
+if var.india_in == 1 and country.TIB.province_count > 0 and map.turn - var.india_turn >= 3
+    objective india done
+    peace CHN TIB truce 24
+    peace CHN IND truce 24
+    win "Two fronts on the roof of the world, and one road. Peking stops where it stands. Tibet is smaller, and Indian soldiers stand on its passes, and it is Tibet."
+    stop
+endif
+if var.m >= 24
+    jump the_end
+endif
+jump front
+
+label the_end
+if country.TIB.province_count > 0 or (country.TIB.exiled and var.india_in == 1)
+    win "Two years, and Tibet never signed. Whatever comes after this war, there is a government that can say so."
+    stop
+endif
+lose "The war on the plateau is over, and nobody outside it remembers it was fought. A government in Dharamsala speaks for a country on no map."
+stop
+
+# The PLA keeps coming: heavier before Korea takes its divisions.
+label waves
+set var.wave = 5
+label wave
+wait 1 turns
+if campaign.outcome != "" or var.wave <= 0
+    stop
+endif
+set var.wmen = 90000
+if map.turn >= 9
+    set var.wmen = 40000
+endif
+reinforce CHN var.wmen at array.border_east
+set var.wave = var.wave - 1
+jump wave
+
+# The roof of the world: an army standing on the plateau loses a fifth of
+# itself a month to altitude, cold and a supply road that ends in snow --
+# every army but Tibet's own.
+label altitude
+wait 1 turns
+if campaign.outcome != ""
+    stop
+endif
+foreach province in array.plateau
+    if province.owner != "TIB" and province.troops > 0
+        set province.troops round(province.troops * 0.8)
+    endif
+next
+jump altitude
+
+# ── Lhasa ────────────────────────────────────────────────────────────────────
+label watch_lhasa
+waitUntil province.{var.lhasa}.owner != "TIB" or campaign.outcome != ""
+if campaign.outcome != ""
+    stop
+endif
+objective lhasa failed
+meter months remove
+objective months remove
+dialog lhasa_fallen wait
+stop
+
+# ── The government in exile ──────────────────────────────────────────────────
+label watch_exile
+waitUntil country.TIB.exiled or campaign.outcome != ""
+if campaign.outcome != ""
+    stop
+endif
+set var.was_exiled = 1
+set var.home_months = 0
+objective exile "Keep the government in exile alive, until it can come home or India fights"
+objective home "Come home: retake any province of Tibet"
+meter months remove
+dialog exile wait
+
+label exile_month
+wait 1 turns
+if campaign.outcome != ""
+    stop
+endif
+if country.TIB.province_count > 0
+    set var.home_months = var.home_months + 1
+else
+    set var.home_months = 0
+endif
+if var.home_months >= 2
+    objective home done
+    objective exile done
+    win "Tibet is back on the map: a valley, a monastery and a government that came home over the passes on foot. It never signed, and now it is home."
+    stop
+endif
+if not country.TIB.exiled and country.TIB.province_count == 0
+    objective exile failed
+    lose "The government in exile has nothing left to spend and no one left to listen. Tibet is a word on other people's maps."
+    stop
+endif
+jump exile_month
+
+# ── The war, month by month: the UN, Peking's terms, the Aksai Chin ─────────
+# ONE flow for every conversation after the invasion.
+label diary
+label diary_month
+wait 1 turns
+if campaign.outcome != "" or country.TIB.province_count == 0
+    stop
+endif
+set var.m = map.turn - var.war_start
+if var.m == 1
+    jump un
+endif
+label diary_aksai
+if var.m == 3 and var.aksai == 1 and var.india_in == 0
+    jump aksai_demand
+endif
+label diary_talks
+# Peking's terms: the second and fifth month of war, and only to a Tibet that
+# has made the war expensive -- Lhasa and most of the country still holding.
+if (var.m == 2 or var.m == 5) and province.{var.lhasa}.owner == "TIB" and country.TIB.province_count >= 5
+    jump talks
+endif
+jump diary_month
+
+# Peking wants the Aksai Chin back, and Delhi cannot be seen to give it.
+label aksai_demand
+meter delhi clamp(meter.delhi + 20, 0, 100)
+dialog aksai_demand wait
+jump diary_talks
+
+label un
+dialog un_appeal wait
+if dialog.choice != "appeal"
+    jump diary_aksai
+endif
+if meter.delhi >= 50
+    jump un_heard
+endif
+dialog un_shelved wait
+jump diary_aksai
+
+label un_heard
+meter delhi clamp(meter.delhi + 15, 0, 100)
+dialog un_heard wait
+jump diary_aksai
+
+label talks
+dialog talks wait
+if dialog.choice == "accept" and province.{var.lhasa}.owner == "TIB"
+    peace CHN TIB truce 24
+    puppet TIB of CHN
+    objective lhasa done
+    win "The government stays in Lhasa, under a Chinese flag, with a Chinese garrison in Chamdo. It is not independence. It is a country that still governs itself, for now."
+    stop
+endif
+jump diary_month

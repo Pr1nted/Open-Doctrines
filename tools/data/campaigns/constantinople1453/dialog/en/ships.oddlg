@@ -1,0 +1,13 @@
+@Signals Officer
+*from the sea walls, at dawn*
+---
+@Signals Officer
+They have dragged ships over the hill behind Galata, on greased logs, and put
+them into the Golden Horn behind the chain. Seventy of them. **The harbour wall
+has to be manned now too**, with men we do not have.
+---
+@Advisor
+We could send fireships against them tonight. If the attack is betrayed, we
+lose the men and the ships both.
+> Send the fireships. -> fireships
+> Man the harbour wall and wait. -> wait

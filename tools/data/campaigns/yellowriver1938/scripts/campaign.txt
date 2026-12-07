@@ -1,0 +1,291 @@
+#OD/MapEngine/6
+# The Yellow River -- China, May 1938.
+#
+# One turn is a month. The war in China is fought by this script on two axes,
+# not by the armies on the map: at this resolution a province battle would
+# decide a year of war in a turn. The armies still count -- the men the player
+# puts in Zhengzhou's and Wuhan's provinces slow the drive on each.
+#
+#   Japan's drive on Zhengzhou   the plain; at 100, the junction falls
+#   Japan's drive on Wuhan       the river; at 100, Wuhan falls
+#   Japan's will to fight        at 0, Tokyo asks for a truce
+#   the people's endurance       at 0, the government has lost the country
+#
+# Breaching the dike sinks a band of the plain to water (terrain sea): the
+# drive on Zhengzhou stops, and the people pay for it.
+#
+# Every way out:
+#
+#   break Japan's will                       a truce on the lines
+#   accept the mediator's terms              peace, and a puppet in Nanjing
+#   thirty months, and Chongqing still free  China endures
+#
+# and every way to lose: the people's endurance runs out, or the gorges are
+# forced and Chongqing falls.
+include "places"
+
+# ── The board, at turn zero ──────────────────────────────────────────────────
+# The base map's middle-China province runs from Wuhan to Nanjing and Kaifeng.
+# Give the occupied east of it to the occupied provinces.
+morph var.plain svg "M 115.3125 35.1562 L 115.5322 35.1562 L 115.5322 35.1123 L 115.3125 35.1123 Z M 114.9609 35.1123 L 115.5762 35.1123 L 115.5762 35.0684 L 114.9609 35.0684 Z M 114.873 35.0684 L 115.6201 35.0684 L 115.6201 35.0244 L 114.873 35.0244 Z M 114.7852 35.0244 L 115.6641 35.0244 L 115.6641 34.9805 L 114.7852 34.9805 Z M 114.7852 34.9805 L 115.708 34.9805 L 115.708 34.9365 L 114.7852 34.9365 Z M 114.6533 34.9365 L 115.708 34.9365 L 115.708 34.8926 L 114.6533 34.8926 Z M 114.6094 34.8926 L 115.6641 34.8926 L 115.6641 34.8486 L 114.6094 34.8486 Z M 114.3018 34.8486 L 114.3896 34.8486 L 114.3896 34.8047 L 114.3018 34.8047 Z M 114.5654 34.8486 L 115.6641 34.8486 L 115.6641 34.8047 L 114.5654 34.8047 Z M 114.3018 34.8047 L 115.6641 34.8047 L 115.6641 34.7607 L 114.3018 34.7607 Z M 114.3018 34.7607 L 115.6201 34.7607 L 115.6201 34.7168 L 114.3018 34.7168 Z M 114.3018 34.7168 L 115.6641 34.7168 L 115.6641 34.6729 L 114.3018 34.6729 Z M 114.3018 34.6729 L 115.6641 34.6729 L 115.6641 34.6289 L 114.3018 34.6289 Z M 114.3018 34.6289 L 115.708 34.6289 L 115.708 34.585 L 114.3018 34.585 Z M 114.3018 34.585 L 115.7959 34.585 L 115.7959 34.541 L 114.3018 34.541 Z M 114.3018 34.541 L 115.8838 34.541 L 115.8838 34.4971 L 114.3018 34.4971 Z M 114.3018 34.4971 L 115.9277 34.4971 L 115.9277 34.4531 L 114.3018 34.4531 Z M 114.3018 34.4531 L 115.9717 34.4531 L 115.9717 34.4092 L 114.3018 34.4092 Z M 114.3018 34.4092 L 116.1035 34.4092 L 116.1035 34.3652 L 114.3018 34.3652 Z M 114.3018 34.3652 L 116.2354 34.3652 L 116.2354 34.3213 L 114.3018 34.3213 Z M 114.3018 34.3213 L 116.2354 34.3213 L 116.2354 34.2773 L 114.3018 34.2773 Z M 114.3018 34.2773 L 116.2354 34.2773 L 116.2354 34.2334 L 114.3018 34.2334 Z M 114.3018 34.2334 L 116.2354 34.2334 L 116.2354 34.1895 L 114.3018 34.1895 Z M 114.3018 34.1895 L 116.3672 34.1895 L 116.3672 34.1455 L 114.3018 34.1455 Z M 114.3018 34.1455 L 116.3672 34.1455 L 116.3672 34.1016 L 114.3018 34.1016 Z M 114.3018 34.1016 L 116.4551 34.1016 L 116.4551 34.0576 L 114.3018 34.0576 Z M 114.3018 34.0576 L 116.499 34.0576 L 116.499 34.0137 L 114.3018 34.0137 Z M 114.3018 34.0137 L 116.7627 34.0137 L 116.7627 33.9697 L 114.3018 33.9697 Z M 114.3018 33.9697 L 116.8506 33.9697 L 116.8506 33.9258 L 114.3018 33.9258 Z M 114.3018 33.9258 L 116.8506 33.9258 L 116.8506 33.8818 L 114.3018 33.8818 Z M 114.3018 33.8818 L 116.8506 33.8818 L 116.8506 33.8379 L 114.3018 33.8379 Z M 114.3018 33.8379 L 116.8945 33.8379 L 116.8945 33.7939 L 114.3018 33.7939 Z M 114.3018 33.7939 L 117.1143 33.7939 L 117.1143 33.75 L 114.3018 33.75 Z M 114.3018 33.75 L 117.29 33.75 L 117.29 33.7061 L 114.3018 33.7061 Z M 114.3018 33.7061 L 117.3779 33.7061 L 117.3779 33.6621 L 114.3018 33.6621 Z M 114.3018 33.6621 L 117.3779 33.6621 L 117.3779 33.6182 L 114.3018 33.6182 Z"
+morph var.lower svg "M 116.8945 33.6182 L 117.3779 33.6182 L 117.3779 33.5742 L 116.8945 33.5742 Z M 116.8945 33.5742 L 117.5098 33.5742 L 117.5098 33.5303 L 116.8945 33.5303 Z M 116.8945 33.5303 L 117.5098 33.5303 L 117.5098 33.4863 L 116.8945 33.4863 Z M 116.8945 33.4863 L 117.5098 33.4863 L 117.5098 33.4424 L 116.8945 33.4424 Z M 116.8945 33.4424 L 117.5098 33.4424 L 117.5098 33.3984 L 116.8945 33.3984 Z M 116.8945 33.3984 L 117.5537 33.3984 L 117.5537 33.3545 L 116.8945 33.3545 Z M 116.8945 33.3545 L 117.5977 33.3545 L 117.5977 33.3105 L 116.8945 33.3105 Z M 116.8945 33.3105 L 117.6416 33.3105 L 117.6416 33.2666 L 116.8945 33.2666 Z M 116.8945 33.2666 L 117.6855 33.2666 L 117.6855 33.2227 L 116.8945 33.2227 Z M 116.8945 33.2227 L 117.7734 33.2227 L 117.7734 33.1787 L 116.8945 33.1787 Z M 116.8945 33.1787 L 117.7734 33.1787 L 117.7734 33.1348 L 116.8945 33.1348 Z M 116.8945 33.1348 L 117.7734 33.1348 L 117.7734 33.0908 L 116.8945 33.0908 Z M 116.8945 33.0908 L 117.9492 33.0908 L 117.9492 33.0469 L 116.8945 33.0469 Z M 116.8945 33.0469 L 118.0371 33.0469 L 118.0371 33.0029 L 116.8945 33.0029 Z M 118.125 33.0469 L 118.2129 33.0469 L 118.2129 33.0029 L 118.125 33.0029 Z M 116.8945 33.0029 L 118.2129 33.0029 L 118.2129 32.959 L 116.8945 32.959 Z M 118.2568 33.0029 L 118.3008 33.0029 L 118.3008 32.959 L 118.2568 32.959 Z M 116.8945 32.959 L 118.3008 32.959 L 118.3008 32.915 L 116.8945 32.915 Z M 116.8945 32.915 L 118.3447 32.915 L 118.3447 32.8711 L 116.8945 32.8711 Z M 116.8945 32.8711 L 118.3887 32.8711 L 118.3887 32.8271 L 116.8945 32.8271 Z M 116.8945 32.8271 L 118.4326 32.8271 L 118.4326 32.7832 L 116.8945 32.7832 Z M 116.8945 32.7832 L 118.4326 32.7832 L 118.4326 32.7393 L 116.8945 32.7393 Z M 116.8945 32.7393 L 118.4326 32.7393 L 118.4326 32.6953 L 116.8945 32.6953 Z M 116.8945 32.6953 L 118.4766 32.6953 L 118.4766 32.6514 L 116.8945 32.6514 Z M 116.8945 32.6514 L 118.4766 32.6514 L 118.4766 32.6074 L 116.8945 32.6074 Z M 116.8945 32.6074 L 118.4766 32.6074 L 118.4766 32.5635 L 116.8945 32.5635 Z M 116.8945 32.5635 L 118.4326 32.5635 L 118.4326 32.5195 L 116.8945 32.5195 Z M 116.8945 32.5195 L 118.4326 32.5195 L 118.4326 32.4756 L 116.8945 32.4756 Z M 116.8945 32.4756 L 118.4766 32.4756 L 118.4766 32.4316 L 116.8945 32.4316 Z M 118.6084 32.4756 L 118.7842 32.4756 L 118.7842 32.4316 L 118.6084 32.4316 Z M 116.8945 32.4316 L 118.7842 32.4316 L 118.7842 32.3877 L 116.8945 32.3877 Z M 116.8945 32.3877 L 118.8281 32.3877 L 118.8281 32.3438 L 116.8945 32.3438 Z M 116.8945 32.3438 L 118.8281 32.3438 L 118.8281 32.2998 L 116.8945 32.2998 Z M 116.8945 32.2998 L 118.916 32.2998 L 118.916 32.2559 L 116.8945 32.2559 Z M 116.8945 32.2559 L 119.1357 32.2559 L 119.1357 32.2119 L 116.8945 32.2119 Z M 116.8945 32.2119 L 119.3555 32.2119 L 119.3555 32.168 L 116.8945 32.168 Z M 116.8945 32.168 L 119.3555 32.168 L 119.3555 32.124 L 116.8945 32.124 Z M 116.8945 32.124 L 119.3115 32.124 L 119.3115 32.0801 L 116.8945 32.0801 Z M 116.8945 32.0801 L 119.2676 32.0801 L 119.2676 32.0361 L 116.8945 32.0361 Z M 116.8945 32.0361 L 119.3115 32.0361 L 119.3115 31.9922 L 116.8945 31.9922 Z M 116.8945 31.9922 L 119.3555 31.9922 L 119.3555 31.9482 L 116.8945 31.9482 Z M 116.8945 31.9482 L 119.3115 31.9482 L 119.3115 31.9043 L 116.8945 31.9043 Z M 116.8945 31.9043 L 119.3115 31.9043 L 119.3115 31.8604 L 116.8945 31.8604 Z M 116.8945 31.8604 L 119.3115 31.8604 L 119.3115 31.8164 L 116.8945 31.8164 Z M 116.8945 31.8164 L 119.2676 31.8164 L 119.2676 31.7725 L 116.8945 31.7725 Z M 116.8945 31.7725 L 119.2676 31.7725 L 119.2676 31.7285 L 116.8945 31.7285 Z M 116.8945 31.7285 L 119.2676 31.7285 L 119.2676 31.6846 L 116.8945 31.6846 Z M 116.8945 31.6846 L 119.0479 31.6846 L 119.0479 31.6406 L 116.8945 31.6406 Z M 116.8945 31.6406 L 119.0479 31.6406 L 119.0479 31.5967 L 116.8945 31.5967 Z M 116.8945 31.5967 L 119.0039 31.5967 L 119.0039 31.5527 L 116.8945 31.5527 Z M 116.8945 31.5527 L 118.96 31.5527 L 118.96 31.5088 L 116.8945 31.5088 Z M 116.8945 31.5088 L 118.8721 31.5088 L 118.8721 31.4648 L 116.8945 31.4648 Z M 116.8945 31.4648 L 118.8721 31.4648 L 118.8721 31.4209 L 116.8945 31.4209 Z M 116.8945 31.4209 L 118.8721 31.4209 L 118.8721 31.377 L 116.8945 31.377 Z M 116.8945 31.377 L 118.8721 31.377 L 118.8721 31.333 L 116.8945 31.333 Z M 116.8945 31.333 L 118.96 31.333 L 118.96 31.2891 L 116.8945 31.2891 Z M 116.8945 31.2891 L 119.0039 31.2891 L 119.0039 31.2451 L 116.8945 31.2451 Z M 116.8945 31.2451 L 119.0479 31.2451 L 119.0479 31.2012 L 116.8945 31.2012 Z M 116.8945 31.2012 L 119.0039 31.2012 L 119.0039 31.1572 L 116.8945 31.1572 Z M 116.8945 31.1572 L 119.0039 31.1572 L 119.0039 31.1133 L 116.8945 31.1133 Z M 116.8945 31.1133 L 119.0039 31.1133 L 119.0039 31.0693 L 116.8945 31.0693 Z M 116.8945 31.0693 L 119.0039 31.0693 L 119.0039 31.0254 L 116.8945 31.0254 Z M 116.8945 31.0254 L 118.916 31.0254 L 118.916 30.9814 L 116.8945 30.9814 Z M 116.8945 30.9814 L 118.8721 30.9814 L 118.8721 30.9375 L 116.8945 30.9375 Z M 116.8945 30.9375 L 118.916 30.9375 L 118.916 30.8936 L 116.8945 30.8936 Z M 116.8945 30.8936 L 118.916 30.8936 L 118.916 30.8496 L 116.8945 30.8496 Z M 116.8945 30.8496 L 118.8721 30.8496 L 118.8721 30.8057 L 116.8945 30.8057 Z M 116.8945 30.8057 L 118.8721 30.8057 L 118.8721 30.7617 L 116.8945 30.7617 Z M 116.8945 30.7617 L 118.8281 30.7617 L 118.8281 30.7178 L 116.8945 30.7178 Z M 116.8945 30.7178 L 118.8281 30.7178 L 118.8281 30.6738 L 116.8945 30.6738 Z M 116.8945 30.6738 L 118.8721 30.6738 L 118.8721 30.6299 L 116.8945 30.6299 Z M 116.8945 30.6299 L 118.8721 30.6299 L 118.8721 30.5859 L 116.8945 30.5859 Z M 116.8945 30.5859 L 118.8281 30.5859 L 118.8281 30.542 L 116.8945 30.542 Z M 116.8945 30.542 L 118.8721 30.542 L 118.8721 30.498 L 116.8945 30.498 Z M 116.8945 30.498 L 118.8721 30.498 L 118.8721 30.4541 L 116.8945 30.4541 Z M 116.8945 30.4541 L 118.8281 30.4541 L 118.8281 30.4102 L 116.8945 30.4102 Z"
+
+# The war in China is the script's. Nobody else fights anybody.
+foreach country in world
+    if country.iso != "CHN"
+        truce CHN country.iso 999
+    endif
+    if country.iso != "JPN"
+        truce JPN country.iso 999
+    endif
+next
+
+set var.flood = 0
+set var.flood_turn = 0
+set var.zfallen = 0
+set var.wfallen = 0
+set var.evacuated = 0
+set var.held = 0
+set var.soviet = 0
+set var.burned = 0
+
+objective endure "Make the war longer than Tokyo will fight it"
+objective chongqing "Keep a free China"
+meter plaindrive "Japan's drive on Zhengzhou" 45 100
+meter riverdrive "Japan's drive on Wuhan" 15 100
+meter will "Japan's will to fight" 100 100
+meter people "The people's endurance" 70 100
+
+spawn front
+jump diary
+
+# ── The front, month by month ────────────────────────────────────────────────
+label front
+wait 1 turns
+if campaign.outcome != ""
+    stop
+endif
+set var.cz = province.{var.zhengzhou}.troops
+set var.cw = province.{var.wuhan}.troops
+# The plain.
+set var.pp = 0
+if var.zfallen == 0
+    set var.pp = round(14 * (1.6 - min(var.cz / 400000, 1)))
+    if var.flood == 1
+        set var.pp = -4
+    endif
+    if var.held == 1
+        set var.pp = var.pp - 3
+    endif
+    meter plaindrive clamp(meter.plaindrive + var.pp, 0, 100)
+endif
+# The river: faster once the plain is closed, or the junction taken.
+set var.rp = 0
+if var.wfallen == 0
+    set var.rp = round(8 * (1.5 - min(var.cw / 400000, 1)))
+    if var.flood == 1 or var.zfallen == 1
+        set var.rp = var.rp + 5
+    endif
+    if var.held == 1
+        set var.rp = var.rp - 4
+    endif
+    meter riverdrive clamp(meter.riverdrive + max(var.rp, 0), 0, 100)
+endif
+# The gorges, once Wuhan is gone.
+if var.wfallen == 1
+    set var.gp = 6
+    if var.evacuated == 1
+        set var.gp = 3
+    endif
+    meter gorges clamp(meter.gorges + var.gp, 0, 100)
+endif
+# Tokyo: every month of this costs it, and a stalled drive costs it more.
+set var.w = 3
+if var.zfallen == 0 and var.pp <= 0
+    set var.w = var.w + 2
+endif
+if var.soviet == 1
+    set var.w = var.w + 1
+endif
+if map.turn >= 12
+    set var.w = var.w + 1
+endif
+meter will clamp(meter.will - var.w, 0, 100)
+# The people.
+set var.pl = 1
+if var.flood == 1 and map.turn - var.flood_turn <= 6
+    set var.pl = 3
+endif
+meter people clamp(meter.people - var.pl, 0, 100)
+print "month {map.turn}: plain {meter.plaindrive} ({var.pp}); river {meter.riverdrive} ({var.rp}); will {meter.will}; people {meter.people}; Zhengzhou men {var.cz}; Wuhan men {var.cw}"
+if meter.people <= 0
+    objective chongqing failed
+    lose "The people have nothing left to give. The provinces are making their own peace with the Japanese, one at a time, and the government in Chongqing governs Chongqing."
+    stop
+endif
+if meter.will <= 0
+    peace JPN CHN truce 60
+    objective endure done
+    objective chongqing done
+    win "Tokyo has asked for a truce on the lines. It holds every port and every railway and none of the country, and it has a bigger war coming that it cannot fight with a million men stuck in China. China is broken, occupied, starving and unbeaten."
+    stop
+endif
+if map.turn >= 30
+    peace JPN CHN truce 60
+    objective chongqing done
+    win "Thirty months, and Chongqing is free. The war is a stalemate the size of a continent; the Japanese will be fighting it for as long as they are fighting anyone. China endures."
+    stop
+endif
+if var.zfallen == 0 and meter.plaindrive >= 100
+    jump zhengzhou_falls
+endif
+if var.wfallen == 0 and meter.riverdrive >= 100
+    jump wuhan_falls
+endif
+if var.wfallen == 1 and meter.gorges >= 100
+    cede var.chongqing to JPN
+    objective chongqing failed
+    lose "The Japanese came through the gorges in the spring. The government is in Chengdu, and then it is nowhere; China is a map of Japanese provinces with a war going on in the hills between them."
+    stop
+endif
+jump front
+
+label zhengzhou_falls
+set var.zfallen = 1
+cede var.zhengzhou to JPN
+meter plaindrive remove
+meter people clamp(meter.people - 10, 0, 100)
+meter riverdrive clamp(meter.riverdrive + 10, 0, 100)
+dialog zhengzhou_fallen wait
+jump front
+
+label wuhan_falls
+set var.wfallen = 1
+cede var.wuhan to JPN
+meter riverdrive remove
+meter gorges "Japan's drive through the gorges" 0 100
+set var.pd = 15
+if var.evacuated == 1
+    set var.pd = 5
+endif
+meter people clamp(meter.people - var.pd, 0, 100)
+meter will clamp(meter.will - 10, 0, 100)
+dialog wuhan_fallen wait
+jump front
+
+# ── One conversation a month, at most ───────────────────────────────────────
+label diary
+waitUntil campaign.started
+dialog briefing wait
+label diary_month
+wait 1 turns
+if campaign.outcome != ""
+    stop
+endif
+set var.m = map.turn
+if var.m == 1
+    jump dike
+endif
+if var.m == 2
+    jump attache
+endif
+if var.m == 3 and var.wfallen == 0
+    jump wuhan
+endif
+if var.m == 4
+    jump mediator
+endif
+if var.m >= 6 and var.burned == 0 and (var.wfallen == 1 or meter.riverdrive >= 70)
+    jump changsha
+endif
+if var.m == 8
+    jump defection
+endif
+jump diary_month
+
+label dike
+dialog dike wait
+if dialog.choice == "breach"
+    jump breach
+endif
+if dialog.choice == "stand"
+    reinforce CHN 150000 at var.zhengzhou
+    meter people clamp(meter.people - 5, 0, 100)
+    jump diary_month
+endif
+jump withdraw
+
+label breach
+set var.flood = 1
+set var.flood_turn = map.turn
+terrain sea svg "M 113.7305 34.9805 L 113.8184 34.9805 L 113.8184 34.9365 L 113.7305 34.9365 Z M 113.7305 34.9365 L 113.8623 34.9365 L 113.8623 34.8926 L 113.7305 34.8926 Z M 113.7305 34.8926 L 113.9062 34.8926 L 113.9062 34.8486 L 113.7305 34.8486 Z M 114.2139 34.8926 L 114.3018 34.8926 L 114.3018 34.8486 L 114.2139 34.8486 Z M 113.7305 34.8486 L 113.9941 34.8486 L 113.9941 34.8047 L 113.7305 34.8047 Z M 114.126 34.8486 L 114.3896 34.8486 L 114.3896 34.8047 L 114.126 34.8047 Z M 113.7305 34.8047 L 114.3896 34.8047 L 114.3896 34.7607 L 113.7305 34.7607 Z M 113.7305 34.7607 L 114.3896 34.7607 L 114.3896 34.7168 L 113.7305 34.7168 Z M 113.7305 34.7168 L 114.3896 34.7168 L 114.3896 34.6729 L 113.7305 34.6729 Z M 113.7305 34.6729 L 114.3896 34.6729 L 114.3896 34.6289 L 113.7305 34.6289 Z M 113.7305 34.6289 L 114.3896 34.6289 L 114.3896 34.585 L 113.7305 34.585 Z M 113.7305 34.585 L 114.3896 34.585 L 114.3896 34.541 L 113.7305 34.541 Z M 113.7305 34.541 L 114.3896 34.541 L 114.3896 34.4971 L 113.7305 34.4971 Z M 113.7305 34.4971 L 114.3896 34.4971 L 114.3896 34.4531 L 113.7305 34.4531 Z M 113.7305 34.4531 L 114.3896 34.4531 L 114.3896 34.4092 L 113.7305 34.4092 Z M 113.7305 34.4092 L 114.3896 34.4092 L 114.3896 34.3652 L 113.7305 34.3652 Z M 113.7305 34.3652 L 114.3896 34.3652 L 114.3896 34.3213 L 113.7305 34.3213 Z M 113.7305 34.3213 L 114.3896 34.3213 L 114.3896 34.2773 L 113.7305 34.2773 Z M 113.7305 34.2773 L 114.3896 34.2773 L 114.3896 34.2334 L 113.7305 34.2334 Z M 113.7305 34.2334 L 114.3896 34.2334 L 114.3896 34.1895 L 113.7305 34.1895 Z M 113.7305 34.1895 L 114.3896 34.1895 L 114.3896 34.1455 L 113.7305 34.1455 Z M 113.7305 34.1455 L 114.3896 34.1455 L 114.3896 34.1016 L 113.7305 34.1016 Z M 113.7305 34.1016 L 114.3896 34.1016 L 114.3896 34.0576 L 113.7305 34.0576 Z M 113.7305 34.0576 L 114.3896 34.0576 L 114.3896 34.0137 L 113.7305 34.0137 Z M 113.7305 34.0137 L 114.3896 34.0137 L 114.3896 33.9697 L 113.7305 33.9697 Z M 113.7305 33.9697 L 114.3896 33.9697 L 114.3896 33.9258 L 113.7305 33.9258 Z M 113.7305 33.9258 L 114.3896 33.9258 L 114.3896 33.8818 L 113.7305 33.8818 Z M 113.7305 33.8818 L 114.3896 33.8818 L 114.3896 33.8379 L 113.7305 33.8379 Z M 113.7305 33.8379 L 114.3896 33.8379 L 114.3896 33.7939 L 113.7305 33.7939 Z M 113.7305 33.7939 L 114.3896 33.7939 L 114.3896 33.75 L 113.7305 33.75 Z M 113.7305 33.75 L 114.3896 33.75 L 114.3896 33.7061 L 113.7305 33.7061 Z M 113.7305 33.7061 L 114.3896 33.7061 L 114.3896 33.6621 L 113.7305 33.6621 Z M 113.7305 33.6621 L 117.9932 33.6621 L 117.9932 33.6182 L 113.7305 33.6182 Z M 113.7305 33.6182 L 117.9932 33.6182 L 117.9932 33.5742 L 113.7305 33.5742 Z M 113.7305 33.5742 L 117.9932 33.5742 L 117.9932 33.5303 L 113.7305 33.5303 Z M 113.7305 33.5303 L 117.9932 33.5303 L 117.9932 33.4863 L 113.7305 33.4863 Z M 113.7305 33.4863 L 117.9932 33.4863 L 117.9932 33.4424 L 113.7305 33.4424 Z M 113.9941 33.4424 L 117.9932 33.4424 L 117.9932 33.3984 L 113.9941 33.3984 Z M 113.9941 33.3984 L 117.9932 33.3984 L 117.9932 33.3545 L 113.9941 33.3545 Z M 113.9941 33.3545 L 117.9932 33.3545 L 117.9932 33.3105 L 113.9941 33.3105 Z"
+meter people clamp(meter.people - 25, 0, 100)
+meter will clamp(meter.will - 5, 0, 100)
+dialog breached wait
+jump diary_month
+
+label withdraw
+set var.zfallen = 1
+cede var.zhengzhou to JPN
+meter plaindrive remove
+meter people clamp(meter.people - 8, 0, 100)
+reinforce CHN 150000 at var.wuhan
+jump diary_month
+
+label attache
+dialog attache wait
+if dialog.choice == "accept"
+    set var.soviet = 1
+    aid SOV CHN 3
+endif
+jump diary_month
+
+label wuhan
+dialog wuhan wait
+if dialog.choice == "hold"
+    set var.held = 1
+    reinforce CHN 200000 at var.wuhan
+    meter people clamp(meter.people - 5, 0, 100)
+    jump diary_month
+endif
+set var.evacuated = 1
+jump diary_month
+
+label mediator
+dialog mediator wait
+if dialog.choice == "accept"
+    peace JPN CHN truce 60
+    objective endure done
+    win "Peace, this year. Manchukuo is recognised, there are Japanese garrisons from Peking to the Yellow River, and a government in Nanjing that Tokyo finds reasonable. China is smaller, quieter and not its own; the war will come back, on Tokyo's timetable."
+    stop
+endif
+jump diary_month
+
+label changsha
+set var.burned = 2
+dialog changsha wait
+if dialog.choice == "burn"
+    jump burned
+endif
+jump diary_month
+
+label burned
+set var.burned = 1
+meter people clamp(meter.people - 10, 0, 100)
+meter will clamp(meter.will - 4, 0, 100)
+dialog burned wait
+jump diary_month
+
+label defection
+dialog defection wait
+if meter.people < 40
+    jump defection_big
+endif
+meter people clamp(meter.people - 3, 0, 100)
+jump diary_month
+
+label defection_big
+secede var.lower as RNG "Reorganized National Government" in peace color #8a8f5a
+puppet RNG of JPN
+meter people clamp(meter.people - 10, 0, 100)
+jump diary_month

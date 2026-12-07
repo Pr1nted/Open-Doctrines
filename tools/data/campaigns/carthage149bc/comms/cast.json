@@ -1,0 +1,23 @@
+{
+ "_": "The campaign's own speakers. Real people are not portrayed: the consul, the prince and the envoy here are fictional characters and, like every foreign speaker in a campaign, have no face -- the link shows the voice only. Carthage's side is spoken for by the game's own Advisor and Signals Officer.",
+ "characters": {
+  "Consul": {
+   "faceless": true,
+   "display": "The Consul",
+   "role": "Roman Republic",
+   "voice": "unknown"
+  },
+  "Pretender": {
+   "faceless": true,
+   "display": "The Pretender",
+   "role": "Macedon",
+   "voice": "analyst"
+  },
+  "Prince": {
+   "faceless": true,
+   "display": "The Numidian Prince",
+   "role": "Numidia",
+   "voice": "quartermaster"
+  }
+ }
+}

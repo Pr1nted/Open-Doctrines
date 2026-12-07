@@ -1,0 +1,14 @@
+@Consul
+*he waits until the last wagon of armour is inside the camp*
+---
+@Consul
+One thing remains. Carthage will be abandoned. Its people may build a new
+city wherever they like, so long as it is ten miles from the sea. The old one
+will be pulled down.
+---
+@Advisor
+A trading city ten miles from the sea is not a city. It is a field with
+people standing in it. **This is the last demand. There is nothing left to
+ask for after this one.**
+> Agree. Carthage moves inland. -> comply
+> No. Shut the gates. -> refuse

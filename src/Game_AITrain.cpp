@@ -3135,6 +3135,9 @@ bool Game::runHeadlessSimulation(const std::string& mapPath, int turns,
     int played = 0;
     for (int t = 0; t < turns; ++t) {
         if (WindowShouldClose()) { printf("[SIM] stopped early at turn %d\n", played); break; }
+        // A campaign route walk (tools/campaign_routes.py) wants the ending,
+        // not the months after it.
+        if (m_scriptOutcome != 0 && getenv("OD_SCRIPT_COVER")) break;
         processTurn();
         played++;
         // The window is never drawn to, but it still has to be pumped or the

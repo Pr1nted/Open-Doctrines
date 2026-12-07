@@ -1,0 +1,15 @@
+@Byrne
+*a declaration, read in the Mansion House in Dublin*
+---
+@Byrne
+The elected representatives of the Irish people have met as the parliament of
+Ireland. Ireland is a republic. We ask the nations of the world to recognise
+it, and we ask Britain to withdraw its garrison.
+---
+@Advisor
+Home Rule was promised in 1914 and shelved for the war. Grant it now, and the
+republicans may settle for less than a republic. Or send soldiers and
+constables, and see who tires first.
+> Offer Home Rule. -> home_rule
+> Suppress the Dáil. Send the constables and the soldiers. -> suppress
+> Ignore it. Dublin is not Paris. -> ignore

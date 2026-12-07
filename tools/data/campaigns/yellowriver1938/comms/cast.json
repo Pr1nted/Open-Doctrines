@@ -1,0 +1,8 @@
+{
+ "_": "The campaign's own speakers. Real people are not portrayed: the mediator, the attaché and the vice-chairman are fictional characters and, like every foreign speaker in a campaign, have no face -- the link shows the voice only. China's side is spoken for by the game's own Advisor and Signals Officer.",
+ "characters": {
+  "Mediator": {"faceless": true, "display": "The Mediator", "role": "German embassy", "voice": "unknown"},
+  "Attache": {"faceless": true, "display": "The Soviet Attaché", "role": "Soviet Union", "voice": "analyst"},
+  "Vice": {"faceless": true, "display": "The Vice-Chairman", "role": "The Party", "voice": "quartermaster"}
+ }
+}

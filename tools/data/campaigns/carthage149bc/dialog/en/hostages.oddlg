@@ -1,0 +1,13 @@
+@Consul
+*on a platform at Utica, the envoys below him*
+---
+@Consul
+The Senate will consider your request for peace. As a sign of good faith,
+Carthage will send three hundred hostages to Sicily: the sons of the members
+of your council. Within thirty days.
+---
+@Advisor
+Our own children. It costs no soldier and no ship. Or we refuse, now, with
+the army and the fleet still in our hands — and Rome has its war a month early.
+> Send the hostages. -> comply
+> Refuse. If it is war, let it be war now. -> refuse

@@ -1,0 +1,364 @@
+#OD/MapEngine/6
+# The Corridor -- Poland, August 1939.
+#
+# One turn is a month. The war starts in September whatever the player does,
+# unless they sign it away first. Three clocks run against them:
+#
+#   Allied resolve   at 100, France and Britain stop dropping leaflets and
+#                    open the Western front
+#   the Soviet clock the Red Army crosses in the east -- unless invited in,
+#                    or warned off by a London that has shown it means it
+#   Germany          which does not need a clock
+#
+# Every way out:
+#
+#   hold Warsaw for six months of war         the offensive stalls in the snow
+#   the West opens, and Poland lasts 3 more   Berlin has a two-front war
+#   accept Berlin's offer while Warsaw holds  a smaller Poland, at peace
+#   the government in exile comes home        any province of the homeland, retaken
+#   the government in exile lasts 18 months   Poland never surrendered
+#
+# and every way to lose: sign the second demand, or let the government in
+# exile run out of standing.
+#
+# This world has governments in exile on (the map says so): a Poland that loses
+# its last province goes on as an exile, played by the player.
+include "places"
+
+# ── The board, at turn zero ──────────────────────────────────────────────────
+# Nobody fights anybody but Poland, for the whole campaign: Germany and the
+# Soviet Union are kept to the war this campaign is about. The truces with
+# Poland come off when the script says so; the ones with France and Britain
+# come off when Allied resolve reaches 100.
+foreach country in world
+    if country.iso != "POL" and country.iso != "GER"
+        truce GER country.iso 999
+    endif
+    if country.iso != "POL" and country.iso != "SOV"
+        truce SOV country.iso 999
+    endif
+next
+truce GER POL 99
+truce SOV POL 99
+
+set var.war = 0
+set var.war_start = 0
+set var.west = 0
+set var.west_turn = 0
+set var.soviets = 0
+set var.invited = 0
+set var.clock = 2
+set var.pol_held = country.POL.province_count
+set var.was_exiled = 0
+
+objective summer "Get through the summer"
+objective warsaw "Hold Warsaw"
+meter resolve "Allied resolve" 25 100
+
+spawn resolve_watch
+jump opening
+
+# ── Allied resolve: grows while Warsaw stands, shrinks with every loss ───────
+label resolve_watch
+wait 1 turns
+if campaign.outcome != ""
+    stop
+endif
+set var.now = country.POL.province_count
+if var.war == 1 and var.west == 0
+    set var.gain = 0
+    if province.{var.warsaw}.owner == "POL"
+        set var.gain = 10
+    endif
+    if var.now < var.pol_held
+        set var.gain = var.gain - (var.pol_held - var.now) * 5
+    endif
+    if var.now > var.pol_held
+        set var.gain = var.gain + (var.now - var.pol_held) * 6
+    endif
+    meter resolve clamp(meter.resolve + var.gain, 0, 100)
+endif
+set var.pol_held = var.now
+set var.wowner = province.{var.warsaw}.owner
+print "month {map.turn}: POL {var.now} provinces, {country.POL.troops} men; GER {country.GER.troops}; SOV {country.SOV.troops}; resolve {meter.resolve}; Warsaw {var.wowner}; exiled {country.POL.exiled}"
+# What the West can send through Romania, while there is a Poland to send it to.
+if var.war == 1 and var.now > 0
+    aid GBR POL round(meter.resolve / 20)
+    aid FRA POL round(meter.resolve / 25)
+    set var.men = 30000 + round(meter.resolve * 600)
+    reinforce POL var.men as militia
+endif
+if var.war == 1 and var.west == 0 and meter.resolve >= 100
+    jump west
+endif
+jump resolve_watch
+
+# The Western front: France and Britain go to war for real.
+label west
+set var.west = 1
+set var.west_turn = map.turn
+truce GER FRA 0
+truce GER GBR 0
+set country.FRA.at_war_with GER true
+join GBR FRA
+reinforce FRA 500000 at array.west_front
+objective west "Hold out until the West is felt"
+dialog west wait
+jump resolve_watch
+
+# ── August: the demand ───────────────────────────────────────────────────────
+label opening
+waitUntil campaign.started
+dialog briefing wait
+# July 1939, historically: the Polish Cipher Bureau handed its Enigma work to
+# the British and French. Here it is a choice -- goodwill, or an edge.
+dialog enigma wait
+if dialog.choice == "keep"
+    reinforce POL 60000 as assault
+    jump demand
+endif
+meter resolve meter.resolve + 10
+dialog shared wait
+label demand
+dialog demand wait
+if dialog.choice == "danzig"
+    jump gave_danzig
+endif
+if dialog.choice == "london"
+    jump ask_london
+endif
+meter resolve meter.resolve + 10
+dialog refused wait
+jump countdown
+
+label ask_london
+meter resolve meter.resolve + 10
+dialog london wait
+jump countdown
+
+# Danzig buys a month, and costs the West's faith. Then the next demand.
+label gave_danzig
+cede var.danzig to GER
+meter resolve meter.resolve - 20
+dialog gave_danzig wait
+wait 1 turns
+dialog second_demand wait
+if dialog.choice == "accept"
+    cede var.krakow to GER
+    puppet POL of GER
+    objective summer failed
+    lose "Poland signed. It still has a flag, a capital and a government; none of them decides anything."
+    stop
+endif
+jump war
+
+label countdown
+wait 1 turns
+jump war
+
+# ── September: the war ───────────────────────────────────────────────────────
+label war
+set var.war = 1
+set var.war_start = map.turn
+truce GER POL 0
+set country.GER.at_war_with POL true
+objective summer done
+objective months "Hold Warsaw through the winter"
+meter months "Months of war survived" 0 6
+meter clock "Months before the Red Army moves" var.clock 2
+reinforce GER 400000 at array.german_front
+spawn waves
+spawn watch_warsaw
+spawn watch_exile
+spawn soviet_clock
+spawn diary
+dialog invasion wait
+dialog phoney wait
+
+label front
+wait 1 turns
+if campaign.outcome != ""
+    stop
+endif
+set var.m = map.turn - var.war_start
+if province.{var.warsaw}.owner == "POL" and not country.POL.exiled
+    meter months "Months of war survived" min(var.m, 6) 6
+endif
+# Warsaw must never have fallen: a Warsaw retaken by a returning exile is the
+# exile's victory, below, not this one.
+if objective.warsaw == "open" and var.was_exiled == 0 and var.m >= 6
+    objective months done
+    objective warsaw done
+    peace GER POL truce 24
+    win "Six months, and Warsaw stands. The offensive froze in the snow outside the city, and in the spring Berlin finds it has other wars to fight."
+    stop
+endif
+# The West opened, and Poland outlasted the moment it mattered.
+if var.west == 1 and country.POL.province_count > 0 and map.turn - var.west_turn >= 3
+    objective west done
+    peace GER POL truce 24
+    win "Berlin is fighting on two fronts, and the eastern one is still there. The Wehrmacht turns west; Poland is battered, smaller, and alive."
+    stop
+endif
+# Two years: the war has moved on, and Poland is either still in it or not.
+if var.m >= 24
+    jump the_end
+endif
+jump front
+
+label the_end
+if country.POL.province_count > 0 or (country.POL.exiled and var.west == 1)
+    win "Two years, and Poland never surrendered -- on its own ground or from abroad, with allies who are finally fighting. Whatever comes after this war, it will have a seat at the end of it."
+    stop
+endif
+lose "The war has moved west, and Poland is a footnote in it: a government in a London hotel that nobody is fighting for."
+stop
+
+# Fall Weiss: the divisions keep coming for four months.
+label waves
+set var.wave = 4
+label wave
+wait 1 turns
+if campaign.outcome != "" or var.wave <= 0
+    stop
+endif
+reinforce GER 250000 at array.german_front
+set var.wave = var.wave - 1
+jump wave
+
+# ── Warsaw ───────────────────────────────────────────────────────────────────
+# Losing Warsaw is not losing the war. It is losing the easy way to win it.
+label watch_warsaw
+waitUntil province.{var.warsaw}.owner != "POL" or campaign.outcome != ""
+if campaign.outcome != ""
+    stop
+endif
+objective warsaw failed
+meter months remove
+objective months remove
+dialog warsaw_fallen wait
+stop
+
+# ── The government in exile ──────────────────────────────────────────────────
+label watch_exile
+waitUntil country.POL.exiled or campaign.outcome != ""
+if campaign.outcome != ""
+    stop
+endif
+set var.was_exiled = 1
+set var.exile_start = map.turn
+set var.home_months = 0
+objective exile "Keep the government in exile alive, until it can come home or the West fights"
+objective home "Come home: retake any province of the homeland"
+meter months remove
+dialog exile wait
+
+label exile_month
+wait 1 turns
+if campaign.outcome != ""
+    stop
+endif
+# Home again: a rising, or a backer's army, has put Poland back on the map --
+# and kept it there for two months, not one turn's flicker.
+if country.POL.province_count > 0
+    set var.home_months = var.home_months + 1
+else
+    set var.home_months = 0
+endif
+if var.home_months >= 2
+    objective home done
+    objective exile done
+    win "Poland is back on the map. It is a few provinces and a government that came home in the back of a lorry, but it never signed, and now it is home."
+    stop
+endif
+if not country.POL.exiled and country.POL.province_count == 0
+    objective exile failed
+    lose "The government in exile has nothing left to spend and no one left to listen. Poland is a name in other people's archives."
+    stop
+endif
+jump exile_month
+
+# ── The Soviet clock ─────────────────────────────────────────────────────────
+label soviet_clock
+wait 1 turns
+if campaign.outcome != "" or var.invited == 1
+    stop
+endif
+set var.clock = var.clock - 1
+meter clock max(var.clock, 0)
+if var.clock > 0
+    jump soviet_clock
+endif
+set var.soviets = 1
+meter clock remove
+truce SOV POL 0
+set country.SOV.at_war_with POL true
+reinforce SOV 600000 at array.soviet_border
+dialog soviets wait
+stop
+
+# ── The war, month by month: Moscow, and Berlin's offer ─────────────────────
+# ONE flow for every conversation after the opening: the engine has a single
+# dialogue slot, and two flows asking at once would take each other's answers.
+label diary
+label diary_month
+wait 1 turns
+if campaign.outcome != "" or country.POL.province_count == 0
+    stop
+endif
+set var.m = map.turn - var.war_start
+if var.m == 1 and var.soviets == 0
+    jump moscow
+endif
+label diary_offer
+# Berlin's offer: the third and fifth month of war, and only to a Poland that
+# is still holding -- Warsaw and most of the country. Berlin does not bargain
+# with a country it is about to finish.
+if (var.m == 3 or var.m == 5) and province.{var.warsaw}.owner == "POL" and country.POL.province_count >= 10
+    jump offer
+endif
+jump diary_month
+
+label moscow
+dialog moscow wait
+if dialog.choice == "invite"
+    jump invite
+endif
+if dialog.choice == "warn"
+    jump warn
+endif
+jump diary_offer
+
+label invite
+set var.invited = 1
+meter clock remove
+cede array.kresy to SOV
+meter resolve clamp(meter.resolve - 15, 0, 100)
+dialog invited wait
+jump diary_offer
+
+# A warning from London is only worth what London has shown it will do.
+label warn
+if meter.resolve >= 50
+    jump warned
+endif
+dialog warn_ignored wait
+jump diary_offer
+
+label warned
+set var.clock = var.clock + 2
+meter clock "Months before the Red Army moves" var.clock 4
+dialog warned wait
+jump diary_offer
+
+label offer
+dialog peace_offer wait
+if dialog.choice == "accept" and province.{var.warsaw}.owner == "POL"
+    cede var.danzig var.krakow to GER
+    peace GER POL truce 24
+    neutral POL
+    objective warsaw done
+    win "A smaller Poland, at peace, with German guns on the Vistula. It is not what anybody fought for. It is a country."
+    stop
+endif
+jump diary_month

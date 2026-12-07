@@ -1,0 +1,12 @@
+@Speaker
+*the hill fort, with the war band gathering*
+---
+@Speaker
+The people beyond the western hills are raiding our summer pastures. The Hill
+People are going to end that. **Your young men owe us a summer.**
+---
+@Advisor
+Some of them will not come back. If we refuse, the Hill People will remember
+it every time they count us.
+> Send them. -> go
+> We have buried enough people this year. -> refuse

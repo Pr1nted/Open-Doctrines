@@ -1,0 +1,328 @@
+#OD/MapEngine/6
+# The Third Demand -- Carthage, 149 BC.
+#
+# One turn is a month. Rome asks three times; each yes makes the next no
+# harder to say. Two clocks run once the gates are shut:
+#
+#   Rome's resolve   at 0, the Senate settles; every assault thrown back
+#                    spends it, and every assault is made with it
+#   the grain        hungry men cannot hold walls: the less there is, the
+#                    fewer of the garrison count
+#
+# The siege is the script's (see "The war" below), not the armies' on the map.
+#
+# Every way out:
+#
+#   outlast Rome's resolve                       the Senate settles
+#   turn Numidia, and hold six months more       Africa is too expensive
+#   sail for the Balearics, Rome tiring          Carthage is its people
+#   three years, and the walls still stand
+#
+# and every way to lose: agree to all three demands, or let the city fall.
+include "places"
+
+# ── The board, at turn zero ──────────────────────────────────────────────────
+# Rome fights Carthage, and the wars it already has: Macedon and the
+# Lusitanians are the distractions this campaign is partly about. Nobody else
+# fights anybody. Carthage fights only Rome.
+foreach country in world
+    if country.iso != "ROM" and country.iso != "CAR" and country.iso != "MAC" and country.iso != "LUS"
+        truce ROM country.iso 999
+    endif
+    if country.iso != "ROM" and country.iso != "CAR"
+        truce CAR country.iso 999
+    endif
+next
+truce ROM CAR 999
+# The triple wall on the isthmus.
+set province.{var.carthage}.fortification 5
+set province.{var.byzacena}.fortification 2
+reinforce ROM 80000 at array.siege
+
+set var.war = 0
+set var.conceded = 0
+set var.disarmed = 0
+set var.fleet = 0
+set var.sailed = 0
+set var.sail_turn = 0
+set var.numidia = 0
+set var.numidia_turn = 0
+set var.macedon = 0
+set var.scipio = 0
+set var.held = country.ROM.province_count
+
+objective peace "Find out what Rome wants"
+objective city "Keep Carthage standing"
+meter rome "Rome's resolve" 100 100
+
+jump opening
+
+# ── The demands ──────────────────────────────────────────────────────────────
+label opening
+waitUntil campaign.started
+dialog briefing wait
+dialog hostages wait
+if dialog.choice == "refuse"
+    meter rome 90
+    jump war_early
+endif
+set var.conceded = 1
+wait 1 turns
+dialog arms wait
+if dialog.choice == "refuse"
+    meter rome 80
+    jump war_early
+endif
+# Every suit of armour, every catapult, every warship.
+set var.conceded = 2
+set var.disarmed = 1
+foreach province in country.CAR
+    set province.troops round(province.troops / 10)
+next
+wait 1 turns
+dialog third wait
+if dialog.choice == "comply"
+    cede var.carthage to ROM
+    objective peace failed
+    objective city failed
+    lose "Carthage moved ten miles inland, as it was told. The Romans pulled the old city down stone by stone, and the new one never learned to be anything but a market town."
+    stop
+endif
+meter rome 70
+reinforce CAR 50000 as militia at var.carthage
+objective peace remove
+dialog shut_gates wait
+jump war
+
+label war_early
+objective peace remove
+dialog war_early wait
+
+# ── The war ──────────────────────────────────────────────────────────────────
+# The siege is fought by this script, not by the armies on the map: the
+# garrison, the grain and Rome's resolve are numbers, and the player's choices
+# move them. Rome and Carthage stay under a truce the whole time, so nothing
+# the AI recruits can settle it by weight of numbers.
+label war
+set var.war = 1
+set var.war_start = map.turn
+set var.gcap = 60000
+objective city "Hold Carthage"
+meter grain "Grain in the city" 12 12
+spawn resolve
+spawn workshops
+spawn diary
+
+label front
+wait 1 turns
+if campaign.outcome != ""
+    stop
+endif
+set var.m = map.turn - var.war_start
+if meter.rome <= 0
+    peace ROM CAR truce 50
+    objective city done
+    win "The Senate has had enough. Three consuls, two armies and a fleet have broken on the walls of a city with no weapons. Rome makes peace, and calls it mercy."
+    stop
+endif
+if var.numidia == 1 and var.sailed == 0 and map.turn - var.numidia_turn >= 6
+    peace ROM NUM truce 50
+    objective numidia done
+    objective city done
+    win "Rome is fighting in the middle of a hostile Africa, with Macedon and Spain still burning behind it. The Senate decides Carthage is somebody else's problem, for a generation."
+    stop
+endif
+if var.sailed == 1 and map.turn - var.sail_turn >= 6
+    jump islands_end
+endif
+if var.sailed == 0 and var.m >= 36
+    objective city done
+    win "Three years, and the walls still stand. Rome has spent a generation of soldiers on one city, and goes home."
+    stop
+endif
+jump front
+
+label islands_end
+if meter.rome >= 50
+    cede var.balearics to ROM
+    objective islands failed
+    lose "Rome still wanted it. The fleet found the islands in the autumn, and Carthage ended on a beach, a long way from home."
+    stop
+endif
+objective islands done
+win "The city is ashes, and Carthage is alive: a harbour on an island, fifty ships, and a people who know how to begin again. Rome has better things to do than chase them."
+stop
+
+# ── Rome's resolve, and the assault ─────────────────────────────────────────
+label resolve
+wait 1 turns
+if campaign.outcome != ""
+    stop
+endif
+set var.loss = 2
+if var.macedon == 1 and country.MAC.province_count > 0 and country.ROM.at_war_with.MAC
+    set var.loss = var.loss + 2
+endif
+if var.numidia == 1
+    set var.loss = var.loss + 4
+endif
+if var.sailed == 1
+    set var.loss = 5
+    meter rome clamp(meter.rome - var.loss, 0, 100)
+    print "month {map.turn}: sailed; resolve {meter.rome}"
+    jump resolve
+endif
+# The assault: Rome's will, and after Scipio Rome's skill, against the men on
+# the walls -- as many as the city can feed.
+if province.{var.carthage}.troops > var.gcap
+    set province.{var.carthage}.troops var.gcap
+endif
+set var.men = min(province.{var.carthage}.troops, var.gcap)
+set var.defence = round(var.men / 1500 * (0.4 + 0.6 * meter.grain / 12))
+# Scipio needs a season to make an army out of the rabble outside the walls.
+set var.skill = 0
+if var.scipio == 1 and map.turn - var.scipio_turn >= 3
+    set var.skill = 1
+endif
+set var.attack = round(meter.rome * (0.3 + 0.35 * var.skill))
+print "month {map.turn}: men {var.men}; grain {meter.grain}; resolve {meter.rome}; attack {var.attack} vs defence {var.defence}"
+if var.attack > var.defence
+    jump fallen
+endif
+set var.loss = var.loss + round(var.defence / 20)
+meter rome clamp(meter.rome - var.loss, 0, 100)
+# The blockade: a month's bread every other month, and every month once the
+# harbour is closed. Numidia's caravans make up the difference.
+set var.g = meter.grain
+if var.numidia == 0 and map.turn - floor(map.turn / 2) * 2 == 0
+    set var.g = var.g - 1
+endif
+if var.scipio == 1 and map.turn - var.scipio_turn >= 2
+    set var.g = var.g - 1
+    if var.numidia == 0
+        set var.g = var.g - 1
+    endif
+endif
+meter grain clamp(var.g, 0, 12)
+jump resolve
+
+label fallen
+cede var.carthage to ROM
+if province.{var.byzacena}.owner == "CAR"
+    cede var.byzacena to ROM
+endif
+objective city failed
+lose "Carthage burned for seventeen days. The Romans sold the survivors, ploughed the ruins, and forgot where they had put the salt."
+stop
+
+# The temples are workshops now.
+label workshops
+wait 1 turns
+if campaign.outcome != "" or var.sailed == 1
+    stop
+endif
+if province.{var.carthage}.owner == "CAR"
+    reinforce CAR 4000 as militia at var.carthage
+endif
+jump workshops
+
+# ── The war, month by month ──────────────────────────────────────────────────
+# ONE flow for every conversation after the gates shut.
+label diary
+label diary_month
+wait 1 turns
+if campaign.outcome != "" or var.sailed == 1
+    stop
+endif
+set var.m = map.turn - var.war_start
+if var.m == 2
+    jump macedon
+endif
+if var.m == 4
+    jump fleet
+endif
+label diary_numidia
+if map.turn == 10
+    jump numidia
+endif
+label diary_scipio
+if map.turn >= 14 and var.scipio == 0
+    jump scipio
+endif
+label diary_sail
+if var.fleet == 1 and province.{var.carthage}.owner == "CAR" and (meter.grain <= 4 or (var.scipio == 1 and map.turn - var.scipio_turn >= 2))
+    jump sail
+endif
+jump diary_month
+
+label macedon
+dialog macedon wait
+if dialog.choice == "send"
+    set var.macedon = 1
+    reinforce MAC 25000
+    set country.CAR.treasury round(country.CAR.treasury / 2)
+    aid CAR MAC 2 turns 12
+endif
+jump diary_month
+
+label fleet
+dialog fleet wait
+if dialog.choice == "fleet"
+    set var.fleet = 1
+else
+    set var.gcap = var.gcap + 15000
+    reinforce CAR 15000 as assault at var.carthage
+endif
+jump diary_numidia
+
+label numidia
+dialog numidia wait
+if dialog.choice != "offer"
+    jump diary_scipio
+endif
+# The princes back a winner. A Carthage that handed its armour to Rome is not
+# one.
+if var.disarmed == 1
+    jump numidia_no
+endif
+# Silver and the Emporia; the princes do the rest.
+set country.CAR.treasury 0
+set var.numidia = 1
+set var.numidia_turn = map.turn
+set country.NUM.allied_with.ROM false
+truce NUM ROM 0
+set country.NUM.at_war_with ROM true
+objective numidia "Hold until Numidia is felt"
+dialog numidia_joins wait
+jump diary_scipio
+
+label numidia_no
+dialog numidia_no wait
+jump diary_scipio
+
+label scipio
+set var.scipio = 1
+set var.scipio_turn = map.turn
+meter rome clamp(meter.rome + 35, 0, 100)
+dialog scipio wait
+jump diary_sail
+
+label sail
+dialog sail wait
+if dialog.choice != "sail"
+    set var.fleet = 0
+    jump diary_month
+endif
+set var.sailed = 1
+set var.sail_turn = map.turn
+cede var.balearics to CAR
+reinforce CAR 20000 as militia at var.balearics
+cede var.carthage to ROM
+if province.{var.byzacena}.owner == "CAR"
+    cede var.byzacena to ROM
+endif
+meter grain remove
+objective city remove
+objective islands "Six months on the islands, and Rome's resolve below 50"
+dialog sailed wait
+stop

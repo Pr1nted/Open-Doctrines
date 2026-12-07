@@ -62,6 +62,8 @@ bool ScriptEngine::resolveCampaignRef(const std::string& ref, ScriptValue& out) 
             return true;
         }
         if (f == "done") { out = ScriptValue::makeBool(g.m_mapDialogDone); return true; }
+        // A map conversation is on screen right now (any flow's).
+        if (f == "busy") { out = ScriptValue::makeBool(g.m_mapDialogActive); return true; }
         if (f.rfind("chose.", 0) == 0) {
             const std::string key = f.substr(6);
             out = ScriptValue::makeBool(std::find(g.m_mapDialogChoices.begin(),
@@ -190,8 +192,11 @@ bool ScriptEngine::execCampaignStmt(const std::string& kw, const std::vector<std
         const Country* c = gg.m_countries.getCountry(cid);
         return c ? c->isoA3 : std::string();
     };
+    // Translated BEFORE interpolation, so "{var.count} republics" is looked
+    // up as written and the number goes into the translation.
     auto text = [&](const std::string& s) {
-        return m_scriptVersion >= 3 ? interpolate(s, localVars) : s;
+        const std::string t = g.mapText(s);
+        return m_scriptVersion >= 3 ? interpolate(t, localVars) : t;
     };
     auto value = [&](const std::string& s) { return evalExpr(s, localVars); };
     // A country: an ISO code, `country.X`, `player`, or a local holding one.

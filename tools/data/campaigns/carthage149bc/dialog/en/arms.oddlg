@@ -1,0 +1,11 @@
+@Consul
+The hostages have arrived. Rome is pleased. Since Carthage wants peace,
+Carthage has no need of weapons. Every suit of armour, every catapult, every
+ship of war, delivered to the Roman camp.
+---
+@Advisor
+Two hundred thousand sets of armour. Two thousand catapults. If we give them
+up, we have nothing left to refuse with. If we refuse, the hostages are in
+Sicily, and Rome will remember who sent them.
+> Hand over the weapons. -> comply
+> Refuse. -> refuse

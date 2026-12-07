@@ -1,0 +1,493 @@
+{
+  "$comment": "The eleventh campaign. Around 6150 BC the southern North Sea was still a low plain -- Doggerland -- shrinking under a sea that rose a metre or two a century, until a submarine landslide off Norway (the Storegga slide) sent a wave across what was left. The base map has nothing there, so this scenario raises it: `land` paints the outline as ground and cuts it into provinces named after the banks and pits that are on the sea floor today. The script drowns them again on a schedule, faster than the real sea did. The peoples are named for their country, not for any archaeological culture, and nobody in this campaign is a real person.",
+  "schema": 1,
+  "id": "doggerland6150bc",
+  "name": "The Drowning Land",
+  "date": "March 6150 BC",
+  "author": "OpenDoctrines",
+  "description": "Doggerland, 6150 BC. The grandmothers walked to the hills of the west in a day; now it takes three, and the way south is a marsh at every high tide. The sea is coming, and everybody knows it. What nobody knows is where twelve thousand people go when it arrives.",
+  "population_scale": 0.0004,
+  "industry_scale": 0.002,
+  "industry_level_cap": 1,
+  "rebuild_geometry": false,
+  "land": {
+    "$comment": "Doggerland after the land bridge to the south had become marsh: Yorkshire and Norfolk to Frisia and west Jutland, with the Dogger Hills (today's Dogger Bank) its highest ground. Regions are drowned in this order: the south, the east, the west, the plain, the hills.",
+    "iso": "DGL",
+    "outline": [
+      [
+        -0.6,
+        54.5
+      ],
+      [
+        0.0,
+        53.7
+      ],
+      [
+        0.4,
+        53.0
+      ],
+      [
+        1.4,
+        52.95
+      ],
+      [
+        1.8,
+        52.55
+      ],
+      [
+        2.6,
+        52.75
+      ],
+      [
+        3.6,
+        52.85
+      ],
+      [
+        4.6,
+        52.85
+      ],
+      [
+        4.9,
+        53.2
+      ],
+      [
+        5.6,
+        53.42
+      ],
+      [
+        6.6,
+        53.55
+      ],
+      [
+        7.6,
+        53.72
+      ],
+      [
+        9.0,
+        53.9
+      ],
+      [
+        8.9,
+        54.5
+      ],
+      [
+        8.6,
+        55.2
+      ],
+      [
+        8.4,
+        55.9
+      ],
+      [
+        7.2,
+        56.25
+      ],
+      [
+        5.6,
+        56.4
+      ],
+      [
+        4.0,
+        56.2
+      ],
+      [
+        2.5,
+        56.0
+      ],
+      [
+        1.0,
+        55.7
+      ],
+      [
+        -0.4,
+        55.1
+      ]
+    ],
+    "regions": [
+      {
+        "polygon": [
+          [
+            0.8,
+            52.5
+          ],
+          [
+            5.0,
+            52.5
+          ],
+          [
+            5.0,
+            53.45
+          ],
+          [
+            0.8,
+            53.45
+          ]
+        ],
+        "names": [
+          "Leman Bank",
+          "Broad Fourteens",
+          "Brown Bank"
+        ],
+        "population": 1000
+      },
+      {
+        "polygon": [
+          [
+            6.0,
+            53.3
+          ],
+          [
+            9.0,
+            53.3
+          ],
+          [
+            9.0,
+            56.5
+          ],
+          [
+            6.0,
+            56.5
+          ]
+        ],
+        "names": [
+          "Horns Reef",
+          "Frisian Fens"
+        ],
+        "population": 1000
+      },
+      {
+        "polygon": [
+          [
+            -1.0,
+            53.3
+          ],
+          [
+            1.3,
+            53.3
+          ],
+          [
+            1.3,
+            55.5
+          ],
+          [
+            -1.0,
+            55.5
+          ]
+        ],
+        "names": [
+          "Outer Silver Pit",
+          "Silver Pit"
+        ],
+        "population": 1200
+      },
+      {
+        "polygon": [
+          [
+            1.3,
+            54.4
+          ],
+          [
+            4.4,
+            54.4
+          ],
+          [
+            4.4,
+            56.5
+          ],
+          [
+            1.3,
+            56.5
+          ]
+        ],
+        "names": [
+          "Dogger Hills",
+          "Tail End"
+        ],
+        "population": 1800
+      },
+      {
+        "names": [
+          "Well Bank",
+          "Oyster Ground",
+          "Elbow"
+        ],
+        "population": 1500
+      }
+    ]
+  },
+  "powers": [
+    {
+      "iso": "DOG",
+      "name": "The Dogger Folk",
+      "color": "#2c8c8a",
+      "owns": [
+        "DGL"
+      ],
+      "army": 600,
+      "population": 12000,
+      "compass": {
+        "left": 60,
+        "auth": 15
+      }
+    },
+    {
+      "iso": "BRI",
+      "name": "The Hill People",
+      "color": "#7a6a3a",
+      "owns": [
+        "GBR"
+      ],
+      "army": 500,
+      "population": 9000,
+      "compass": {
+        "left": 50,
+        "auth": 30
+      }
+    },
+    {
+      "iso": "RHI",
+      "name": "The River People",
+      "color": "#5a7d3a",
+      "owns": [
+        "NLD",
+        "BEL",
+        "LUX"
+      ],
+      "boxes": [
+        {
+          "from": "DEU",
+          "bbox": [
+            5.8,
+            50.3,
+            9.6,
+            53.4
+          ],
+          "note": "the Rhine, Ems and Weser country"
+        }
+      ],
+      "army": 500,
+      "population": 8000,
+      "compass": {
+        "left": 55,
+        "auth": 25
+      }
+    },
+    {
+      "iso": "JUT",
+      "name": "The Fjord People",
+      "color": "#8a4a5a",
+      "owns": [
+        "DNK"
+      ],
+      "boxes": [
+        {
+          "from": "DEU",
+          "bbox": [
+            8.0,
+            53.4,
+            11.8,
+            55.1
+          ],
+          "note": "the neck of Jutland"
+        },
+        {
+          "from": "SWE",
+          "bbox": [
+            11.0,
+            55.2,
+            14.5,
+            58.6
+          ],
+          "note": "the Scanian and western shore"
+        }
+      ],
+      "army": 500,
+      "population": 7000,
+      "compass": {
+        "left": 40,
+        "auth": 40
+      }
+    },
+    {
+      "iso": "FOR",
+      "name": "The Forest People",
+      "color": "#4a6a5a",
+      "owns": [
+        "FRA"
+      ],
+      "army": 900,
+      "population": 18000,
+      "compass": {
+        "left": 50,
+        "auth": 30
+      }
+    },
+    {
+      "iso": "FAR",
+      "name": "The Farmers",
+      "color": "#b08a3a",
+      "owns": [
+        "GRC",
+        "BGR",
+        "MKD",
+        "SRB"
+      ],
+      "army": 3000,
+      "population": 90000,
+      "compass": {
+        "left": 30,
+        "auth": 50
+      }
+    }
+  ],
+  "relations": {
+    "$comment": "Nobody is at war; there is nothing yet to fight over except the land that is going.",
+    "alliances": [],
+    "wars": [],
+    "non_aggression": [
+      [
+        "DOG",
+        "BRI"
+      ],
+      [
+        "DOG",
+        "RHI"
+      ],
+      [
+        "DOG",
+        "JUT"
+      ]
+    ]
+  },
+  "claims": [],
+  "ethnic_by_power": {
+    "DOG": [
+      [
+        "Dogger",
+        100
+      ]
+    ],
+    "BRI": [
+      [
+        "Hill",
+        100
+      ]
+    ],
+    "RHI": [
+      [
+        "River",
+        100
+      ]
+    ],
+    "JUT": [
+      [
+        "Fjord",
+        100
+      ]
+    ],
+    "FOR": [
+      [
+        "Forest",
+        100
+      ]
+    ],
+    "FAR": [
+      [
+        "Farmer",
+        100
+      ]
+    ]
+  },
+  "campaign": {
+    "id": "doggerland6150bc",
+    "player": "DOG",
+    "player_name": "The Dogger Folk",
+    "order": 11,
+    "places": {
+      "$comment": "Longitude, latitude. Doggerland's provinces do not exist on the base map; these points are inside them as tools/generate_scenario.py raises them (written by the campaign's build script).",
+      "south": [
+        [
+          1.5601,
+          53.1079
+        ],
+        [
+          2.7905,
+          53.1079
+        ],
+        [
+          4.1528,
+          53.1519
+        ]
+      ],
+      "east": [
+        [
+          6.7456,
+          55.3491
+        ],
+        [
+          7.7124,
+          54.4263
+        ]
+      ],
+      "west": [
+        [
+          0.4175,
+          54.8657
+        ],
+        [
+          0.6372,
+          53.9429
+        ]
+      ],
+      "plain": [
+        [
+          2.2632,
+          53.9868
+        ],
+        [
+          4.856,
+          54.0308
+        ],
+        [
+          5.2515,
+          55.5249
+        ]
+      ],
+      "hills": [
+        [
+          2.1313,
+          55.1294
+        ],
+        [
+          3.6694,
+          55.2612
+        ]
+      ],
+      "doggerland": "DGL",
+      "silverpit": [
+        0.6372,
+        53.9429
+      ],
+      "frisia": [
+        6.2,
+        53.2
+      ],
+      "jutland": [
+        8.6,
+        56.2
+      ],
+      "north": [
+        5.8,
+        58.9
+      ],
+      "outersilverpit": [
+        0.4175,
+        54.8657
+      ],
+      "fensowner": [
+        -0.1,
+        53.1
+      ]
+    }
+  }
+}

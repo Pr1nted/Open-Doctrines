@@ -1,0 +1,405 @@
+#OD/MapEngine/6
+# Humaitá -- Paraguay, November 1864.
+#
+# One turn is a month. Paraguay has the best army on the continent and no way
+# to replace it. Two numbers decide the war:
+#
+#   men of fighting age   falls with every soldier lost; at 0, it is over
+#   the Alliance's resolve falls every month Humaitá stands; at 0, peace
+#
+# How many enemies there are is the player's doing: marching through
+# Corrientes brings Argentina in at once; leaving it alone, and buying off its
+# provinces, may keep it out for good.
+#
+# Every way out:
+#
+#   break the Alliance's resolve                 peace on the old borders
+#   accept the Alliance's terms, while Asunción holds   a smaller Paraguay
+#   five years, and Asunción still Paraguayan
+#
+# and every way to lose: the men run out, or Asunción and Humaitá both fall.
+include "places"
+
+# ── The board, at turn zero ──────────────────────────────────────────────────
+# The Plate is the whole war. Everyone else stays out of it.
+foreach country in world
+    if country.iso != "PRY" and country.iso != "BRA" and country.iso != "ARG" and country.iso != "URY"
+        truce PRY country.iso 999
+        truce BRA country.iso 999
+        truce ARG country.iso 999
+        truce URY country.iso 999
+    endif
+next
+truce PRY BRA 99
+truce PRY ARG 99
+truce PRY URY 99
+truce BRA ARG 999
+truce ARG URY 999
+# Brazil's war in Uruguay is already on.
+set country.BRA.at_war_with URY true
+set province.{var.humaita}.fortification 5
+set province.{var.asuncion}.fortification 3
+reinforce BRA 40000 at array.brazil_south
+
+set var.war = 0
+set var.war_start = 0
+set var.arg_in = 0
+set var.arg_bought = 0
+set var.prev_men = country.PRY.troops
+set var.talked = 0
+set var.boys = 0
+set var.uru_done = 0
+set var.no_route = 0
+set var.humaita_fell = 0
+
+objective river "Keep the rivers open"
+objective asuncion "Hold Asunción"
+meter men "Men of fighting age" 100 100
+
+spawn manpower
+spawn uruguay_watch
+spawn front_cap
+jump opening
+
+# ── Men of fighting age ──────────────────────────────────────────────────────
+label manpower
+wait 1 turns
+if campaign.outcome != ""
+    stop
+endif
+set var.now = country.PRY.troops
+if var.now < var.prev_men
+    meter men clamp(meter.men - round((var.prev_men - var.now) / 6000), 0, 100)
+endif
+# The levy: what is left, called up.
+if var.war == 1 and meter.men > 0
+    # Called up to the fortress and the capital, where the war will be decided.
+    set var.levy = round(meter.men * 125)
+    if province.{var.humaita}.owner == "PRY"
+        reinforce PRY var.levy as militia at var.humaita
+    endif
+    if province.{var.asuncion}.owner == "PRY"
+        reinforce PRY var.levy as militia at var.asuncion
+    endif
+endif
+set var.prev_men = country.PRY.troops
+print "month {map.turn}: PRY {country.PRY.province_count} provinces, {country.PRY.troops} men; BRA {country.BRA.troops}; ARG {country.ARG.troops}; men {meter.men}; arg_in {var.arg_in}"
+if meter.men <= 0 and var.war == 1
+    objective asuncion failed
+    lose "There is nobody left to call up. The last army of Paraguay was boys with painted sticks for rifles, and it is gone. The country has lost most of its men, and the war."
+    stop
+endif
+jump manpower
+
+# Montevideo falls to Brazil: Uruguay gets Brazil's man, and Brazil's wars.
+label uruguay_watch
+waitUntil province.{var.montevideo}.owner == "BRA" or campaign.outcome != ""
+if campaign.outcome != ""
+    stop
+endif
+set var.uru_done = 1
+cede array.uruguay to URY
+peace BRA URY truce 99
+puppet URY of BRA
+print "Uruguay has a new government, and it is Brazil's"
+stop
+
+# ── The opening ──────────────────────────────────────────────────────────────
+label opening
+waitUntil campaign.started
+dialog briefing wait
+dialog uruguay wait
+if dialog.choice == "wait"
+    jump waited
+endif
+jump war
+
+# Waiting: Brazil settles Uruguay, then turns to the forts.
+label waited
+waitUntil var.uru_done == 1 or map.turn >= 4
+dialog ultimatum wait
+if dialog.choice == "apa"
+    cede array.apa to BRA
+    jump war_late
+endif
+jump war_late
+
+label war_late
+set var.no_route = 1
+
+# ── The war ──────────────────────────────────────────────────────────────────
+label war
+set var.war = 1
+set var.war_start = map.turn
+truce PRY BRA 0
+truce PRY URY 0
+set country.PRY.at_war_with BRA true
+objective river remove
+objective humaita "Hold Humaitá"
+meter alliance "The Alliance's resolve" 100 100
+spawn resolve
+spawn allies
+spawn diary
+if var.no_route == 1
+    jump front
+endif
+dialog route wait
+if dialog.choice == "corrientes"
+    jump to_corrientes
+endif
+if dialog.choice == "north"
+    jump to_north
+endif
+dialog hold wait
+jump front
+
+label to_corrientes
+cede var.corrientes to PRY
+jump argentina_in
+
+label argentina_in
+set var.arg_in = 1
+truce PRY ARG 0
+truce BRA ARG 0
+set country.ARG.at_war_with PRY true
+join ARG BRA against PRY
+reinforce ARG 40000 at array.argentina_north
+meter alliance clamp(meter.alliance + 20, 0, 100)
+dialog argentina_joins wait
+jump front
+
+label to_north
+cede array.matogrosso to PRY
+meter alliance clamp(meter.alliance - 10, 0, 100)
+dialog mato_grosso wait
+
+label front
+wait 1 turns
+if campaign.outcome != ""
+    stop
+endif
+set var.m = map.turn - var.war_start
+if meter.alliance <= 0
+    peace BRA PRY truce 50
+    if var.arg_in == 1
+        peace ARG PRY truce 50
+    endif
+    objective humaita done
+    objective asuncion done
+    win "The Alliance has had enough. Rio's treasury is empty, Buenos Aires is rioting, and the river at Humaitá is full of their dead. Peace on the old borders, and Paraguay still has men to farm them."
+    stop
+endif
+if province.{var.asuncion}.owner != "PRY" and province.{var.humaita}.owner != "PRY"
+    objective asuncion failed
+    lose "Asunción has fallen, and the fortress before it. What is left of the government is in the hills with what is left of the army, and that is not going to be enough."
+    stop
+endif
+if var.m >= 60
+    peace BRA PRY truce 50
+    if var.arg_in == 1
+        peace ARG PRY truce 50
+    endif
+    objective asuncion done
+    win "Five years, and the flag still flies over Asunción. The Allies sign, finally, because there is nobody in Rio or Buenos Aires who can explain any longer what they are fighting for."
+    stop
+endif
+jump front
+
+# ── The Alliance's resolve ───────────────────────────────────────────────────
+# Humaitá is what wears it down. Paraguayan victories on Allied soil do not:
+# every province of Brazil or Argentina under the Paraguayan flag is an outrage
+# that keeps the war popular. Paraguayan ground in Allied hands tells Rio the
+# war is being won.
+label resolve
+set var.allied0 = country.BRA.province_count + country.ARG.province_count
+label resolve_month
+wait 1 turns
+if campaign.outcome != ""
+    stop
+endif
+set var.loss = 0
+if province.{var.humaita}.owner == "PRY"
+    set var.loss = 3
+endif
+set var.occupied = max(var.allied0 - country.BRA.province_count - country.ARG.province_count, 0)
+set var.loss = var.loss - min(var.occupied, 4)
+set var.home = 0
+foreach province in array.paraguay
+    if province.owner == "PRY"
+        set var.home = var.home + 1
+    endif
+next
+if array.paraguay.length - var.home >= 3
+    set var.loss = var.loss - 2
+endif
+# An unpopular war in the provinces of Argentina.
+if var.arg_in == 1
+    set var.loss = var.loss + 1
+endif
+meter alliance clamp(meter.alliance - var.loss, 0, 100)
+jump resolve_month
+
+# The front: how many men the Allies can keep in the field around Paraguay.
+# Everything beyond it is a march of a thousand miles through swamp and
+# cholera. Their armies on the whole map are the AI's, and grow without limit;
+# what reaches the front is a little more than Paraguay has, while the
+# Alliance wants this, and less as it tires.
+label front_cap
+wait 1 turns
+if campaign.outcome != ""
+    stop
+endif
+if var.war == 0
+    jump front_cap
+endif
+set var.amen = 0
+foreach province in array.theatre
+    if province.owner == "BRA" or province.owner == "ARG" or province.owner == "URY"
+        set var.amen = var.amen + province.troops
+    endif
+next
+foreach province in array.paraguay
+    if province.owner == "BRA" or province.owner == "ARG" or province.owner == "URY"
+        set var.amen = var.amen + province.troops
+    endif
+next
+foreach province in array.uruguay
+    if province.owner == "BRA" or province.owner == "ARG" or province.owner == "URY"
+        set var.amen = var.amen + province.troops
+    endif
+next
+set var.acap = round(max(country.PRY.troops, 30000) * (0.8 + meter.alliance / 100))
+print "front: Allies {var.amen} at the front, cap {var.acap}"
+if var.amen > var.acap
+    foreach province in array.theatre
+        if province.owner == "BRA" or province.owner == "ARG" or province.owner == "URY"
+            set province.troops round(province.troops * var.acap / var.amen)
+        endif
+    next
+    foreach province in array.paraguay
+        if province.owner == "BRA" or province.owner == "ARG" or province.owner == "URY"
+            set province.troops round(province.troops * var.acap / var.amen)
+        endif
+    next
+    foreach province in array.uruguay
+        if province.owner == "BRA" or province.owner == "ARG" or province.owner == "URY"
+            set province.troops round(province.troops * var.acap / var.amen)
+        endif
+    next
+endif
+jump front_cap
+
+# The Allies keep sending men while they still want this.
+label allies
+wait 1 turns
+if campaign.outcome != ""
+    stop
+endif
+if meter.alliance >= 30
+    reinforce BRA 25000 at array.brazil_south
+    if var.arg_in == 1
+        reinforce ARG 12000 at array.argentina_north
+    endif
+endif
+jump allies
+
+# ── The war, month by month ──────────────────────────────────────────────────
+# ONE flow for every conversation after the war begins.
+label diary
+label diary_month
+wait 1 turns
+if campaign.outcome != ""
+    stop
+endif
+set var.m = map.turn - var.war_start
+# Argentina, if it is not in yet: its provinces can be bought; if they are
+# not, Buenos Aires comes in a year into the war.
+if var.m == 6 and var.arg_in == 0
+    jump urquiza
+endif
+if var.m == 12 and var.arg_in == 0 and var.arg_bought == 0
+    jump argentina_in_late
+endif
+label diary_humaita
+if var.humaita_fell != 1 and province.{var.humaita}.owner != "PRY"
+    jump humaita_fallen
+endif
+label diary_boys
+if var.boys == 0 and meter.men <= 30
+    jump boys
+endif
+label diary_talks
+if var.m >= 20 and var.talked == 0 and province.{var.asuncion}.owner == "PRY"
+    jump yataity
+endif
+jump diary_month
+
+label urquiza
+dialog urquiza wait
+if dialog.choice == "pay"
+    set var.arg_bought = 1
+    set country.PRY.treasury round(country.PRY.treasury / 3)
+endif
+jump diary_humaita
+
+label argentina_in_late
+set var.arg_in = 1
+truce PRY ARG 0
+truce BRA ARG 0
+set country.ARG.at_war_with PRY true
+join ARG BRA against PRY
+reinforce ARG 40000 at array.argentina_north
+meter alliance clamp(meter.alliance + 20, 0, 100)
+dialog argentina_joins wait
+jump diary_humaita
+
+label humaita_fallen
+set var.humaita_fell = 1
+objective humaita failed
+dialog humaita_fallen wait
+jump diary_boys
+
+label boys
+set var.boys = 1
+dialog boys wait
+jump diary_talks
+
+label yataity
+set var.talked = 1
+dialog yataity wait
+if dialog.choice == "accept" and province.{var.asuncion}.owner == "PRY"
+    jump accept_terms
+endif
+# Refused, with the trenches still manned: the Allies attack them.
+if province.{var.humaita}.owner == "PRY"
+    jump curupayty
+endif
+jump diary_month
+
+label curupayty
+meter alliance clamp(meter.alliance - 25, 0, 100)
+dialog curupayty wait
+jump diary_month
+
+label accept_terms
+array create to_arg
+array create to_bra
+foreach item in array.chaco
+    if province.{item}.owner == "PRY"
+        array push to_arg item
+    endif
+next
+foreach item in array.apa
+    if province.{item}.owner == "PRY"
+        array push to_bra item
+    endif
+next
+cede array.to_arg to ARG
+cede array.to_bra to BRA
+peace BRA PRY truce 50
+if var.arg_in == 1
+    peace ARG PRY truce 50
+endif
+objective asuncion done
+win "Paraguay signs. The Chaco and the north are gone, and so are the men who led it into the war. What is left is a country with most of its people still alive, which is more than it would have had."
+stop

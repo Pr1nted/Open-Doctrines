@@ -214,6 +214,15 @@ bool ScriptEngine::preprocess(const std::string& name, const std::string& conten
         // the same rule -- top level only -- and reported the same way.
         if (m_scriptVersion >= 6 && tokens.size() == 3 && tokens[0] == "dialog" &&
             tokens[2] == "wait") {
+            // ...and FIRST waits for any conversation already open to close.
+            // There is one dialogue on screen at a time and one set of
+            // answers, so a second flow opening its own while another's was
+            // up replaced it, and the first flow read the second's answer. A
+            // campaign with a watcher per front could not avoid that by
+            // scheduling. The flow that opened the first parked on its
+            // dialog.done before this one parked here, so it resumes -- and
+            // reads its answer -- before this one gets the slot.
+            outLines.push_back("waitUntil not dialog.busy");
             outLines.push_back("dialog " + tokens[1]);
             outLines.push_back("waitUntil dialog.done");
             continue;
@@ -265,6 +274,17 @@ std::string ScriptEngine::waitCondition(const std::string& line) {
     return expr;
 }
 
+// OD_SCRIPT_COVER: which labels a run passed, by falling into one, jumping to
+// it or spawning at it -- for tools/campaign_routes.py to report the ones no
+// route reaches. A spawned flow is named "script [label]"; the script is the
+// part before the bracket.
+void ScriptEngine::coverLabel(const std::string& flow, const std::string& label) const {
+    static const bool cover = getenv("OD_SCRIPT_COVER") != nullptr;
+    if (!cover) return;
+    const std::string script = flow.substr(0, flow.find(" ["));
+    fprintf(stderr, "[COVER] %s %s %d\n", script.c_str(), label.c_str(), m_game->m_turnNumber);
+}
+
 void ScriptEngine::runLines(const std::string& name, std::vector<std::string> lines, int startLine) {
     runFlow(name, std::move(lines), startLine);
 
@@ -283,6 +303,7 @@ void ScriptEngine::runLines(const std::string& name, std::vector<std::string> li
             if (lt.size() >= 2 && lt[0] == "label" && lt[1] == t.label) { at = i2; break; }
         }
         if (at < 0) { addError(t.name, 0, "spawn: no label '" + t.label + "'"); continue; }
+        coverLabel(t.name, t.label);
         runFlow(t.name + " [" + t.label + "]", std::move(t.lines), at + 1);
     }
 }
@@ -399,6 +420,7 @@ void ScriptEngine::runFlow(const std::string& name, std::vector<std::string> lin
                 addError(name, pc + 1, "jump: too many jumps (a loop that never ends?)");
                 return;
             }
+            coverLabel(name, want);
             pc = found + 1;
             continue;
         }
@@ -533,7 +555,10 @@ bool ScriptEngine::executeBlock(const std::vector<std::string>& lines, int& line
         }
 
         // label <name> — a marker. Costs nothing at runtime.
-        if (kw == "label") { lineIdx++; continue; }
+        if (kw == "label") {
+            if (tokens.size() >= 2) coverLabel(scriptName, tokens[1]);
+            lineIdx++; continue;
+        }
 
         // jump <name> — resume at that label, unwinding whatever is open.
         if (kw == "jump") {
@@ -2046,9 +2071,11 @@ ScriptValue ScriptEngine::resolveRef(const std::string& ref,
         int cid = -1;
         for (auto& [id, c] : m_game->m_countries.getAll())
             if (c.isoA3 == iso) { cid = id; break; }
-        if (cid < 0) return ScriptValue{};
-        const Country* c = m_game->m_countries.getCountry(cid);
-        if (!c) return ScriptValue{};
+        const Country* c = cid < 0 ? nullptr : m_game->m_countries.getCountry(cid);
+        // A country that is gone holds nothing. A secession put down, an
+        // empire dissolved: "has it no provinces left" must read true, not
+        // empty, or the script asking it never learns the war is over.
+        if (!c) return prop == "province_count" ? ScriptValue::makeInt(0) : ScriptValue{};
 
         // ── `country.USA.at_war_with RUS`, as documented ──
         //
@@ -2128,6 +2155,15 @@ ScriptValue ScriptEngine::resolveRef(const std::string& ref,
                 return ScriptValue::makeBool(std::find(it->second.begin(), it->second.end(), pid) != it->second.end());
             }
             return ScriptValue::makeBool(false);
+        }
+        // country.ISO.exiled / country.ISO.exile_standing -- a government in
+        // exile (src/Game_Exile.cpp), in a world that has the rule. Standing
+        // reads 0 for a country that is not in exile.
+        if (prop == "exiled")
+            return ScriptValue::makeBool(m_game->m_exiles.count(cid) > 0);
+        if (prop == "exile_standing") {
+            auto ex = m_game->m_exiles.find(cid);
+            return ScriptValue::makeFloat(ex == m_game->m_exiles.end() ? 0.0 : ex->second.standing);
         }
         // country.ISO.province_count
         if (prop == "province_count") {

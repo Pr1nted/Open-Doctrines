@@ -9,5 +9,115 @@
     "description": "Ukraine, November 2021. A hundred thousand Russian soldiers on the border and more arriving in Belarus. Three months until the ground freezes hard enough for armour. The West is listening, but it has not decided anything, and a demand from Moscow is on its way.",
     "thumbnail": "campaign_ukraine2021_thumb.png",
     "order": 1
+  },
+  {
+    "id": "poland1939",
+    "name": "The Corridor",
+    "filename": "campaign_poland1939.odmap",
+    "date": "August 1939 AD",
+    "player": "POL",
+    "player_name": "Poland",
+    "description": "Poland, August 1939. Berlin wants Danzig and a road through the corridor; Moscow has just signed a pact with Berlin that nobody in Warsaw has read. London and Paris have promised to fight. Whether they will is the question every other question waits on.",
+    "thumbnail": "campaign_poland1939_thumb.png",
+    "order": 2
+  },
+  {
+    "id": "tibet1950",
+    "name": "Beyond the Passes",
+    "filename": "campaign_tibet1950.odmap",
+    "date": "January 1950 AD",
+    "player": "TIB",
+    "player_name": "Tibet",
+    "description": "Tibet, January 1950. Radio Peking has announced that the People's Liberation Army will liberate Tibet this year. The army in Lhasa is eight thousand men with rifles from the last war but one. India has just been born, Britain has just left, and nobody has told Lhasa whose side either of them is on.",
+    "thumbnail": "campaign_tibet1950_thumb.png",
+    "order": 3
+  },
+  {
+    "id": "ussr1990",
+    "name": "The Union Treaty",
+    "filename": "campaign_ussr1990.odmap",
+    "date": "August 1990 AD",
+    "player": "SOV",
+    "player_name": "Soviet Union",
+    "description": "The Soviet Union, August 1990. Twelve republics, every one of them with a parliament that has just discovered it can vote. The shops are empty, the Baltics have declared themselves gone, Russia's own parliament has declared itself sovereign, and the men who run the army and the KGB are watching to see how much more the General Secretary will give away.",
+    "thumbnail": "campaign_ussr1990_thumb.png",
+    "order": 4
+  },
+  {
+    "id": "carthage149bc",
+    "name": "The Third Demand",
+    "filename": "campaign_carthage149bc.odmap",
+    "date": "March 149 BC",
+    "player": "CAR",
+    "player_name": "Carthage",
+    "description": "Carthage, 149 BC. A Roman army has landed at Utica, and the consuls have a list. Carthage has given Rome everything it has asked for since Zama, and Rome has never yet run out of things to ask for.",
+    "thumbnail": "campaign_carthage149bc_thumb.png",
+    "order": 5
+  },
+  {
+    "id": "britain1919",
+    "name": "Old World Order",
+    "filename": "campaign_britain1919.odmap",
+    "date": "January 1919 AD",
+    "player": "GBR",
+    "player_name": "British Empire",
+    "description": "The British Empire, January 1919. A quarter of the world, the largest navy on Earth, and a war debt to Washington that will take a century to pay. Ireland has elected a parliament that sits in Dublin. Egypt wants to be heard at Versailles. India was promised something for its million soldiers, and is waiting to find out what.",
+    "thumbnail": "campaign_britain1919_thumb.png",
+    "order": 6
+  },
+  {
+    "id": "paraguay1864",
+    "name": "Humaitá",
+    "filename": "campaign_paraguay1864.odmap",
+    "date": "November 1864 AD",
+    "player": "PRY",
+    "player_name": "Paraguay",
+    "description": "Paraguay, November 1864. Brazil has invaded Uruguay. Asunción has said it will not allow it. The army is the largest in South America, the fortress at Humaitá commands the only river into the country, and nobody in Asunción has yet worked out what happens if Argentina joins Brazil.",
+    "thumbnail": "campaign_paraguay1864_thumb.png",
+    "order": 7
+  },
+  {
+    "id": "constantinople1453",
+    "name": "The Queen of Cities",
+    "filename": "campaign_constantinople1453.odmap",
+    "date": "October 1452 AD",
+    "player": "BYZ",
+    "player_name": "Byzantium",
+    "description": "Constantinople, 1452. A thousand years of Rome come down to one city, fourteen miles of wall and eight thousand men. The Sultan has a new fortress on the Bosporus, a new gun, and a hundred thousand soldiers. Rome has its walls, its faith, and a few months to find friends.",
+    "thumbnail": "campaign_constantinople1453_thumb.png",
+    "order": 8
+  },
+  {
+    "id": "waterline1672",
+    "name": "The Water Line",
+    "filename": "campaign_waterline1672.odmap",
+    "date": "April 1672 AD",
+    "player": "NLD",
+    "player_name": "The Dutch Republic",
+    "description": "The Dutch Republic, 1672. The richest country in Europe has the smallest army, and four enemies have declared war in the same week. The French are coming down the Rhine with a hundred and twenty thousand men. Holland has one thing nobody else has: the sea is higher than the fields, and the sluices are in its hands.",
+    "thumbnail": "campaign_waterline1672_thumb.png",
+    "order": 9
+  },
+  {
+    "id": "yellowriver1938",
+    "name": "The Yellow River",
+    "filename": "campaign_yellowriver1938.odmap",
+    "date": "May 1938 AD",
+    "player": "CHN",
+    "player_name": "China",
+    "description": "China, May 1938. Xuzhou has fallen; the Japanese armies are on the North China Plain, and between them and Wuhan there is the railway junction at Zhengzhou and not much else. There is one more thing between them: the Yellow River, held up behind its dikes above the plain. Open them, and the river will stop the Japanese. It will not stop for anyone else.",
+    "thumbnail": "campaign_yellowriver1938_thumb.png",
+    "order": 10
+  },
+  {
+    "id": "doggerland6150bc",
+    "name": "The Drowning Land",
+    "filename": "campaign_doggerland6150bc.odmap",
+    "date": "March 6150 BC",
+    "player": "DOG",
+    "player_name": "The Dogger Folk",
+    "description": "Doggerland, 6150 BC. The grandmothers walked to the hills of the west in a day; now it takes three, and the way south is a marsh at every high tide. The sea is coming, and everybody knows it. What nobody knows is where twelve thousand people go when it arrives.",
+    "thumbnail": "campaign_doggerland6150bc_thumb.png",
+    "order": 11
   }
 ]

@@ -374,19 +374,56 @@ void Game::loadMapEntries() {
 }
 
 // ─── World browser ───────────────────────────────────────
-// A small stylised candle flame, built from stacked circles so there is no
-// triangle winding to get wrong. Centred on (cx, cy); `size` is roughly the
-// half-height. Orange body, yellow core.
+// The campaign flame: the Campaigns title and the badge on every campaign save.
+//
+// A teardrop with a rounded base and a tip that leans and sways, in three
+// nested tongues -- red-orange, orange, yellow -- over a white-hot root. Each
+// tongue is the same outline, smaller and lower, so the core sits in the base
+// the way it does in a real flame rather than in the middle. Centred on
+// (cx, cy); `size` is the half-height.
+//
+// Triangles are drawn in both windings: the fan is built down one side and up
+// the other, and which of those reads counter-clockwise depends on the screen's
+// y axis -- drawing both is cheaper than being wrong about it on one platform.
+static void flameTongue(float cx, float cy, float h, float w, float lean, Color col) {
+    constexpr int N = 14;
+    Vector2 right[N + 1], left[N + 1];
+    for (int i = 0; i <= N; ++i) {
+        const float s = (float)i / N;                       // 0 = tip, 1 = base
+        const float y = cy - h + 2.0f * h * s;
+        float half;
+        if (s <= 0.70f) half = w * std::pow(std::sin(1.5707963f * s / 0.70f), 0.85f);
+        else {
+            const float k = (s - 0.70f) / 0.30f;
+            half = w * std::sqrt(std::max(0.0f, 1.0f - k * k));
+        }
+        const float mid = cx + lean * h * std::pow(1.0f - s, 2.4f);
+        right[i] = {mid + half, y};
+        left[i]  = {mid - half, y};
+    }
+    const Vector2 c = {cx, cy + h * 0.35f};
+    auto tri = [&](Vector2 a, Vector2 b) {
+        DrawTriangle(c, a, b, col);
+        DrawTriangle(c, b, a, col);
+    };
+    for (int i = 0; i < N; ++i) {
+        tri(right[i], right[i + 1]);
+        tri(left[i + 1], left[i]);
+    }
+    tri(left[0], right[0]);
+    tri(right[N], left[N]);
+}
+
 void Game::drawFlameIcon(float cx, float cy, float size) {
-    const Color outer = {235, 110, 30, 255};
-    const Color inner = {250, 205, 70, 255};
-    DrawCircleV({cx, cy + size * 0.45f}, size * 0.70f, outer);
-    DrawCircleV({cx, cy},                size * 0.52f, outer);
-    DrawCircleV({cx, cy - size * 0.45f}, size * 0.32f, outer);
-    DrawCircleV({cx, cy - size * 0.80f}, size * 0.16f, outer);
-    DrawCircleV({cx, cy + size * 0.45f}, size * 0.38f, inner);
-    DrawCircleV({cx, cy},                size * 0.26f, inner);
-    DrawCircleV({cx, cy - size * 0.35f}, size * 0.14f, inner);
+    // A slow sway, out of step between flames so a list of saves does not
+    // flicker in unison.
+    const float t = (float)GetTime();
+    const float sway = 0.18f + 0.07f * std::sin(t * 2.3f + cx * 0.05f + cy * 0.031f);
+    const float h = size;
+    flameTongue(cx, cy, h, h * 0.58f, sway, Color{214, 64, 28, 255});
+    flameTongue(cx, cy + h * 0.22f, h * 0.76f, h * 0.44f, sway * 0.8f, Color{244, 136, 34, 255});
+    flameTongue(cx, cy + h * 0.46f, h * 0.48f, h * 0.29f, sway * 0.5f, Color{255, 212, 88, 255});
+    DrawEllipse((int)cx, (int)(cy + h * 0.78f), h * 0.16f, h * 0.10f, Color{255, 246, 210, 255});
 }
 
 // The three labels the sort control cycles through. Index is m_config.saveSortMode.

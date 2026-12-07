@@ -120,6 +120,7 @@ A CAMPAIGN is a scenario with a "campaign" block:
         "player": "UKR",              // the country it is played as
         "player_name": "Ukraine",
         "order": 1,                   // place on the Campaigns screen
+        "exile_world": false,         // true: governments in exile, always
         "places": {"kyiv": [30.52, 50.45], "crimea": [[34.5, 45.3], ...]}
       }
 
@@ -131,6 +132,16 @@ to this build's province ids, so the script never hardcodes one.
 Resolution order for a province, most specific first: `provinces` (explicit
 pid), `boxes`, `owns`, then Unclaimed. Any modern country nobody claims is
 reported by name rather than quietly becoming sea.
+
+Two optional blocks for eras the modern map does not fit:
+
+      "land": {"iso": "DGL", "outline": [[lon, lat], ...],      // raise_land()
+               "regions": [{"polygon": [...], "names": ["Brown Bank"]}, ...]}
+      "ethnic_by_power": {"BYZ": [["Greek", 88], ["Armenian", 4], ...]}
+
+`land` turns sea inside the outline into new provinces before anything else
+reads the map (Doggerland). `ethnic_by_power` sets a power's population
+composition outright, where the modern one would be wrong enough to rebel.
 """
 
 import json
@@ -235,6 +246,114 @@ def load_base(path):
                  "resources.json", "ports.json"):
         base[name] = json.loads(z.read(name))
     return base
+
+
+def raise_land(base_path, scen):
+    """`land`: ground the present-day map has under water, raised for this era.
+
+    Doggerland is the reason: in 6000 BC the southern North Sea was a plain
+    with people on it, and the base map has nothing there to give anyone. The
+    scenario draws an outline in degrees; every sea pixel inside it becomes
+    land, and the land is cut into new provinces, region by region:
+
+        "land": {"iso": "DGL", "outline": [[lon, lat], ...],
+                 "regions": [{"polygon": [[lon, lat], ...],
+                              "names": ["Brown Bank", "Broad Fourteens"]},
+                             {"names": ["Dogger Hills"]}]}
+
+    A pixel joins the first region whose polygon holds it; a region with no
+    polygon takes whatever is left. Each region is split into as many
+    provinces as it has names, west to east. The new provinces carry the
+    modern iso `iso`, so a power claims them with `owns` like any country.
+
+    Ground already on the map is left alone, so the outline may overlap the
+    coast freely. Returns the path of a base map with the land raised: every
+    later step reads it exactly as it would the real one.
+    """
+    spec = scen.get("land")
+    if not spec:
+        return base_path
+    import io as _io
+    import tempfile
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    z = zipfile.ZipFile(base_path)
+    prov_img = Image.open(_io.BytesIO(z.read("provinces.png"))).convert("RGB")
+    arr = np.array(prov_img, dtype=np.uint8)
+    h, w, _ = arr.shape
+    ids = (arr[:, :, 0].astype(np.uint32) << 16 | arr[:, :, 1].astype(np.uint32) << 8
+           | arr[:, :, 2].astype(np.uint32))
+    ls_img = Image.open(_io.BytesIO(z.read("land_sea.png")))
+    ls = np.array(ls_img)
+    land_value = int(ls.max())
+
+    def px(poly):
+        return [((lon + 180.0) / 360.0 * w, (90.0 - lat) / 180.0 * h) for lon, lat in poly]
+
+    def mask(poly):
+        m = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(m).polygon(px(poly), fill=1)
+        return np.array(m, dtype=bool)
+
+    new = mask(spec["outline"]) & (ids == 0)
+    left = new.copy()
+    provinces = json.loads(z.read("provinces.json"))
+    population = json.loads(z.read("population.json"))
+    next_id = max(int(k) for k in provinces) + 1
+    iso = spec.get("iso", "DGL")
+    made = []
+    for region in spec["regions"]:
+        sel = left & mask(region["polygon"]) if "polygon" in region else left.copy()
+        left &= ~sel
+        ys, xs = np.nonzero(sel)
+        names = region["names"]
+        if len(xs) < len(names):
+            die(f"land region {names} has {len(xs)} pixels for {len(names)} provinces")
+        pts = np.stack([xs, ys], axis=1).astype(np.float64)
+        k = len(names)
+        # k-means, seeded evenly along the region's long axis so the cut is the
+        # same every run.
+        axis = 0 if np.ptp(xs) >= np.ptp(ys) else 1
+        order = np.argsort(pts[:, axis], kind="stable")
+        cent = np.array([pts[order[int((i + 0.5) * len(order) / k)]] for i in range(k)])
+        for _ in range(25):
+            d = ((pts[:, None, :] - cent[None, :, :]) ** 2).sum(axis=2)
+            lab = d.argmin(axis=1)
+            cent = np.array([pts[lab == i].mean(axis=0) if (lab == i).any() else cent[i]
+                             for i in range(k)])
+        for rank, i in enumerate(np.argsort(cent[:, 0])):
+            pid = next_id
+            next_id += 1
+            sel_i = lab == i
+            ids[ys[sel_i], xs[sel_i]] = pid
+            provinces[str(pid)] = {"color": "#%06x" % pid, "country_id": 0, "id": pid,
+                                   "iso_a3": iso, "name": names[rank]}
+            population[str(pid)] = int(region.get("population", 20000))
+            made.append(names[rank])
+    ls[new & ~left] = land_value
+    print(f"  raised {int((new & ~left).sum())} px of land: {len(made)} provinces "
+          f"({', '.join(made)})")
+
+    out_arr = np.stack([(ids >> 16) & 255, (ids >> 8) & 255, ids & 255], axis=2).astype(np.uint8)
+    fd, tmp = tempfile.mkstemp(suffix=".odmap")
+    os.close(fd)
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zf:
+        for name in z.namelist():
+            if name == "provinces.png":
+                b = _io.BytesIO(); Image.fromarray(out_arr, "RGB").save(b, "PNG")
+                zf.writestr(name, b.getvalue())
+            elif name == "land_sea.png":
+                img = Image.fromarray(ls, "P"); img.putpalette(ls_img.getpalette())
+                b = _io.BytesIO(); img.save(b, "PNG")
+                zf.writestr(name, b.getvalue())
+            elif name == "provinces.json":
+                zf.writestr(name, json.dumps(provinces, separators=(",", ":")))
+            elif name == "population.json":
+                zf.writestr(name, json.dumps(population, separators=(",", ":")))
+            else:
+                zf.writestr(name, z.read(name))
+    return tmp
 
 
 def province_centers(base):
@@ -1031,7 +1150,8 @@ def build_minorities(scen, owner, centers):
     this game has an ethnic-policy system that reads them.
 
     `ethnic_overrides` in a scenario replaces the composition of a modern
-    country, keyed by modern ISO because that is what the base map's provinces
+    country, keyed by modern ISO (`ethnic_by_power`, keyed by scenario power,
+    wins over it) because that is what the base map's provinces
     are labelled with. Everything else -- concentration boxes, the jitter, the
     colour table -- is generate_minorities.py's, imported rather than copied so
     the two cannot drift.
@@ -1061,9 +1181,15 @@ def build_minorities(scen, owner, centers):
         by_iso.setdefault(c["iso"], []).append(c)
 
     result, colors = {}, {}
+    # `ethnic_by_power` replaces it for every province a power holds, whatever
+    # modern country the province lies in: a scenario power drawn on one
+    # province of a modern country (Constantinople inside modern Turkey) would
+    # otherwise inherit the modern country's people.
+    by_power = {k: v for k, v in (scen.get("ethnic_by_power") or {}).items()
+                if not k.startswith("$")}
     for pid, power in owner.items():
         modern = scen["_modern_of"].get(pid, "")
-        groups = countries.get(modern)
+        groups = by_power.get(power) or countries.get(modern)
         if groups is None:
             groups = fallback.get(iso_region.get(modern), [["European", 100]])
         composition = gm.clean_composition(groups, aliases)
@@ -1280,7 +1406,7 @@ def write_odmap(path, base, scen, files, thumb, provinces_png=None, extra=None):
     return thumb
 
 
-def resolve_places(places, province_ids):
+def resolve_places(places, province_ids, modern_of=None):
     """A campaign's named places, from coordinates to this build's province ids.
 
     Ids are output of the generator, never input to it (AGENTS.md), so a
@@ -1290,7 +1416,10 @@ def resolve_places(places, province_ids):
     the nearest province within a small search.
 
     A point gives `var.NAME`; a list of points gives `array.NAME`, deduplicated,
-    because two cities can fall in one province on a coarse map.
+    because two cities can fall in one province on a coarse map. A modern
+    country code -- `"ukraine": "UKR"` -- or a list of them gives `array.NAME`
+    of every province the base map labels with one: a whole Soviet republic, or
+    British India as IND, PAK and BGD, without tracing it.
     """
     h, w = province_ids.shape
 
@@ -1307,13 +1436,24 @@ def resolve_places(places, province_ids):
                         return int(province_ids[y, x])
         die(f"place at {lon}, {lat} is not on any province")
 
+    import numpy as np
+    present = set(int(v) for v in np.unique(province_ids)) if modern_of else set()
     lines = ["# Generated by tools/generate_scenario.py from the campaign's",
              "# \"places\". Do not edit: rebuild the campaign instead.", ""]
     resolved = {}
     for name, where in places.items():
         if name.startswith("$"):
             continue
-        if where and isinstance(where[0], (int, float)):
+        if isinstance(where, str) or (where and all(isinstance(w, str) for w in where)):
+            codes = {where} if isinstance(where, str) else set(where)
+            pids = sorted(pid for pid, iso in (modern_of or {}).items()
+                          if iso in codes and pid in present)
+            if not pids:
+                die(f"place {name!r}: no province is modern {where}")
+            resolved[name] = f"{'+'.join(sorted(codes))}x{len(pids)}"
+            lines.append(f"array create {name}")
+            lines += [f"array push {name} {pid}" for pid in pids]
+        elif where and isinstance(where[0], (int, float)):
             pid = pid_at(*where)
             resolved[name] = pid
             lines.append(f"set var.{name} = {pid}")
@@ -1330,7 +1470,7 @@ def resolve_places(places, province_ids):
     return "\n".join(lines) + "\n"
 
 
-def campaign_files(scen, province_ids):
+def campaign_files(scen, province_ids, modern_of=None):
     """Everything a campaign adds to the archive: its directory, verbatim, and
     scripts/places.txt from its places."""
     camp = scen["campaign"]
@@ -1347,7 +1487,7 @@ def campaign_files(scen, province_ids):
             with open(full, "rb") as f:
                 out[rel] = f.read()
     if camp.get("places"):
-        out["scripts/places.txt"] = resolve_places(camp["places"], province_ids).encode()
+        out["scripts/places.txt"] = resolve_places(camp["places"], province_ids, modern_of).encode()
     if not any(k.startswith("scripts/") and k != "scripts/places.txt" for k in out):
         die(f"campaign {camp['id']!r} has no script")
     return out
@@ -1422,6 +1562,7 @@ def generate(scenario_id, base_path):
     validate_date(scen["date"])
 
     print(f"=== {scen['id']}: {scen['name']} ({scen['date']}) ===")
+    base_path = raise_land(base_path, scen)
     base = load_base(base_path)
     validate_policies(scen, base)
     expand_independents(base, scen)
@@ -1525,7 +1666,14 @@ def generate(scenario_id, base_path):
         files["metadata.json"].update({"campaign_id": camp["id"],
                                        "player": camp["player"],
                                        "has_scripts": True})
-        extra = campaign_files(scen, province_ids)
+        # Governments in exile, when the story needs them whatever the
+        # player's Experimental setting says.
+        if camp.get("exile_world"):
+            files["metadata.json"]["exile_world"] = True
+        # Modern-country places name base-map ids, so they only mean
+        # anything while the scenario keeps the base geometry.
+        extra = campaign_files(scen, province_ids,
+                               None if remap else scen["_modern_of"])
     out_name = stem + ".odmap"
     out_path = os.path.join(STDMAPS, out_name)
     write_odmap(out_path, base, scen, files, thumb,
