@@ -1,0 +1,75 @@
+# A CLICK LANDS UNDER THE CURSOR ON WINDOWS, AT 100% AND 150% SCALING.
+#
+# The Windows twin of the X11 and web pointer checks in test.yml. Two players
+# reported clicks landing to the side of the cursor on Windows (one on a 16:10
+# laptop); nothing automated had ever clicked the Windows build. This builds
+# the game alone -- not the whole suite, which takes over an hour on MSVC -- and
+# runs tests/windows_pointer_probe.ps1 against the real window on the hosted
+# runner's desktop, with Mesa's software OpenGL since the runner has no GPU.
+name: Windows clicks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "main.cpp"
+      - "CMakeLists.txt"
+      - "tests/windows_pointer_probe.ps1"
+      - ".github/workflows/windows-clicks.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "main.cpp"
+      - "CMakeLists.txt"
+      - "tests/windows_pointer_probe.ps1"
+      - ".github/workflows/windows-clicks.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: windows-clicks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  clicks:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/compiler-cache
+        with:
+          key: windows-clicks
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+
+      - name: MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: amd64
+
+      # Same pin and the same reasoning as test.yml's "Software OpenGL" step.
+      - name: Software OpenGL (Mesa llvmpipe)
+        shell: bash
+        run: |
+          ver=26.1.4
+          curl -sL --fail -o mesa.7z \
+            "https://github.com/pal1000/mesa-dist-win/releases/download/$ver/mesa3d-$ver-release-msvc.7z"
+          7z x -y -omesa mesa.7z > /dev/null
+          gl=$(find mesa -path '*x64*' -name opengl32.dll | head -1)
+          if [ -z "$gl" ]; then echo "no x64 opengl32.dll in the archive"; exit 1; fi
+          echo "OD_SOFTWARE_GL_DIR=$(dirname "$gl")" >> "$GITHUB_ENV"
+          echo "GALLIUM_DRIVER=llvmpipe" >> "$GITHUB_ENV"
+
+      - name: Configure
+        shell: bash
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build the game
+        shell: bash
+        run: |
+          cmake --build build --config Release --target OpenDoctrines -j 4
+          cp "$OD_SOFTWARE_GL_DIR"/*.dll build/
+
+      - name: Clicks land under the cursor (100% and 150%, windowed and fullscreen)
+        shell: pwsh
+        run: pwsh tests/windows_pointer_probe.ps1 -Game build/OpenDoctrines.exe -Data data
