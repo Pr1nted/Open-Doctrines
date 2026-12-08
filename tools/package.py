@@ -285,7 +285,10 @@ def main():
     # A release that still contains a save or a mod is a bug in this script, so
     # it is checked rather than assumed.
     leaked = []
+    # A menu theme's screens/mods.json is the Mods SCREEN's layout, not the
+    # player's list of installed mods, so .odmenu folders are not user data.
     for dirpath, dirnames, files in os.walk(out):
+        dirnames[:] = [d for d in dirnames if not d.endswith(".odmenu")]
         for f in files:
             if f.endswith((".odsv", ".odmod", ".kv")) or f == "mods.json" or f == "config.json":
                 leaked.append(os.path.relpath(os.path.join(dirpath, f), out))
