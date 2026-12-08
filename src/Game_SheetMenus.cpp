@@ -1,5 +1,5 @@
 // The world and map browsers, and the dialogs on them, in the sheets' look
-// (New Doctrine's "lists": "ledger"). Classic keeps the drawing in
+// (New Age's "lists": "ledger"). Classic keeps the drawing in
 // Game_Browsers.cpp, untouched.
 //
 // Only the drawing moved. Each screen's update function answers its clicks,

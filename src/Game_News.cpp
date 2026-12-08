@@ -554,7 +554,7 @@ void Game::pushNewsStory(const NewsStory& story) {
 // Two layouts, one per family of menu themes, and both drawn in that family's
 // own materials rather than as a prop of their own:
 //
-//   New Doctrine -- a wire dispatch on the sheet ground: a header band with the
+//   New Age -- a wire dispatch on the sheet ground: a header band with the
 //     slug on the left and the paper's name on the right, everything flush
 //     left, the true line marked by the accent rule the sheets use for state,
 //     square sheet buttons along the bottom.

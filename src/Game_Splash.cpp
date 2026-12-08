@@ -1,7 +1,7 @@
 // The startup splash: what plays before the main menu.
 //
 // A theme's "splash" screen decides it (data/menus/*/screens/splash.json):
-// Classic places native:splash_presents, New Doctrine native:splash_od, and
+// Classic places native:splash_presents, New Age native:splash_od, and
 // the screen's "duration" is how long it plays before the menu takes over. A
 // theme with no splash screen gets the presents card at its default length.
 //

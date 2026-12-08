@@ -93,6 +93,18 @@ namespace {
 // The config parser is a set of small scanners rather than a JSON library.
 // This is the string equivalent; it deliberately does not handle escapes,
 // because every value it reads is a URL the user typed into a settings file.
+// For a free-text value written back through findConfigString, which reads up
+// to the next quote and does not unescape: quotes, backslashes and control
+// characters are dropped rather than escaped. Used for audio device names,
+// where one of those would only mean the saved name no longer matches and
+// the default output is used -- which is what Audio::init does with any name
+// that is gone.
+static std::string plainConfigString(const std::string& v) {
+    std::string out;
+    for (char c : v) if (c != '"' && c != '\\' && (unsigned char)c >= 0x20) out += c;
+    return out;
+}
+
 std::string findConfigString(const std::string& json, const char* key,
                              const std::string& fallback) {
     const std::string needle = std::string("\"") + key + "\"";
@@ -162,8 +174,11 @@ bool Config::load(const std::string& path) {
     discordAppId      = findConfigString(json, "discordAppId", bakedDiscordAppId());
     discordLargeImage = findConfigString(json, "discordLargeImage", "");
     streamChatChannel = findConfigString(json, "streamChatChannel", "");
-    menuTheme = findConfigString(json, "menuTheme", "New Doctrine");
-    if (menuTheme.empty()) menuTheme = "New Doctrine";
+    menuTheme = findConfigString(json, "menuTheme", "New Age");
+    if (menuTheme.empty()) menuTheme = "New Age";
+    // Renamed from "New Doctrine"; ThemeSet::find maps the old name too, this
+    // just stops Settings showing a name the theme no longer has.
+    if (menuTheme == "New Doctrine") menuTheme = "New Age";
     streamChatSeconds = findFloat(json, "streamChatSeconds", 30.0f);
     language = findConfigString(json, "language", "en");
     dateSystem = findConfigString(json, "date_system", "bc_ad");
@@ -218,6 +233,8 @@ bool Config::load(const std::string& path) {
     sfxVolume    = std::clamp(findFloat(json, "sfxVolume",    0.45f), 0.0f, 1.0f);
     nowPlayingToast = findBool(json, "nowPlayingToast", true);
     mapAtmosphere   = findBool(json, "mapAtmosphere", true);
+    audioDevice     = findConfigString(json, "audioDevice", "");
+    audioBackend    = findConfigString(json, "audioBackend", "");
     // Absent means off: an older config file must not silently opt the
     // player into an outbound request they never agreed to.
     modUpdateChecks = findBool(json, "modUpdateChecks", false);
@@ -393,6 +410,8 @@ bool Config::save(const std::string& path) {
     file << "  \"sfxVolume\": " << sfxVolume << ",\n";
     file << "  \"nowPlayingToast\": " << (nowPlayingToast ? "true" : "false") << ",\n";
     file << "  \"mapAtmosphere\": " << (mapAtmosphere ? "true" : "false") << ",\n";
+    file << "  \"audioDevice\": \"" << plainConfigString(audioDevice) << "\",\n";
+    file << "  \"audioBackend\": \"" << plainConfigString(audioBackend) << "\",\n";
     file << "  \"modUpdateChecks\": " << (modUpdateChecks ? "true" : "false") << ",\n";
     file << "  \"gameUpdateChecks\": " << (gameUpdateChecks ? "true" : "false") << ",\n";
     file << "  \"usageReports\": " << (usageReports ? "true" : "false") << ",\n";

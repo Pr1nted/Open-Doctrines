@@ -3,7 +3,7 @@
 The goal is to make every menu screen data, so a player can restyle and
 rearrange them the way FancyMenu does for Minecraft. Themes are swapped from a
 drawer on the main menu. The current look ships as `classic.odmenu`, and a
-modernised one as `New Doctrine.odmenu`.
+modernised one as `New Age.odmenu`.
 
 ## What is data and what stays code
 
@@ -174,5 +174,5 @@ importing a map is safe.
 5. **Classic, part 3, in game.** Port the side panel, ceasefire and treaty
    windows, the army screen, the research and economy overlays, inline maps
    and the HUD bars.
-6. **New Doctrine.** A modernised theme across all of the above. It needs
+6. **New Age.** A modernised theme across all of the above. It needs
    readability work on settings, the side panels, ceasefire and inline maps.

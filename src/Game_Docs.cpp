@@ -19,7 +19,7 @@
 // words and then its address -- because the game's text renderer has one weight.
 // HTML in the README is stripped to its text.
 //
-// TWO LOOKS. New Doctrine's ledger (square, ruled, the sheets' ink) and
+// TWO LOOKS. New Age's ledger (square, ruled, the sheets' ink) and
 // Classic's translucent boxes over the menu background, the same split as the
 // world and map browsers. The documents themselves are English; the screen
 // says so in any other language rather than pretending.
@@ -298,7 +298,7 @@ DocsLayout docsLayout(int W, int H) {
 
 void Game::drawDocs() {
     drawMenuBackground();
-    odTheme::ChromeScope chromed;   // New Doctrine's colours, when it is the theme
+    odTheme::ChromeScope chromed;   // New Age's colours, when it is the theme
     odTheme::g_chrome.screenArea = (float)m_screenW * (float)m_screenH;
     const bool ledger = odTheme::chromeLedger();
     const DocsLayout L = docsLayout(m_screenW, m_screenH);

@@ -73,11 +73,6 @@ public:
      */
     static bool s_disabled;
 
-    /** raylib's "Backend:" report from InitAudioDevice ("Backend: miniaudio |
-     *  PulseAudio"), filled in by Game's trace-log callback while the device
-     *  opens. raylib says it nowhere else. Empty when no device opened. */
-    static std::string s_backendName;
-
     /** Opens the device, loads the sounds and indexes the music. */
     void init(const std::string& dataDir);
     void shutdown();
@@ -271,6 +266,24 @@ public:
 
     /** False when the device never opened; every call above is then a no-op. */
     bool available() const { return m_available; }
+
+    // ── Where the sound goes (Settings -> Audio) ──────────────────────────
+    // Through tools/patch_raylib_audio_device.py, which adds the choice and
+    // the reporting to raylib. "" means "whatever miniaudio picks".
+
+    /** The backend and output init() should try first. A choice that will not
+     *  open falls back to the default, so a stale config never costs the sound. */
+    static void setOutputChoice(const std::string& backend, const std::string& device);
+    /** Close the device and open it again with this choice, sounds and music
+     *  reloaded. What the Settings rows call when the player picks. */
+    void reopen(const std::string& backend, const std::string& device);
+    std::string backendName() const;              // "PulseAudio", "" when closed
+    std::string deviceName() const;               // the output it opened on
+    std::vector<std::string> outputDevices() const;   // empty when closed
+    static std::vector<std::string> backends();   // compiled in; not all may run
+    /** miniaudio's warnings and errors from the last open, one per line. The
+     *  reason a backend failed is in here and nowhere else. */
+    std::string problems() const;
 
 
 private:

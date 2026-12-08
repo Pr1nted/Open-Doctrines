@@ -1839,7 +1839,7 @@ void Game::drawMapBrowser() {
 }
 
 void Game::drawMapBrowserBody() {
-    // New Doctrine: the heading, the tabs and the three dialogs drawn in
+    // New Age: the heading, the tabs and the three dialogs drawn in
     // Game_SheetMenus.cpp, with the rectangles updateMapBrowser tests.
     const bool ledger = odTheme::chromeLedger();
     int centerX = m_screenW / 2;
@@ -2902,7 +2902,7 @@ void Game::updateMapBrowser() {
     int tabW = 200;
     int tabCount = 2;
     int totalTabW = tabCount * tabW;
-    int tabStartX = mapTabStartX();   // left-aligned in New Doctrine
+    int tabStartX = mapTabStartX();   // left-aligned in New Age
     (void)totalTabW;
     int tabY = 80;
 

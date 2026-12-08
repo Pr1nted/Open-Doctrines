@@ -438,11 +438,11 @@ int main(int argc, char** argv) {
             ok(loaded, "\"" + e.name + "\" loads");
             for (const auto& er : p.errors) printf("    %s\n", er.c_str());
             for (const auto& w : p.warnings) printf("    warning: %s\n", w.c_str());
-            if (e.name == "New Doctrine") {
-                ok(p.warnings.empty(), "\"New Doctrine\" loads without a warning");
-                ok(!t.chrome.empty(), "\"New Doctrine\" has chrome");
+            if (e.name == "New Age") {
+                ok(p.warnings.empty(), "\"New Age\" loads without a warning");
+                ok(!t.chrome.empty(), "\"New Age\" has chrome");
                 ok(t.screen("main") && t.screen("hud") && t.screen("settings"),
-                   "\"New Doctrine\" has every screen, from Classic where it changes nothing");
+                   "\"New Age\" has every screen, from Classic where it changes nothing");
                 // Settings as a ledger: the categories in a column of their own,
                 // in the menu and in a game, or the panel keeps its tab bar.
                 for (const char* sid : {"settings", "settings_ingame"}) {
@@ -452,7 +452,7 @@ int main(int argc, char** argv) {
                             if (el.tmpl == Template::Native && el.native == "settings_tabs") tabs = true;
                             if (el.tmpl == Template::Native && el.native == "settings_body") body = true;
                         });
-                    ok(tabs && body, std::string("\"New Doctrine\" ") + sid + " has the tabs column and the body");
+                    ok(tabs && body, std::string("\"New Age\" ") + sid + " has the tabs column and the body");
                 }
             }
             if (e.name == "Classic")

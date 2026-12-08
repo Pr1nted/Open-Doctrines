@@ -98,7 +98,7 @@ struct Config {
     std::string streamChatChannel;
     /// The menu theme (.odmenu) in use: a theme name from data/menus/. Falls
     /// back to Classic when it is missing or does not load.
-    std::string menuTheme = "New Doctrine";   // the default since 1.4; Classic stays one click away
+    std::string menuTheme = "New Age";   // the default since 1.4; Classic stays one click away
     float       streamChatSeconds = 30.0f;
     /**
      * Which language the interface is in: "en", "uk", "ja", ... See
@@ -204,6 +204,12 @@ struct Config {
     // world. On by default — it is what stops the menu music from following you
     // onto the map at full level, sitting in front of the game.
     bool mapAtmosphere = true;
+
+    // Where the sound goes (Settings -> Audio). Empty = what the system picks.
+    // Names, not indices: an index means a different output once a headset is
+    // unplugged. A name that is gone falls back to the default (Audio::init).
+    std::string audioDevice;    // e.g. "Built-in Audio Analog Stereo"
+    std::string audioBackend;   // miniaudio's name: "PulseAudio", "ALSA", "JACK", ...
 
     // Online reinforcement learning during a normal session (Experimental tab).
     // Off by default: it costs time on every AI decision and writes

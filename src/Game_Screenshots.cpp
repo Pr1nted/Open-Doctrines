@@ -2576,7 +2576,7 @@ bool Game::tickScreenshotTour() {
             m_activeViewTab = 0;
             beginDialogue("tutorial");
         } else if (name == "campaign" || name == "campaign-classic" || name == "campaign-end") {
-            applyMenuTheme(name == "campaign" ? std::string("New Doctrine") : std::string(odmenu::kClassic));
+            applyMenuTheme(name == "campaign" ? std::string("New Age") : std::string(odmenu::kClassic));
             m_popupQueue.clear();
             m_inResearch = m_inEconomy = m_inPolitics = false;
             m_activeViewTab = 0;
@@ -2601,7 +2601,7 @@ bool Game::tickScreenshotTour() {
                 beginMapDialogue("shot_talks");
             }
         } else if (name == "news" || name == "news-ai" || name == "news-classic") {
-            applyMenuTheme(name == "news-classic" ? std::string(odmenu::kClassic) : std::string("New Doctrine"));
+            applyMenuTheme(name == "news-classic" ? std::string(odmenu::kClassic) : std::string("New Age"));
             m_popupQueue.clear();
             NewsStory story;
             story.masthead = T("The Daily Doctrine");
@@ -2659,7 +2659,7 @@ bool Game::tickScreenshotTour() {
             }
         } else if (name == "docs" || name == "docs-classic") {
             m_popupQueue.clear();
-            applyMenuTheme(name == "docs-classic" ? std::string(odmenu::kClassic) : std::string("New Doctrine"));
+            applyMenuTheme(name == "docs-classic" ? std::string(odmenu::kClassic) : std::string("New Age"));
             openDocs();
             m_docIndex = name == "docs" ? 6 : 0;   // the AI pledge; the README
         } else if (name == "exile-popup" || name == "exile" || name == "exile-classic") {
@@ -2667,7 +2667,7 @@ bool Game::tickScreenshotTour() {
             m_currentScreen = SCREEN_PLAYING;
             m_paused = false;
             m_inSettings = false;
-            applyMenuTheme(name == "exile-classic" ? std::string(odmenu::kClassic) : std::string("New Doctrine"));
+            applyMenuTheme(name == "exile-classic" ? std::string(odmenu::kClassic) : std::string("New Age"));
             const int me = m_playerCountryId;
             if (!m_exiles.count(me)) {
                 // The player's whole country taken by its largest neighbour,

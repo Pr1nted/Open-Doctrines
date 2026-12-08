@@ -1,4 +1,5 @@
 #include "Audio.h"
+#include "util/OdAudioDevice.h"
 #include "Access.h"
 #include "util/LoadLog.h"
 
@@ -14,7 +15,6 @@
 #include "json.hpp"
 
 bool Audio::s_disabled = false;
-std::string Audio::s_backendName;
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
@@ -327,9 +327,7 @@ void Audio::init(const std::string& dataDir) {
         LoadLog() << "  Audio device unavailable — running silent" << std::endl;
         return;
     }
-    // raylib names the backend it got only in its log; Game::init captures it
-    // into s_backendName, and the Audio settings page shows it (see there).
-    LoadLog() << "  Audio output: " << s_backendName << std::endl;
+    LoadLog() << "  Audio output: " << backendName() << " | " << deviceName() << std::endl;
     m_available = true;
 
     // Allocated once here, never from the audio thread.
@@ -344,6 +342,43 @@ void Audio::init(const std::string& dataDir) {
               << (m_sfx_map.size() == 1 ? "" : "s") << ", "
               << m_tracks.size() << " track"
               << (m_tracks.size() == 1 ? "" : "s") << ")" << std::endl;
+}
+
+void Audio::setOutputChoice(const std::string& backend, const std::string& device) {
+    OdAudioSetBackend(backend.c_str());
+    OdAudioSetDevice(device.c_str());
+}
+
+void Audio::reopen(const std::string& backend, const std::string& device) {
+    if (s_disabled) return;
+    shutdown();
+    setOutputChoice(backend, device);
+    init(m_dataDir);
+    // The old track went with the device; the next update() picks a new one.
+    m_curIdx = -1;
+    m_needPick = true;
+}
+
+std::string Audio::backendName() const { return OdAudioBackendName(); }
+std::string Audio::deviceName() const  { return OdAudioDeviceName(); }
+std::string Audio::problems() const    { return OdAudioLog(); }
+
+std::vector<std::string> Audio::outputDevices() const {
+    constexpr int kName = 256, kMax = 32;
+    std::vector<char> buf((size_t)kName * kMax, '\0');
+    const int n = OdAudioListDevices(buf.data(), kName, kMax);
+    std::vector<std::string> out;
+    for (int i = 0; i < n; ++i) out.emplace_back(buf.data() + (size_t)i * kName);
+    return out;
+}
+
+std::vector<std::string> Audio::backends() {
+    constexpr int kName = 64, kMax = 16;
+    std::vector<char> buf((size_t)kName * kMax, '\0');
+    const int n = OdAudioListBackends(buf.data(), kName, kMax);
+    std::vector<std::string> out;
+    for (int i = 0; i < n; ++i) out.emplace_back(buf.data() + (size_t)i * kName);
+    return out;
 }
 
 void Audio::shutdown() {

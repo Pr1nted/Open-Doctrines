@@ -109,7 +109,7 @@ int main() {
     // ── A menu theme's chrome (the same header, ChromeParams) ──
     std::printf("=== theme chrome ===\n");
     odTheme::setHighContrast(false);
-    odTheme::ChromeParams nd;              // New Doctrine's values
+    odTheme::ChromeParams nd;              // New Age's values
     nd.on = true;
     nd.tintR = -21; nd.tintG = 1; nd.tintB = 30; nd.tintAmount = 0.4f;
     nd.panelAlpha = 240; nd.textLift = 0.4f; nd.screenArea = 1600.0f * 900.0f;

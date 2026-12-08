@@ -8,7 +8,7 @@ type and spacing, and how it moves. The design behind it is
 
 - **Built-in themes** are in `data/menus/` and cannot be deleted:
   - **Classic**, the menus as they have always looked. Every theme builds on it.
-  - **New Doctrine** (the default), built on Classic, with square edges and solid panels:
+  - **New Age** (the default), built on Classic, with square edges and solid panels:
     - the menu sits in a column of its own;
     - the world you were last playing sits beside it, one click from carrying
       on, or a New World card if you have no saves yet;
@@ -108,7 +108,7 @@ drawn. Hiding a part removes it and its clicks.
 | `native:world_preview` | the save under the pointer in Load World (or the selected one), with its map: click to play it |
 | `native:main_news` | the announcement board, filling its rectangle (nothing when there is no news) |
 | `native:splash_presents` | "Pr1nted presents" in the pixel wordmark, P. opening into Pr1nted (Classic's splash) |
-| `native:splash_od` | the same credit, quicker, then O.D. opening into OpenDoctrines (New Doctrine's splash) |
+| `native:splash_od` | the same credit, quicker, then O.D. opening into OpenDoctrines (New Age's splash) |
 | `native:loading_bar` | the progress bar, filling its rectangle: `text` is the filled part, `fill` the track |
 | `native:loading_throbber` | the squares walking round: `text` is their colour |
 | `native:loading_world` | in `turn`, the map as it stood when the turn began; in `loading`, the preview of the world being opened |
@@ -145,7 +145,7 @@ styled like the menu list, and the categories become a column of buttons. The
 panel then drops its tab bar and draws every setting as a full-width row, with
 the name on the leading side, the value on the trailing side and a reset arrow
 at the end. `{settings.tab}` names the open category, for a heading over it.
-New Doctrine does this in both the menu's and the game's settings.
+New Age does this in both the menu's and the game's settings.
 
 The list keeps its groups (playing, making, the people, the files) with air
 between them, and tightens on a short window so every row still fits. An
@@ -161,7 +161,7 @@ Give `main.header` a style for the title: `fontSize` is the logo's size and
 the title's end, so give the header room beside it.
 
 A screen can carry its own `"textScale"` (0.8 to 1.5), on top of the theme's:
-the game's text on that screen only, at that size. New Doctrine sets 1.15 on
+the game's text on that screen only, at that size. New Age sets 1.15 on
 `multiplayer`, whose pages were drawn at 11 to 13 points.
 
 Two more `chrome` keys: `"corners": 0` squares every rounded box the game

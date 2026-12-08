@@ -78,3 +78,13 @@ void UpdateSound(Sound sound, const void *data, int frameCount) { }
 Wave WaveCopy(Wave wave) { return Wave{}; }
 void WaveCrop(Wave *wave, int initFrame, int finalFrame) { }
 void WaveFormat(Wave *wave, int sampleRate, int sampleSize, int channels) { }
+
+// tools/patch_raylib_audio_device.py adds these to raudio.c; with no raudio
+// here they answer "no device", which src/Audio.cpp already handles.
+extern "C" void        OdAudioSetBackend(const char*) { }
+extern "C" void        OdAudioSetDevice(const char*) { }
+extern "C" const char* OdAudioBackendName(void) { return ""; }
+extern "C" const char* OdAudioDeviceName(void) { return ""; }
+extern "C" int         OdAudioListDevices(char*, int, int) { return 0; }
+extern "C" int         OdAudioListBackends(char*, int, int) { return 0; }
+extern "C" const char* OdAudioLog(void) { return ""; }

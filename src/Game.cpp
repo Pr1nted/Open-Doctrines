@@ -268,9 +268,11 @@ const Setting AUDIO_ITEMS[] = {
     {"Sound Effects", false, -1},
     {"Now Playing Toast", false, -1},
     {"Map Atmosphere", false, -1},
+    {"Output Device", false, -1},
+    {"Audio System", false, -1},
     {"Back", false, -1},
 };
-const int AUDIO_COUNT = 6;
+const int AUDIO_COUNT = 8;
 
 // Defaults live here rather than in Config so the reset button and a fresh
 // config cannot drift apart.
@@ -798,6 +800,14 @@ std::string makeSettingLabel(int tab, int index, const Config& cfg) {
         label += onOff(cfg.nowPlayingToast);
     } else if (tab == AUDIO_TAB && index == VOLUME_COUNT + 1) {
         label += onOff(cfg.mapAtmosphere);
+    } else if (tab == AUDIO_TAB && index == VOLUME_COUNT + 2) {
+        // The saved choice, not what opened: if the choice is gone the line
+        // under the list says what the sound actually went to.
+        std::string v = cfg.audioDevice.empty() ? std::string(T("System default")) : cfg.audioDevice;
+        if (v.size() > 42) v = v.substr(0, 40) + "...";
+        label += ": " + v;
+    } else if (tab == AUDIO_TAB && index == VOLUME_COUNT + 3) {
+        label += ": " + (cfg.audioBackend.empty() ? std::string(T("Automatic")) : cfg.audioBackend);
     } else if (tab == 4 && index == 0) {
         label += onOff(cfg.showFps);
     } else if (tab == 4 && index == 1) {
@@ -1230,30 +1240,6 @@ void odGlTraceLog(int level, const char* text, va_list args) {
 }
 } // namespace
 
-// ── WHICH AUDIO BACKEND raylib GOT ──
-//
-// Installed only while InitAudioDevice runs: raylib names the miniaudio
-// backend in its log and nowhere else, and the Audio settings page shows it
-// ("Which output the sound is going to"). Every line still goes where it would
-// have gone without this.
-namespace {
-void odAudioTraceLog(int level, const char* text, va_list args) {
-    char line[1024];
-    va_list copy;
-    va_copy(copy, args);
-    vsnprintf(line, sizeof(line), text, copy);
-    va_end(copy);
-    if (const char* b = std::strstr(line, "Backend:")) Audio::s_backendName = b;
-#ifdef _WIN32
-    // Logging was handed back to raylib's default before this point; that
-    // default prints the line to stdout, as this does.
-    (void)level;
-    std::printf("%s\n", line);
-#else
-    odGlTraceLog(level, text, args);
-#endif
-}
-}  // namespace
 #endif
 
 // The console's sink, for LoadLog's static hook. A file-scope pointer because
@@ -1748,13 +1734,8 @@ bool Game::init(int screenW, int screenH, const char* title) {
     // that fails would otherwise take the sound down with it. After the console
     // redirect, so the device report lands in the in-game console too. A
     // machine with no output device leaves this silent and carries on.
-    SetTraceLogCallback(odAudioTraceLog);
+    Audio::setOutputChoice(m_config.audioBackend, m_config.audioDevice);
     Audio::get().init(m_dataDir);
-#ifdef _WIN32
-    SetTraceLogCallback(nullptr);
-#else
-    SetTraceLogCallback(odGlTraceLog);
-#endif
     applyVolumes(m_config);
 
     // The account service. An empty issuer means this build offers no sign-in,
@@ -4683,6 +4664,27 @@ bool Game::sliderInteract(Rectangle bar, int steps, float& t, bool& owns) {
     return true;
 }
 
+// Settings -> Audio: step "Output Device" or "Audio System" to its next
+// choice and reopen the device on it. "" (the system's own pick) comes first.
+// The list is read fresh each time, so a headset plugged in since startup is
+// there to pick.
+void Game::cycleAudioOutput(bool device) {
+    std::vector<std::string> choices{""};
+    for (const std::string& c : device ? Audio::get().outputDevices() : Audio::backends())
+        choices.push_back(c);
+    std::string& cur = device ? m_config.audioDevice : m_config.audioBackend;
+    size_t at = 0;
+    for (size_t i = 0; i < choices.size(); ++i) if (choices[i] == cur) { at = i; break; }
+    cur = choices[(at + 1) % choices.size()];
+    // A device name belongs to one backend; on another it means nothing.
+    if (!device) m_config.audioDevice.clear();
+    Audio::get().reopen(m_config.audioBackend, m_config.audioDevice);
+    applyVolumes(m_config);
+    Audio::get().setMapAtmosphere(m_config.mapAtmosphere);
+    m_config.save(m_configPath);
+    Audio::get().playSfx("toggle_on");
+}
+
 void Game::adjustVolume(int index, float delta) {
     float* v = volumeSettingPtr(m_config, AUDIO_TAB, index);
     if (!v) return;
@@ -5474,35 +5476,54 @@ void Game::drawPauseBody() {
         // backend it got only in its log, so it is said here, where somebody
         // looking for the sound will be looking.
         if (m_settingsTab == AUDIO_TAB) {
-            const int fs = 14, maxW = std::min(620, m_screenW - 80);
-            std::vector<std::string> lines;
-            std::string backend = Audio::s_backendName;
-            if (const size_t bar = backend.find('|'); bar != std::string::npos) backend = backend.substr(bar + 1);
-            while (!backend.empty() && backend.front() == ' ') backend.erase(0, 1);
-            if (!Audio::get().available() || backend.empty())
-                lines.push_back(T("Sound output: none (no audio device opened)"));
-            else
-                lines.push_back(T("Sound output:") + std::string(" ") + backend);
-            bool warn = false;
-#if defined(__linux__) && !defined(__ANDROID__)
-            if (Audio::get().available() && backend.find("ALSA") != std::string::npos) {
-                warn = true;
-                const std::string msg = T("The game could not reach your sound server (PipeWire or PulseAudio) and is writing straight to a sound card, which may not be the one you are listening on. Check that pipewire-pulse (or PulseAudio) is running for your user, then restart the game.");
+            const int fs = 15, maxW = std::min(620, m_screenW - 80);
+            struct Line { std::string text; bool warn; };
+            std::vector<Line> lines;
+            auto wrap = [&](const std::string& msg, bool warn) {
                 std::string cur, word;
                 std::istringstream words(msg);
                 while (words >> word) {
                     const std::string next = cur.empty() ? word : cur + " " + word;
-                    if (!cur.empty() && MeasureText(next.c_str(), fs) > maxW) { lines.push_back(cur); cur = word; }
+                    if (!cur.empty() && MeasureText(next.c_str(), fs) > maxW) { lines.push_back({cur, warn}); cur = word; }
                     else cur = next;
                 }
-                if (!cur.empty()) lines.push_back(cur);
+                if (!cur.empty()) lines.push_back({cur, warn});
+            };
+            const std::string backend = Audio::get().backendName();
+            if (!Audio::get().available() || backend.empty()) {
+                wrap(T("Sound output: none (no audio device opened)"), true);
+            } else {
+                const std::string dev = Audio::get().deviceName();
+                wrap(T("Sound output:") + std::string(" ") + backend + (dev.empty() ? "" : " - " + dev), false);
             }
+#if defined(__linux__) && !defined(__ANDROID__)
+            if (Audio::get().available() && backend.find("ALSA") != std::string::npos && m_config.audioBackend.empty())
+                wrap(T("Not going through your sound server (PipeWire or PulseAudio), so the sound may be on another card. Set Audio System to PulseAudio to see why it was not used."), true);
 #endif
+            // miniaudio's own reasons, which used to go nowhere (see
+            // tools/patch_raylib_audio_device.py). The last few, newest last.
+            const std::string probs = Audio::get().problems();
+            if (!probs.empty()) {
+                std::vector<std::string> pl;
+                std::istringstream ps(probs);
+                for (std::string l; std::getline(ps, l);) if (!l.empty()) pl.push_back(l);
+                // The game's own one-line verdicts ("Output X is not there")
+                // first, then miniaudio's detail, which is what gets cut when
+                // the screen is short.
+                std::stable_partition(pl.begin(), pl.end(), [](const std::string& l) { return l.rfind("miniaudio:", 0) != 0; });
+                for (size_t k = 0; k < pl.size() && k < 4; ++k) wrap(pl[k], true);
+            }
+            // As many lines as fit under the list; a long failure goes on in
+            // the console and the log (raylib's trace), never off the screen.
             int ny = startY + (visCount - effScroll) * itemH + 14;
-            for (size_t li = 0; li < lines.size(); ++li) {
-                const Color c = (warn && li > 0) ? Color{235, 170, 90, 255} : Color{150, 150, 165, 255};
-                DrawText(lines[li].c_str(), centerX - MeasureText(lines[li].c_str(), fs) / 2, ny, fs, c);
-                ny += fs + 6;
+            const int lineH = fs + 4;
+            const int room = std::max(1, (m_screenH - 8 - ny) / lineH);
+            for (size_t k = 0; k < lines.size() && (int)k < room; ++k) {
+                Line l = lines[k];
+                if ((int)k == room - 1 && lines.size() > (size_t)room) l = {T("(more problems were reported; run the game from a terminal to see them all)"), true};
+                const Color c = l.warn ? Color{235, 170, 90, 255} : Color{150, 150, 165, 255};
+                DrawText(l.text.c_str(), centerX - MeasureText(l.text.c_str(), fs) / 2, ny, fs, c);
+                ny += lineH;
             }
         }
 

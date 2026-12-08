@@ -965,7 +965,7 @@ bool Game::mainMenuPartArea(unsigned part, Rectangle& out) const {
 
 std::vector<int> Game::mainMenuRows() const {
     // Account is row 8; a theme that puts an Account button on the screen
-    // (New Doctrine's, at the foot of the column) takes it out of the list,
+    // (New Age's, at the foot of the column) takes it out of the list,
     // as long as one of those buttons is showing right now.
     bool themeAccount = false;
     for (const std::string& c : m_themeAccountConds)
@@ -1676,7 +1676,7 @@ void Game::drawSplashScreen() {
     // its own ground away in its last moments, so it crossfades into the
     // real menu instead of hard-cutting.
     drawMenuBackground(false);
-    // The theme's "splash" screen (Classic: the presents card; New Doctrine:
+    // The theme's "splash" screen (Classic: the presents card; New Age:
     // O.D.). A theme without one gets the presents card.
     if (drawThemedScreen("splash")) return;
     drawSplashPresents({0, 0, (float)m_screenW, (float)m_screenH}, m_splashTimer, splashTotal());
@@ -4014,6 +4014,10 @@ void Game::updateSettingsFromMenu() {
             m_config.mapAtmosphere = !m_config.mapAtmosphere;
             Audio::get().playSfx(m_config.mapAtmosphere ? "toggle_on" : "toggle_off");
             Audio::get().setMapAtmosphere(m_config.mapAtmosphere);
+        } else if (strcmp(s.label, "Output Device") == 0) {
+            cycleAudioOutput(true);
+        } else if (strcmp(s.label, "Audio System") == 0) {
+            cycleAudioOutput(false);
         } else if (strcmp(s.label, "Now Playing Toast") == 0) {
             m_config.nowPlayingToast = !m_config.nowPlayingToast;
             Audio::get().playSfx(m_config.nowPlayingToast ? "toggle_on" : "toggle_off");

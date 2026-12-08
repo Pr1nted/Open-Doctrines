@@ -830,6 +830,23 @@ set(OD_WEB_MAXIMUM_MEMORY "4GB" CACHE STRING
     string(STRIP "${od_deffont_out}" od_deffont_out)
     message(STATUS "raylib: ${od_deffont_out}")
 
+    # Every platform with a real raudio.c. See tools/patch_raylib_audio_device.py:
+    # the Audio settings' output and backend choice, and miniaudio's own log,
+    # which raylib builds and never registers. FATAL for the same reason as the
+    # font: the game declares and calls what it adds.
+    execute_process(
+        COMMAND "${Python3_EXECUTABLE}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/patch_raylib_audio_device.py"
+                "${raylib_SOURCE_DIR}/src/raudio.c"
+        RESULT_VARIABLE od_audiodev_rc
+        OUTPUT_VARIABLE od_audiodev_out
+        ERROR_VARIABLE  od_audiodev_err)
+    if(NOT od_audiodev_rc EQUAL 0)
+        message(FATAL_ERROR "Could not patch raylib's audio device choice:\n${od_audiodev_err}")
+    endif()
+    string(STRIP "${od_audiodev_out}" od_audiodev_out)
+    message(STATUS "raylib: ${od_audiodev_out}")
+
     # OD_ANGLE only. See tools/patch_raylib_angle.py.
     if(OD_ANGLE)
         execute_process(

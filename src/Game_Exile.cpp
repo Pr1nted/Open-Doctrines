@@ -856,7 +856,7 @@ void Game::drawExilePanel() {
     const Country* c = m_countries.getCountry(e.cid);
     if (!c) return;
     const Rectangle r = exilePanelRect();
-    // Two looks, as the rest of the HUD: New Doctrine's ledger (solid, square,
+    // Two looks, as the rest of the HUD: New Age's ledger (solid, square,
     // hairline edges, the sheet's ink) and Classic's translucent gilt box.
     const bool sheet = sheetsOn();
     if (sheet) {

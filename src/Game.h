@@ -1309,7 +1309,7 @@ private:
     void drawMapBrowserBody();
     void drawCountrySelectBody();
     void drawAchievementsBody();
-    void drawAchievementsLedger();   // New Doctrine's look (Game_Achievements.cpp)
+    void drawAchievementsLedger();   // New Age's look (Game_Achievements.cpp)
     void drawModsMenuBody();
     void drawMultiplayerMenuBody();
     void drawAccountMenuBody();
@@ -2968,6 +2968,7 @@ public:
     /** Draws one volume row's bar. Called from the settings item-draw loop. */
     void drawVolumeSlider(int index, int y, int centerX, bool selected);
     /** Nudges a volume row by delta and applies it. Used by LEFT/RIGHT and R. */
+    void cycleAudioOutput(bool device);   // Settings -> Audio, Game.cpp
     void adjustVolume(int index, float delta);
 
     // ─── Resource limiter ────────────────────────

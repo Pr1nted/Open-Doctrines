@@ -354,7 +354,7 @@ void Game::achDrawIcon(int tile, bool unlocked, int x, int y, int size) {
 // -------------------------------------------------------------------- screen
 
 namespace {
-// A theme with ledger lists (New Doctrine) gets the screen as a ledger: solid,
+// A theme with ledger lists (New Age) gets the screen as a ledger: solid,
 // square, ruled. Anything else keeps the medal cards below.
 bool ledgerLook() { return odTheme::g_chrome.on && odTheme::g_chrome.ledger; }
 
@@ -598,7 +598,7 @@ void Game::drawAchievementsBody() {
 
 // ─── The ledger ──────────────────────────────────────────────────────────────
 //
-// The same facts as the cards, in New Doctrine's terms: the sheets' header and
+// The same facts as the cards, in New Age's terms: the sheets' header and
 // colours, the categories as a column of buttons like the settings ledger, and
 // one ruled row per achievement. The theme's column is the ground; nothing here
 // dims anything, because a solid panel has nothing behind it to dim.

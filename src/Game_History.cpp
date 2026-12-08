@@ -773,7 +773,7 @@ static const char* HIST_VIEW_LABELS[] = {"Political", "Population", "Troops"};
 void Game::refreshHistoryPreview() {
     if (m_historyIndex < 0 || m_historyIndex >= (int)m_historySnaps.size()) return;
     // Render the selected turn (no interpolation) at a small preview size.
-    // 960x480: New Doctrine shows the preview across most of the window.
+    // 960x480: New Age shows the preview across most of the window.
     const int PW = 960, PH = 480;
     std::vector<uint8_t> rgba;
     const TurnSnapshot& s = m_historySnaps[m_historyIndex];
@@ -858,7 +858,7 @@ void Game::updateHistoryScreen() {
 }
 
 void Game::drawHistoryScreen() {
-    // New Doctrine's ledger look when the theme asks for it; Classic as it was.
+    // New Age's ledger look when the theme asks for it; Classic as it was.
     // One function either way -- the clicks are answered where they are drawn,
     // so the look switches and the behaviour cannot drift between the two.
     // The theme's own setting, not chromeLedger(): this screen takes over the

@@ -198,6 +198,11 @@ void ThemeSet::scan() {
 const ThemeEntry* ThemeSet::find(const std::string& name) const {
     for (const ThemeEntry& e : m_entries)
         if (lowerName(e.name) == lowerName(name)) return &e;
+    // The default theme was called "New Doctrine" until it was renamed "New
+    // Age". The old name is in players' config.json and in the "base" of any
+    // theme somebody built on it, so it keeps finding the theme it meant --
+    // unless a theme really is called that, which the loop above found first.
+    if (lowerName(name) == lowerName("New Doctrine")) return find("New Age");
     return nullptr;
 }
 

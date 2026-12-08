@@ -1,4 +1,4 @@
-// The in-game screens as full sheets (New Doctrine's "lists": "ledger").
+// The in-game screens as full sheets (New Age's "lists": "ledger").
 //
 // The old panels float their text over a dimmed map, each with its own title,
 // tabs and close button. A sheet is solid: one header for every screen, and

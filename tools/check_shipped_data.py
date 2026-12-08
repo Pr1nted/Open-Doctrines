@@ -74,7 +74,7 @@ def main():
             fails += 1
 
     tracked = subprocess.run(["git", "ls-files", "data"], cwd=ROOT, capture_output=True,
-                             text=True, check=True).stdout.splitlines()   # lines: "New Doctrine.odmenu" has a space
+                             text=True, check=True).stdout.splitlines()   # lines: "New Age.odmenu" has a space
     top = sorted({p.split("/")[1] for p in tracked if p.count("/") >= 1})
     shipped_top = {n.split("/", 1)[0] for n in py}
     for name in top:

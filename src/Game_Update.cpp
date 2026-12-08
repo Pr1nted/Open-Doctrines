@@ -1959,6 +1959,10 @@ void Game::update(float dt) {
             } else if (strcmp(s.label, "Map Atmosphere") == 0) {
                 m_config.mapAtmosphere = !m_config.mapAtmosphere;
                 Audio::get().setMapAtmosphere(m_config.mapAtmosphere);
+            } else if (strcmp(s.label, "Output Device") == 0) {
+                cycleAudioOutput(true);
+            } else if (strcmp(s.label, "Audio System") == 0) {
+                cycleAudioOutput(false);
             } else if (strcmp(s.label, "Now Playing Toast") == 0) {
                 m_config.nowPlayingToast = !m_config.nowPlayingToast;
                 // Show one straight away when switching it on, so the setting
