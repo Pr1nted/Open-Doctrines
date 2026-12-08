@@ -73,6 +73,11 @@ public:
      */
     static bool s_disabled;
 
+    /** raylib's "Backend:" report from InitAudioDevice ("Backend: miniaudio |
+     *  PulseAudio"), filled in by Game's trace-log callback while the device
+     *  opens. raylib says it nowhere else. Empty when no device opened. */
+    static std::string s_backendName;
+
     /** Opens the device, loads the sounds and indexes the music. */
     void init(const std::string& dataDir);
     void shutdown();
@@ -266,6 +271,7 @@ public:
 
     /** False when the device never opened; every call above is then a no-op. */
     bool available() const { return m_available; }
+
 
 private:
     Audio() = default;

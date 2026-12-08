@@ -14,6 +14,7 @@
 #include "json.hpp"
 
 bool Audio::s_disabled = false;
+std::string Audio::s_backendName;
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
@@ -326,6 +327,9 @@ void Audio::init(const std::string& dataDir) {
         LoadLog() << "  Audio device unavailable — running silent" << std::endl;
         return;
     }
+    // raylib names the backend it got only in its log; Game::init captures it
+    // into s_backendName, and the Audio settings page shows it (see there).
+    LoadLog() << "  Audio output: " << s_backendName << std::endl;
     m_available = true;
 
     // Allocated once here, never from the audio thread.
