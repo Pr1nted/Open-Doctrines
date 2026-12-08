@@ -176,9 +176,11 @@ foreach ($leg in $Legs) {
         $fail++
     }
     if ($leg.Full) {
-        # Two steps, as in the click loop below: in one expression the cast
-        # did not land on the value and every fullscreen leg read ui '0'.
-        $kvLast = Parse-Kv ((Read-Lines $log "[POINTER]")[-1])
+        # @(...) around the call: a function that returns a ONE-element array
+        # hands back the bare string, and [-1] of a string is its last
+        # character -- with only the warm-up line logged, every fullscreen leg
+        # parsed one character and read ui '0'.
+        $kvLast = Parse-Kv (@(Read-Lines $log "[POINTER]")[-1])
         $ui = [double]$kvLast["ui"]
         $checks++
         if ($ui -gt 1.05) { Write-Host "  ok   ${name}: client $($g.W)x$($g.H), ui scale $ui" }
@@ -200,7 +202,7 @@ foreach ($leg in $Legs) {
             if ((Read-Lines $log "[POINTER]").Count -gt $before) { break }
         }
         $checks++
-        $lines = Read-Lines $log "[POINTER]"
+        $lines = @(Read-Lines $log "[POINTER]")
         if ($lines.Count -le $before) { Write-Host "  FAIL $name win ($px,$py): no [POINTER] line"; $fail++; continue }
         $line = $lines[-1]
         $kv = Parse-Kv $line
