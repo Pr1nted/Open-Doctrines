@@ -138,6 +138,7 @@ EM_JS(int, odFitCanvasJS, (), {
 // SDL_InitSubSystem and SDL_GetError, ahead of InitWindow (see Game::init).
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_error.h>
+#include <SDL3/SDL_hints.h>
 #endif
 #include "GameInternals.h"
 #include "FontValidate.h"
@@ -1515,6 +1516,14 @@ bool Game::init(int screenW, int screenH, const char* title) {
     // initialisations, so raylib's own SDL_Init inside InitWindow is unaffected.
     // Not on SDL2 (SerenityOS): there SDL_Init does return < 0, and raylib's
     // check already says no display in the right words.
+#if !defined(__APPLE__) && !defined(_WIN32)
+    // THE WINDOW'S APPLICATION ID: Wayland's app_id, X11's WM_CLASS. A Wayland
+    // compositor finds the window's icon and name through it -- the desktop
+    // entry of the same name -- and with none set SDL says "SDL_App", so KDE
+    // drew its generic "W". The Flatpak's id, so the Flatpak's desktop entry
+    // matches; a player's own SDL_APP_ID still wins. Must precede SDL_Init.
+    if (!getenv("SDL_APP_ID")) SDL_SetHint(SDL_HINT_APP_ID, "io.github.Pr1nted.OpenDoctrines");
+#endif
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
         TraceLog(LOG_WARNING, "SDL: Failed to initialize SDL (%s)", SDL_GetError());
 #endif
@@ -1554,6 +1563,45 @@ bool Game::init(int screenW, int screenH, const char* title) {
     }
 #else
     InitWindow(m_screenW, m_screenH, title);
+#endif
+#if (defined(__linux__) && !defined(__ANDROID__)) || defined(__FreeBSD__) || defined(__OpenBSD__) || \
+    defined(__NetBSD__) || defined(__sun) || defined(__HAIKU__)
+    // THE WINDOW ICON. Windows takes it from the .exe's resource and macOS from
+    // the app bundle; a Linux or BSD window has neither, so it is set here. On
+    // X11 that is _NET_WM_ICON; on Wayland SDL3 sends it over
+    // xdg-toplevel-icon, which KDE Plasma 6 shows in the title bar and task
+    // bar (GNOME does not implement it and goes by the app id above). 256px:
+    // the 1024px original is 4 MB of pixels to hand a compositor that will
+    // scale it to 32 anyway. Desktop systems only, named: the console and DOS
+    // ports stub SetWindowIcon out and should not decode a 1024px PNG for it.
+    if (IsWindowReady()) {
+        Image icon = LoadImage((m_dataDir + "Icon/icon.png").c_str());
+        if (icon.data) {
+            ImageFormat(&icon, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+            ImageResize(&icon, 256, 256);
+#if defined(OD_DESKTOP_SDL)
+            // raylib's SDL SetWindowIcon describes RGBA8 pixels with the masks
+            // R=0xFF000000 ... A=0x000000FF, which is a PACKED format: on a
+            // little-endian CPU SDL reads the bytes back to front, so red and
+            // alpha trade places, and green and blue. Measured against SDL
+            // 3.2 on KWin 6.4: r200 g50 b10 a255 arrived as r255 g10 b50 a200.
+            // Reversing each pixel first lands it the right way round. GLFW
+            // takes plain RGBA bytes and needs none of this.
+            {
+                const uint32_t one = 1u;
+                if (*reinterpret_cast<const unsigned char*>(&one) == 1u) {
+                    auto* p = static_cast<unsigned char*>(icon.data);
+                    for (int i = 0, n = icon.width * icon.height; i < n; ++i, p += 4) {
+                        std::swap(p[0], p[3]);
+                        std::swap(p[1], p[2]);
+                    }
+                }
+            }
+#endif
+            SetWindowIcon(icon);
+            UnloadImage(icon);
+        }
+    }
 #endif
     if (getenv("OD_DPI_PROBE")) {
         const Vector2 sc = GetWindowScaleDPI();
