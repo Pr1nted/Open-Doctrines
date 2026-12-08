@@ -295,6 +295,13 @@ struct Config {
     // without sound turns it off from the panel itself.
     bool warnNoSound = true;
 
+    // Linux/BSD: whether an unzipped copy writes its own launcher entry, so
+    // GNOME shows its icon and the menu lists it (util/DesktopEntry.h). The
+    // second remembers it once existed, so an entry the player deleted is not
+    // put back.
+    bool desktopEntry = true;
+    bool desktopEntryWritten = false;
+
     /**
      * Whether the game says how long a play session lasted.
      *

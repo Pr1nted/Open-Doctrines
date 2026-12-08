@@ -1916,6 +1916,7 @@ set(GAME_SOURCES
     src/Parties.cpp
     src/Feedback.cpp
     src/util/OsVersion.cpp
+    src/util/DesktopEntry.cpp
     src/Game_Feedback.cpp
     src/Game_Mail.cpp
     src/StreamSafe.cpp

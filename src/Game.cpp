@@ -29,6 +29,7 @@
 #include "OdFile.h"
 #include "util/WebPersist.h"
 #include "util/OsVersion.h"
+#include "util/DesktopEntry.h"
 #if defined(PLATFORM_ANDROID)
 #include <unistd.h>          // ::chdir, in the Android branch of init() only
 #endif
@@ -1392,6 +1393,26 @@ bool Game::init(int screenW, int screenH, const char* title) {
     // are safe to remove now, because nothing is running from them.
     GameUpdates::cleanUpAfterUpdate();
     m_config.load(m_configPath);
+#if (defined(__linux__) && !defined(__ANDROID__)) || defined(__FreeBSD__) || \
+    defined(__OpenBSD__) || defined(__NetBSD__)
+    // The launcher entry GNOME needs to show the icon (util/DesktopEntry.h).
+    // Not for a copy run against another data folder -- a test, a screenshot
+    // tour, a developer's scratch dir -- which is not the copy a player opens.
+    if (m_config.desktopEntry && !getenv("OD_DATA_DIR")) {
+        const std::string icon = m_dataDir + "Icon/icon.png";
+        char* real = ::realpath(icon.c_str(), nullptr);   // POSIX 2008: allocates
+        const std::string iconAbs = real ? real : "";
+        std::free(real);
+        if (!iconAbs.empty() &&
+            od::ensureDesktopEntry(odExecutablePath(), iconAbs, m_config.desktopEntryWritten)) {
+            LoadLog() << "Wrote the launcher entry for this copy (desktopEntry: false in config.json stops it)" << std::endl;
+            if (!m_config.desktopEntryWritten) {
+                m_config.desktopEntryWritten = true;
+                m_config.save(m_configPath);
+            }
+        }
+    }
+#endif
     socks5::setRouteAll(m_config.torRouteAll);
     socks5::setPort(m_config.torSocksPort);
     torclient::setDataDir(m_dataDir);
