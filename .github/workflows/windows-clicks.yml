@@ -1,4 +1,4 @@
-# A CLICK LANDS UNDER THE CURSOR ON WINDOWS, AT 100% AND 150% SCALING.
+# A CLICK LANDS UNDER THE CURSOR ON WINDOWS, AT 100% AND 125% SCALING.
 #
 # The Windows twin of the X11 and web pointer checks in test.yml. Two players
 # reported clicks landing to the side of the cursor on Windows (one on a 16:10
@@ -70,6 +70,6 @@ jobs:
           cmake --build build --config Release --target OpenDoctrines -j 4
           cp "$OD_SOFTWARE_GL_DIR"/*.dll build/
 
-      - name: Clicks land under the cursor (100% and 150%, windowed and fullscreen)
+      - name: Clicks land under the cursor (100% and 125%, windowed and fullscreen)
         shell: pwsh
         run: pwsh tests/windows_pointer_probe.ps1 -Game build/OpenDoctrines.exe -Data data

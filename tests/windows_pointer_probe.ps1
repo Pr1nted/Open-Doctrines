@@ -13,15 +13,20 @@
 # is the factory default. pointerScale() (Game.h) says that under SDL3 the
 # pointer, the window and the framebuffer are all physical pixels, so nothing
 # needs undoing. That was reasoned from SDL's source on a machine whose scale
-# is 1.00; this is the check that runs it at 1.5.
+# is 1.00; this is the check that runs it above 1.
 #
 # Four legs:
 #   win100   1920x1200 desktop at 100%, windowed      -- the baseline
 #   full100  the same, fullscreen, UI scale 1.5        -- ui > 1
-#   win150   desktop at 150%, windowed                 -- the reported case
-#   full150  desktop at 150%, fullscreen, UI scale 1.5
+#   win125   desktop at 125%, windowed                 -- the reported case
+#   full125  desktop at 125%, fullscreen, UI scale 1.5
 #
-# 150% is set LIVE with SystemParametersInfo(SPI_SETLOGICALDPIOVERRIDE), the
+# 125%, not 150%: the hosted runner's display stays 1024x768 (Set-Resolution
+# below cannot change it there), and Windows caps scaling at 125% on a screen
+# that small -- asked for 150%, the game truthfully reported 1.25. 125% is a
+# factory default on 16:10 laptops and exercises the same non-1 path.
+#
+# The scale is set LIVE with SystemParametersInfo(SPI_SETLOGICALDPIOVERRIDE), the
 # call the Settings app makes, so no sign-out is needed. Each leg asserts the
 # game's [DPI] line reports the scale it asked for, so a leg that silently ran
 # at 100% fails instead of passing hollow.
@@ -87,8 +92,8 @@ $fail = 0; $checks = 0
 $Legs = @(
     @{ Name = "win100";  Scale = 1.0; Full = $false },
     @{ Name = "full100"; Scale = 1.0; Full = $true  },
-    @{ Name = "win150";  Scale = 1.5; Full = $false },
-    @{ Name = "full150"; Scale = 1.5; Full = $true  }
+    @{ Name = "win125";  Scale = 1.25; Full = $false },
+    @{ Name = "full125"; Scale = 1.25; Full = $true  }
 )
 
 # A literal prefix, not -like: in a -like pattern "[DPI]" is a character class,
@@ -171,7 +176,10 @@ foreach ($leg in $Legs) {
         $fail++
     }
     if ($leg.Full) {
-        $ui = [double](Parse-Kv ((Read-Lines $log "[POINTER]")[-1]))["ui"]
+        # Two steps, as in the click loop below: in one expression the cast
+        # did not land on the value and every fullscreen leg read ui '0'.
+        $kvLast = Parse-Kv ((Read-Lines $log "[POINTER]")[-1])
+        $ui = [double]$kvLast["ui"]
         $checks++
         if ($ui -gt 1.05) { Write-Host "  ok   ${name}: client $($g.W)x$($g.H), ui scale $ui" }
         else { Write-Host "  FAIL ${name}: expected ui > 1 in fullscreen, got $($g.W)x$($g.H) ui '$ui'"; $fail++ }
@@ -181,7 +189,16 @@ foreach ($leg in $Legs) {
         # Points are given against a 1280x720 reference, scaled into this window.
         $px = [int]($p[0] * $g.W / 1280); $py = [int]($p[1] * $g.H / 720)
         $before = (Read-Lines $log "[POINTER]").Count
-        for ($k = 0; $k -lt 3; $k++) { Click $px $py; if ((Read-Lines $log "[POINTER]").Count -gt $before) { break } }
+        # Up to three clicks, each given two seconds to be reported: a busy
+        # frame (a screen the previous click opened) can outlast one check.
+        for ($k = 0; $k -lt 3; $k++) {
+            Click $px $py
+            $tw = Get-Date
+            while ((Read-Lines $log "[POINTER]").Count -le $before -and ((Get-Date) - $tw).TotalSeconds -lt 2) {
+                Start-Sleep -Milliseconds 100
+            }
+            if ((Read-Lines $log "[POINTER]").Count -gt $before) { break }
+        }
         $checks++
         $lines = Read-Lines $log "[POINTER]"
         if ($lines.Count -le $before) { Write-Host "  FAIL $name win ($px,$py): no [POINTER] line"; $fail++; continue }
