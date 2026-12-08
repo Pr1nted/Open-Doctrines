@@ -8589,6 +8589,57 @@ void Game::auditPopulation() {
 }
 
 void Game::processPopulation() {
+    // ── CROWDING: THE NEGATIVE FEEDBACK MIGRATION NEVER HAD ──
+    //
+    // Both destination scores below pull people toward a province that
+    // already holds their minority (the chain bonus) and toward unrest (the
+    // unrest pull) -- and arrivals raise both. Nothing pushed back, so once
+    // one province won it kept winning: OD_POP_AUDIT found 1939's Tibet
+    // (province 1298) fed from British India from 255 thousand to 75 MILLION
+    // in ninety turns, the largest province in the world, and x3 sinks in
+    // 1914 and Modern Day.
+    //
+    // So a destination pays for being more crowded than ITS OWN
+    // NEIGHBOURHOOD: kCrowdingWeight per doubling over its typical neighbour's
+    // population, nothing at or below it. Relative to the neighbours rather
+    // than to a stored starting size, so it needs no state, means the same
+    // after a reload, and leaves a province that is simply big among big
+    // neighbours alone. It only decides where people already on the move go;
+    // natural growth is untouched.
+    constexpr double kCrowdingWeight = 1.5;
+    // THE GEOMETRIC MEAN OF THE NEIGHBOURS, not the arithmetic one. The
+    // arithmetic mean was tried first and halved the problem rather than
+    // ending it: Tibet borders a few British Indian provinces of tens of
+    // millions and several of its own of a hundred thousand, the giants set
+    // the average, and a Tibetan province filled to 17 million before it
+    // counted as crowded. The geometric mean is the TYPICAL neighbour -- for
+    // 30M, 20M, 100k, 200k and 150k it is about 1.1M, where the arithmetic
+    // mean says 10M -- so one huge neighbour no longer licenses a sink.
+    //
+    // Cached once per destination per turn; the destination's own population
+    // is read live, so the tenth group to choose a province this turn sees
+    // the nine that arrived before it.
+    std::unordered_map<int, double> neighbourMean;
+    auto crowding = [&](int pid, long long pop) -> float {
+        auto hit = neighbourMean.find(pid);
+        if (hit == neighbourMean.end()) {
+            double logSum = 0.0;
+            int n = 0;
+            auto nit = m_provinceNeighbors.find(pid);
+            if (nit != m_provinceNeighbors.end())
+                for (int nb : nit->second) {
+                    auto np = m_provincePopulations.find(nb);
+                    if (np == m_provincePopulations.end() || np->second <= 0) continue;
+                    logSum += std::log((double)np->second);
+                    ++n;
+                }
+            hit = neighbourMean.emplace(pid, n > 0 ? std::exp(logSum / n) : 0.0).first;
+        }
+        if (hit->second <= 0.0 || pop <= 0) return 0.0f;
+        const double ratio = (double)pop / hit->second;
+        return ratio > 1.0 ? (float)(kCrowdingWeight * std::log2(ratio)) : 0.0f;
+    };
+
     // Phase 1: compute unrest per province (border proximity + claims)
     std::unordered_map<int, float> provinceUnrest;
     for (auto& [pid, p] : m_provinces.getAllProvinces()) {
@@ -8765,7 +8816,7 @@ void Game::processPopulation() {
                         ? m_provinceCountryLookup[dstPid] : 0,
                     dstPid, (int)odmon::Kind::Megacity);
                 float score = (dstAttr - mg.attr) * 2.0f + chainBonus - dstUnrest * 0.01f
-                            + unrestPull + mega * 4.0f;
+                            + unrestPull + mega * 4.0f - crowding(dstPid, dstPop);
                 score += (simRand() % 100) * 0.01f;
                 if (score > bestScore) { bestScore = score; bestDst = dstPid; }
             }
@@ -8958,6 +9009,7 @@ void Game::processPopulation() {
                                   + chainBonus + stepBonus + immigBoost + unrestPull
                                   - dstUnrest * 0.02f
                                   + megaX * welcome * 5.0f
+                                  - crowding(dstPid, dstPop)
                                   + (simRand() % 100) * 0.01f;
 
                     if (score > bestScore) { bestScore = score; bestDst = dstPid; bestDstCid = cid2; }
