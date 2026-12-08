@@ -1,0 +1,12 @@
+@Consul
+*počká, kým je posledný voz s brnením v tábore*
+---
+@Consul
+Zostáva jedna vec. Kartágo bude opustené. Jeho obyvatelia si môžu postaviť
+nové mesto, kde chcú, pokiaľ bude desať míľ od mora. Staré bude zbúrané.
+---
+@Advisor
+Obchodné mesto desať míľ od mora nie je mesto. Je to pole, na ktorom stoja
+ľudia. **Toto je posledná požiadavka. Po nej už nie je o čo žiadať.**
+> Súhlasiť. Kartágo sa presunie do vnútrozemia. -> comply
+> Nie. Zatvoriť brány. -> refuse

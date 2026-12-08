@@ -1,0 +1,13 @@
+@Signals Officer
+*un rapporto dalla frontiera orientale*
+---
+@Signals Officer
+L'esercito ha fucili per un uomo su tre. Ci sono due modi per rimediare, e il
+consiglio ne finanzierà uno solo.
+---
+@Advisor
+L'India ci venderà fucili e mortai moderni, e addestrerà uomini a usarli.
+Oppure i monasteri ci daranno uomini: decine di migliaia, male armati, che non
+scapperanno.
+> Comprare fucili dall'India. -> india
+> Levare le milizie dei monasteri. -> levies

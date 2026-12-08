@@ -1,0 +1,17 @@
+@Volkov
+*číta, nehovorí*
+---
+@Volkov
+Poľský štát prestal fungovať. Sovietska vláda nemôže zostať ľahostajná
+k osudu svojich ukrajinských a bieloruských bratov. Červená armáda vstúpi do
+východných provincií, aby ich ochránila.
+---
+@Volkov
+Varšava nás môže pozvať. Ušetrilo by to veľa nepríjemností.
+---
+@Advisor
+Prídu tak či tak. Otázkou je, či im východ odovzdáme, alebo ich prinútime,
+aby si ho vzali — alebo požiadame Londýn, aby im povedal, nech to nerobia.
+> Odmietnuť. Budú si ho musieť vziať. -> refuse
+> Pozvať ich. Vzdať sa východu, udržať Červenú armádu mimo vojny. -> invite
+> Požiadať Londýn, aby Moskvu varoval. -> warn

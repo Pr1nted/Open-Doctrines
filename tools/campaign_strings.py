@@ -4,7 +4,9 @@
 The dialogue is translated as whole files (dialog/<code>/*.oddlg, checked by
 tools/dialog_check.py). Everything else a campaign says comes out of its
 script and its cast: objectives, meter labels, endings, messages, and the
-speakers' names and roles. Those are looked up, as written in English, in the
+speakers' names and roles -- and the campaign's card on the Campaigns screen
+(name, date, country, description), which generate_scenario.py copies from
+lang/<code>.json into data/STDmaps/campaigns_index.json. Those are looked up, as written in English, in the
 campaign's lang/<code>.json (Game::mapText), so a translation is a table from
 the exact English to the translation.
 
@@ -55,9 +57,21 @@ def script_strings(path):
     return out
 
 
+def card_strings(cid):
+    """The Campaigns screen's card: name, date, country, description."""
+    p = os.path.join(ROOT, "tools", "data", "scenarios", cid + ".json")
+    if not os.path.exists(p):
+        return []
+    with open(p, encoding="utf-8") as fh:
+        scen = json.load(fh)
+    camp = scen.get("campaign", {})
+    return [scen.get("name", ""), scen.get("date", ""),
+            camp.get("player_name", camp.get("player", "")), scen.get("description", "")]
+
+
 def strings(cid):
     base = os.path.join(CAMPAIGNS, cid)
-    found = []
+    found = card_strings(cid)
     for p in sorted(glob.glob(os.path.join(base, "scripts", "*.txt"))):
         found += script_strings(p)
     cast = os.path.join(base, "comms", "cast.json")

@@ -144,6 +144,7 @@ reads the map (Doggerland). `ethnic_by_power` sets a power's population
 composition outright, where the modern one would be wrong enough to rebel.
 """
 
+import glob
 import json
 import os
 import shutil
@@ -300,6 +301,7 @@ def raise_land(base_path, scen):
     left = new.copy()
     provinces = json.loads(z.read("provinces.json"))
     population = json.loads(z.read("population.json"))
+    resources = json.loads(z.read("resources.json")) if "resources.json" in z.namelist() else None
     next_id = max(int(k) for k in provinces) + 1
     iso = spec.get("iso", "DGL")
     made = []
@@ -330,6 +332,16 @@ def raise_land(base_path, scen):
             provinces[str(pid)] = {"color": "#%06x" % pid, "country_id": 0, "id": pid,
                                    "iso_a3": iso, "name": names[rank]}
             population[str(pid)] = int(region.get("population", 20000))
+            if resources is not None:
+                # Drowned plain: no deposits, no industry. Every province needs
+                # an entry, or the map lint calls the data missing.
+                empty = {"a": 0.0, "b": 0.0}
+                resources[str(pid)] = {
+                    k: dict(empty) for k in ("oil", "gold", "rubber", "gemstones", "metal")}
+                resources[str(pid)].update({
+                    "industry": {"level": 0, "income": 0.0, "specialization": "",
+                                 "resourceIncome": 0.0, "popIncome": 0.0, "popModifier": 1.0},
+                    "fortification": 0})
             made.append(names[rank])
     ls[new & ~left] = land_value
     print(f"  raised {int((new & ~left).sum())} px of land: {len(made)} provinces "
@@ -351,6 +363,8 @@ def raise_land(base_path, scen):
                 zf.writestr(name, json.dumps(provinces, separators=(",", ":")))
             elif name == "population.json":
                 zf.writestr(name, json.dumps(population, separators=(",", ":")))
+            elif name == "resources.json" and resources is not None:
+                zf.writestr(name, json.dumps(resources, separators=(",", ":")))
             else:
                 zf.writestr(name, z.read(name))
     return tmp
@@ -1518,6 +1532,21 @@ def update_campaign_index(scen, filename):
         "thumbnail": filename[:-len(".odmap")] + "_thumb.png",
         "order": camp.get("order", 100),
     })
+    # The card in other languages, from the campaign's own lang/<code>.json
+    # (the same table the game uses for its script and cast): the Campaigns
+    # screen is drawn before any archive is opened, so it reads them here.
+    i18n = {}
+    for lp in sorted(glob.glob(os.path.join(CAMPAIGN_DIR, camp["id"], "lang", "*.json"))):
+        with open(lp, encoding="utf-8") as f:
+            table = json.load(f)
+        card = {k: table[v] for k, v in (("name", scen["name"]), ("date", scen["date"]),
+                                         ("player_name", camp.get("player_name", camp["player"])),
+                                         ("description", scen["description"]))
+                if table.get(v)}
+        if card:
+            i18n[os.path.basename(lp)[:-5]] = card
+    if i18n:
+        index[-1]["i18n"] = i18n
     index.sort(key=lambda e: (e.get("order", 100), e["filename"]))
     with open(path, "w") as f:
         json.dump(index, f, indent=2, ensure_ascii=False)

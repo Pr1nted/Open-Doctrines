@@ -1,0 +1,19 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Elder
+*gelgit dönerken güneyden gelen bir oyma kano*
+---
+@Elder
+Bataklık yolu yaza kadar yol olmaktan çıkacak. Nehir Halkı'nın kuzey kıyısında
+kışın su basan toprakları var; evlerinizi bizim gibi höyüklerin üstüne kurun,
+sizin olsun. **Hâlâ yürüyerek gelebilirken şimdi gelin.**
+---
+@Elder
+Bedavaya vermiyoruz. Gençlerimiz her yıl Orman Halkı'nın sınırına gider ve
+bazıları dönmez. Sizinkiler de onlarla gidecek.
+---
+@Advisor
+Bize önerilecek en kolay yol bu. Ne istediğimizi birinin bize son kez sorması
+da olabilir.
+> Bataklık kapanmadan hepimiz güneye gidelim. -> south
+> Henüz değil. Dogger halkı hiçbir yere birilerinin gençleri olarak gitmez. -> stay

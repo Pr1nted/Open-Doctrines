@@ -1,0 +1,21 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Signals Officer
+*bir yıl*
+---
+@Signals Officer
+Bir yıl önce üç gün için plan yapmışlardı. Kiev ayakta. Cephe Dnipro'dan
+sınıra uzanıyor ve kımıldamayı bıraktı.
+---
+@Hale
+Her başkentte soru aynı: ikinci yıl neye benzeyecek? Kullanmak için bir plan
+görürlerse halkım daha fazlasını gönderir.
+---
+@Advisor
+Masada üç plan var. Güneye, Kırım'a giden kara köprüsü için saldırmak.
+Doğuya, Harkiv'in art bölgesi ve demiryolu hatları için saldırmak. Ya da
+kazmak -- mayınlar, siperler, üç hat derinliğinde -- ve onların üstünde
+kırılmalarına izin vermek.
+> Güney. Kara köprüsünü kesin. -> south
+> Doğu. Onları Harkiv'den geri itin. -> east
+> Mevzilenin. Onlar bize gelsin. -> dig

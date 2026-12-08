@@ -1,0 +1,14 @@
+@Envoy
+*az Aranykapunál, fegyverszüneti zászló alatt*
+---
+@Envoy
+A szultán kegyes, és nem türelmes. Adják át neki a várost, és a császár az
+udvarával, kincseivel és népével a Moreára mehet, és élete végéig a szultán
+barátjaként uralkodhat rajta. Ha megtagadják, tavasszal a várost bevesszük,
+és három napra a katonáknak adjuk.
+---
+@Advisor
+**A Morea és az életünk, a Város ellenében.** Ezer év alatt egyetlen császár
+sem adta fel.
+> Elfogadjuk. Róma a népe, nem a falai. -> accept
+> Elutasítjuk. -> refuse

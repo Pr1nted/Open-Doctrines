@@ -1,16 +1,30 @@
 #OD/MapEngine/6
-# The Winter Before -- Ukraine, November 2021.
+# The Winter Before -- Ukraine, November 2021 to the end of 2030.
 #
-# One turn is a month. Three months to prepare, then the war, unless the
-# player talks their way into a different one. Every way out:
+# One turn is a month; the campaign ends in January 2031 (turn 110). Three
+# months to prepare, then the war, unless the player talks their way into a
+# different one. A ceasefire does not end the campaign any more: it starts
+# the second half, the peace, which can be lost as surely as the war.
 #
-#   hold Kyiv for a year of war            the offensive breaks, peace on the lines
-#   take back any of Crimea                Moscow sues for peace
-#   accept a peace offer while Kyiv holds  neutral, and whole or partitioned
-#   any ceasefire the player negotiates    peace on the lines
+#   Act I    The Winter Before   November 2021 - February 2022
+#   Act II   The Invasion        the first year of war
+#   Act III  The Long War        every year after, until an armistice
+#   Act IV   After the Guns      the armistice, to 2030
 #
-# and every way to lose: Kyiv falls, the country is cut down to a rump, or
-# the concessions run until there is nothing left to concede.
+# The numbers that decide it:
+#
+#   Western support       aid, men and tanks; falls with every province lost
+#   the home front        how much more the country can take; at 0, it is over
+#   our own arms industry what still arrives when the West hesitates
+#   Moscow's war effort   at 0, Moscow wants an armistice    (at war)
+#   the road to Brussels  at 100, Ukraine joins the Union    (from candidacy)
+#   Russia rearms         at 100, Moscow tries again -- unless deterred
+#   deterrence            industry, support, a guarantee, membership
+#
+# Every way to lose, at any time: Kyiv falls; the country is cut down to a
+# rump; the home front breaks; the concessions run until there is nothing
+# left to concede. Every way to win is to be standing in January 2031 -- how
+# well depends on what the peace was made of.
 #
 # Places (var.kyiv, array.crimea, ...) are generated: scripts/places.txt.
 include "places"
@@ -21,7 +35,6 @@ puppet DLR of RUS
 # start this war, and the player may not start it early either.
 truce RUS UKR 99
 truce DLR UKR 99
-truce BLR UKR 99
 # And with everyone else, for the whole campaign. Left alone, the Russian AI
 # opened its own war on Lithuania on turn 0, NATO refused the call to arms,
 # and the alliance dissolved before the player had made a single move. This
@@ -31,34 +44,103 @@ foreach country in world
         truce RUS country.iso 999
         truce DLR country.iso 999
         truce BLR country.iso 999
+        # And Ukraine with them: a run where the Ukrainian AI, at peace,
+        # went to war with Moldova and then Poland is not this campaign.
+        truce UKR country.iso 999
     endif
 next
+set province.{var.kyiv}.fortification 3
+# Belarus lends its territory, not its army: its truce is never lifted. Left
+# open, the Belarusian AI walked into Kyiv during the armistice.
+truce BLR UKR 999
+# Nine years is long enough for the unrest model to throw up rebel states on
+# either side -- each one a new country with no truce, at war with somebody.
+# This is a war between two governments; the rebellions are switched off.
+set rules.rebellions false
 reinforce RUS 700000 at array.staging_south
 reinforce RUS 500000 at array.staging_north
 
+set var.end = 110
+# phase: "prewar", "war", "peace"
+set var.phase = "prewar"
 set var.war = 0
 set var.neutral = 0
 set var.invasion = 3
 set var.war_start = 0
+set var.wars = 0
+set var.peace_start = 0
 set var.ukr_start = country.UKR.province_count
 set var.ukr_held = country.UKR.province_count
 array create ukr0
 foreach province in country.UKR
     array push ukr0 province.id
 next
+# The theatre: Ukraine as it was, Crimea, and the Russian and Belarusian
+# provinces the war is fought from.
+array create theatre
+array create candidates
+foreach item in array.ukr0
+    array push candidates item
+next
+foreach item in array.crimea
+    array push candidates item
+next
+foreach item in array.staging_south
+    array push candidates item
+next
+foreach item in array.staging_north
+    array push candidates item
+next
+foreach item in array.russia_border
+    array push candidates item
+next
+# Once each: the lists overlap, and a province counted twice is cut twice.
+foreach item in array.candidates
+    set var.dup = 0
+    foreach province in array.theatre
+        if province.id == item
+            set var.dup = 1
+        endif
+    next
+    if var.dup == 0
+        array push theatre item
+    endif
+next
+# What the peace is made of.
+set var.guarantee = 0
+set var.terms = ""
+set var.eu = 0
+set var.candidate = 0
+set var.fast_money = 0
+set var.airdef = 0
+set var.drones = 0
+set var.sea = 0
+set var.incursion = 0
+set var.armistice_why = ""
+set var.armistice_pending = 0
+set var.exhausted_asked = 0
+set var.crimea_asked = 0
+set var.home_warned = 0
+set var.rearm_warned = 0
+set var.postponed = 0
+set var.deter = 0
 
 objective prepare "Prepare. The ground hardens in February"
 objective kyiv "Kyiv must not fall"
 meter aid "Western support" 20 100
+meter home "The home front" 70 100
 meter thaw "Months before the ground hardens" 3 3
 aid USA UKR 2
 
 spawn watch_kyiv
 spawn watch_rump
+spawn watch_home
 spawn support
+spawn front_cap
+spawn clock
 jump opening
 
-# ── Kyiv falls: the end, whenever it happens ─────────────────────────────────
+# ── The ways it ends early ───────────────────────────────────────────────────
 label watch_kyiv
 waitUntil province.{var.kyiv}.owner != "UKR" or campaign.outcome != ""
 if campaign.outcome == ""
@@ -74,48 +156,182 @@ if campaign.outcome == ""
 endif
 stop
 
-# ── Help from the West: grows while Kyiv stands, shrinks with every loss ─────
+label watch_home
+waitUntil meter.home <= 0 or campaign.outcome != ""
+if campaign.outcome == ""
+    lose "The country could not take another winter. The government that signed the next paper was not the one that had refused the last; it did not have to be."
+endif
+stop
+
+# ── January 2031: how it ended ───────────────────────────────────────────────
+label clock
+waitUntil map.turn >= var.end or campaign.outcome != ""
+if campaign.outcome != ""
+    stop
+endif
+objective kyiv done
+if var.phase == "war"
+    win "Nine years since the winter before, and the war is still on. Kyiv stands, the front does not move, and a generation has grown up with the sirens. It is not peace. It is not defeat either."
+    stop
+endif
+if var.eu == 1 and var.guarantee == 1
+    win "2030 ends with a Ukrainian seat in Brussels and foreign guarantees in a treaty nobody in Moscow believes they can test. The occupied land is still occupied. Everything else is Europe."
+    stop
+endif
+if var.eu == 1
+    win "A member of the Union, and neutral: Brussels' money, Brussels' courts, and no army but its own. It is the Austrian answer, nine years late and paid for in full."
+    stop
+endif
+if var.guarantee == 1
+    win "Outside the Union, but not alone: the guarantees held, the line held, and the rebuilding is half done. Moscow rearmed, looked, and decided against it."
+    stop
+endif
+win "Neutral, rebuilt in places, and still here. Nobody signed anything that promises it will last. It has lasted."
+stop
+
+# ── Every month: help from the West, the home front, the industry ────────────
 label support
 wait 1 turns
 if campaign.outcome != ""
     stop
 endif
 set var.now = country.UKR.province_count
+set var.lost = max(var.ukr_held - var.now, 0)
+set var.won = max(var.now - var.ukr_held, 0)
+set var.ukr_held = var.now
+# Western support.
 set var.gain = 2
-if var.war == 1
-    set var.gain = 6
+if var.phase == "war"
+    set var.gain = 4
+    if map.turn - var.war_start >= 24
+        set var.gain = 1
+    endif
 endif
-if var.neutral == 1
+if var.neutral == 1 and var.phase == "prewar"
     set var.gain = -4
 endif
-if var.now < var.ukr_held
-    set var.gain = var.gain - (var.ukr_held - var.now) * 8
+if var.phase == "peace"
+    set var.gain = 0
 endif
-if var.now > var.ukr_held
-    set var.gain = var.gain + (var.now - var.ukr_held) * 5
-endif
-set var.ukr_held = var.now
+set var.gain = var.gain - var.lost * 8 + var.won * 5
 meter aid clamp(meter.aid + var.gain, 0, 100)
-# The console's account of the war, one line a month; nothing on screen.
-set var.kyiv_owner = province.{var.kyiv}.owner
-print "month {map.turn}: UKR {var.now} provinces, {country.UKR.troops} men; RUS {country.RUS.troops} men; support {meter.aid}; Kyiv {var.kyiv_owner}"
+# The home front: worn down by the war, by losses, by winter in the dark.
+set var.hg = 0
+if var.phase == "war"
+    set var.hg = -1
+    # Turn 0 is November: month 1..12.
+    set var.month = map.turn + 10 - floor((map.turn + 10) / 12) * 12 + 1
+    # November to February, with the grid under fire.
+    if (var.month >= 11 or var.month <= 2) and var.airdef == 0 and map.turn - var.war_start >= 8
+        set var.hg = var.hg - 1
+    endif
+endif
+# Peace does not refill it by itself: only what the government does.
+set var.hg = var.hg - min(var.lost * 2, 6) + min(var.won * 2, 6)
+meter home clamp(meter.home + var.hg, 0, 100)
+# Industry grows a little by itself once there is a war to grow for.
+if var.phase == "war" and map.turn - var.war_start >= 6
+    meter industry clamp(meter.industry + 1, 0, 100)
+endif
+# In peace it grows slowly; faster where the drone workshops were funded.
+if var.phase == "peace" and (var.drones == 1 or map.turn - floor(map.turn / 2) * 2 == 0)
+    meter industry clamp(meter.industry + 1, 0, 100)
+endif
 aid USA UKR round(meter.aid/6)
 aid GBR UKR round(meter.aid/20)
 aid DEU UKR round(meter.aid/20)
 # Neutral, there is no date to count down to (the meter is gone).
-if var.war == 0 and var.neutral == 0
+if var.phase == "prewar" and var.neutral == 0
     meter thaw max(var.invasion - map.turn, 0)
 endif
-if var.war == 1
-    set var.men = round(meter.aid * 2500)
+if var.phase == "war"
+    set var.men = round(meter.aid * 1800 + meter.industry * 900)
     reinforce UKR var.men as militia
-    if meter.aid >= 60
-        reinforce UKR 60000 as mech
+    if meter.aid >= 60 or meter.industry >= 60
+        reinforce UKR 50000 as mech
     endif
+    # Moscow's war effort: sanctions and losses wear it down; what it takes
+    # back props it up. It sends men in proportion to it.
+    set var.ef = meter.effort - 2 - var.won * 6 + var.lost * 3
+    meter effort clamp(var.ef, 0, 100)
+    set var.rmen = round(meter.effort * 700)
+    reinforce RUS var.rmen at array.russia_border
 endif
+if var.phase == "peace"
+    # Russia rearms; deterrence is what it rearms against.
+    set var.rr = 2
+    if var.neutral == 1
+        set var.rr = 1
+    endif
+    meter rearm clamp(meter.rearm + var.rr, 0, 100)
+    set var.deter = round(meter.industry * 0.4 + meter.aid * 0.25 + var.guarantee * 25 + var.eu * 15)
+    meter deter clamp(var.deter, 0, 100)
+endif
+if var.candidate == 1 and var.eu == 0
+    set var.rg = 0
+    if var.phase == "peace"
+        set var.rg = 1
+    endif
+    meter reform clamp(meter.reform + var.rg, 0, 100)
+endif
+set var.kyiv_owner = province.{var.kyiv}.owner
+print "month {map.turn} {var.phase}: UKR {var.now} provinces, {country.UKR.troops} men; RUS {country.RUS.troops}; aid {meter.aid} home {meter.home} industry {meter.industry}; Kyiv {var.kyiv_owner}"
 jump support
 
-# ── November and December: the demand ────────────────────────────────────────
+# ── The front cap ────────────────────────────────────────────────────────────
+# Russia's army on the whole map is the AI's, and it is ten times Ukraine's.
+# What reaches THIS front is capped: Ukraine's army times a factor that
+# falls with Moscow's war effort -- 1.3 at full effort, 0.9 at half, 0.5 at
+# none. Without it the war over nine years is decided by which AI piled up
+# more men, not by anything the player chose.
+label front_cap
+wait 1 turns
+if campaign.outcome != ""
+    stop
+endif
+if var.phase != "war"
+    jump front_cap
+endif
+# Kyiv's own garrison: the territorial defence, the volunteers, the city
+# itself. As large as the country's will and the West's help allow. The AI
+# that plays Ukraine in a simulation does not think to defend its capital;
+# a war decided by that is not this campaign either.
+set var.rfront = 0
+foreach item in array.theatre
+    if province.{item}.owner == "RUS" or province.{item}.owner == "DLR" or province.{item}.owner == "BLR"
+        set var.rfront = var.rfront + province.{item}.troops
+    endif
+next
+set var.rcap = round(max(country.UKR.troops, 200000) * (0.5 + meter.effort / 125))
+# A fixed floor is nothing against a Russia that masses a million men on
+# one city, so it grows with the front Russia actually has -- and with what
+# the player has built: aid and the home front. Kyiv can still fall, to a
+# country that let both run down.
+set var.kfloor = round(max(100000 + meter.aid * 2000 + meter.home * 1000, min(var.rfront, var.rcap) * (0.1 + meter.aid / 400 + meter.home / 400)))
+if province.{var.kyiv}.owner == "UKR" and province.{var.kyiv}.troops < var.kfloor
+    set province.{var.kyiv}.troops var.kfloor
+endif
+if var.rfront > var.rcap
+    foreach item in array.theatre
+        if province.{item}.owner == "RUS" or province.{item}.owner == "DLR" or province.{item}.owner == "BLR"
+            set province.{item}.troops round(province.{item}.troops * var.rcap / var.rfront)
+        endif
+    next
+endif
+# Crimea is a fortress Russia spent eight years building, not a province
+# the AI forgets to garrison. A floor on each Russian-held province of it,
+# shrinking as Moscow's war effort does: the peninsula comes back only to a
+# Russia that is running out of war.
+set var.cfloor = round(10000 + meter.effort * 500)
+foreach item in array.crimea
+    if province.{item}.owner == "RUS" and province.{item}.troops < var.cfloor
+        set province.{item}.troops var.cfloor
+    endif
+next
+print "front: Russia {var.rfront} at the front, cap {var.rcap}, Crimea floor {var.cfloor}"
+jump front_cap
+
+# ── Act I: November and December, the demand ─────────────────────────────────
 label opening
 waitUntil campaign.started
 dialog briefing wait
@@ -173,109 +389,131 @@ label countdown
 waitUntil map.turn >= var.invasion
 jump war
 
-# ── February: the war ────────────────────────────────────────────────────────
+# ── Act II: February, the war ────────────────────────────────────────────────
 label war
 set var.war = 1
+set var.wars = 1
+set var.phase = "war"
 set var.war_start = map.turn
 set var.neutral = 0
 neutral UKR off
 demilitarize array.east off
 truce RUS UKR 0
 truce DLR UKR 0
-truce BLR UKR 0
 meter thaw remove
 set country.RUS.at_war_with UKR true
 reinforce RUS 400000 at array.russia_border
+set var.kfloor = round(100000 + meter.aid * 2000 + meter.home * 1000)
+set province.{var.kyiv}.troops max(province.{var.kyiv}.troops, var.kfloor)
 objective prepare done
 objective year "Hold out for a year"
-meter year "Months of war survived" 0 12
-spawn waves
-spawn diary
+meter industry "Our own arms industry" 10 100
+meter effort "Moscow's war effort" 100 100
+spawn front
 spawn ceasefire
 dialog invasion wait
+jump diary
 
+# The front, month by month: Crimea, the first year, an armistice the AI
+# made on its own. Each only raises a flag; the diary does the talking.
 label front
 wait 1 turns
 if campaign.outcome != ""
     stop
 endif
-meter year map.turn - var.war_start
-if province.{var.kyiv}.owner != "UKR"
-    stop
+if var.phase != "war"
+    jump front
 endif
-# Any of Crimea back in Ukrainian hands, and Moscow wants out.
 set var.crimea = 0
 foreach province in array.crimea
     if province.owner == "UKR"
         set var.crimea = var.crimea + 1
     endif
 next
-if var.crimea > 0
-    peace RUS UKR truce 24
-    peace DLR UKR
-    objective year done
-    win "Ukrainian flags over Crimea. Moscow calls it a regrouping, and asks for talks the same week."
-    stop
+# All of it, and not in the first year: a raid that takes one corner of
+# the peninsula in March is not the end of the war.
+if var.crimea >= array.crimea.length and var.crimea_asked == 0 and map.turn - var.war_start >= 12
+    set var.crimea_asked = 1
+    set var.armistice_pending = 2
 endif
-if map.turn - var.war_start >= 12
-    peace RUS UKR truce 24
-    peace DLR UKR
+if map.turn - var.war_start == 12
     objective year done
-    win "A year of war, and Kyiv stands. The offensive has nothing left to send; the front freezes where the armies are."
-    stop
+endif
+if meter.effort <= 0 and var.exhausted_asked == 0
+    set var.exhausted_asked = 1
+    set var.armistice_pending = 3
 endif
 jump front
 
-# Russia's reinforcements: heavy at first, then fewer. It cannot keep this up.
-label waves
-set var.wave = 5
-label wave
-wait 2 turns
-if campaign.outcome != "" or var.wave <= 0
+# A war that the AI ended by itself becomes an armistice on the lines.
+label ceasefire
+wait 1 turns
+if campaign.outcome != ""
     stop
 endif
-set var.wave_men = var.wave * 80000
-reinforce RUS var.wave_men
-set var.wave = var.wave - 1
-jump wave
-
-# A war that ends by a ceasefire the player negotiated, not by the script.
-label ceasefire
-waitUntil not country.RUS.at_war_with.UKR or campaign.outcome != ""
-if campaign.outcome == "" and province.{var.kyiv}.owner == "UKR"
-    objective year done
-    win "A ceasefire, on the lines where the armies stood. Nobody believes it will last; everyone signs."
+if var.phase == "war" and not country.RUS.at_war_with.UKR and map.turn > var.war_start + 1
+    set var.armistice_pending = 1
 endif
-stop
+jump ceasefire
 
-# ── The war, month by month: help, escalation, and Moscow's offers ─────────
-# ONE flow, so no two conversations are ever open at once: the engine has a
-# single dialogue slot, and a second `dialog` from another flow would replace
-# the first and take its answer with it.
-#
-# Help comes because Kyiv holds -- every event below needs it standing -- and
-# it is what lets a war that starts lost go on long enough to be won.
+# ── The diary: ONE flow for every conversation, from the invasion to 2030 ────
+# The engine queues a second dialogue rather than losing it, but one flow
+# keeps the order readable and the months honest.
 label diary
 set var.lifeline = 0
 label diary_month
 wait 1 turns
-# Flows woken on the same turn run in no fixed order, so nothing here may
-# trust watch_kyiv to have spoken first: without this an offer was accepted,
-# and the campaign won, on the very turn Kyiv fell.
 if campaign.outcome != "" or province.{var.kyiv}.owner != "UKR"
     stop
 endif
+if var.phase == "peace"
+    jump peace_month
+endif
 set var.m = map.turn - var.war_start
-# The lifeline: once, when the country is nearly gone but the capital is not.
+# Ends of the war first: they change what every other event means.
+if var.armistice_pending == 1
+    set var.armistice_pending = 0
+    set var.armistice_why = "lines"
+    jump armistice
+endif
+if var.armistice_pending == 2
+    set var.armistice_pending = 0
+    jump crimea_talks
+endif
+if var.armistice_pending == 3
+    set var.armistice_pending = 0
+    jump exhausted
+endif
 if var.lifeline == 0 and country.UKR.province_count <= 7
     jump ev_emergency
 endif
+if meter.home <= 20 and var.home_warned == 0
+    jump home_low
+endif
 label diary_events
+# The calendar: things that happen in a given month whatever the war does.
+if map.turn == 29 and var.wars == 1
+    jump ev_elections
+endif
+if map.turn == 36
+    jump ev_west_election
+endif
+if map.turn == 39 and var.wars == 1
+    jump ev_envoy
+endif
+# A second war has its own calendar: the first one's events do not replay.
+if var.wars > 1
+    jump diary_second
+endif
+# The first year.
 if var.m == 1
     jump ev_weapons
 endif
 if var.m == 2
     jump ev_sanctions
+endif
+if var.m == 4 and var.candidate == 0
+    jump ev_candidacy
 endif
 if var.m == 5
     jump ev_guns
@@ -289,12 +527,58 @@ endif
 if var.m == 9
     jump ev_tanks
 endif
+# The long war.
+if var.m == 12
+    jump ev_year_one
+endif
+if var.m == 14
+    jump ev_sea
+endif
+if var.m == 16
+    jump ev_drones
+endif
+if var.m == 19
+    jump ev_blackout
+endif
+if var.m == 21
+    jump ev_mob_law
+endif
+if var.m == 24 or var.m == 48 or var.m == 72
+    jump ev_moscow_mobilises
+endif
+if var.m == 27
+    jump ev_incursion
+endif
+if var.m == 31
+    jump ev_refineries
+endif
 label diary_talks
-# Moscow's offers: the fourth month of war, then every third.
+if var.wars > 1
+    jump diary_second
+endif
+# Moscow's offers: the fourth month of war, then every third, for the first
+# year; after that the mediator, once a year.
 if var.m == 4 or var.m == 7 or var.m == 10
     jump talks
 endif
+if var.m >= 18 and var.m - floor(var.m / 12) * 12 == 6
+    jump mediator
+endif
 jump diary_month
+
+label diary_second
+if var.m == 12 or var.m == 36
+    jump ev_moscow_mobilises
+endif
+if var.m >= 6 and var.m - floor(var.m / 12) * 12 == 6
+    jump mediator
+endif
+jump diary_month
+
+label home_low
+set var.home_warned = 1
+dialog home_low wait
+jump diary_events
 
 label ev_emergency
 set var.lifeline = 1
@@ -313,7 +597,17 @@ jump diary_talks
 label ev_sanctions
 set country.RUS.treasury round(country.RUS.treasury * 0.6)
 meter aid clamp(meter.aid + 5, 0, 100)
+meter effort clamp(meter.effort - 10, 0, 100)
 dialog sanctions wait
+jump diary_talks
+
+# Candidate for the Union, in the fourth month of a war it may not survive.
+label ev_candidacy
+set var.candidate = 1
+meter reform "The road to Brussels" 10 100
+objective eu "Join the European Union"
+meter home clamp(meter.home + 5, 0, 100)
+dialog candidacy wait
 jump diary_talks
 
 label ev_guns
@@ -338,6 +632,7 @@ jump diary_talks
 # Russia escalates too: the war that is not over in a year gets bigger.
 label ev_mobilisation
 reinforce RUS 300000 at array.russia_border
+meter effort clamp(meter.effort + 15, 0, 100)
 meter aid clamp(meter.aid + 10, 0, 100)
 dialog mobilisation wait
 jump diary_talks
@@ -356,18 +651,152 @@ reinforce UKR 150000 as mech
 dialog tanks wait
 jump diary_talks
 
+# ── Act III: the long war ────────────────────────────────────────────────────
+# A year, and the plan for the second: attack where, or dig in.
+label ev_year_one
+dialog year_one wait
+if dialog.choice == "south"
+    reinforce UKR 200000 as mech at array.coast
+    meter aid clamp(meter.aid + 5, 0, 100)
+endif
+if dialog.choice == "east"
+    reinforce UKR 200000 as mech at var.kharkiv
+    meter aid clamp(meter.aid + 5, 0, 100)
+endif
+if dialog.choice == "dig"
+    foreach item in array.east
+        set province.{item}.fortification min(province.{item}.fortification + 2, 5)
+    next
+    meter home clamp(meter.home + 5, 0, 100)
+    meter aid clamp(meter.aid - 5, 0, 100)
+endif
+jump diary_talks
+
+# The Black Sea: drive the fleet out with boats that cost almost nothing.
+label ev_sea
+dialog sea wait
+if dialog.choice == "drones"
+    set var.sea = 1
+    set country.UKR.treasury round(country.UKR.treasury * 0.8)
+    meter effort clamp(meter.effort - 5, 0, 100)
+    meter home clamp(meter.home + 5, 0, 100)
+endif
+jump diary_talks
+
+# Build them ourselves, or keep asking.
+label ev_drones
+dialog drones wait
+if dialog.choice == "build"
+    set var.drones = 1
+    set country.UKR.treasury round(country.UKR.treasury / 2)
+    meter industry clamp(meter.industry + 25, 0, 100)
+else
+    meter aid clamp(meter.aid + 5, 0, 100)
+endif
+jump diary_talks
+
+# The second winter: the grid.
+label ev_blackout
+dialog blackout wait
+if dialog.choice == "defence"
+    set var.airdef = 1
+    set country.UKR.treasury round(country.UKR.treasury / 2)
+else
+    meter home clamp(meter.home - 5, 0, 100)
+endif
+jump diary_talks
+
+# Who goes next: lower the age, or hold the line with who is there.
+label ev_mob_law
+dialog mob_law wait
+if dialog.choice == "lower"
+    reinforce UKR 250000 as militia
+    meter home clamp(meter.home - 12, 0, 100)
+else
+    meter home clamp(meter.home + 3, 0, 100)
+endif
+jump diary_talks
+
+label ev_moscow_mobilises
+if meter.effort <= 40
+    jump diary_talks
+endif
+reinforce RUS 350000 at array.russia_border
+meter effort clamp(meter.effort + 10, 0, 100)
+dialog moscow_mobilises wait
+jump diary_talks
+
+# Across the border: a gamble that embarrasses Moscow or loses an army.
+label ev_incursion
+dialog incursion wait
+if dialog.choice == "go"
+    set var.incursion = 1
+    meter effort clamp(meter.effort - 15, 0, 100)
+    meter home clamp(meter.home + 6, 0, 100)
+    foreach province in country.UKR
+        set province.troops round(province.troops * 0.9)
+    next
+endif
+jump diary_talks
+
+# The refineries: it hurts Moscow; it worries Washington.
+label ev_refineries
+dialog refineries wait
+if dialog.choice == "strike"
+    meter effort clamp(meter.effort - 12, 0, 100)
+    meter aid clamp(meter.aid - 6, 0, 100)
+endif
+jump diary_talks
+
+# Wartime elections: the constitution says no; the allies ask anyway.
+label ev_elections
+dialog elections_war wait
+if dialog.choice == "hold"
+    meter aid clamp(meter.aid + 5, 0, 100)
+    meter home clamp(meter.home - 8, 0, 100)
+else
+    set var.postponed = 1
+    meter aid clamp(meter.aid - 4, 0, 100)
+    meter home clamp(meter.home + 3, 0, 100)
+endif
+jump diary_talks
+
+# November 2024: an election somewhere else decides more than ours.
+label ev_west_election
+if meter.industry >= 40
+    meter aid clamp(meter.aid - 10, 0, 100)
+else
+    meter aid clamp(meter.aid - 25, 0, 100)
+endif
+dialog west_election wait
+if var.phase == "peace"
+    jump peace_events
+endif
+jump diary_talks
+
+# The new administration's envoy, with a ceasefire already written.
+label ev_envoy
+if var.phase != "war"
+    jump diary_talks
+endif
+dialog envoy wait
+if dialog.choice == "accept"
+    set var.armistice_why = "envoy"
+    jump armistice
+endif
+meter aid clamp(meter.aid - 10, 0, 100)
+jump diary_talks
+
+# Moscow's offers, in the first year.
 label talks
 if var.ukr_start - country.UKR.province_count <= 1
     jump talks_fair
 endif
 dialog offer_hard wait
 if dialog.choice == "accept" and province.{var.kyiv}.owner == "UKR"
-    peace RUS UKR truce 24
-    peace DLR UKR
-    neutral UKR
-    objective year done
-    win "The guns stop on the lines of the day. Ukraine is smaller, neutral, and alive."
-    stop
+    set var.neutral = 1
+    set var.armistice_why = "hard"
+    jump armistice
 endif
 jump diary_month
 
@@ -384,11 +813,295 @@ if dialog.choice == "accept" and province.{var.kyiv}.owner == "UKR"
             array push back_dlr province.id
         endif
     next
-    peace RUS UKR give array.back_rus truce 24
-    peace DLR UKR give array.back_dlr
-    neutral UKR
-    objective year done
-    win "Russia withdraws to the February lines. Ukraine is neutral, and whole -- what was whole in February."
-    stop
+    cede array.back_rus to UKR
+    cede array.back_dlr to UKR
+    set var.neutral = 1
+    set var.armistice_why = "fair"
+    jump armistice
 endif
+jump diary_month
+
+# Once a year after the first: the mediator, and what the West would put its
+# name to. A guarantee needs the West still to care.
+label mediator
+dialog mediator wait
+if dialog.choice == "guarantee" and meter.aid >= 50
+    set var.guarantee = 1
+    set var.armistice_why = "mediator"
+    jump armistice
+endif
+if dialog.choice == "guarantee"
+    jump no_guarantee
+endif
+if dialog.choice == "neutral"
+    set var.neutral = 1
+    set var.armistice_why = "mediator"
+    jump armistice
+endif
+jump diary_month
+
+# Crimea: Moscow wants out, at once.
+label no_guarantee
+dialog no_guarantee wait
+jump diary_month
+
+label crimea_talks
+dialog crimea_talks wait
+if dialog.choice == "armistice"
+    set var.guarantee = 1
+    set var.armistice_why = "crimea"
+    jump armistice
+endif
+meter aid clamp(meter.aid - 5, 0, 100)
+jump diary_events
+
+# Moscow has nothing left to send.
+label exhausted
+dialog exhausted wait
+if dialog.choice == "armistice"
+    set var.guarantee = 1
+    set var.armistice_why = "exhausted"
+    jump armistice
+endif
+meter effort 15
+jump diary_events
+
+# ── The armistice: from here, the peace ──────────────────────────────────────
+label armistice
+peace RUS UKR truce 999
+peace DLR UKR truce 999
+set var.phase = "peace"
+set var.peace_start = map.turn
+set var.war = 0
+if var.neutral == 1
+    neutral UKR
+    set var.guarantee = 0
+endif
+objective year remove
+meter effort remove
+meter rearm "Russia rearms" 0 100
+meter deter "Deterrence" 0 100
+objective peace "Keep the peace to 2030"
+if var.candidate == 0
+    set var.candidate = 1
+    meter reform "The road to Brussels" 10 100
+    objective eu "Join the European Union"
+endif
+dialog armistice wait
+if var.guarantee == 0
+    jump diary_month
+endif
+dialog guaranteed wait
+jump diary_month
+
+# ── Act IV: after the guns ───────────────────────────────────────────────────
+label peace_month
+set var.p = map.turn - var.peace_start
+if map.turn == 36
+    jump ev_west_election
+endif
+label peace_events
+if var.p == 2
+    jump pv_donors
+endif
+if var.p == 5 and var.fast_money == 1
+    jump pv_scandal
+endif
+if var.p == 7
+    jump pv_veterans
+endif
+if var.p == 9
+    jump pv_election
+endif
+if var.p == 12 and meter.home >= 50
+    jump pv_returns
+endif
+if var.p == 12 or var.p == 36 or var.p == 60
+    jump pv_occupied
+endif
+label peace_reform
+if var.eu == 0 and var.candidate == 1
+    if var.p == 4
+        jump pv_courts
+    endif
+    if var.p == 15
+        jump pv_oligarchs
+    endif
+    if var.p == 22
+        jump pv_languages
+    endif
+    if var.p == 28
+        jump pv_farmers
+    endif
+    if meter.reform >= 100
+        jump pv_accession
+    endif
+endif
+label peace_rearm
+if meter.rearm >= 70 and var.rearm_warned == 0
+    jump pv_rearm_warn
+endif
+if meter.rearm >= 100
+    jump pv_test
+endif
+jump diary_month
+
+# Money to rebuild: watched, or fast.
+label pv_donors
+dialog donors wait
+if dialog.choice == "fast"
+    set var.fast_money = 1
+    set country.UKR.treasury country.UKR.treasury + 400
+    meter home clamp(meter.home + 10, 0, 100)
+else
+    set country.UKR.treasury country.UKR.treasury + 200
+    meter reform clamp(meter.reform + 8, 0, 100)
+endif
+jump peace_reform
+
+label pv_scandal
+meter aid clamp(meter.aid - 10, 0, 100)
+meter reform clamp(meter.reform - 10, 0, 100)
+meter home clamp(meter.home - 5, 0, 100)
+dialog scandal wait
+jump peace_reform
+
+label pv_veterans
+dialog veterans wait
+if dialog.choice == "pension"
+    set country.UKR.treasury round(country.UKR.treasury * 0.7)
+    meter home clamp(meter.home + 8, 0, 100)
+else
+    meter home clamp(meter.home - 8, 0, 100)
+endif
+jump peace_reform
+
+# The first election after the war: a candidate who promises it is over.
+label pv_election
+dialog peace_election wait
+if dialog.choice == "reform"
+    meter reform clamp(meter.reform + 10, 0, 100)
+    meter home clamp(meter.home - 6, 0, 100)
+else
+    meter home clamp(meter.home + 8, 0, 100)
+    meter reform clamp(meter.reform - 10, 0, 100)
+    meter industry clamp(meter.industry - 10, 0, 100)
+endif
+jump peace_reform
+
+label pv_returns
+meter home clamp(meter.home + 6, 0, 100)
+dialog returns wait
+jump peace_reform
+
+# The occupied land, once a year or so: wait, talk, or take it.
+label pv_occupied
+dialog occupied wait
+if dialog.choice == "talk" and meter.deter >= 70 and province.{var.donbas}.owner != "UKR"
+    cede var.donbas to UKR
+    jump occupied_talks
+endif
+if dialog.choice == "talk"
+    jump occupied_refused
+endif
+if dialog.choice == "take"
+    meter aid clamp(meter.aid - 20, 0, 100)
+    set var.guarantee = 0
+    jump war_again
+endif
+jump peace_reform
+
+label occupied_talks
+dialog occupied_talks wait
+jump peace_reform
+
+label occupied_refused
+dialog occupied_refused wait
+jump peace_reform
+
+label pv_courts
+dialog courts wait
+if dialog.choice == "clean"
+    meter reform clamp(meter.reform + 15, 0, 100)
+    meter home clamp(meter.home - 4, 0, 100)
+endif
+jump peace_rearm
+
+label pv_oligarchs
+dialog oligarchs wait
+if dialog.choice == "law"
+    meter reform clamp(meter.reform + 12, 0, 100)
+    meter industry clamp(meter.industry - 5, 0, 100)
+endif
+jump peace_rearm
+
+label pv_languages
+dialog languages wait
+if dialog.choice == "grant"
+    meter reform clamp(meter.reform + 10, 0, 100)
+    meter home clamp(meter.home - 5, 0, 100)
+endif
+jump peace_rearm
+
+label pv_farmers
+dialog farmers wait
+if dialog.choice == "quota"
+    set country.UKR.treasury round(country.UKR.treasury * 0.8)
+    meter reform clamp(meter.reform + 8, 0, 100)
+else
+    meter aid clamp(meter.aid - 6, 0, 100)
+endif
+jump peace_rearm
+
+label pv_accession
+set var.eu = 1
+objective eu done
+meter reform remove
+meter aid clamp(meter.aid + 15, 0, 100)
+meter home clamp(meter.home + 10, 0, 100)
+dialog accession wait
+jump peace_rearm
+
+label pv_rearm_warn
+set var.rearm_warned = 1
+dialog rearm_warn wait
+if dialog.choice == "invest"
+    set country.UKR.treasury round(country.UKR.treasury / 2)
+    meter industry clamp(meter.industry + 15, 0, 100)
+endif
+jump diary_month
+
+# Moscow has rebuilt. It looks at the deterrence, and decides.
+label pv_test
+if meter.deter >= 60
+    meter rearm 40
+    set var.rearm_warned = 0
+    meter home clamp(meter.home + 5, 0, 100)
+    jump stood_down
+endif
+dialog second_invasion wait
+jump war_again
+
+label stood_down
+dialog stood_down wait
+jump diary_month
+
+# ── The war again, whoever started it ────────────────────────────────────────
+label war_again
+set var.phase = "war"
+set var.wars = var.wars + 1
+set var.war_start = map.turn
+set var.neutral = 0
+neutral UKR off
+truce RUS UKR 0
+truce DLR UKR 0
+set country.RUS.at_war_with UKR true
+meter rearm remove
+meter deter remove
+objective peace failed
+meter effort "Moscow's war effort" 80 100
+set var.exhausted_asked = 0
+reinforce RUS 500000 at array.russia_border
+set var.kfloor = round(100000 + meter.aid * 2000 + meter.home * 1000)
+set province.{var.kyiv}.troops max(province.{var.kyiv}.troops, var.kfloor)
 jump diary_month

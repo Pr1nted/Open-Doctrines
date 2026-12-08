@@ -1,0 +1,13 @@
+@Admiral
+*flagskibet, ud for de flamske banker*
+---
+@Admiral
+Den engelske og den franske flåde ligger sammen i Sole Bay, tager vand ind og
+krænger skibene. De tror, vi ligger i havn. **Hvis vi sejler i nat, kan vi være
+over dem ved daggry**, og de må kæmpe med halvdelen af skibene stadig for anker.
+---
+@Advisor
+Hvis det går galt, har vi ingen flåde, og intet forhindrer dem i at gå i land på
+kysten bag vandet.
+> Sejl i nat. -> fight
+> Hold flåden hjemme for at vogte kysten. -> guard

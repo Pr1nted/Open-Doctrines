@@ -1,0 +1,14 @@
+@Kessler
+*kohtelias, niin kuin mies on kohtelias, kun hän on jo päättänyt*
+---
+@Kessler
+Valtakunta pyytää hyvin vähän. Danzig, joka on saksalainen, palaa Saksalle.
+Ja maantie ja rautatie käytävänne poikki, jotta saksalaiset voivat matkustaa
+saksalaisten luo ilman Puolan lupaa.
+---
+@Advisor
+Anna heille Danzig, niin käytävä on seuraava. Kieltäydy, niin heillä on
+tekosyynsä.
+> Kieltäydytään. Ei tuumaakaan. -> refuse
+> Annetaan heille Danzig. Ostetaan rauha. -> danzig
+> Ei sanota vielä mitään. Kysytään ensin Lontoolta. -> london

@@ -1,0 +1,13 @@
+@Speaker
+*il forte sulla collina, con la banda di guerra che si raduna*
+---
+@Speaker
+La gente oltre le colline occidentali razzia i nostri pascoli estivi. Il Popolo
+delle Colline metterà fine a tutto questo. **I vostri giovani ci devono
+un'estate.**
+---
+@Advisor
+Alcuni non torneranno. Se rifiutiamo, il Popolo delle Colline se ne ricorderà
+ogni volta che ci conterà.
+> Mandarli. -> go
+> Quest'anno abbiamo sepolto abbastanza gente. -> refuse

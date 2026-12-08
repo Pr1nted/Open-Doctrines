@@ -1,0 +1,14 @@
+@Signals Officer
+*von den Seemauern, im Morgengrauen*
+---
+@Signals Officer
+Sie haben Schiffe über den Hügel hinter Galata gezogen, auf gefetteten
+Stämmen, und sie hinter der Kette ins Goldene Horn gesetzt. Siebzig Stück.
+**Jetzt muss auch die Hafenmauer besetzt werden**, mit Männern, die wir nicht
+haben.
+---
+@Advisor
+Wir könnten heute Nacht Brander gegen sie schicken. Wird der Angriff verraten,
+verlieren wir die Männer und die Schiffe.
+> Die Brander schicken. -> fireships
+> Die Hafenmauer besetzen und abwarten. -> wait

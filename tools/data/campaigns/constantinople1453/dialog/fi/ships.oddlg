@@ -1,0 +1,13 @@
+@Signals Officer
+*merimuureilta, aamunkoitteessa*
+---
+@Signals Officer
+He ovat vetäneet laivoja Galatan takaisen mäen yli rasvatuilla tukeilla ja
+laskeneet ne Kultaiseen sarveen ketjun taakse. Seitsemänkymmentä laivaa.
+**Satamamuuri on nyt miehitettävä myös**, miehillä, joita meillä ei ole.
+---
+@Advisor
+Voisimme lähettää palolaivoja niitä vastaan tänä yönä. Jos hyökkäys
+kavalletaan, menetämme sekä miehet että laivat.
+> Lähetetään palolaivat. -> fireships
+> Miehitetään satamamuuri ja odotetaan. -> wait

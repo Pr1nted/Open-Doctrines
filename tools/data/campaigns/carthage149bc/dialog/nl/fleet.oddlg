@@ -1,0 +1,10 @@
+@Advisor
+Er is hout in de stad, en oude scheepsbouwers die nog weten hoe het moet. We
+kunnen in het geheim een vloot bouwen, in de binnenhaven — vijftig schepen. Of
+we zetten elke timmerman op de muren.
+---
+@Signals Officer
+Een vloot kan de blokkade doorbreken. Ze kan het volk ook ergens heen brengen
+waar Rome niet is, als het zover komt.
+> Bouw de vloot. -> fleet
+> Alles naar de muren. -> walls

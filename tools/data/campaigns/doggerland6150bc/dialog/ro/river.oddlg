@@ -1,0 +1,17 @@
+@Elder
+*o pirogă din sud, la schimbarea mareei*
+---
+@Elder
+Drumul prin mlaștină nu va mai fi drum până la vară. Oamenii Râului au pământ
+pe țărmul de nord care se inundă iarna; construiți-vă casele pe movile, ca
+noi, și e al vostru. **Veniți acum, cât încă se mai poate merge pe jos.**
+---
+@Elder
+Nu-l dăm pe degeaba. Tinerii noștri merg în fiecare an la granița cu Oamenii
+Pădurii, iar unii nu se mai întorc. Ai voștri vor merge cu ei.
+---
+@Advisor
+E cel mai ușor drum care ni se va oferi. S-ar putea să fie și ultima dată când
+ne întreabă cineva ce vrem.
+> Spre sud, toți, înainte să se închidă mlaștina. -> south
+> Nu încă. Poporul Dogger nu pleacă nicăieri ca tinerii altcuiva. -> stay

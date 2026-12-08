@@ -1,0 +1,14 @@
+@Kovalyov
+*en la dacha de Crimea, con los teléfonos cortados*
+---
+@Kovalyov
+El tratado no se firmará. Se ha formado un Comité Estatal para el Estado de
+Emergencia. Usted está enfermo y ha pedido al vicepresidente que actúe en su
+lugar. O puede firmar el decreto usted mismo y encabezarlo.
+---
+@Advisor
+Si nos unimos a ellos, la Unión la sostienen los tanques, y todas las
+repúblicas lo saben. Si nos negamos, depende de Moscú: de si Rusia respalda a
+su presidente, o a ellos.
+> Firmar el decreto. Encabezar el Comité. -> join
+> Negarse. Que me arresten. -> refuse

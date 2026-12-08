@@ -1,0 +1,14 @@
+@Envoy
+*na Porta Dourada, sob bandeira de tréguas*
+---
+@Envoy
+O Sultão é misericordioso, e não é paciente. Entreguem-lhe a cidade, e o
+Imperador poderá ir para a Moreia com a sua corte, o seu tesouro e o seu povo,
+e governá-la como amigo do Sultão enquanto viver. Recusem, e na primavera a
+cidade será tomada e entregue aos soldados durante três dias.
+---
+@Advisor
+**É a Moreia, e as nossas vidas, contra a Cidade.** Nenhum imperador a
+entregou em mil anos.
+> Aceitar. Roma é o seu povo, não as suas muralhas. -> accept
+> Recusar. -> refuse

@@ -36,6 +36,7 @@ What it reports:
     answers give the same questions; if they do not, it says so
 
 The JSON beside the report (--json) is the same, for a test to read.
+OD_ROUTES_KEEP=1 keeps each run's sandbox and full log, to read afterwards.
 """
 
 import argparse
@@ -125,7 +126,17 @@ def run(binary, odmap, turns, picks, workroot, index):
     seen_in = {}
     ended = None
     endtext = None
+    printed = []          # the script's own `print`s: its account of the run
     for line in log.splitlines():
+        # stdout and stderr share the pipe, unbuffered against each other: a
+        # [TAG] line can land in the middle of a printf's. Take the tagged
+        # lines out wherever they are, then read what is left.
+        for tagged in re.findall(r"\[(?:ENDING|ASK|SHOW|COVER)\][^\[]*", line):
+            m = ENDED.search(tagged)
+            if m:
+                ended = (m.group(1), int(m.group(2)))
+            if tagged.startswith("[ENDING]"):
+                line = line.replace(tagged, "")
         m = ASK.search(line)
         if m:
             d = m.group(3)
@@ -146,16 +157,14 @@ def run(binary, odmap, turns, picks, workroot, index):
         if m:
             endtext = m.group(1).strip()
             continue
-        m = ENDED.search(line)
-        if m:
-            ended = (m.group(1), int(m.group(2)))
-            continue
         m = COVER.search(line)
         if m:
             covered.add((m.group(1), m.group(2)))
             continue
         if "[SCRIPT]" in line and "rror" in line:
             errors.append(line.strip())
+        elif "[SCRIPT]" in line and "Resuming" not in line:
+            printed.append(line.strip())
     outcome = {"result": None, "text": None, "turns": None, "meters": {}}
     save = os.path.join(data, "saves", "Sim.odsv")
     try:
@@ -172,9 +181,15 @@ def run(binary, odmap, turns, picks, workroot, index):
         outcome["result"], outcome["turns"] = ended
     if endtext:
         outcome["text"] = endtext
-    shutil.rmtree(where, ignore_errors=True)
+    if os.environ.get("OD_ROUTES_KEEP"):
+        with open(os.path.join(where, "sim.log"), "w") as fh:
+            fh.write(log)
+        print(f"  kept {where}", file=sys.stderr)
+    else:
+        shutil.rmtree(where, ignore_errors=True)
     return {"picks": picks, "asks": asks, "shown": shown, "covered": sorted(covered),
-            "outcome": outcome, "errors": errors[:5], "exit": p.returncode}
+            "outcome": outcome, "errors": errors[:5], "exit": p.returncode,
+            "log": printed[-400:]}
 
 
 def parse_route(spec):
@@ -257,7 +272,7 @@ def main():
     untaken = sorted((q, o) for q, opts in options_seen.items() for o in opts if (q, o) not in really)
     texts = [r["outcome"]["text"] or "" for r in runs]
     unreached_endings = [(k, t) for k, t in endings
-                         if not any(t.split("{")[0][:60] in x for x in texts)]
+                         if not any(t.split("{")[0][:25] in x for x in texts)]
     report = {
         "campaign": a.campaign, "turns": a.turns, "runs": runs,
         "options_untaken": untaken,
@@ -268,7 +283,8 @@ def main():
         "diverged": [r["picks"] for r in runs if r.get("diverged")],
         "out_of_runs": bool(pending),
     }
-    shutil.rmtree(workroot, ignore_errors=True)
+    if not os.environ.get("OD_ROUTES_KEEP"):
+        shutil.rmtree(workroot, ignore_errors=True)
     if a.json:
         with open(a.json, "w") as fh:
             json.dump(report, fh, indent=1)

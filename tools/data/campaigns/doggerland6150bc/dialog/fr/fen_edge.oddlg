@@ -1,0 +1,18 @@
+@Speaker
+*la lisière des marais, là où le pays du Peuple des Collines rejoint le nôtre*
+---
+@Speaker
+Le Peuple des Collines a plus de terres que de gens, et les marais sont
+humides et pleins d'oiseaux, et personne chez nous n'en veut. **Apportez-nous
+de l'ambre et du silex, et vos filles pour épouser nos fils, et les marais
+pourront être à vous.**
+---
+@Speaker
+Et souvenez-vous à qui appartient le pays de l'autre côté des marais. Nous
+regarderons combien vous serez à venir.
+---
+@Advisor
+Tout ce que nous avons mis de côté y passera, et à chaque saison de faim le
+Peuple des Collines se souviendra que nous sommes des étrangers.
+> Leur donner ce qu'ils demandent. Les marais feront l'affaire. -> ask
+> Pas encore. -> later

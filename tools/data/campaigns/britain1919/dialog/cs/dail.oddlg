@@ -1,0 +1,15 @@
+@Byrne
+*prohlášení, přečtené v Mansion House v Dublinu*
+---
+@Byrne
+Zvolení zástupci irského lidu se sešli jako parlament Irska. Irsko je
+republika. Žádáme národy světa, aby ji uznaly, a žádáme Británii, aby
+stáhla svou posádku.
+---
+@Advisor
+Samospráva byla slíbena v roce 1914 a kvůli válce odložena. Udělte ji teď
+a republikáni se možná spokojí s méně než republikou. Nebo pošlete vojáky
+a policisty a uvidíme, kdo se unaví dřív.
+> Nabídnout samosprávu. -> home_rule
+> Potlačit Dáil. Poslat policii a vojáky. -> suppress
+> Nevšímat si toho. Dublin není Paříž. -> ignore

@@ -1,0 +1,14 @@
+@Signals Officer
+*la passe de Khyber, mai*
+---
+@Signals Officer
+Le nouvel émir a proclamé l'Afghanistan entièrement indépendant, politique
+étrangère comprise, et son armée a franchi la frontière. Les tribus de notre
+côté se soulèvent avec lui.
+---
+@Advisor
+Nous pouvons gagner, à un prix que nous ne pouvons pas payer. Ou nous pouvons
+lui donner ce qu'il demande : un pays qui mène sa propre politique étrangère,
+ce qu'il fait de toute façon.
+> Combattre. Renforcer la frontière. -> fight
+> Reconnaître l'indépendance afghane. -> concede

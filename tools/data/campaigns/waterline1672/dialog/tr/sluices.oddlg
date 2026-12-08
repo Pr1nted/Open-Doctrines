@@ -1,0 +1,18 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Signals Officer
+*Muiden'deki set, savak bekçileriyle*
+---
+@Signals Officer
+Fransızlar Ren'i geçip Betuwe'ye girdi. IJssel'deki garnizonlar savaşmadan
+teslim oldu. **Suyun yükselmesi bir ay sürer.** Savakları şimdi açarsak onlar
+Utrecht'e varmadan su yükselir. Beklersek çiftçiler hasatlarını korur, biz de
+umut ederiz.
+---
+@Advisor
+Zuiderzee'den ırmaklara bütün hat Holland'ı kapatır. Yalnızca kuzey yarısı --
+Muiden'den Gorinchem'e -- maliyetin yarısını kurtarır ve tek giriş yolu olarak
+güneydeki ırmakları bırakır.
+> Bütün savakları açın. Bütün hat. -> full
+> Yalnızca kuzey hattı. -> north
+> Bekleyin. Henüz değil. -> wait

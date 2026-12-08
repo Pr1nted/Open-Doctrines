@@ -1,0 +1,14 @@
+@Admiral
+*a zászlóshajó, a flamand zátonyok előtt*
+---
+@Admiral
+Az angol és a francia flotta együtt van a Sole Bayben, vizet vesznek fel és
+tisztítják a hajótestet. Azt hiszik, a kikötőben vagyunk. **Ha ma éjjel
+kifutunk, hajnalra rajtuk lehetünk**, és úgy kell harcolniuk, hogy hajóik fele
+még horgonyon áll.
+---
+@Advisor
+Ha rosszul sül el, nincs flottánk, és semmi sem akadályozza meg, hogy a víz
+mögötti parton partra szálljanak.
+> Ma éjjel kifutunk. -> fight
+> A flotta itthon marad, hogy őrizze a partot. -> guard

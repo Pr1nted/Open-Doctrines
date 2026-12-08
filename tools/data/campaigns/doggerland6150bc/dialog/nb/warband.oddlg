@@ -1,0 +1,12 @@
+@Speaker
+*åsfestningen, der krigerflokken samles*
+---
+@Speaker
+Folket bortenfor åsene i vest plyndrer sommerbeitene våre. Åsfolket skal gjøre
+slutt på det. **De unge mennene deres skylder oss en sommer.**
+---
+@Advisor
+Noen av dem kommer ikke tilbake. Nekter vi, vil Åsfolket huske det hver gang
+de teller oss.
+> Send dem. -> go
+> Vi har begravd nok folk i år. -> refuse

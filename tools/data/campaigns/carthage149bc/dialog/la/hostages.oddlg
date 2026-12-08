@@ -1,0 +1,14 @@
+@Consul
+*in suggestu apud Uticam, legatis infra stantibus*
+---
+@Consul
+Senatus petitionem vestram de pace considerabit. In signum fidei Carthago
+trecentos obsides in Siciliam mittet: filios eorum qui in consilio vestro
+sedent. Intra triginta dies.
+---
+@Advisor
+Liberi nostri. Nullum militem, nullam navem constat. Aut recusamus, nunc,
+dum exercitus et classis adhuc in manibus nostris sunt — et Roma bellum suum
+mense maturius habet.
+> Obsides mitte. -> comply
+> Recusa. Si bellum est, nunc sit bellum. -> refuse

@@ -1,0 +1,13 @@
+@Signals Officer
+*no jūras mūriem, rītausmā*
+---
+@Signals Officer
+Viņi ir pārvilkuši kuģus pāri kalnam aiz Galatas, pa ieziestiem baļķiem, un
+ielaiduši tos Zelta ragā aiz ķēdes. Septiņdesmit kuģu. **Tagad jāaizstāv arī
+ostas mūris**, ar vīriem, kuru mums nav.
+---
+@Advisor
+Mēs varētu šonakt sūtīt pret tiem uguns kuģus. Ja uzbrukumu nodos, zaudēsim gan
+vīrus, gan kuģus.
+> Sūtīt uguns kuģus. -> fireships
+> Aizstāvēt ostas mūri un gaidīt. -> wait

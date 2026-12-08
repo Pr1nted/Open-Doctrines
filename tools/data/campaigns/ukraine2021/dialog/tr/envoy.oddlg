@@ -1,0 +1,15 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Whitcombe
+Kısa keseceğim. Başkan bunun bitmesini istiyor. Masada bir ateşkes var:
+hatlar olduğu gibi, yabancı asker yok, kimseden söz yok.
+---
+@Whitcombe
+İmzalarsanız yeniden inşa için para gelmeye devam eder. Reddederseniz
+nedenini Başkanıma açıklamak zorunda kalırsınız.
+---
+@Advisor
+Arkasında kimsenin olmadığı bir ateşkes. Moskova yeniden gelirse kimsenin
+bizimle geleceğini söyleyen yazılı hiçbir şey yok.
+> Ateşkesi kabul edin. -> accept
+> Reddedin. Güvenceler olmadan olmaz. -> refuse

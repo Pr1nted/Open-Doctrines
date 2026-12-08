@@ -1,0 +1,11 @@
+@Signals Officer
+Humaitá ist auf halber Ration. Die Garnison isst die Maultiere.
+---
+@Advisor
+In Asunción liegt ein Dampfer, der es nachts flussabwärts versuchen könnte,
+beladen mit allem, was die Staatskasse kaufen kann. Kommt er durch, hält die
+Festung ein weiteres halbes Jahr, und die Zeitungen in Rio werden wissen
+wollen, wie fünf Panzerschiffe einen einzigen Dampfer verfehlen konnten. Kommt
+er nicht durch, liegt das Geld auf dem Grund des Flusses.
+> Die Blockade durchbrechen. Die halbe Staatskasse. -> run
+> Das Geld behalten. Humaitá hält mit dem, was es hat. -> hold

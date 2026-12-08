@@ -1,0 +1,14 @@
+@Signals Officer
+*desde las murallas marítimas, al amanecer*
+---
+@Signals Officer
+Han arrastrado barcos por la colina detrás de Gálata, sobre troncos
+engrasados, y los han metido en el Cuerno de Oro por detrás de la cadena.
+Setenta. **Ahora también hay que guarnecer la muralla del puerto**, con
+hombres que no tenemos.
+---
+@Advisor
+Podríamos lanzar brulotes contra ellos esta noche. Si alguien traiciona el
+ataque, perdemos los hombres y los barcos.
+> Lanzar los brulotes. -> fireships
+> Guarnecer la muralla del puerto y esperar. -> wait

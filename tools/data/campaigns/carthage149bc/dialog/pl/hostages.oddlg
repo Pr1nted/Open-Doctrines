@@ -1,0 +1,14 @@
+@Consul
+*na podwyższeniu w Utyce, posłowie u jego stóp*
+---
+@Consul
+Senat rozważy waszą prośbę o pokój. Na znak dobrej woli Kartagina wyśle na
+Sycylię trzystu zakładników: synów członków waszej rady. W ciągu trzydziestu
+dni.
+---
+@Advisor
+Nasze własne dzieci. Nie kosztuje to ani jednego żołnierza, ani jednego
+okrętu. Albo odmówimy, teraz, gdy armia i flota są jeszcze w naszych rękach —
+i Rzym dostanie swoją wojnę miesiąc wcześniej.
+> Wysłać zakładników. -> comply
+> Odmówić. Jeśli ma być wojna, niech będzie teraz. -> refuse

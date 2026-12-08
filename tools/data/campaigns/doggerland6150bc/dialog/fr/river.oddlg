@@ -1,0 +1,18 @@
+@Elder
+*une pirogue venue du sud, à la renverse de la marée*
+---
+@Elder
+La route du marais ne sera plus une route cet été. Le Peuple du Fleuve a des
+terres sur la rive nord qui sont inondées l'hiver ; bâtissez vos maisons sur
+des tertres, comme nous, et elles sont à vous. **Venez maintenant, tant que
+vous pouvez encore y aller à pied.**
+---
+@Elder
+Nous ne les donnons pas. Nos jeunes hommes vont chaque année à la frontière du
+Peuple des Forêts, et certains ne reviennent pas. Les vôtres iront avec eux.
+---
+@Advisor
+C'est la route la plus facile qu'on nous offrira. C'est peut-être aussi la
+dernière fois que quelqu'un nous demandera ce que nous voulons.
+> Aller au sud, tous, avant que le marais se ferme. -> south
+> Pas encore. Le peuple du Dogger ne va nulle part comme les jeunes hommes de quelqu'un. -> stay

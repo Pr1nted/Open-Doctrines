@@ -1,0 +1,10 @@
+@Advisor
+*il porto, di notte*
+---
+@Advisor
+C'è una nave nel porto, una veneziana, che stanotte forzerà il blocco. Può
+portare in Morea l'Imperatore, la corte e le insegne. **La città non può
+resistere ancora a lungo.** Se l'Imperatore viene preso, Roma finisce qui. Se
+è a Mistrà, Roma è ovunque si trovi lui.
+> Salpare. Roma continua in Morea. -> sail
+> L'Imperatore resta con la sua città. -> stay

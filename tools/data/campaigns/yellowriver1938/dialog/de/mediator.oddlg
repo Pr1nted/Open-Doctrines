@@ -1,0 +1,15 @@
+@Mediator
+*ein Privatraum in der Botschaft*
+---
+@Mediator
+Tokio hat meine Regierung gebeten, eine Botschaft zu überbringen. Erkennen Sie
+Mandschukuo an, akzeptieren Sie japanische Garnisonen im Norden und eine
+Regierung in Nanjing, die Tokio vernünftig findet, und der Krieg endet. **Es
+wäre Frieden, noch in diesem Jahr.** Berlin meint, Sie sollten annehmen; Berlin
+wäre es lieber, Japan kämpfte gegen die Russen.
+---
+@Advisor
+Es ist alles nördlich des Gelben Flusses, und eine Marionette in unserer alten
+Hauptstadt. Es wäre auch Frieden.
+> Annehmen. -> accept
+> Ablehnen. -> refuse

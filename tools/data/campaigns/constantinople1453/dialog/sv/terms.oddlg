@@ -1,0 +1,14 @@
+@Envoy
+*vid Gyllene porten, under vit flagg*
+---
+@Envoy
+Sultanen är barmhärtig, och han är inte tålmodig. Ge honom staden, så får
+kejsaren dra till Morea med sitt hov, sin skatt och sitt folk, och styra den
+som sultanens vän så länge han lever. Vägra, och till våren tas staden och
+lämnas åt soldaterna i tre dagar.
+---
+@Advisor
+**Det är Morea, och våra liv, mot Staden.** Ingen kejsare har gett upp den på
+tusen år.
+> Godta. Rom är sitt folk, inte sina murar. -> accept
+> Vägra. -> refuse

@@ -1,0 +1,17 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Byrne
+*Dublin'de Mansion House'da okunan bir bildiri*
+---
+@Byrne
+İrlanda halkının seçilmiş temsilcileri İrlanda parlamentosu olarak toplandı.
+İrlanda bir cumhuriyettir. Dünya uluslarından onu tanımalarını, Britanya'dan da
+garnizonunu çekmesini istiyoruz.
+---
+@Advisor
+Özerklik 1914'te vaat edildi ve savaş yüzünden rafa kaldırıldı. Şimdi verin,
+cumhuriyetçiler belki cumhuriyetten azına razı olur. Ya da asker ve jandarma
+gönderin ve kimin önce yorulacağını görün.
+> Özerklik önerin. -> home_rule
+> Dáil'i bastırın. Jandarmayı ve askerleri gönderin. -> suppress
+> Görmezden gelin. Dublin, Paris değil. -> ignore

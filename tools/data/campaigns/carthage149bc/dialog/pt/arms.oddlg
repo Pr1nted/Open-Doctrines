@@ -1,0 +1,11 @@
+@Consul
+Os reféns chegaram. Roma está satisfeita. Uma vez que Cartago quer a paz,
+Cartago não precisa de armas. Todas as armaduras, todas as catapultas, todos
+os navios de guerra, entregues no acampamento romano.
+---
+@Advisor
+Duzentas mil armaduras. Duas mil catapultas. Se as entregarmos, não nos fica
+nada com que recusar. Se recusarmos, os reféns estão na Sicília, e Roma
+lembrar-se-á de quem os enviou.
+> Entregar as armas. -> comply
+> Recusar. -> refuse

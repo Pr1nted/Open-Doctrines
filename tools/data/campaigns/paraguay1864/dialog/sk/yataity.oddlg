@@ -1,0 +1,13 @@
+@Mediator
+*stretnutie medzi líniami, pod bielou vlajkou*
+---
+@Mediator
+Aliancia uzavrie mier. Chaco pripadne Argentíne, územie nad riekou Apa
+Brazílii a vláda v Asunción sa vymení — s mužmi, ktorí túto vojnu začali,
+mier nebude.
+---
+@Advisor
+Žiadajú nás, aby sme sa vzdali vedenia krajiny a tretiny jej územia. Inak
+vojna pokračuje, kým nezostane nikto, za koho by sa dal uzavrieť mier.
+> Prijať. Paraguaj prežije, menší a bez nás. -> accept
+> Odmietnuť. Humaitá vydrží. -> refuse

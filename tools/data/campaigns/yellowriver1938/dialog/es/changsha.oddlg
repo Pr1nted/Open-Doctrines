@@ -1,0 +1,9 @@
+@Signals Officer
+*Changsha, de noche*
+---
+@Signals Officer
+Dicen que los japoneses están a un día de Changsha. El comandante de la
+guarnición tiene órdenes de no dejarles nada -- ni graneros, ni fábricas, ni
+ciudad. El combustible está colocado. **Espera la orden.**
+> Dar la orden. -> burn
+> Changsha no. -> spare

@@ -1,0 +1,13 @@
+@Elder
+*une pirogue au tertre, chargée de lances*
+---
+@Elder
+C'est la saison. Le Peuple des Forêts brûle nos pièges sur le haut du fleuve,
+et les jeunes hommes du Peuple du Fleuve vont brûler les leurs. **Les vôtres
+aussi. C'était le marché.**
+---
+@Advisor
+Ils ne reviendront pas tous. Si nous refusons, la rive nord sera de nouveau
+à eux à la prochaine marée.
+> Les envoyer. Un marché est un marché. -> send
+> Nous sommes venus ici pour vivre, pas pour mourir sur le fleuve d'un autre. -> refuse

@@ -1,0 +1,14 @@
+@Admiral
+*okręt flagowy, przy ławicach flamandzkich*
+---
+@Admiral
+Floty angielska i francuska stoją razem w zatoce Sole Bay, biorą wodę
+i kilują okręty. Myślą, że jesteśmy w porcie. **Jeśli wypłyniemy dziś
+w nocy, możemy być przy nich o świcie**, a będą walczyć z połową okrętów
+wciąż na kotwicy.
+---
+@Advisor
+Jeśli coś pójdzie źle, nie będziemy mieć floty i nic nie powstrzyma ich
+przed lądowaniem na wybrzeżu za wodą.
+> Wypłynąć dziś w nocy. -> fight
+> Zatrzymać flotę w kraju do ochrony wybrzeża. -> guard

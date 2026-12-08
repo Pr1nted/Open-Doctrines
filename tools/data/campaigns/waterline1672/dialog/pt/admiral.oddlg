@@ -1,0 +1,14 @@
+@Admiral
+*o navio-almirante, ao largo dos bancos da Flandres*
+---
+@Admiral
+As frotas inglesa e francesa estão juntas em Sole Bay, a fazer aguada e a
+querenar. Julgam que estamos no porto. **Se zarparmos esta noite, podemos
+cair sobre eles ao amanhecer**, e vão combater com metade dos navios ainda
+fundeados.
+---
+@Advisor
+Se correr mal ficamos sem frota, e nada os impede de desembarcar na costa
+por trás da água.
+> Zarpar esta noite. -> fight
+> Manter a frota em casa para guardar a costa. -> guard

@@ -1,0 +1,17 @@
+@Elder
+*cənubdan oyma qayıq, qabarmanın dönüşündə*
+---
+@Elder
+Bataqlıq yolu yaya qədər yol olmayacaq. Çay Xalqının şimal sahilində qışda
+su basan torpağı var; evlərinizi bizim kimi yığma təpələrin üstündə tikin, sizin
+olsun. **İndi gəlin, hələ piyada keçə bilərkən.**
+---
+@Elder
+Onu pulsuz vermirik. Bizim gənclər hər il Meşə Xalqının sərhədinə gedir,
+bəziləri qayıtmır. Sizinkilər də onlarla gedəcək.
+---
+@Advisor
+Bu, bizə təklif olunacaq ən asan yoldur. Bəlkə də kiminsə bizdən nə
+istədiyimizi soruşduğu son dəfədir.
+> Hamımız cənuba, bataqlıq bağlanmamış. -> south
+> Hələ yox. Doqqer xalqı heç yerə kiminsə gəncləri kimi getmir. -> stay

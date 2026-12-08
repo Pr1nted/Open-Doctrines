@@ -1,0 +1,13 @@
+@Signals Officer
+*meldunek ze wschodniej granicy*
+---
+@Signals Officer
+Armia ma karabin dla co trzeciego człowieka. Są dwa sposoby, żeby to
+naprawić, a rada sfinansuje tylko jeden.
+---
+@Advisor
+Indie sprzedadzą nam nowoczesne karabiny i moździerze i przeszkolą ludzi.
+Albo klasztory dadzą nam ludzi: dziesiątki tysięcy, źle uzbrojonych, którzy
+nie uciekną.
+> Kupić karabiny od Indii. -> india
+> Ogłosić pobór w klasztorach. -> levies

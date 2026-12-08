@@ -1,0 +1,11 @@
+@Consul
+Los rehenes han llegado. Roma está satisfecha. Puesto que Cartago quiere la
+paz, Cartago no necesita armas. Cada armadura, cada catapulta, cada nave de
+guerra, entregadas en el campamento romano.
+---
+@Advisor
+Doscientas mil armaduras. Dos mil catapultas. Si las entregamos, no nos queda
+nada con que negarnos. Si nos negamos, los rehenes están en Sicilia, y Roma
+recordará quién los envió.
+> Entregar las armas. -> comply
+> Negarse. -> refuse

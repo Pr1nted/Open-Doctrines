@@ -1,0 +1,14 @@
+@Mediator
+*et privat værelse på ambassaden*
+---
+@Mediator
+Tokyo har bedt min regering bringe et budskab. Anerkend Manchukuo, accepter
+japanske garnisoner i nord og en regering i Nanjing, som Tokyo finder rimelig,
+så slutter krigen. **Det ville være fred i år.** Berlin mener, I bør tage imod
+det; Berlin ville hellere se Japan kæmpe mod russerne.
+---
+@Advisor
+Det er alt nord for Den Gule Flod og en marionet i vores gamle hovedstad. Det
+ville også være fred.
+> Accepter. -> accept
+> Afvis. -> refuse

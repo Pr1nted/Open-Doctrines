@@ -1,0 +1,11 @@
+@Advisor
+Un rapporto sui territori occupati: nuovi passaporti, nuovi libri di scuola,
+gente fatta arrivare e gente fatta andare via.
+---
+@Advisor
+Possiamo aspettare — l'armistizio regge, e il tempo non è dalla loro parte per
+sempre. Possiamo trattare — il che funziona solo se Mosca crede che potremmo
+riprenderceli. Oppure possiamo riprenderceli, e violare noi l'armistizio.
+> Aspettare. -> wait
+> Trattare. Fare loro un'offerta. -> talk
+> Riprenderceli. -> take

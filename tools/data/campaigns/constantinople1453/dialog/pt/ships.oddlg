@@ -1,0 +1,13 @@
+@Signals Officer
+*das muralhas marítimas, ao amanhecer*
+---
+@Signals Officer
+Arrastaram navios por cima da colina atrás de Gálata, sobre troncos untados,
+e meteram-nos no Corno de Ouro por trás da corrente. Setenta. **Agora também
+é preciso guarnecer a muralha do porto**, com homens que não temos.
+---
+@Advisor
+Podíamos lançar brulotes contra eles esta noite. Se o ataque for denunciado,
+perdemos os homens e os navios.
+> Lançar os brulotes. -> fireships
+> Guarnecer a muralha do porto e esperar. -> wait

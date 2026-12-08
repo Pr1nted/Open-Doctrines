@@ -1,0 +1,13 @@
+@Speaker
+*le fort des collines, la bande de guerre se rassemble*
+---
+@Speaker
+Les gens d'au-delà des collines de l'ouest pillent nos pâturages d'été. Le
+Peuple des Collines va y mettre fin. **Vos jeunes hommes nous doivent un
+été.**
+---
+@Advisor
+Certains ne reviendront pas. Si nous refusons, le Peuple des Collines s'en
+souviendra chaque fois qu'il nous comptera.
+> Les envoyer. -> go
+> Nous avons enterré assez des nôtres cette année. -> refuse

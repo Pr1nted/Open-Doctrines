@@ -1,0 +1,13 @@
+@Mediator
+*susitikimas tarp linijų, po balta vėliava*
+---
+@Mediator
+Sąjunga sudarys taiką. Čakas atitenka Argentinai, žemės už Apos – Brazilijai,
+o Asunsjono vyriausybė pasikeičia – su žmonėmis, pradėjusiais šį karą, taikos
+nebus.
+---
+@Advisor
+Jie prašo mūsų atsisakyti šalies vadovybės ir trečdalio jos žemės. Kitaip
+karas tęsis, kol neliks nė vieno, už kurį būtų galima sudaryti taiką.
+> Sutikti. Paragvajus išliks, mažesnis ir be mūsų. -> accept
+> Atsisakyti. Humaitá laikosi. -> refuse

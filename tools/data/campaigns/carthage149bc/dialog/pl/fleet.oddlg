@@ -1,0 +1,10 @@
+@Advisor
+W mieście jest drewno i starzy szkutnicy, którzy pamiętają, jak to się robi.
+Możemy w tajemnicy zbudować flotę w wewnętrznym porcie — pięćdziesiąt okrętów.
+Albo możemy posłać każdego cieślę na mury.
+---
+@Signals Officer
+Flota mogłaby przełamać blokadę. Mogłaby też, jeśli do tego dojdzie, zabrać
+ludzi tam, gdzie Rzymu nie ma.
+> Zbudować flotę. -> fleet
+> Wszystko na mury. -> walls

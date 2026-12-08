@@ -1,0 +1,17 @@
+@Elder
+*egy csónak délről, a dagály fordulásakor*
+---
+@Elder
+A mocsári út nyárra már nem lesz út. A Folyónépnek van földje az északi
+parton, amelyet télen elönt a víz; építsétek a házaitokat halmokra, ahogy mi,
+és a tietek. **Jöjjetek most, amíg még gyalog meg tudjátok tenni.**
+---
+@Elder
+Nem ajándékba adjuk. A mi ifjaink minden évben az Erdőnép határára mennek, és
+van, aki nem jön vissza. A tieitek velük mennek.
+---
+@Advisor
+Ez a legkönnyebb út, amit felajánlanak nekünk. Talán az utolsó alkalom is,
+hogy bárki megkérdezi, mit akarunk.
+> Menjünk délre, mindannyian, mielőtt a mocsár bezárul. -> south
+> Még nem. A Dogger népe nem megy sehová mások ifjaiként. -> stay

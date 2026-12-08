@@ -1,0 +1,18 @@
+@Speaker
+*el borde de las ciénagas, donde la tierra de la Gente de las Colinas se junta con la nuestra*
+---
+@Speaker
+La Gente de las Colinas tiene más tierra que gente, y las ciénagas están
+húmedas y llenas de aves, y nadie de los nuestros las quiere. **Traednos ámbar
+y sílex, y a vuestras hijas para casarse con nuestros hijos, y las ciénagas
+pueden ser vuestras.**
+---
+@Speaker
+Y recordad de quién es la tierra al otro lado de las ciénagas. Estaremos
+mirando cuántos de vosotros venís.
+---
+@Advisor
+Se va con ello todo lo que hemos ahorrado, y en cada estación de hambre la
+Gente de las Colinas recordará que somos forasteros.
+> Darles lo que piden. Las ciénagas servirán. -> ask
+> Todavía no. -> later

@@ -1,0 +1,10 @@
+@Advisor
+*bến cảng, ban đêm*
+---
+@Advisor
+Có một con tàu trong cảng, tàu Venezia, sẽ vượt vòng phong tỏa đêm nay. Nó có
+thể chở Hoàng đế, triều đình và vương khí đến Morea. **Thành phố không thể cầm
+cự lâu hơn nữa.** Nếu Hoàng đế bị bắt, La Mã kết thúc ở đây. Nếu ngài ở
+Mistra, La Mã ở bất cứ đâu ngài ở.
+> Ra khơi. La Mã tiếp tục ở Morea. -> sail
+> Hoàng đế ở lại với thành phố của mình. -> stay

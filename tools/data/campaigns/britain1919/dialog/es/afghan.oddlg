@@ -1,0 +1,14 @@
+@Signals Officer
+*el Jáiber, mayo*
+---
+@Signals Officer
+El nuevo emir ha declarado a Afganistán plenamente independiente, política
+exterior incluida, y su ejército ha cruzado la frontera. Las tribus de nuestro
+lado se alzan con él.
+---
+@Advisor
+Podemos ganar esto, a un precio que no podemos permitirnos. O podemos darle lo
+que pidió: un país que dirige sus propios asuntos exteriores, cosa que ya hace
+de todos modos.
+> Luchar. Reforzar la frontera. -> fight
+> Reconocer la independencia afgana. -> concede

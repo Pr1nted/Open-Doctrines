@@ -1,0 +1,18 @@
+@Volkov
+*bere, ne govori*
+---
+@Volkov
+Poljska država je prenehala delovati. Sovjetska vlada ne more ostati
+ravnodušna do usode svojih ukrajinskih in beloruskih bratov. Rdeča armada bo
+vstopila v vzhodne province, da jih zaščiti.
+---
+@Volkov
+Varšava nas lahko povabi. To bi prihranilo veliko neprijetnosti.
+---
+@Advisor
+Prišli bodo tako ali tako. Vprašanje je, ali jim vzhod izročimo ali jih
+prisilimo, da ga vzamejo — ali pa prosimo London, naj jim reče, naj ne
+pridejo.
+> Zavrnite. Morali ga bodo vzeti. -> refuse
+> Povabite jih. Odstopite vzhod, Rdečo armado obdržite zunaj vojne. -> invite
+> Prosite London, naj Moskvo posvari. -> warn

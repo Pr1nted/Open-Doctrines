@@ -1,0 +1,17 @@
+@Volkov
+*skaito, o ne kalba*
+---
+@Volkov
+Lenkijos valstybė nustojo veikti. Sovietų vyriausybė negali likti abejinga
+savo ukrainiečių ir baltarusių brolių likimui. Raudonoji armija įžengs į
+rytines provincijas jų apginti.
+---
+@Volkov
+Varšuva gali mus pakviesti. Tai sutaupytų daug nemalonumų.
+---
+@Advisor
+Jie ateis bet kokiu atveju. Klausimas, ar atiduosime jiems rytus, ar priversime
+juos paimti – ar paprašysime Londono liepti jiems to nedaryti.
+> Atsisakyti. Teks jiems paimti patiems. -> refuse
+> Pakviesti. Atiduoti rytus, išlaikyti Raudonąją armiją už karo ribų. -> invite
+> Paprašyti Londono įspėti Maskvą. -> warn

@@ -1,0 +1,14 @@
+@Mediator
+*spotkanie między liniami, pod białą flagą*
+---
+@Mediator
+Sojusz zawrze pokój. Chaco przypadnie Argentynie, ziemie powyżej Apy
+Brazylii, a rząd w Asunción przejdzie w inne ręce — z ludźmi, którzy zaczęli
+tę wojnę, pokoju nie będzie.
+---
+@Advisor
+Proszą nas, byśmy oddali przywództwo kraju i jedną trzecią jego ziemi.
+W przeciwnym razie wojna trwa, aż nie zostanie nikt, w czyim imieniu można
+by zawrzeć pokój.
+> Przyjąć. Paragwaj przetrwa, mniejszy i bez nas. -> accept
+> Odmówić. Humaitá się trzyma. -> refuse

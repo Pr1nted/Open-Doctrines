@@ -1,0 +1,13 @@
+@Signals Officer
+*z murów nadmorskich, o świcie*
+---
+@Signals Officer
+Przeciągnęli okręty przez wzgórze za Galatą, po natłuszczonych balach,
+i spuścili je do Złotego Rogu za łańcuchem. Siedemdziesiąt. **Teraz trzeba
+obsadzić także mur portowy**, ludźmi, których nie mamy.
+---
+@Advisor
+Moglibyśmy dziś w nocy posłać na nich branderów. Jeśli atak zostanie zdradzony,
+stracimy i ludzi, i okręty.
+> Posłać branderów. -> fireships
+> Obsadzić mur portowy i czekać. -> wait

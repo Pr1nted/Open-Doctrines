@@ -1,0 +1,17 @@
+@Speaker
+*skraj mokradeł, gdzie kraj Ludzi Wzgórz styka się z naszym*
+---
+@Speaker
+Ludzie Wzgórz mają więcej ziemi niż ludzi, a mokradła są podmokłe i pełne
+ptactwa i nikt z naszych ich nie chce. **Przynieście nam bursztyn i krzemień,
+i wasze córki za żony dla naszych synów, a mokradła mogą być wasze.**
+---
+@Speaker
+I pamiętajcie, czyj kraj leży po drugiej stronie mokradeł. Będziemy patrzeć,
+ilu was przyjdzie.
+---
+@Advisor
+Pójdzie na to wszystko, co odłożyliśmy, a w każdą głodną porę roku Ludzie
+Wzgórz będą pamiętać, że jesteśmy obcy.
+> Dać im, o co proszą. Mokradła wystarczą. -> ask
+> Jeszcze nie. -> later

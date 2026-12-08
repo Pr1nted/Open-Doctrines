@@ -1,0 +1,15 @@
+@Byrne
+*deklaracja odczytana w Mansion House w Dublinie*
+---
+@Byrne
+Wybrani przedstawiciele narodu irlandzkiego zebrali się jako parlament
+Irlandii. Irlandia jest republiką. Prosimy narody świata o jej uznanie,
+a Wielką Brytanię o wycofanie garnizonu.
+---
+@Advisor
+Home Rule obiecano w 1914 roku i odłożono na czas wojny. Przyznaj je teraz,
+a republikanie może zadowolą się czymś mniej niż republiką. Albo wyślij
+żołnierzy i konstabli i zobacz, kto pierwszy się zmęczy.
+> Zaproponować Home Rule. -> home_rule
+> Stłumić Dáil. Wysłać konstabli i żołnierzy. -> suppress
+> Zignorować. Dublin to nie Paryż. -> ignore

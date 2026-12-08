@@ -1,0 +1,6 @@
+@Advisor
+Népszavazás az Unióról. Egyetlen kérdés: akarja-e megőrizni az Uniót az
+egyenrangú szuverén köztársaságok megújult föderációjaként? Hat köztársaság
+bojkottálni fogja. A többi valószínűleg igent mond.
+> Megtartjuk. Mondja ki a nép, hogy akarja az Uniót. -> hold
+> Nem tartjuk meg. Egy kérdésre rosszul is lehet felelni. -> skip

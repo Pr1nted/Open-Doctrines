@@ -1,0 +1,10 @@
+@Advisor
+Hay madera en la ciudad, y viejos carpinteros de ribera que recuerdan el
+oficio. Podemos construir una flota en secreto, en el puerto interior:
+cincuenta naves. O podemos poner a todos los carpinteros en las murallas.
+---
+@Signals Officer
+Una flota podría romper el bloqueo. También podría llevar al pueblo a algún
+lugar donde no esté Roma, si se llega a eso.
+> Construir la flota. -> fleet
+> Todo a las murallas. -> walls

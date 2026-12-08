@@ -1,0 +1,14 @@
+@Han
+*on lui a dit de paraître patient*
+---
+@Han
+La guerre sur le plateau a coûté plus que Pékin ne l'avait prévu. Le
+Gouvernement populaire central est prêt à s'arrêter. Le gouvernement du
+Tibet reste, son armée reste, sa religion reste. Le Tibet fait partie de la
+Chine. Une garnison chinoise à Chamdo, pas à Lhassa.
+---
+@Advisor
+Ils n'ont jamais offert autant, et ils ne le feront plus. C'est l'autonomie,
+aussi longtemps que Pékin trouvera l'autonomie commode. Ou la guerre.
+> Accepter. Garder le gouvernement à Lhassa. -> accept
+> Refuser. Le plateau tient. -> refuse

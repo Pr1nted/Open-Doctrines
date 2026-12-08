@@ -1,0 +1,13 @@
+@Elder
+*una canoa en el montículo, con lanzas dentro*
+---
+@Elder
+Es la estación. La Gente del Bosque ha estado quemando nuestras trampas en el
+alto río, y los jóvenes de la Gente del Río van a quemar las suyas. **Los
+vuestros también. Ese era el trato.**
+---
+@Advisor
+No volverán todos a casa. Si nos negamos, la orilla norte vuelve a ser suya
+con la próxima marea.
+> Enviarlos. Un trato es un trato. -> send
+> Vinimos aquí a vivir, no a morir en el río de otros. -> refuse

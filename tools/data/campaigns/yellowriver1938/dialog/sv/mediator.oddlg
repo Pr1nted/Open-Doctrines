@@ -1,0 +1,14 @@
+@Mediator
+*ett avskilt rum på ambassaden*
+---
+@Mediator
+Tokyo har bett min regering att framföra ett budskap. Erkänn Manchukuo, godta
+japanska garnisoner i norr, och en regering i Nanjing som Tokyo finner rimlig,
+så tar kriget slut. **Det skulle bli fred i år.** Berlin anser att ni borde
+anta det; Berlin skulle hellre se Japan strida mot ryssarna.
+---
+@Advisor
+Det är allt norr om Gula floden, och en marionett i vår gamla huvudstad. Det
+skulle också vara fred.
+> Godta. -> accept
+> Vägra. -> refuse

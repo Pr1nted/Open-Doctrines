@@ -1,0 +1,14 @@
+@Admiral
+*flaqman gəmisi, Flandriya sığlıqları yaxınlığında*
+---
+@Admiral
+İngilis və fransız donanmaları birlikdə Soul-Beydədir, su götürür və gəmilərin
+altını təmizləyirlər. Elə bilirlər ki, biz limandayıq. **Bu gecə yola çıxsaq,
+sübh çağı üstlərinə düşə bilərik** və onlar gəmilərinin yarısı hələ lövbərdə
+ikən vuruşmalı olacaqlar.
+---
+@Advisor
+İş baş tutmasa, donanmamız qalmayacaq və suyun arxasındakı sahilə çıxmalarına
+heç nə mane olmayacaq.
+> Bu gecə yola çıxın. -> fight
+> Donanmanı sahili qorumaq üçün evdə saxlayın. -> guard

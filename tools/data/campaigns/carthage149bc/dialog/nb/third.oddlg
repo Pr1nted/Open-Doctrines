@@ -1,0 +1,13 @@
+@Consul
+*han venter til den siste vognen med rustninger er inne i leiren*
+---
+@Consul
+Én ting gjenstår. Kartago skal forlates. Innbyggerne kan bygge en ny by
+hvor de vil, så lenge den ligger ti romerske mil fra havet. Den gamle skal rives.
+---
+@Advisor
+En handelsby ti romerske mil fra havet er ingen by. Det er en åker med folk som står
+i den. **Dette er det siste kravet. Det er ingenting igjen å be om etter
+dette.**
+> Gå med på det. Kartago flytter inn i landet. -> comply
+> Nei. Steng portene. -> refuse

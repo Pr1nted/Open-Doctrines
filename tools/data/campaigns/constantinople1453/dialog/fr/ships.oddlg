@@ -1,0 +1,14 @@
+@Signals Officer
+*depuis les murailles maritimes, à l'aube*
+---
+@Signals Officer
+Ils ont traîné des navires par-dessus la colline derrière Galata, sur des
+rondins graissés, et les ont mis dans la Corne d'Or derrière la chaîne.
+Soixante-dix. **Il faut maintenant garnir aussi la muraille du port**, avec
+des hommes que nous n'avons pas.
+---
+@Advisor
+Nous pourrions lancer des brûlots contre eux cette nuit. Si l'attaque est
+trahie, nous perdons à la fois les hommes et les navires.
+> Lancer les brûlots. -> fireships
+> Garnir la muraille du port et attendre. -> wait

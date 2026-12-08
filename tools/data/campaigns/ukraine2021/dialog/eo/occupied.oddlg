@@ -1,0 +1,11 @@
+@Advisor
+Raporto pri la okupitaj teritorioj: novaj pasportoj, novaj lernolibroj, homoj
+enloĝigitaj kaj homoj elloĝigitaj.
+---
+@Advisor
+Ni povas atendi — la armistico tenas, kaj la tempo ne estas eterne je ilia
+flanko. Ni povas paroli — kio funkcias nur se Moskvo kredas, ke ni povus
+repreni ĝin. Aŭ ni povas preni ĝin, kaj mem rompi la armisticon.
+> Atendu. -> wait
+> Parolu. Faru al ili proponon. -> talk
+> Reprenu ĝin. -> take

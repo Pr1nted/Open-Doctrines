@@ -1,0 +1,13 @@
+@Mediator
+*cəbhə xətləri arasında, ağ bayraq altında görüş*
+---
+@Mediator
+İttifaq sülh bağlayacaq. Çako Argentinaya, Apadan yuxarıdakı torpaqlar
+Braziliyaya keçir, Asunsyondakı hökumət isə dəyişir — bu müharibəni
+başladanlarla sülh olmayacaq.
+---
+@Advisor
+Bizdən ölkənin rəhbərliyindən və torpağının üçdə birindən imtina etməyi
+istəyirlər. Əks halda müharibə sülh bağlamağa kimsə qalmayana qədər davam edir.
+> Qəbul edin. Paraqvay yaşayır — daha kiçik və bizsiz. -> accept
+> İmtina edin. Umaita dayanır. -> refuse

@@ -2574,6 +2574,7 @@ void Game::openLoadWorld() {
 // ────────────────────────────────────────────────────────────────────────────
 void Game::scanCampaigns() {
     m_campaignsScanned = true;
+    m_campaignsLang = od::i18n::language();
     m_campaignEntries.clear();
     const std::string text = odFile::readAll(m_dataDir + "STDmaps/campaigns_index.json");
     if (text.empty()) return;
@@ -2588,6 +2589,16 @@ void Game::scanCampaigns() {
             c.playerName = e.value("player_name", c.player);
             c.description = e.value("description", "");
             c.thumb = e.value("thumbnail", "");
+            // The campaign's own translation of its card, copied into the
+            // index from its lang/<code>.json when it was built: the screen
+            // is drawn before any archive is opened.
+            if (e.contains("i18n") && e["i18n"].contains(m_campaignsLang)) {
+                const auto& t = e["i18n"][m_campaignsLang];
+                c.name = t.value("name", c.name);
+                c.date = t.value("date", c.date);
+                c.playerName = t.value("player_name", c.playerName);
+                c.description = t.value("description", c.description);
+            }
             if (!c.file.empty() && !c.player.empty()) m_campaignEntries.push_back(std::move(c));
         }
     } catch (...) {
@@ -2629,7 +2640,7 @@ void Game::drawCampaignsMenu() {
 }
 
 void Game::drawCampaignsBody() {
-    if (!m_campaignsScanned) scanCampaigns();
+    if (!m_campaignsScanned || m_campaignsLang != od::i18n::language()) scanCampaigns();
     int centerX = m_screenW / 2;
 
     DrawRectangleGradientV(0, 0, m_screenW, 200, {0, 0, 0, 200}, {0, 0, 0, 0});

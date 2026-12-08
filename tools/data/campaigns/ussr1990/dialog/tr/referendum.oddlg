@@ -1,0 +1,8 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Advisor
+Birlik üzerine bir referandum. Tek soru: Birliğin eşit egemen cumhuriyetlerden
+oluşan yenilenmiş bir federasyon olarak korunmasını istiyor musunuz? Altı
+cumhuriyet boykot edecek. Geri kalanlar muhtemelen evet diyecek.
+> Yapın. Halk Birliği istediğini söylesin. -> hold
+> Yapmayın. Bir soruya yanlış cevap verilebilir. -> skip

@@ -1,0 +1,14 @@
+@Mediator
+*une rencontre entre les lignes, sous drapeau blanc*
+---
+@Mediator
+L'Alliance fera la paix. Le Chaco revient à l'Argentine, les terres au-delà
+de l'Apa au Brésil, et le gouvernement d'Asunción change de mains — il n'y
+aura pas de paix avec les hommes qui ont commencé cette guerre.
+---
+@Advisor
+Ils nous demandent de livrer la direction du pays et un tiers de son
+territoire. Sinon la guerre continue, jusqu'à ce qu'il ne reste personne pour
+qui faire la paix.
+> Accepter. Le Paraguay survit, plus petit et sans nous. -> accept
+> Refuser. Humaitá tient. -> refuse

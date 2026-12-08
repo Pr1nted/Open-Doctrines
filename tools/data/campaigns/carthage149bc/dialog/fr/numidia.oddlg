@@ -1,0 +1,14 @@
+@Prince
+*un cavalier sous drapeau de trêve*
+---
+@Prince
+Mon père est mort. Il a été l'ami de Rome pendant soixante ans, et Rome a
+partagé son royaume entre mes frères et moi comme un domaine. Certains d'entre
+nous préféreraient n'être le domaine de personne.
+---
+@Advisor
+Si la Numidie change de camp, les Romains se battront au milieu d'un pays
+ennemi. Cela nous coûtera l'argent qui nous reste, et les Emporia, qui
+étaient à nous.
+> Offrir l'argent et les Emporia. -> offer
+> La Numidie a pris les Emporia. Qu'elle garde ses rancunes. -> refuse

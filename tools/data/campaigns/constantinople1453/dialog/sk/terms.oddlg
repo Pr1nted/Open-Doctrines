@@ -1,0 +1,13 @@
+@Envoy
+*pri Zlatej bráne, pod vlajkou prímeria*
+---
+@Envoy
+Sultán je milosrdný, a nie je trpezlivý. Dajte mu mesto a cisár môže odísť
+na Moreu so svojím dvorom, pokladom a ľudom a vládnuť jej ako sultánov
+priateľ, kým bude žiť. Odmietnite a na jar mesto dobyjú a na tri dni ho
+vydajú vojakom.
+---
+@Advisor
+**Morea a naše životy proti Mestu.** Žiadny cisár sa ho nevzdal tisíc rokov.
+> Prijať. Rím je jeho ľud, nie jeho hradby. -> accept
+> Odmietnuť. -> refuse

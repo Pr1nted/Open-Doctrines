@@ -1,0 +1,14 @@
+@Signals Officer
+*la playa de los constructores de barcas, con la flota varada*
+---
+@Signals Officer
+Las barcas que fueron al norte el verano pasado han vuelto. **Allí arriba hay
+una costa de fiordos escarpados y agua fría y nadie en absoluto**, llena de
+peces y focas. Cada barca que tenemos puede llevar a una familia. Cada familia
+sin barca se queda.
+---
+@Advisor
+Es una tierra dura. El primer invierno matará a algunos de nosotros. No es de
+nadie, y nadie querrá recuperarla.
+> Cargar las barcas. Al norte. -> sail
+> La tierra fría no. Todavía no. -> stay

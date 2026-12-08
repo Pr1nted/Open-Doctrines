@@ -1,0 +1,13 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Advisor
+İşgal altındaki topraklar hakkında bir rapor: yeni pasaportlar, yeni ders
+kitapları, getirilen insanlar ve götürülen insanlar.
+---
+@Advisor
+Bekleyebiliriz -- mütareke tutuyor ve zaman sonsuza dek onlardan yana değil.
+Konuşabiliriz -- bu ancak Moskova geri alabileceğimize inanırsa işe yarar. Ya
+da alırız ve mütarekeyi kendimiz bozarız.
+> Bekleyin. -> wait
+> Konuşun. Onlara bir teklif yapın. -> talk
+> Geri alın. -> take

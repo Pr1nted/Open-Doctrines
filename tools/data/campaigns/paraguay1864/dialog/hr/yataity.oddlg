@@ -1,0 +1,12 @@
+@Mediator
+*sastanak između linija, pod bijelom zastavom*
+---
+@Mediator
+Savez će sklopiti mir. Chaco ide Argentini, zemlja iznad Ape Brazilu, a vlada
+u Asunciónu mijenja ruke — s ljudima koji su započeli ovaj rat mira neće biti.
+---
+@Advisor
+Traže da se odreknemo vodstva zemlje i trećine njezina teritorija. U
+suprotnom rat se nastavlja, dok ne ostane nitko u čije bi se ime sklopio mir.
+> Prihvatite. Paragvaj opstaje, manji i bez nas. -> accept
+> Odbijte. Humaitá se drži. -> refuse

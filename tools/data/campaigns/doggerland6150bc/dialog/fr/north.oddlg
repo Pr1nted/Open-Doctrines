@@ -1,0 +1,14 @@
+@Signals Officer
+*la plage des constructeurs de bateaux, la flotte tirée au sec*
+---
+@Signals Officer
+Les bateaux partis au nord l'été dernier sont revenus. **Il y a là-haut une
+côte de fjords escarpés, d'eau froide et de personne**, pleine de poissons et
+de phoques. Chaque bateau que nous avons peut porter une famille. Chaque
+famille sans bateau reste.
+---
+@Advisor
+C'est un pays dur. Le premier hiver tuera certains d'entre nous. Il
+n'appartient à personne, et personne ne voudra le reprendre.
+> Charger les bateaux. Au nord. -> sail
+> Pas le pays froid. Pas encore. -> stay

@@ -1,0 +1,13 @@
+@Mediator
+*kohtumine liinide vahel, valge lipu all*
+---
+@Mediator
+Allianss sõlmib rahu. Chaco läheb Argentinale, maa Apast põhja pool
+Brasiiliale, ja Asuncióni valitsus vahetub — meestega, kes selle sõja
+alustasid, rahu ei tule.
+---
+@Advisor
+Nad paluvad meil loobuda riigi juhtimisest ja kolmandikust selle maast. Muidu
+sõda jätkub, kuni pole enam kedagi, kelle eest rahu sõlmida.
+> Nõustuge. Paraguay jääb ellu, väiksemana ja ilma meieta. -> accept
+> Keelduge. Humaitá peab. -> refuse

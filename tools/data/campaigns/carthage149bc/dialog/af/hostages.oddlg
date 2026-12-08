@@ -1,0 +1,14 @@
+@Consul
+*op 'n platform by Utica, die gesante onder hom*
+---
+@Consul
+Die Senaat sal julle versoek om vrede oorweeg. As teken van goeie trou sal
+Kartago driehonderd gyselaars na Sisilië stuur: die seuns van die lede van
+julle raad. Binne dertig dae.
+---
+@Advisor
+Ons eie kinders. Dit kos geen soldaat en geen skip nie. Of ons weier, nou,
+met die leër en die vloot nog in ons hande — en Rome kry sy oorlog 'n maand
+vroeër.
+> Stuur die gyselaars. -> comply
+> Weier. As dit oorlog is, laat dit nou oorlog wees. -> refuse

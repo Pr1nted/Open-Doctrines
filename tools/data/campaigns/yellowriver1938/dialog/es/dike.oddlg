@@ -1,0 +1,21 @@
+@Signals Officer
+*un coche del estado mayor en el dique de Huayuankou*
+---
+@Signals Officer
+Aquí el río Amarillo corre por encima de la llanura, más alto que los tejados,
+contenido por los diques. **Vuela el dique, y el río sale de su cauce y va hacia
+el sudeste, a través de la llanura, hasta el Huai.** Ningún ejército cruzará
+eso en un año. El avance japonés sobre Zhengzhou termina donde empieza el agua.
+---
+@Advisor
+En esa llanura hay millones de personas, en aldeas, en granjas. No podemos
+avisarles sin avisar a los japoneses. **Mataremos a más de los nuestros en una
+semana que los japoneses en un año**, y nadie podrá contarlos nunca.
+---
+@Advisor
+O resistimos en Zhengzhou con todas las divisiones que podamos traer, y las
+perdemos, como las perdimos en Xuzhou. O les damos el nudo ferroviario a los
+japoneses y luchamos por Wuhan en el río.
+> Volar el dique. -> breach
+> Resistir en Zhengzhou. -> stand
+> Ceder Zhengzhou. Luchar por Wuhan. -> withdraw

@@ -1,0 +1,17 @@
+@Elder
+*en stockbåt från söder, när tidvattnet vänder*
+---
+@Elder
+Kärrvägen kommer inte att vara en väg till sommaren. Flodfolket har land på
+norra stranden som översvämmas om vintern; bygg era hus på högar, som vi gör,
+så är det ert. **Kom nu, medan ni fortfarande kan gå dit.**
+---
+@Elder
+Vi skänker inte bort det. Våra unga män går till Skogsfolkets gräns varje år,
+och några kommer inte tillbaka. Era kommer att gå med dem.
+---
+@Advisor
+Det är den lättaste väg vi kommer att erbjudas. Det kan också vara sista gången
+någon frågar oss vad vi vill.
+> Gå söderut, alla, innan kärret stängs. -> south
+> Inte än. Doggerfolket går ingenstans som någon annans unga män. -> stay

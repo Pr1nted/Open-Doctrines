@@ -1,0 +1,13 @@
+@Consul
+*czeka, aż ostatni wóz ze zbrojami wjedzie do obozu*
+---
+@Consul
+Pozostaje jedno. Kartagina zostanie opuszczona. Jej mieszkańcy mogą zbudować
+nowe miasto, gdzie zechcą, byle dziesięć mil od morza. Stare zostanie
+zburzone.
+---
+@Advisor
+Miasto kupieckie dziesięć mil od morza to nie miasto. To pole, na którym stoją
+ludzie. **To ostatnie żądanie. Po nim nie ma już o co prosić.**
+> Zgodzić się. Kartagina przenosi się w głąb lądu. -> comply
+> Nie. Zamknąć bramy. -> refuse

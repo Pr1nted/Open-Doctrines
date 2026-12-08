@@ -1,0 +1,11 @@
+@Speaker
+*le territoire de chasse du Peuple des Collines, par un hiver rude*
+---
+@Speaker
+Les cerfs sont maigres et rares, et vos chasseurs sont dans nos bois.
+**Partagez ce que vous tuez avec nos familles, ou restez dans les marais.**
+---
+@Advisor
+Nos propres enfants ont faim, eux aussi.
+> Partager le gibier. -> share
+> Nos chasseurs nourrissent d'abord nos familles. -> keep

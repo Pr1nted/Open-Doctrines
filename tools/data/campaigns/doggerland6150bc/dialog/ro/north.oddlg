@@ -1,0 +1,14 @@
+@Signals Officer
+*plaja constructorilor de bărci, cu flota trasă la mal*
+---
+@Signals Officer
+Bărcile care au plecat spre nord vara trecută s-au întors. **Acolo sus e o
+coastă de fiorduri abrupte și apă rece și nimeni deloc**, plină de pește și
+foci. Fiecare barcă pe care o avem poate duce o familie. Fiecare familie fără
+barcă rămâne.
+---
+@Advisor
+E o țară aspră. Prima iarnă va ucide pe unii dintre noi. Nu e a nimănui, și
+nimeni n-o va vrea înapoi.
+> Încărcați bărcile. Spre nord. -> sail
+> Nu țara rece. Nu încă. -> stay

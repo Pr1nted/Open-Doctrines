@@ -1,0 +1,14 @@
+@Admiral
+*le vaisseau amiral, au large des bancs de Flandre*
+---
+@Admiral
+Les flottes anglaise et française sont ensemble à Solebay, à faire de l'eau
+et à caréner. Ils nous croient au port. **Si nous appareillons ce soir, nous
+pouvons être sur eux à l'aube**, et ils se battront avec la moitié de leurs
+navires encore à l'ancre.
+---
+@Advisor
+Si cela tourne mal, nous n'avons plus de flotte, et rien ne les empêche de
+débarquer sur la côte derrière l'eau.
+> Appareiller ce soir. -> fight
+> Garder la flotte au pays pour protéger la côte. -> guard

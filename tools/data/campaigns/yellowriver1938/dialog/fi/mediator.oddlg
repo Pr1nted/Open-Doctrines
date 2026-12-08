@@ -1,0 +1,15 @@
+@Mediator
+*yksityinen huone suurlähetystössä*
+---
+@Mediator
+Tokio on pyytänyt hallitustani välittämään viestin. Tunnustakaa Mantšukuo,
+hyväksykää japanilaiset varuskunnat pohjoisessa ja Nanjingiin hallitus, jota
+Tokio pitää kohtuullisena, niin sota päättyy. **Se olisi rauha tänä vuonna.**
+Berliinin mielestä teidän pitäisi ottaa se; Berliini näkisi mieluummin
+Japanin taistelevan venäläisiä vastaan.
+---
+@Advisor
+Se on kaikki Keltaisen joen pohjoispuolella ja sätkynukke vanhassa
+pääkaupungissamme. Se olisi myös rauha.
+> Hyväksytään. -> accept
+> Kieltäydytään. -> refuse

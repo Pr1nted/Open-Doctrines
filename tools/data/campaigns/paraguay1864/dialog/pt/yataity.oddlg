@@ -1,0 +1,14 @@
+@Mediator
+*um encontro entre as linhas, sob bandeira branca*
+---
+@Mediator
+A Aliança fará a paz. O Chaco fica para a Argentina, a terra acima do Apa
+para o Brasil, e o governo de Assunção muda de mãos — não haverá paz com os
+homens que começaram esta guerra.
+---
+@Advisor
+Pedem-nos que entreguemos a liderança do país e um terço do seu território.
+Caso contrário, a guerra continua, até não restar ninguém por quem fazer a
+paz.
+> Aceitar. O Paraguai sobrevive, mais pequeno e sem nós. -> accept
+> Recusar. Humaitá aguenta. -> refuse

@@ -1,0 +1,14 @@
+@Consul
+*er wartet, bis der letzte Wagen mit Rüstungen im Lager ist*
+---
+@Consul
+Eines bleibt. Karthago wird aufgegeben. Sein Volk darf eine neue Stadt bauen,
+wo immer es will, solange sie zehn Meilen vom Meer entfernt liegt. Die alte
+wird niedergerissen.
+---
+@Advisor
+Eine Handelsstadt zehn Meilen vom Meer ist keine Stadt. Es ist ein Feld, auf
+dem Menschen stehen. **Das ist die letzte Forderung. Danach gibt es nichts
+mehr zu fordern.**
+> Zustimmen. Karthago zieht ins Landesinnere. -> comply
+> Nein. Die Tore schließen. -> refuse

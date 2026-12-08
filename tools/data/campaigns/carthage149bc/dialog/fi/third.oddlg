@@ -1,0 +1,14 @@
+@Consul
+*hän odottaa, kunnes viimeinen haarniskakuorma on leirin sisällä*
+---
+@Consul
+Yksi asia on jäljellä. Karthago hylätään. Sen asukkaat saavat rakentaa uuden
+kaupungin minne haluavat, kunhan se on kymmenen mailin päässä merestä. Vanha
+puretaan.
+---
+@Advisor
+Kauppakaupunki kymmenen mailin päässä merestä ei ole kaupunki. Se on pelto,
+jolla seisoo ihmisiä. **Tämä on viimeinen vaatimus. Tämän jälkeen ei ole enää
+mitään pyydettävää.**
+> Suostutaan. Karthago muuttaa sisämaahan. -> comply
+> Ei. Suljetaan portit. -> refuse

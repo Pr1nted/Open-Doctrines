@@ -1,0 +1,10 @@
+@Advisor
+*uostas, naktį*
+---
+@Advisor
+Uoste stovi laivas, venecijietis, kuris šiąnakt prasiverš pro blokadą. Jis
+gali nugabenti imperatorių, dvarą ir regalijas į Morėją. **Miestas ilgai
+nebeišsilaikys.** Jei imperatorius bus paimtas, Roma baigsis čia. Jei jis bus
+Mistroje, Roma bus ten, kur jis.
+> Išplaukti. Roma tęsiasi Morėjoje. -> sail
+> Imperatorius lieka su savo miestu. -> stay

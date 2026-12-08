@@ -1,0 +1,22 @@
+@Signals Officer
+*štabni avtomobil na nasipu pri Huayuankouju*
+---
+@Signals Officer
+Rumena reka tukaj teče nad ravnino, višje od streh, in jo držijo nasipi.
+**Razstrelite nasip in reka zapusti strugo ter steče proti jugovzhodu čez
+ravnino do Huaija.** Nobena vojska tega ne bo prečkala eno leto. Japonski
+prodor proti Zhengzhouju se konča tam, kjer se začne voda.
+---
+@Advisor
+Na tej ravnini so milijoni ljudi, po vaseh, na kmetijah. Ne moremo jih
+posvariti, ne da bi posvarili Japonce. **V enem tednu bomo pobili več svojih
+ljudi, kot so jih Japonci v enem letu**, in nihče jih ne bo nikoli mogel
+prešteti.
+---
+@Advisor
+Lahko pa se pri Zhengzhouju postavimo z vsemi divizijami, ki jih lahko
+pripeljemo, in jih izgubimo, kot smo jih izgubili pri Xuzhouju. Ali pa
+Japoncem prepustimo križišče in se za Wuhan bojujemo na reki.
+> Razstrelite nasip. -> breach
+> Postavite se pri Zhengzhouju. -> stand
+> Prepustite Zhengzhou. Bojujte se za Wuhan. -> withdraw

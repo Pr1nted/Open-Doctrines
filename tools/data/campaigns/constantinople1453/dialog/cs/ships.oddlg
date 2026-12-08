@@ -1,0 +1,13 @@
+@Signals Officer
+*z mořských hradeb, za úsvitu*
+---
+@Signals Officer
+Přetáhli lodě přes kopec za Galatou, po namazaných kládách, a spustili je
+do Zlatého rohu za řetězem. Sedmdesát lodí. **Teď musíme obsadit i
+přístavní hradbu**, a to muži, které nemáme.
+---
+@Advisor
+Mohli bychom proti nim dnes v noci poslat zápalné lodě. Pokud útok někdo
+prozradí, přijdeme o muže i o lodě.
+> Pošlete zápalné lodě. -> fireships
+> Obsaďte přístavní hradbu a čekejte. -> wait

@@ -21,7 +21,12 @@ std::string Game::mapText(const std::string& english) const {
         auto it = m_odmJsonData.find("lang/" + lang + ".json");
         if (it != m_odmJsonData.end()) {
             try {
-                for (auto& [k, v] : nlohmann::json::parse(it->second).items())
+                // Named, not iterated in place: items() on the temporary
+                // parse() returns outlives it (C++20 range-for extends only
+                // the outermost temporary), and every non-English campaign
+                // crashed here on its first objective.
+                const nlohmann::json strings = nlohmann::json::parse(it->second);
+                for (auto& [k, v] : strings.items())
                     if (v.is_string() && !v.get<std::string>().empty()) m_mapLang[k] = v.get<std::string>();
             } catch (...) {
                 printf("[CAMPAIGN] lang/%s.json does not parse; showing English\n", lang.c_str());

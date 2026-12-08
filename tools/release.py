@@ -138,6 +138,9 @@ DATA_ALLOWLIST = [
                       # world that enables the feature finds a set. The CMake
                       # list, this list and OdState's kShipped must agree --
                       # check_shipped_data.py fails when they do not.
+    "docs",           # the Pledges & Information screen (src/Game_Docs.cpp)
+                      # reads byte-for-byte copies of the repository's
+                      # documents from here; absent, every page is empty.
 ]
 
 # Present in a working copy, never in a release. Listed only so the packaging

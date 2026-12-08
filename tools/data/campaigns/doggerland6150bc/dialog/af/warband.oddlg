@@ -1,0 +1,12 @@
+@Speaker
+*die heuwelfort, met die krygsbende wat bymekaarkom*
+---
+@Speaker
+Die mense anderkant die westelike heuwels plunder ons somerweiding. Die
+Heuwelvolk gaan daar 'n einde aan maak. **Julle jong manne skuld ons 'n somer.**
+---
+@Advisor
+Sommige van hulle sal nie terugkom nie. As ons weier, sal die Heuwelvolk dit
+onthou elke keer as hulle ons tel.
+> Stuur hulle. -> go
+> Ons het vanjaar genoeg mense begrawe. -> refuse

@@ -1,0 +1,18 @@
+@Elder
+*una canoa del sur, con el cambio de marea*
+---
+@Elder
+El camino de la marisma no será un camino en verano. La Gente del Río tiene
+tierra en la orilla norte que se inunda en invierno; construid vuestras casas
+sobre montículos, como nosotros, y será vuestra. **Venid ahora, mientras aún
+se puede cruzar a pie.**
+---
+@Elder
+No la regalamos. Nuestros jóvenes van cada año a la frontera de la Gente del
+Bosque, y algunos no vuelven. Los vuestros irán con ellos.
+---
+@Advisor
+Es el camino más fácil que nos van a ofrecer. Quizá también sea la última vez
+que alguien nos pregunte qué queremos.
+> Ir al sur, todos, antes de que se cierre la marisma. -> south
+> Todavía no. El pueblo de Dogger no va a ninguna parte como los jóvenes de otros. -> stay

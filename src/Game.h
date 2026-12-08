@@ -3235,6 +3235,7 @@ public:
     };
     std::vector<CampaignEntry> m_campaignEntries;
     bool m_campaignsScanned = false;
+    std::string m_campaignsLang;   // the language m_campaignEntries were read in
     int m_campaignHover = -1;
     void scanCampaigns();
     void startCampaign(const CampaignEntry& e);

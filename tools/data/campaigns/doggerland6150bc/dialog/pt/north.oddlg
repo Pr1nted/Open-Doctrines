@@ -1,0 +1,14 @@
+@Signals Officer
+*a praia dos construtores de barcos, com a frota alinhada*
+---
+@Signals Officer
+Os barcos que foram para norte no verão passado voltaram. **Há lá em cima uma
+costa de fiordes íngremes e água fria e ninguém mesmo nenhum**, cheia de
+peixe e de focas. Cada barco que temos pode levar uma família. Cada família
+sem barco fica.
+---
+@Advisor
+É uma terra dura. O primeiro inverno vai matar alguns de nós. Não pertence a
+ninguém, e ninguém a vai querer de volta.
+> Carregar os barcos. Para norte. -> sail
+> A terra fria não. Ainda não. -> stay

@@ -1,0 +1,17 @@
+@Elder
+*ein Einbaum aus dem Süden, beim Kentern der Tide*
+---
+@Elder
+Der Marschweg wird bis zum Sommer kein Weg mehr sein. Das Flussvolk hat Land
+am Nordufer, das im Winter überflutet wird; baut eure Häuser auf Warften, wie
+wir, und es gehört euch. **Kommt jetzt, solange ihr noch zu Fuß gehen könnt.**
+---
+@Elder
+Wir verschenken es nicht. Unsere jungen Männer gehen jedes Jahr an die Grenze
+des Waldvolks, und manche kommen nicht zurück. Eure werden mit ihnen gehen.
+---
+@Advisor
+Es ist der leichteste Weg, der uns angeboten werden wird. Es ist vielleicht
+auch das letzte Mal, dass uns jemand fragt, was wir wollen.
+> Nach Süden, wir alle, bevor sich die Marsch schließt. -> south
+> Noch nicht. Das Doggervolk geht nirgendwohin als die jungen Männer anderer. -> stay

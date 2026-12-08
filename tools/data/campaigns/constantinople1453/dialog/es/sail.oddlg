@@ -1,0 +1,10 @@
+@Advisor
+*el puerto, de noche*
+---
+@Advisor
+Hay un barco en el puerto, un veneciano, que esta noche romperá el bloqueo.
+Puede llevar al emperador, a la corte y las insignias imperiales a la Morea.
+**La ciudad no puede resistir mucho más.** Si el emperador es capturado, Roma
+termina aquí. Si está en Mistra, Roma está dondequiera que esté él.
+> Zarpar. Roma continúa en la Morea. -> sail
+> El emperador se queda con su ciudad. -> stay

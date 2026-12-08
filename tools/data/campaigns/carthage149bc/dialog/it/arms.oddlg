@@ -1,0 +1,11 @@
+@Consul
+Gli ostaggi sono arrivati. Roma è soddisfatta. Poiché Cartagine vuole la pace,
+Cartagine non ha bisogno di armi. Ogni armatura, ogni catapulta, ogni nave da
+guerra, consegnate all'accampamento romano.
+---
+@Advisor
+Duecentomila armature. Duemila catapulte. Se le cediamo, non ci resta nulla con
+cui rifiutare. Se rifiutiamo, gli ostaggi sono in Sicilia, e Roma ricorderà chi
+li ha mandati.
+> Consegnare le armi. -> comply
+> Rifiutare. -> refuse

@@ -1,0 +1,16 @@
+@Signals Officer
+*el dique de Muiden, con los guardas de las esclusas*
+---
+@Signals Officer
+Los franceses han cruzado el Rin y han entrado en el Betuwe. Las guarniciones
+del IJssel se rindieron sin combatir. **El agua tarda un mes en subir.** Si
+abrimos las esclusas ahora, habrá subido antes de que lleguen a Utrecht. Si
+esperamos, los campesinos conservan su cosecha, y nosotros, la esperanza.
+---
+@Advisor
+La línea entera, del Zuiderzee a los ríos, deja Holanda aislada. Solo la
+mitad norte -- de Muiden a Gorinchem -- ahorra la mitad del coste, y deja los
+ríos del sur como única entrada.
+> Abrir todas las esclusas. La línea entera. -> full
+> Solo la línea norte. -> north
+> Esperar. Todavía no. -> wait

@@ -1,0 +1,10 @@
+@Advisor
+Der er tømmer i byen og gamle skibsbyggere, der husker hvordan. Vi kan bygge
+en flåde i hemmelighed, i den indre havn — halvtreds skibe. Eller vi kan sætte
+hver eneste tømrer på murene.
+---
+@Signals Officer
+En flåde kunne bryde blokaden. Den kunne også føre folket et sted hen, hvor
+Rom ikke er, hvis det kommer dertil.
+> Byg flåden. -> fleet
+> Alt på murene. -> walls

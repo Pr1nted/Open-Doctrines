@@ -1,0 +1,15 @@
+@Founder
+*a la puerta del palacio, con unos dibujos bajo el brazo*
+---
+@Founder
+Fundo cañones. Más grandes que los que nadie ha fundido nunca. Uno que lanzará
+a una milla una piedra que pesa como seis hombres. Se lo ofrecí primero al
+emperador, porque soy cristiano, y porque los tesoreros del emperador me deben
+cuatro meses de salario.
+---
+@Advisor
+Quiere más bronce del que tiene la ciudad, y más oro del que guarda el tesoro.
+Si no podemos pagarle, dice, al otro lado del agua hay otro comprador que sí
+puede.
+> Pagarle. Quitar el bronce de las iglesias si hace falta. -> pay
+> No podemos. Dejarle ir. -> refuse

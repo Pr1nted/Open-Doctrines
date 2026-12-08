@@ -1,0 +1,13 @@
+@Speaker
+*o castro na colina, com o bando de guerra a reunir-se*
+---
+@Speaker
+A gente para lá das colinas do oeste anda a saquear as nossas pastagens de
+verão. O Povo das Colinas vai pôr fim a isso. **Os vossos jovens devem-nos um
+verão.**
+---
+@Advisor
+Alguns não vão voltar. Se recusarmos, o Povo das Colinas vai lembrar-se disso
+sempre que nos contar.
+> Enviá-los. -> go
+> Já enterrámos gente que chegue este ano. -> refuse

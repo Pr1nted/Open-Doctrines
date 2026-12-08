@@ -1,0 +1,13 @@
+@Signals Officer
+*ein Bericht von der Ostgrenze*
+---
+@Signals Officer
+Die Armee hat Gewehre für einen von drei Männern. Es gibt zwei Wege, das zu
+ändern, und der Rat wird nur einen bezahlen.
+---
+@Advisor
+Indien verkauft uns moderne Gewehre und Mörser und bildet Männer daran aus.
+Oder die Klöster geben uns Männer: Zehntausende, schlecht bewaffnet, die nicht
+davonlaufen werden.
+> Gewehre von Indien kaufen. -> india
+> Die Klosteraufgebote ausheben. -> levies

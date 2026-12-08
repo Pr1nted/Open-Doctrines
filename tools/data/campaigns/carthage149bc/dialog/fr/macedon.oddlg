@@ -1,0 +1,9 @@
+@Pretender
+*une lettre, apportée par un marchand de Thessalonique*
+---
+@Pretender
+La Macédoine a de nouveau un roi, et les Romains ont une guerre de plus qu'ils
+ne le voudraient. Un peu d'argent, quelques navires, et ils devront envoyer à
+l'est des légions qu'ils comptaient vous envoyer.
+> Envoyer argent et navires en Macédoine. -> send
+> Tout garder pour les murailles. -> keep

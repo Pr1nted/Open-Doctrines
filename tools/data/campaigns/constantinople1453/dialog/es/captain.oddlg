@@ -1,0 +1,14 @@
+@Captain
+*dos galeras en el puerto, y setecientos hombres con armadura en el muelle*
+---
+@Captain
+He venido a mi costa, desde Génova y Quíos. Ya he defendido murallas. Defenderé
+las vuestras, si el emperador me nombra capitán de las murallas de tierra --
+y si, cuando esto acabe, la isla de Lemnos es mía.
+---
+@Advisor
+Setecientos hombres que conocen su oficio, y un hombre que conoce las
+murallas. Quiere una isla que quizá no tengamos cuando esto acabe de todos
+modos.
+> Lemnos es suya. Darle las murallas de tierra. -> lemnos
+> No regalamos el Imperio a mercenarios. -> decline

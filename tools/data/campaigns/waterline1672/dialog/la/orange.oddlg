@@ -1,0 +1,14 @@
+@Advisor
+*Binnenhof, turba ante fenestras*
+---
+@Advisor
+Oppida pro iuvene Principe surgunt. Dicunt regentes patriam vendidisse,
+exercitum fame confectum esse ut naves solverentur, solum Arausionensem Rem
+Publicam servare posse. **Ordines eum Stadhouder et Capitaneum Generalem
+facere possunt**, quod turba vult -- aut Rei Publicae regentium adstare, quam
+Pensionarius Magnus per viginti annos aedificavit.
+---
+@Prince
+Nihil pro domo mea peto. Exercitum peto, et ius ei imperandi.
+> Principem Stadhouder fac. -> prince
+> Res Publica principe non eget. -> regents

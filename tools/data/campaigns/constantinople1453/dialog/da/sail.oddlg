@@ -1,0 +1,10 @@
+@Advisor
+*havnen, om natten*
+---
+@Advisor
+Der ligger et skib i havnen, en venetianer, der vil bryde blokaden i nat. Det
+kan føre kejseren, hoffet og regalierne til Morea. **Byen kan ikke holde meget
+længere.** Hvis kejseren bliver taget, ender Rom her. Hvis han er i Mistra, er
+Rom, hvor han er.
+> Sejl. Rom fortsætter i Morea. -> sail
+> Kejseren bliver hos sin by. -> stay

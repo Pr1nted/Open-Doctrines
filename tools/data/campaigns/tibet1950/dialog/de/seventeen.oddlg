@@ -1,0 +1,14 @@
+@Han
+*das Telegramm der Delegation, aus Peking*
+---
+@Han
+Das Abkommen ist fertig. Siebzehn Punkte. Tibet kehrt in die Familie des
+Mutterlandes zurück. Die örtliche Regierung bleibt, der Dalai Lama bleibt, die
+Religion wird geachtet. Die Volksbefreiungsarmee rückt in Tibet ein, friedlich.
+---
+@Advisor
+Unterzeichnen wir, kämpft niemand. Unterzeichnen wir, steht eine chinesische
+Armee in Lhasa, und sie wird morgen dort sein und übermorgen. Lehnen wir ab,
+ist die Straße fast fertig.
+> Unterzeichnen. -> accept
+> Ablehnen und die Delegation zurückrufen. -> refuse

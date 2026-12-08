@@ -1,0 +1,10 @@
+@Advisor
+V mestu je les in so stari ladjedelci, ki se še spomnijo, kako se to dela.
+Na skrivaj, v notranjem pristanišču, lahko zgradimo ladjevje — petdeset ladij.
+Lahko pa vse tesarje postavimo na obzidje.
+---
+@Signals Officer
+Ladjevje bi lahko prebilo blokado. Če pride do tega, bi lahko ljudi odpeljalo
+tudi tja, kjer Rima ni.
+> Zgradite ladjevje. -> fleet
+> Vse na obzidje. -> walls

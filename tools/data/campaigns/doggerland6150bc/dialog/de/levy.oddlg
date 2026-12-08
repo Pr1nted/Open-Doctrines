@@ -1,0 +1,13 @@
+@Elder
+*ein Einbaum an der Warft, mit Speeren darin*
+---
+@Elder
+Es ist die Zeit. Das Waldvolk verbrennt unsere Reusen am Oberlauf, und die
+jungen Männer des Flussvolks werden ihre verbrennen. **Eure auch. Das war die
+Abmachung.**
+---
+@Advisor
+Nicht alle werden heimkommen. Wenn wir uns weigern, gehört das Nordufer mit der
+nächsten Flut wieder ihnen.
+> Sie schicken. Abgemacht ist abgemacht. -> send
+> Wir sind gekommen, um zu leben, nicht um am Fluss anderer zu sterben. -> refuse

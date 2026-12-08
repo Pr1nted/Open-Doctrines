@@ -1,0 +1,15 @@
+@Byrne
+*julistus, luettu Mansion Housessa Dublinissa*
+---
+@Byrne
+Irlannin kansan valitsemat edustajat ovat kokoontuneet Irlannin
+parlamentiksi. Irlanti on tasavalta. Pyydämme maailman kansakuntia
+tunnustamaan sen, ja pyydämme Britanniaa vetämään varuskuntansa pois.
+---
+@Advisor
+Kotihallintoa luvattiin vuonna 1914, ja se pantiin hyllylle sodan ajaksi.
+Myönnä se nyt, ja tasavaltalaiset saattavat tyytyä vähempään kuin tasavaltaan.
+Tai lähetä sotilaita ja konstaapeleita, ja katso, kumpi väsyy ensin.
+> Tarjotaan kotihallintoa. -> home_rule
+> Tukahdutetaan Dáil. Lähetetään konstaapelit ja sotilaat. -> suppress
+> Ei välitetä. Dublin ei ole Pariisi. -> ignore

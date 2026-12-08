@@ -1,0 +1,14 @@
+@Mediator
+*atsevišķa telpa vēstniecībā*
+---
+@Mediator
+Tokija lūgusi manu valdību nodot vēstījumu. Atzīstiet Mandžūgo, pieņemiet
+japāņu garnizonus ziemeļos un valdību Naņdzinā, ko Tokija uzskata par
+saprātīgu, un karš beigsies. **Tas būtu miers vēl šogad.** Berlīne uzskata, ka
+jums tas jāpieņem; Berlīne labprātāk redzētu Japānu karojam ar krieviem.
+---
+@Advisor
+Tas ir viss uz ziemeļiem no Dzeltenās upes un marionete mūsu vecajā
+galvaspilsētā. Tas būtu arī miers.
+> Piekrist. -> accept
+> Atteikt. -> refuse

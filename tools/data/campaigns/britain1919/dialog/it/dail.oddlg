@@ -1,0 +1,15 @@
+@Byrne
+*una dichiarazione, letta alla Mansion House di Dublino*
+---
+@Byrne
+I rappresentanti eletti del popolo irlandese si sono riuniti come parlamento
+d'Irlanda. L'Irlanda è una repubblica. Chiediamo alle nazioni del mondo di
+riconoscerla, e chiediamo alla Gran Bretagna di ritirare la sua guarnigione.
+---
+@Advisor
+L'autogoverno fu promesso nel 1914 e accantonato per la guerra. Concedetelo
+ora, e i repubblicani potrebbero accontentarsi di meno di una repubblica.
+Oppure mandate soldati e gendarmi, e vediamo chi si stanca per primo.
+> Offrire l'autogoverno. -> home_rule
+> Sopprimere il Dáil. Mandare gendarmi e soldati. -> suppress
+> Ignorarlo. Dublino non è Parigi. -> ignore

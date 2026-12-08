@@ -1,0 +1,11 @@
+@Advisor
+Um relatório sobre os territórios ocupados: passaportes novos, manuais
+escolares novos, gente que chegou e gente que foi levada.
+---
+@Advisor
+Podemos esperar — o armistício aguenta, e o tempo não estará do lado deles
+para sempre. Podemos negociar — o que só funciona se Moscovo acreditar que
+podíamos retomá-los. Ou podemos retomá-los, e quebrar nós o armistício.
+> Esperar. -> wait
+> Negociar. Fazer-lhes uma oferta. -> talk
+> Retomá-los. -> take

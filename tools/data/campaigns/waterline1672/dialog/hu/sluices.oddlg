@@ -1,0 +1,16 @@
+@Signals Officer
+*a muideni gát, a zsilipőrökkel*
+---
+@Signals Officer
+A franciák átkeltek a Rajnán, és bent vannak a Betuwéban. Az IJssel menti
+helyőrségek harc nélkül megadták magukat. **A víz egy hónap alatt emelkedik
+meg.** Ha most nyitjuk meg a zsilipeket, megemelkedik, mielőtt Utrechtig
+érnének. Ha várunk, a gazdák megtartják a termésüket, mi pedig reménykedünk.
+---
+@Advisor
+A teljes vonal, a Zuiderzeetől a folyókig, elzárja Hollandot. Csak az északi
+fele -- Muidentől Gorinchemig -- a költség felét takarítja meg, és a déli
+folyókat hagyja meg egyetlen bejáratnak.
+> Minden zsilipet megnyitunk. A teljes vonalat. -> full
+> Csak az északi vonalat. -> north
+> Várunk. Még nem. -> wait

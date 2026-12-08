@@ -1,0 +1,12 @@
+@Speaker
+*hradisko na vrchu, kde sa zhromažďuje vojnová družina*
+---
+@Speaker
+Ľudia spoza západných vrchov plienia naše letné pasienky. Ľud z vrchov tomu
+urobí koniec. **Vaši mladí muži nám dlhujú leto.**
+---
+@Advisor
+Niektorí z nich sa nevrátia. Ak odmietneme, Ľud z vrchov si to spomenie
+zakaždým, keď nás bude počítať.
+> Poslať ich. -> go
+> Tento rok sme pochovali dosť ľudí. -> refuse

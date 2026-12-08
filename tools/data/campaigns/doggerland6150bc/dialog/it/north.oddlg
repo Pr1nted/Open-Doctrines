@@ -1,0 +1,14 @@
+@Signals Officer
+*la spiaggia dei costruttori di barche, con la flotta tirata in secca*
+---
+@Signals Officer
+Le barche andate a nord l'estate scorsa sono tornate. **Lassù c'è una costa di
+fiordi ripidi e acqua fredda e nessuno, nessuno affatto**, piena di pesci e di
+foche. Ogni barca che abbiamo può portare una famiglia. Ogni famiglia senza
+barca resta.
+---
+@Advisor
+È un paese duro. Il primo inverno ucciderà alcuni di noi. Non appartiene a
+nessuno, e nessuno lo rivorrà indietro.
+> Caricare le barche. A nord. -> sail
+> Non il paese freddo. Non ancora. -> stay

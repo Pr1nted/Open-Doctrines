@@ -1,0 +1,14 @@
+@Captain
+*două galere în port și șapte sute de oameni în armură pe chei*
+---
+@Captain
+Am venit pe cheltuiala mea, din Genova și din Chios. Am mai apărat ziduri. Le
+voi apăra și pe ale voastre, dacă Împăratul mă face căpitan al zidurilor de
+uscat -- și dacă, după ce se termină totul, insula Lemnos va fi a mea.
+---
+@Advisor
+Șapte sute de oameni care își cunosc meseria și un om care se pricepe la
+ziduri. Vrea o insulă pe care s-ar putea oricum să n-o mai avem după ce se
+termină totul.
+> Lemnos e a lui. Dați-i zidurile de uscat. -> lemnos
+> Nu dăm Imperiul unor mercenari. -> decline

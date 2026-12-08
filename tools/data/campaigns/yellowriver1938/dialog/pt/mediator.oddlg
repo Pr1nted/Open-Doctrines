@@ -1,0 +1,15 @@
+@Mediator
+*uma sala reservada na embaixada*
+---
+@Mediator
+Tóquio pediu ao meu governo que transmitisse uma mensagem. Reconheçam o
+Manchukuo, aceitem guarnições japonesas no norte e um governo em Nanquim que
+Tóquio considere razoável, e a guerra acaba. **Seria a paz este ano.** Berlim
+acha que deviam aceitar; Berlim preferia que o Japão estivesse a combater os
+russos.
+---
+@Advisor
+É tudo o que fica a norte do rio Amarelo, e um fantoche na nossa antiga
+capital. Seria também a paz.
+> Aceitar. -> accept
+> Recusar. -> refuse

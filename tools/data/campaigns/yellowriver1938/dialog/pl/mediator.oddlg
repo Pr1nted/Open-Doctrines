@@ -1,0 +1,15 @@
+@Mediator
+*prywatny pokój w ambasadzie*
+---
+@Mediator
+Tokio poprosiło mój rząd o przekazanie wiadomości. Uznajcie Mandżukuo,
+przyjmijcie japońskie garnizony na północy i rząd w Nankinie, który Tokio
+uzna za rozsądny, a wojna się skończy. **Byłby to pokój jeszcze w tym roku.**
+Berlin uważa, że powinniście się zgodzić; Berlin wolałby, żeby Japonia
+walczyła z Rosjanami.
+---
+@Advisor
+To wszystko na północ od Żółtej Rzeki i marionetka w naszej dawnej stolicy.
+Byłby to też pokój.
+> Przyjąć. -> accept
+> Odmówić. -> refuse

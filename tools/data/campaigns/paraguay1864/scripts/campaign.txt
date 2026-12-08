@@ -18,6 +18,12 @@
 #   five years, and Asunción still Paraguayan
 #
 # and every way to lose: the men run out, or Asunción and Humaitá both fall.
+#
+# Humaitá does not fall to the armies on the map (the front cap keeps them
+# even); it falls to the ironclads. From a year and a half into the war its
+# stores run down a month at a time, once, perhaps, topped up by a boat that
+# runs the blockade. Once it is gone, the Alliance's resolve stops falling,
+# the road to Asunción is open, and the men bleed faster.
 include "places"
 
 # ── The board, at turn zero ──────────────────────────────────────────────────
@@ -51,6 +57,8 @@ set var.boys = 0
 set var.uru_done = 0
 set var.no_route = 0
 set var.humaita_fell = 0
+set var.ironclads = 0
+set var.ran = 0
 
 objective river "Keep the rivers open"
 objective asuncion "Hold Asunción"
@@ -78,9 +86,23 @@ if var.war == 1 and meter.men > 0
     if province.{var.humaita}.owner == "PRY"
         reinforce PRY var.levy as militia at var.humaita
     endif
+    # Cholera in the camps, every other month of the war; and once the
+    # fortress is gone, a fighting retreat up the river.
+    set var.bleed = 0
+    if map.turn - floor(map.turn / 2) * 2 == 0
+        set var.bleed = 1
+    endif
+    if var.humaita_fell == 1
+        set var.bleed = 3
+    endif
+    meter men clamp(meter.men - var.bleed, 0, 100)
     if province.{var.asuncion}.owner == "PRY"
         reinforce PRY var.levy as militia at var.asuncion
     endif
+endif
+if var.humaita_fell == 1 and meter.men <= 12 and province.{var.asuncion}.owner == "PRY"
+    cede var.asuncion to BRA
+    print "Asunción falls"
 endif
 set var.prev_men = country.PRY.troops
 print "month {map.turn}: PRY {country.PRY.province_count} provinces, {country.PRY.troops} men; BRA {country.BRA.troops}; ARG {country.ARG.troops}; men {meter.men}; arg_in {var.arg_in}"
@@ -155,9 +177,6 @@ jump front
 
 label to_corrientes
 cede var.corrientes to PRY
-jump argentina_in
-
-label argentina_in
 set var.arg_in = 1
 truce PRY ARG 0
 truce BRA ARG 0
@@ -165,7 +184,7 @@ set country.ARG.at_war_with PRY true
 join ARG BRA against PRY
 reinforce ARG 40000 at array.argentina_north
 meter alliance clamp(meter.alliance + 20, 0, 100)
-dialog argentina_joins wait
+dialog corrientes wait
 jump front
 
 label to_north
@@ -329,10 +348,50 @@ if var.boys == 0 and meter.men <= 30
     jump boys
 endif
 label diary_talks
-if var.m >= 20 and var.talked == 0 and province.{var.asuncion}.owner == "PRY"
+# Terms only once the Alliance has been bled: a confident Rio offers none.
+if var.m >= 20 and var.talked == 0 and meter.alliance <= 55 and province.{var.asuncion}.owner == "PRY"
     jump yataity
 endif
+label diary_river
+if var.m >= 18 and var.ironclads == 0 and var.humaita_fell == 0
+    jump ironclads
+endif
+if var.ironclads == 1 and var.ran == 0 and var.humaita_fell == 0 and meter.stores <= 4
+    jump blockade
+endif
 jump diary_month
+
+label ironclads
+set var.ironclads = 1
+meter stores "Humaitá's stores" 12 12
+spawn siege
+dialog ironclads wait
+jump diary_month
+
+label blockade
+set var.ran = 1
+dialog blockade wait
+if dialog.choice == "run"
+    set country.PRY.treasury round(country.PRY.treasury / 2)
+    meter stores clamp(meter.stores + 6, 0, 12)
+    # A steamer past five ironclads is a humiliation Rio's papers print.
+    meter alliance clamp(meter.alliance - 8, 0, 100)
+endif
+jump diary_month
+
+# The ironclads below the fortress: a month's stores at a time.
+label siege
+wait 1 turns
+if campaign.outcome != "" or var.humaita_fell == 1
+    stop
+endif
+meter stores clamp(meter.stores - 1, 0, 12)
+if meter.stores <= 0
+    cede var.humaita to BRA
+    meter stores remove
+    stop
+endif
+jump siege
 
 label urquiza
 dialog urquiza wait

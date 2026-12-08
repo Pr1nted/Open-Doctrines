@@ -1,0 +1,14 @@
+@Envoy
+*à la Porte dorée, sous drapeau de trêve*
+---
+@Envoy
+Le Sultan est clément, et il n'est pas patient. Donnez-lui la ville, et
+l'Empereur pourra se rendre en Morée avec sa cour, son trésor et son peuple,
+et la gouverner en ami du Sultan jusqu'à la fin de ses jours. Refusez, et au
+printemps la ville sera prise, et livrée aux soldats pendant trois jours.
+---
+@Advisor
+**C'est la Morée, et nos vies, contre la Ville.** Aucun empereur ne l'a
+cédée en mille ans.
+> Accepter. Rome, c'est son peuple, pas ses murailles. -> accept
+> Refuser. -> refuse

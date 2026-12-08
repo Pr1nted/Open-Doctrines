@@ -1,0 +1,14 @@
+@Consul
+*il attend que le dernier chariot d'armures soit entré dans le camp*
+---
+@Consul
+Il reste une chose. Carthage sera abandonnée. Son peuple pourra bâtir une
+nouvelle ville où il voudra, pourvu qu'elle soit à dix milles de la mer.
+L'ancienne sera rasée.
+---
+@Advisor
+Une ville marchande à dix milles de la mer n'est pas une ville. C'est un champ
+avec des gens debout dedans. **C'est la dernière exigence. Après celle-ci, il
+ne reste plus rien à demander.**
+> Accepter. Carthage part dans l'intérieur. -> comply
+> Non. Fermer les portes. -> refuse

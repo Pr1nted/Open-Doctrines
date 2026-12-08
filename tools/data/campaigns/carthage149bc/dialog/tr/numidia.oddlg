@@ -1,0 +1,15 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Prince
+*ateşkes bayrağı taşıyan bir atlı*
+---
+@Prince
+Babam öldü. Altmış yıl Roma'nın dostuydu; Roma ise krallığını bir çiftlik gibi
+kardeşlerimle benim aramda paylaştırdı. Bazılarımız kimsenin çiftliği olmamayı
+tercih eder.
+---
+@Advisor
+Numidya taraf değiştirirse Romalılar düşman bir ülkenin ortasında savaşır. Bu
+bize kalan gümüşe ve bir zamanlar bizim olan Emporia'ya mal olur.
+> Gümüşü ve Emporia'yı önerin. -> offer
+> Emporia'yı Numidya aldı. Kinini kendine saklasın. -> refuse

@@ -1,0 +1,17 @@
+@Elder
+*dłubanka z południa, w chwili zmiany pływu*
+---
+@Elder
+Do lata droga przez bagna przestanie być drogą. Ludzie Rzeki mają na
+północnym brzegu ziemię, którą zimą zalewa; budujcie domy na kopcach, tak jak
+my, a będzie wasza. **Przyjdźcie teraz, póki jeszcze da się tam dojść.**
+---
+@Elder
+Nie oddajemy jej za darmo. Nasi młodzi mężczyźni co roku idą na granicę
+Ludzi Lasu, a niektórzy nie wracają. Wasi pójdą z nimi.
+---
+@Advisor
+To najłatwiejsza droga, jaką nam zaoferują. Może to też ostatni raz, gdy ktoś
+pyta nas, czego chcemy.
+> Iść na południe, wszyscy, zanim bagna się zamkną. -> south
+> Jeszcze nie. Lud Doggeru nie idzie nigdzie jako czyiś młodzi mężczyźni. -> stay

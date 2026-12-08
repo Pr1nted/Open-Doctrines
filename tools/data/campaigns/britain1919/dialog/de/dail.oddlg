@@ -1,0 +1,16 @@
+@Byrne
+*eine Erklärung, verlesen im Mansion House in Dublin*
+---
+@Byrne
+Die gewählten Vertreter des irischen Volkes sind als Parlament Irlands
+zusammengetreten. Irland ist eine Republik. Wir bitten die Nationen der Welt,
+sie anzuerkennen, und wir fordern Großbritannien auf, seine Garnison abzuziehen.
+---
+@Advisor
+Die Selbstverwaltung wurde 1914 versprochen und für den Krieg zurückgestellt.
+Gewähren Sie sie jetzt, und die Republikaner geben sich vielleicht mit weniger
+als einer Republik zufrieden. Oder schicken Sie Soldaten und Polizisten und
+sehen Sie, wer zuerst ermüdet.
+> Selbstverwaltung anbieten. -> home_rule
+> Den Dáil unterdrücken. Polizei und Soldaten schicken. -> suppress
+> Ignorieren. Dublin ist nicht Paris. -> ignore

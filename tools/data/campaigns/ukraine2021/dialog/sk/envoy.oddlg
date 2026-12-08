@@ -1,0 +1,13 @@
+@Whitcombe
+Budem stručný. Prezident chce, aby to skončilo. Na stole je prímerie: línie,
+ako sú, žiadne cudzie jednotky, nikto nič nesľubuje.
+---
+@Whitcombe
+Podpíšte ho a peniaze na obnovu budú prichádzať ďalej. Odmietnite ho a budete
+musieť môjmu prezidentovi vysvetliť prečo.
+---
+@Advisor
+Prímerie, za ktorým nikto nestojí. Ak Moskva príde znova, nikde nebude
+napísané, že niekto pôjde s nami.
+> Prijať prímerie. -> accept
+> Odmietnuť. Nie bez záruk. -> refuse

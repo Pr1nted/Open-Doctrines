@@ -1,0 +1,10 @@
+@Advisor
+Van faanyag a városban, és vannak öreg hajóépítők, akik még emlékeznek, hogyan
+kell. Titokban építhetünk flottát a belső kikötőben -- ötven hajót. Vagy
+minden ácsot a falakra küldhetünk.
+---
+@Signals Officer
+Egy flotta áttörhetné a blokádot. Ha arra kerül sor, el is vihetné a népet
+valahová, ahol Róma nincs.
+> Megépítjük a flottát. -> fleet
+> Mindent a falakra. -> walls

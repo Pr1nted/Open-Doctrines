@@ -1,0 +1,14 @@
+@Han
+*le han dicho que suene paciente*
+---
+@Han
+La guerra en la meseta ha costado más de lo que Pekín esperaba. El Gobierno
+Popular Central está dispuesto a detenerse. El gobierno del Tíbet se queda, su
+ejército se queda, su religión se queda. El Tíbet es parte de China. Una
+guarnición china en Chamdo, no en Lhasa.
+---
+@Advisor
+Nunca han ofrecido tanto, y no volverán a hacerlo. Es autonomía, mientras a
+Pekín le resulte conveniente la autonomía. O la guerra.
+> Aceptar. Conservar el gobierno en Lhasa. -> accept
+> Negarse. La meseta resiste. -> refuse

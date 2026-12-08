@@ -1,0 +1,14 @@
+@Envoy
+*ved Den gylne port, under parlamentærflagg*
+---
+@Envoy
+Sultanen er nådig, og han er ikke tålmodig. Gi ham byen, så kan keiseren dra
+til Morea med hoffet sitt, skattene sine og folket sitt, og styre det som
+sultanens venn så lenge han lever. Nekt, og til våren vil byen bli tatt og
+gitt til soldatene i tre dager.
+---
+@Advisor
+**Det er Morea, og livene våre, mot Byen.** Ingen keiser har gitt den fra
+seg på tusen år.
+> Godta. Roma er folket sitt, ikke murene sine. -> accept
+> Nekt. -> refuse

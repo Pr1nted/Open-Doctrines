@@ -1,0 +1,14 @@
+@Envoy
+*przy Złotej Bramie, pod flagą parlamentariusza*
+---
+@Envoy
+Sułtan jest miłosierny, ale nie jest cierpliwy. Oddajcie mu miasto, a cesarz
+będzie mógł odejść do Morei z dworem, skarbem i ludźmi i rządzić nią jako
+przyjaciel sułtana do końca życia. Odmówcie, a wiosną miasto zostanie zdobyte
+i oddane żołnierzom na trzy dni.
+---
+@Advisor
+**Morea i nasze życie przeciw Miastu.** Żaden cesarz nie oddał go od tysiąca
+lat.
+> Przyjąć. Rzym to jego ludzie, nie jego mury. -> accept
+> Odmówić. -> refuse

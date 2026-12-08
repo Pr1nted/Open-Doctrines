@@ -1,0 +1,13 @@
+@Prince
+*un cavaliere sotto bandiera di tregua*
+---
+@Prince
+Mio padre è morto. È stato amico di Roma per sessant'anni, e Roma ha diviso il
+suo regno tra i miei fratelli e me come un podere. Alcuni di noi preferirebbero
+non essere il podere di nessuno.
+---
+@Advisor
+Se la Numidia cambia parte, i romani combattono in mezzo a un paese nemico. Ci
+costerà l'argento che ci resta, e gli Emporia, che erano nostri.
+> Offrire l'argento e gli Emporia. -> offer
+> La Numidia ci ha preso gli Emporia. Si tenga i suoi rancori. -> refuse

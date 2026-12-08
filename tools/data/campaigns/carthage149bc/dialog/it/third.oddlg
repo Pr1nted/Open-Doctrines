@@ -1,0 +1,14 @@
+@Consul
+*aspetta che l'ultimo carro di armature sia dentro l'accampamento*
+---
+@Consul
+Resta una cosa. Cartagine sarà abbandonata. Il suo popolo potrà costruire una
+nuova città dove vuole, purché a dieci miglia dal mare. La vecchia sarà
+abbattuta.
+---
+@Advisor
+Una città di mercanti a dieci miglia dal mare non è una città. È un campo con
+dentro della gente in piedi. **Questa è l'ultima richiesta. Dopo questa non
+resta nulla da chiedere.**
+> Accettare. Cartagine si sposta nell'entroterra. -> comply
+> No. Chiudere le porte. -> refuse

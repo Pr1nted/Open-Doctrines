@@ -1,0 +1,11 @@
+@Advisor
+Správa o okupovaných územiach: nové pasy, nové učebnice, ľudia
+nasťahovaní a ľudia vysťahovaní.
+---
+@Advisor
+Môžeme čakať — prímerie platí a čas nie je na ich strane naveky. Môžeme
+rokovať — čo funguje, len ak Moskva verí, že by sme si to dokázali vziať späť.
+Alebo si to vezmeme a prímerie porušíme sami.
+> Čakať. -> wait
+> Rokovať. Dať im ponuku. -> talk
+> Vziať si to späť. -> take

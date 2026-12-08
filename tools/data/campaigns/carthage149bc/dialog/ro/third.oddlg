@@ -1,0 +1,13 @@
+@Consul
+*așteaptă până când ultimul car cu armuri intră în tabără*
+---
+@Consul
+A mai rămas un lucru. Cartagina va fi abandonată. Locuitorii ei pot construi
+un oraș nou oriunde doresc, cu condiția să fie la zece mile de mare. Cel
+vechi va fi dărâmat.
+---
+@Advisor
+Un oraș comercial la zece mile de mare nu e un oraș. E un câmp cu oameni în
+el. **Aceasta e ultima cerere. După ea nu mai rămâne nimic de cerut.**
+> Acceptați. Cartagina se mută în interior. -> comply
+> Nu. Închideți porțile. -> refuse

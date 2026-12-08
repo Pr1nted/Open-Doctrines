@@ -1,0 +1,12 @@
+@Advisor
+Một báo cáo về các vùng lãnh thổ bị chiếm đóng: hộ chiếu mới, sách giáo khoa
+mới, người được đưa đến và người bị đưa đi.
+---
+@Advisor
+Ta có thể chờ: thỏa thuận đình chiến vẫn giữ, và thời gian không đứng về phía
+họ mãi. Ta có thể đàm phán: việc đó chỉ có tác dụng nếu Moskva tin rằng ta có
+thể lấy lại nó. Hoặc ta có thể chiếm lại, và tự mình phá vỡ thỏa thuận đình
+chiến.
+> Chờ. -> wait
+> Đàm phán. Đưa ra một đề nghị. -> talk
+> Lấy lại. -> take

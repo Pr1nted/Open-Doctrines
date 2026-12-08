@@ -1,0 +1,11 @@
+@Consul
+Rukojemníci dorazili. Rím je spokojný. Keďže Kartágo chce mier, nepotrebuje
+zbrane. Každé brnenie, každý katapult, každú vojnovú loď odovzdajte do
+rímskeho tábora.
+---
+@Advisor
+Dvestotisíc brnení. Dvetisíc katapultov. Ak ich vydáme, nezostane nám nič,
+čím by sme mohli odmietnuť. Ak odmietneme, rukojemníci sú na Sicílii a Rím si
+zapamätá, kto ich poslal.
+> Odovzdať zbrane. -> comply
+> Odmietnuť. -> refuse

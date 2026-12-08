@@ -1,0 +1,14 @@
+@Whitcombe
+Je serai bref. Le Président veut que cela finisse. Il y a un cessez-le-feu
+sur la table : les lignes telles qu'elles sont, pas de troupes étrangères,
+pas de promesses de personne.
+---
+@Whitcombe
+Signez-le, et l'argent continue d'arriver pour la reconstruction.
+Refusez-le, et vous devrez expliquer pourquoi à mon Président.
+---
+@Advisor
+Un cessez-le-feu sans personne derrière. Si Moscou revient, rien d'écrit ne
+dit que quelqu'un viendra avec nous.
+> Accepter le cessez-le-feu. -> accept
+> Refuser. Pas sans garanties. -> refuse

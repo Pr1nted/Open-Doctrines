@@ -1,0 +1,13 @@
+@Elder
+*una canoa al tumulo, piena di lance*
+---
+@Elder
+È la stagione. Il Popolo delle Foreste brucia le nostre nasse sull'alto
+fiume, e i giovani del Popolo del Fiume vanno a bruciare le loro. **Anche i
+vostri. Questo era il patto.**
+---
+@Advisor
+Non torneranno tutti a casa. Se rifiutiamo, la sponda nord tornerà loro con la
+prossima marea.
+> Mandarli. Un patto è un patto. -> send
+> Siamo venuti qui per vivere, non per morire sul fiume di qualcun altro. -> refuse

@@ -1,0 +1,11 @@
+@Advisor
+En rapport om de besatte områder: nye pas, nye skolebøger, folk flyttet ind og
+folk flyttet ud.
+---
+@Advisor
+Vi kan vente — våbenstilstanden holder, og tiden er ikke på deres side for
+evigt. Vi kan forhandle — hvilket kun virker, hvis Moskva tror, at vi kunne
+tage det tilbage. Eller vi kan tage det og selv bryde våbenstilstanden.
+> Vent. -> wait
+> Forhandl. Giv dem et tilbud. -> talk
+> Tag det tilbage. -> take

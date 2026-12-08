@@ -1,0 +1,16 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Mediator
+*büyükelçilikte özel bir oda*
+---
+@Mediator
+Tokyo hükümetimden bir mesaj iletmesini istedi. Mançukuo'yu tanıyın, kuzeyde
+Japon garnizonlarını ve Nanjing'de Tokyo'nun makul bulduğu bir hükümeti kabul
+edin, savaş bitsin. **Bu yıl barış olur.** Berlin bunu kabul etmeniz gerektiğini
+düşünüyor; Berlin, Japonya'nın Ruslarla savaşmasını tercih eder.
+---
+@Advisor
+Bu, Sarı Irmak'ın kuzeyindeki her yer ve eski başkentimizde bir kukla demek.
+Aynı zamanda barış demek.
+> Kabul edin. -> accept
+> Reddedin. -> refuse

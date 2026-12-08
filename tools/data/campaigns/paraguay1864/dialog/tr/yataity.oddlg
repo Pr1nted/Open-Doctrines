@@ -1,0 +1,15 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Mediator
+*hatlar arasında, beyaz bayrak altında bir görüşme*
+---
+@Mediator
+İttifak barış yapacak. Chaco Arjantin'e, Apa'nın kuzeyindeki topraklar
+Brezilya'ya gider ve Asunción'daki hükümet el değiştirir; bu savaşı başlatan
+adamlarla barış olmayacak.
+---
+@Advisor
+Bizden ülkenin yönetimini ve topraklarının üçte birini bırakmamızı istiyorlar.
+Yoksa savaş, barış yapılacak kimse kalmayana kadar sürer.
+> Kabul edin. Paraguay yaşar; daha küçük ve bizsiz. -> accept
+> Reddedin. Humaitá dayanıyor. -> refuse

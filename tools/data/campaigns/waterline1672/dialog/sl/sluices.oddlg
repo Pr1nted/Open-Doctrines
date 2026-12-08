@@ -1,0 +1,16 @@
+@Signals Officer
+*nasip pri Muidnu, s čuvaji zapornic*
+---
+@Signals Officer
+Francozi so prečkali Ren in so v Betuweju. Posadke ob IJsslu so se predale
+brez boja. **Voda potrebuje mesec dni, da naraste.** Če zapornice odpremo
+zdaj, bo visoka, preden pridejo do Utrechta. Če počakamo, kmetje obdržijo
+letino, mi pa upamo.
+---
+@Advisor
+Celotna črta, od Zuiderzeeja do rek, zapre Holandijo. Samo severna polovica
+-- od Muidna do Gorinchema -- prihrani pol stroškov, kot edini vhod pa pusti
+reke na jugu.
+> Odprite vse zapornice. Celotno črto. -> full
+> Samo severno črto. -> north
+> Počakajte. Še ne. -> wait

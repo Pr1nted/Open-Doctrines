@@ -1,0 +1,16 @@
+@Signals Officer
+*diga te Muiden, me rojet e portave të ujit*
+---
+@Signals Officer
+Francezët e kanë kaluar Rinin dhe kanë hyrë në Betuwe. Garnizonet në IJssel u
+dorëzuan pa luftë. **Uji do një muaj për t'u ngritur.** Nëse i hapim portat
+tani, është lart para se ata të arrijnë në Utreht. Nëse presim, fermerët e
+mbajnë të korrat, dhe ne shpresojmë.
+---
+@Advisor
+E gjithë vija, nga Zuiderzee deri te lumenjtë, e mbyll Hollandën. Vetëm
+gjysma veriore -- nga Muiden në Gorinchem -- kursen gjysmën e kostos, dhe lë
+lumenjtë në jug si të vetmen rrugë hyrjeje.
+> Hapni çdo portë uji. Gjithë vijën. -> full
+> Vetëm vijën veriore. -> north
+> Prisni. Jo ende. -> wait

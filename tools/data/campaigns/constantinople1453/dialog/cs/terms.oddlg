@@ -1,0 +1,14 @@
+@Envoy
+*u Zlaté brány, pod praporem příměří*
+---
+@Envoy
+Sultán je milosrdný a není trpělivý. Dejte mu město a císař smí odejít
+do Morey se svým dvorem, svým pokladem a svým lidem a vládnout jí jako
+sultánův přítel, dokud bude živ. Odmítněte, a na jaře bude město dobyto
+a vydáno vojákům na tři dny.
+---
+@Advisor
+**Je to Morea a naše životy proti Městu.** Žádný císař se ho za tisíc let
+nevzdal.
+> Přijmout. Řím je jeho lid, ne jeho hradby. -> accept
+> Odmítnout. -> refuse

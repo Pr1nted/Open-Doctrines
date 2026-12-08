@@ -1,0 +1,13 @@
+@Signals Officer
+*z morskega obzidja, ob zori*
+---
+@Signals Officer
+Ladje so po namaščenih hlodih privlekli čez hrib za Galato in jih spustili
+v Zlati rog za verigo. Sedemdeset jih je. **Zdaj je treba zasesti tudi
+pristaniško obzidje**, z možmi, ki jih nimamo.
+---
+@Advisor
+Nocoj bi lahko nadnje poslali goreče ladje. Če napad kdo izda, izgubimo tako
+može kot ladje.
+> Pošljite goreče ladje. -> fireships
+> Zasedite pristaniško obzidje in čakajte. -> wait

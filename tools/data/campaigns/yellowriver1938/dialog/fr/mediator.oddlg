@@ -1,0 +1,15 @@
+@Mediator
+*un salon privé à l'ambassade*
+---
+@Mediator
+Tokyo a demandé à mon gouvernement de transmettre un message. Reconnaissez
+le Mandchoukouo, acceptez des garnisons japonaises dans le nord, et un
+gouvernement à Nankin que Tokyo juge raisonnable, et la guerre prend fin.
+**Ce serait la paix cette année.** Berlin pense que vous devriez accepter ;
+Berlin préférerait que le Japon se batte contre les Russes.
+---
+@Advisor
+C'est tout ce qui est au nord du fleuve Jaune, et une marionnette dans notre
+ancienne capitale. Ce serait aussi la paix.
+> Accepter. -> accept
+> Refuser. -> refuse

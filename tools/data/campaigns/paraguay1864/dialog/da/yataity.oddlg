@@ -1,0 +1,13 @@
+@Mediator
+*et møde mellem linjerne, under hvidt flag*
+---
+@Mediator
+Alliancen vil slutte fred. Chaco går til Argentina, landet nord for Apa til
+Brasilien, og regeringen i Asunción skifter hænder — der bliver ingen fred
+med de mænd, der startede denne krig.
+---
+@Advisor
+De beder os opgive landets ledelse og en tredjedel af dets land. Ellers
+fortsætter krigen, indtil der ikke er nogen tilbage at slutte fred for.
+> Accepter. Paraguay overlever, mindre og uden os. -> accept
+> Afvis. Humaitá holder. -> refuse

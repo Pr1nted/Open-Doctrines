@@ -1,0 +1,15 @@
+@Signals Officer
+*hrádza pri Muidene, so strážcami stavidiel*
+---
+@Signals Officer
+Francúzi prekročili Rýn a sú v Betuwe. Posádky na Ijsseli sa vzdali bez boja.
+**Voda stúpa mesiac.** Ak otvoríme stavidlá teraz, bude hore skôr, než sa
+dostanú k Utrechtu. Ak počkáme, roľníci si udržia úrodu a my budeme dúfať.
+---
+@Advisor
+Celá línia, od Zuiderzee po rieky, uzavrie Holandsko. Samotná severná
+polovica -- od Muidenu po Gorinchem -- ušetrí polovicu nákladov a ako jedinú
+cestu dnu ponechá rieky na juhu.
+> Otvoriť všetky stavidlá. Celú líniu. -> full
+> Iba severnú líniu. -> north
+> Počkať. Ešte nie. -> wait

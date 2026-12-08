@@ -1,0 +1,15 @@
+@Captain
+*deux galères dans le port, et sept cents hommes en armure sur le quai*
+---
+@Captain
+Je suis venu à mes frais, de Gênes et de Chio. J'ai déjà défendu des
+murailles. Je défendrai les vôtres, si l'Empereur me fait capitaine des
+murailles terrestres -- et si, quand tout sera fini, l'île de Lemnos est à
+moi.
+---
+@Advisor
+Sept cents hommes qui connaissent leur métier, et un homme qui connaît les
+murailles. Il veut une île que nous n'aurons peut-être plus de toute façon
+quand tout sera fini.
+> Lemnos est à lui. Lui confier les murailles terrestres. -> lemnos
+> Nous ne bradons pas l'Empire à des mercenaires. -> decline

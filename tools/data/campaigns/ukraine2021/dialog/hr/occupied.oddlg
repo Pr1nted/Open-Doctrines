@@ -1,0 +1,11 @@
+@Advisor
+Izvješće o okupiranim područjima: nove putovnice, novi udžbenici, ljudi
+dovedeni i ljudi odvedeni.
+---
+@Advisor
+Možemo čekati — primirje drži, a vrijeme neće zauvijek biti na njihovoj
+strani. Možemo pregovarati — što djeluje samo ako Moskva vjeruje da bismo to
+mogli vratiti. Ili to možemo uzeti, i sami prekršiti primirje.
+> Čekajte. -> wait
+> Pregovarajte. Dajte im ponudu. -> talk
+> Vratite to. -> take

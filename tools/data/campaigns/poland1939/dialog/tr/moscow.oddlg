@@ -1,0 +1,19 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Volkov
+*konuşmuyor, okuyor*
+---
+@Volkov
+Polonya devleti işlemez hale gelmiştir. Sovyet hükümeti Ukraynalı ve
+Belaruslu kardeşlerinin kaderine kayıtsız kalamaz. Kızıl Ordu onları korumak
+için doğu eyaletlerine girecektir.
+---
+@Volkov
+Varşova bizi davet edebilir. Bu pek çok tatsızlığı önler.
+---
+@Advisor
+Her halükârda gelecekler. Soru, doğuyu onlara teslim mi edeceğimiz, yoksa
+almaya mı zorlayacağımız; ya da Londra'dan onları uyarmasını mı isteyeceğimiz.
+> Reddedin. Almak zorunda kalsınlar. -> refuse
+> Davet edin. Doğuyu verin, Kızıl Ordu'yu savaşın dışında tutun. -> invite
+> Londra'dan Moskova'yı uyarmasını isteyin. -> warn

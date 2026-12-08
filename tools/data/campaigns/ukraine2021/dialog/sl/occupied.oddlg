@@ -1,0 +1,11 @@
+@Advisor
+Poročilo o zasedenih ozemljih: novi potni listi, novi šolski učbeniki, ljudje
+priseljeni in ljudje izseljeni.
+---
+@Advisor
+Lahko čakamo — premirje drži in čas ni večno na njihovi strani. Lahko se
+pogovarjamo — kar deluje le, če Moskva verjame, da bi ga lahko vzeli nazaj.
+Ali pa ga vzamemo in premirje prekršimo sami.
+> Čakajte. -> wait
+> Pogovarjajte se. Dajte jim ponudbo. -> talk
+> Vzemite ga nazaj. -> take

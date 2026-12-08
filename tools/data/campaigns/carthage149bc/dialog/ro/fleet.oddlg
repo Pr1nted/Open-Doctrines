@@ -1,0 +1,10 @@
+@Advisor
+În oraș e cherestea și sunt constructori de nave bătrâni care își amintesc
+meșteșugul. Putem construi o flotă în secret, în portul interior — cincizeci
+de nave. Sau putem pune fiecare dulgher pe ziduri.
+---
+@Signals Officer
+O flotă ar putea rupe blocada. Ar putea și să ducă poporul undeva unde Roma
+nu e, dacă se ajunge acolo.
+> Construiți flota. -> fleet
+> Totul pe ziduri. -> walls

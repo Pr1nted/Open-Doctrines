@@ -1,0 +1,15 @@
+@Mediator
+*un salon privat la ambasadă*
+---
+@Mediator
+Tokio a cerut guvernului meu să transmită un mesaj. Recunoașteți Manciukuo,
+acceptați garnizoane japoneze în nord și un guvern la Nanjing pe care Tokio
+îl consideră rezonabil, iar războiul se încheie. **Ar fi pace anul acesta.**
+Berlinul crede că ar trebui să acceptați; Berlinul ar prefera ca Japonia să
+lupte cu rușii.
+---
+@Advisor
+Înseamnă tot ce e la nord de Fluviul Galben și o marionetă în vechea noastră
+capitală. Ar însemna și pace.
+> Acceptați. -> accept
+> Refuzați. -> refuse

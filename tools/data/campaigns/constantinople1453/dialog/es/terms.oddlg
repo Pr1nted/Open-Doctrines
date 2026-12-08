@@ -1,0 +1,14 @@
+@Envoy
+*en la Puerta Dorada, bajo bandera de tregua*
+---
+@Envoy
+El sultán es clemente, y no es paciente. Dadle la ciudad, y el emperador podrá
+irse a la Morea con su corte, su tesoro y su pueblo, y gobernarla como amigo
+del sultán mientras viva. Negaos, y en primavera la ciudad será tomada y
+entregada a los soldados durante tres días.
+---
+@Advisor
+**Es la Morea, y nuestras vidas, contra la Ciudad.** Ningún emperador la ha
+entregado en mil años.
+> Aceptar. Roma es su pueblo, no sus murallas. -> accept
+> Negarse. -> refuse

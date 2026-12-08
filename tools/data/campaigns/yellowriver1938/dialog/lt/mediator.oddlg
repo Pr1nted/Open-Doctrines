@@ -1,0 +1,14 @@
+@Mediator
+*atskiras kambarys ambasadoje*
+---
+@Mediator
+Tokijas paprašė mano vyriausybės perduoti žinią. Pripažinkite Mandžukuo,
+sutikite su japonų įgulomis šiaurėje ir su vyriausybe Nankine, kurią Tokijas
+laiko priimtina, ir karas baigsis. **Tai būtų taika dar šiais metais.** Berlynas
+mano, kad turėtumėte sutikti; Berlynas norėtų, kad Japonija kariautų su rusais.
+---
+@Advisor
+Tai viskas į šiaurę nuo Geltonosios upės ir marionetė mūsų senojoje
+sostinėje. Tai taip pat būtų taika.
+> Sutikti. -> accept
+> Atsisakyti. -> refuse

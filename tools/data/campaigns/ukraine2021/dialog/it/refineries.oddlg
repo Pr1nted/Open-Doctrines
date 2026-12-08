@@ -1,0 +1,13 @@
+@Advisor
+Ora i droni a lungo raggio possono raggiungere le raffinerie. Ognuna che
+colpiamo è carburante che Mosca non vende e gasolio che il suo esercito non
+riceve.
+---
+@Hale
+*cauto*
+---
+@Hale
+Il mio governo ha notato il prezzo della benzina. Ha delle elezioni in arrivo.
+Preferirebbe che colpiste altro.
+> Colpire le raffinerie. -> strike
+> Desistere. Tenersi vicina Washington. -> hold

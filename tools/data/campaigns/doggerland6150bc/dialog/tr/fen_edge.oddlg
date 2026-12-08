@@ -1,0 +1,19 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Speaker
+*sazlıkların kıyısı, Tepe Halkı'nın ülkesinin bizimkiyle buluştuğu yer*
+---
+@Speaker
+Tepe Halkı'nın insandan çok toprağı var; sazlıklar ıslak ve kuş dolu, bizden
+kimse onları istemiyor. **Bize kehribar ve çakmaktaşı getirin, kızlarınızı da
+oğullarımızla evlendirin; sazlıklar sizin olsun.**
+---
+@Speaker
+Ve sazlıkların öbür yanında kimin ülkesi olduğunu unutmayın. Kaç kişi
+geldiğinize bakıyor olacağız.
+---
+@Advisor
+Biriktirdiğimiz her şey bununla gider ve her aç mevsimde Tepe Halkı yabancı
+olduğumuzu hatırlayacak.
+> İstediklerini verin. Sazlıklar iş görür. -> ask
+> Henüz değil. -> later

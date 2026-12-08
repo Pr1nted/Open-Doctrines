@@ -1,0 +1,15 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Kessler
+*ağustostakinden daha az emin konuşuyor*
+---
+@Kessler
+Doğudaki savaş Berlin'de kimsenin istediğinden uzun sürdü. Reich durmaya
+hazır. Danzig ve koridor, bir de Yukarı Silezya; Polonya'nın geri kalanı
+Polonya'nın kalır. Tarafsız tabii.
+---
+@Advisor
+Barış içinde, daha küçük bir Polonya; Vistül'de Almanlar. Ya da savaş ve
+savaşın getireceği her şey.
+> Kabul edin. Geriye kalanı koruyun. -> accept
+> Reddedin. Yoruluyorlar. Biz de yorulduk, ama onlar yoruluyor. -> refuse

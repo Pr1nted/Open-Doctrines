@@ -1,0 +1,16 @@
+@Signals Officer
+*pato Muidenissa, sulkujenvartijoiden kanssa*
+---
+@Signals Officer
+Ranskalaiset ovat ylittäneet Reinin ja tulleet Betuween. IJsselin varuskunnat
+antautuivat taistelutta. **Veden nousuun menee kuukausi.** Jos avaamme sulut
+nyt, se on noussut ennen kuin he pääsevät Utrechtiin. Jos odotamme,
+talonpojat saavat pitää satonsa, ja me toivomme.
+---
+@Advisor
+Koko linja Zuiderzeestä jokiin sulkee Hollannin. Pelkkä pohjoinen puolikas --
+Muidenista Gorinchemiin -- säästää puolet kustannuksista ja jättää etelän
+joet ainoaksi tieksi sisään.
+> Avataan jokainen sulku. Koko linja. -> full
+> Vain pohjoinen linja. -> north
+> Odotetaan. Ei vielä. -> wait

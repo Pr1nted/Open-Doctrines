@@ -1,0 +1,14 @@
+@Signals Officer
+*la orilla oriental, al amanecer*
+---
+@Signals Officer
+**El mar se ha retirado.** No con la marea -- más lejos que ninguna marea que
+nadie recuerde, de golpe, en la oscuridad. Hay peces coleteando en el barro
+a lo largo de una milla, y los niños corren a recogerlos.
+---
+@Advisor
+Las viejas canciones dicen que esto pasó una vez, hace mucho tiempo. No dicen
+qué pasó después.
+> Todos a las colinas. Ya. Dejadlo todo. -> run
+> A las colinas, y arrastrar las barcas con nosotros. -> drag
+> Recoger los peces mientras estén ahí. -> gather

@@ -1,0 +1,11 @@
+@Consul
+Rukojmí dorazili. Řím je spokojen. Když Kartágo chce mír, nepotřebuje
+Kartágo zbraně. Každou zbroj, každý katapult, každou válečnou loď vydáte
+do římského tábora.
+---
+@Advisor
+Dvě stě tisíc zbrojí. Dva tisíce katapultů. Vydáme-li je, nezbude nám nic,
+čím bychom mohli odmítnout. Odmítneme-li, rukojmí jsou na Sicílii a Řím si
+bude pamatovat, kdo je poslal.
+> Vydat zbraně. -> comply
+> Odmítnout. -> refuse

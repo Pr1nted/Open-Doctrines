@@ -1,0 +1,14 @@
+@Envoy
+*Qızıl Darvazada, ağ bayraq altında*
+---
+@Envoy
+Sultan mərhəmətlidir, amma səbirli deyil. Şəhəri ona verin, İmperator isə
+sarayı, xəzinəsi və xalqı ilə Moreaya gedib ömrünün sonuna qədər Sultanın
+dostu kimi orada hökmranlıq edə bilər. İmtina edin, yazda şəhər alınacaq və
+üç günlüyə əsgərlərə veriləcək.
+---
+@Advisor
+**Bir tərəfdə Morea və bizim canımız, o biri tərəfdə Şəhər.** Min ildə heç
+bir imperator ondan imtina etməyib.
+> Qəbul edin. Roma divarları deyil, xalqıdır. -> accept
+> İmtina edin. -> refuse

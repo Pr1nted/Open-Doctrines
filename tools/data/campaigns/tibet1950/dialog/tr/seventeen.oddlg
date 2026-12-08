@@ -1,0 +1,15 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Han
+*heyetin Pekin'den telgrafı*
+---
+@Han
+Anlaşma hazır. On yedi madde. Tibet anavatan ailesine dönüyor. Yerel hükümet
+kalıyor, Dalay Lama kalıyor, dine saygı gösteriliyor. Halk Kurtuluş Ordusu
+Tibet'e barışçıl biçimde giriyor.
+---
+@Advisor
+İmzalarsak kimse savaşmaz. İmzalarsak Lhasa'da bir Çin ordusu olur ve yarın da
+öbür gün de orada olur. Reddedersek yol neredeyse bitti.
+> İmzalayın. -> accept
+> Reddedin ve heyeti geri çağırın. -> refuse

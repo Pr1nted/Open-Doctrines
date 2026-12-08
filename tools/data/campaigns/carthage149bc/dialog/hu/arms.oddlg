@@ -1,0 +1,11 @@
+@Consul
+A túszok megérkeztek. Róma elégedett. Mivel Karthágó békét akar, Karthágónak
+nincs szüksége fegyverekre. Minden páncélt, minden katapultot, minden
+hadihajót át kell adni a római táborban.
+---
+@Advisor
+Kétszázezer páncél. Kétezer katapult. Ha átadjuk őket, nem marad semmink,
+amivel nemet mondhatnánk. Ha nemet mondunk, a túszok Szicíliában vannak, és
+Róma emlékezni fog, ki küldte őket.
+> Átadjuk a fegyvereket. -> comply
+> Megtagadjuk. -> refuse

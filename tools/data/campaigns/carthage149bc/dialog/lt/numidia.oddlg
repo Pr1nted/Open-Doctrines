@@ -1,0 +1,13 @@
+@Prince
+*raitelis su paliaubų vėliava*
+---
+@Prince
+Mano tėvas mirė. Šešiasdešimt metų jis buvo Romos draugas, o Roma pasidalijo
+jo karalystę tarp mano brolių ir manęs lyg dvarą. Kai kurie iš mūsų
+nenorėtų būti niekieno dvaru.
+---
+@Advisor
+Jei Numidija pereis į kitą pusę, romėnai kariaus priešiškos šalies
+viduryje. Tai mums kainuos likusį sidabrą ir Emporijas, kurios buvo mūsų.
+> Pasiūlyti sidabrą ir Emporijas. -> offer
+> Numidija atėmė Emporijas. Tegul pasilieka savo nuoskaudas. -> refuse

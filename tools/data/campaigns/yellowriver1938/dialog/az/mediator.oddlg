@@ -1,0 +1,15 @@
+@Mediator
+*səfirlikdə xüsusi otaq*
+---
+@Mediator
+Tokio hökumətimdən bir mesaj çatdırmağı xahiş edib. Mançukuonu tanıyın,
+şimalda yapon qarnizonlarını və Nankində Tokionun ağlabatan saydığı bir
+hökuməti qəbul edin — və müharibə bitər. **Bu il sülh olardı.** Berlin
+hesab edir ki, bunu qəbul etməlisiniz; Berlin yaponların ruslarla
+vuruşmasını üstün tutardı.
+---
+@Advisor
+Bu, Sarı çaydan şimalda olan hər şey və köhnə paytaxtımızda bir kuklanın
+oturması deməkdir. Həm də sülh deməkdir.
+> Qəbul edin. -> accept
+> İmtina edin. -> refuse

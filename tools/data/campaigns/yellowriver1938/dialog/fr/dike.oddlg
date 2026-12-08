@@ -1,0 +1,23 @@
+@Signals Officer
+*une voiture d'état-major sur la levée de Huayuankou*
+---
+@Signals Officer
+Le fleuve Jaune coule ici au-dessus de la plaine, plus haut que les toits,
+retenu par les digues. **Faites sauter la digue, et le fleuve quitte son lit
+et part au sud-est à travers la plaine jusqu'à la Huai.** Aucune armée ne
+franchira cela avant un an. L'offensive japonaise sur Zhengzhou s'arrête là
+où commence l'eau.
+---
+@Advisor
+Il y a des millions de gens sur cette plaine, dans des villages, dans des
+fermes. Nous ne pouvons pas les prévenir sans prévenir les Japonais. **Nous
+tuerons plus des nôtres en une semaine que les Japonais en un an**, et
+personne ne pourra jamais les compter.
+---
+@Advisor
+Ou nous tenons à Zhengzhou avec toutes les divisions que nous pouvons
+amener, et nous les perdons, comme à Xuzhou. Ou nous laissons le nœud
+ferroviaire aux Japonais, et nous nous battons pour Wuhan sur le fleuve.
+> Faire sauter la digue. -> breach
+> Tenir à Zhengzhou. -> stand
+> Abandonner Zhengzhou. Se battre pour Wuhan. -> withdraw

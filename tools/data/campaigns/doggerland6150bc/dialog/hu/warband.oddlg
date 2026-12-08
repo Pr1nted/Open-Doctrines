@@ -1,0 +1,12 @@
+@Speaker
+*a dombi erőd, a harci csapat gyülekezik*
+---
+@Speaker
+A nyugati dombokon túli nép a nyári legelőinket fosztogatja. A Dombnép véget
+vet ennek. **Az ifjaitok tartoznak nekünk egy nyárral.**
+---
+@Advisor
+Néhányan nem jönnek vissza. Ha megtagadjuk, a Dombnép emlékezni fog rá,
+valahányszor megszámol minket.
+> Küldjük őket. -> go
+> Idén elég embert temettünk el. -> refuse

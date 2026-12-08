@@ -1,0 +1,15 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Signals Officer
+*tekne yapımcılarının kumsalı, filo karaya çekilmiş*
+---
+@Signals Officer
+Geçen yaz kuzeye giden tekneler geri döndü. **Orada sarp fiyortlardan, soğuk
+sulardan oluşan ve hiç kimsenin olmadığı bir kıyı var**, balık ve fok dolu.
+Her teknemiz bir aile taşıyabilir. Teknesi olmayan her aile kalır.
+---
+@Advisor
+Zorlu bir ülke. İlk kış bazılarımızı öldürecek. Kimseye ait değil ve kimse
+onu geri istemeyecek.
+> Tekneleri yükleyin. Kuzeye. -> sail
+> Soğuk ülke olmaz. Henüz değil. -> stay

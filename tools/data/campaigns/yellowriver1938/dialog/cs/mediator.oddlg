@@ -1,0 +1,14 @@
+@Mediator
+*soukromá místnost na velvyslanectví*
+---
+@Mediator
+Tokio požádalo mou vládu, aby vyřídila vzkaz. Uznejte Mandžukuo, přijměte
+japonské posádky na severu a vládu v Nankingu, kterou Tokio shledá rozumnou,
+a válka skončí. **Byl by to mír ještě letos.** Berlín si myslí, že byste to
+měli přijmout; Berlín by byl raději, kdyby Japonsko bojovalo s Rusy.
+---
+@Advisor
+Je to všechno na sever od Žluté řeky a loutka v našem starém hlavním městě.
+Byl by to také mír.
+> Přijměte. -> accept
+> Odmítněte. -> refuse

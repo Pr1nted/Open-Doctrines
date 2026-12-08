@@ -1,0 +1,11 @@
+@Advisor
+Ziņojums par okupētajām teritorijām: jaunas pases, jaunas mācību grāmatas,
+cilvēki ievesti un cilvēki izvesti.
+---
+@Advisor
+Mēs varam gaidīt – pamiers turas, un laiks nebūs viņu pusē mūžīgi. Mēs varam
+runāt – kas strādā tikai tad, ja Maskava tic, ka mēs to varētu atgūt. Vai arī
+mēs varam to atņemt un paši lauzt pamieru.
+> Gaidīt. -> wait
+> Runāt. Izteikt viņiem piedāvājumu. -> talk
+> Atgūt to. -> take

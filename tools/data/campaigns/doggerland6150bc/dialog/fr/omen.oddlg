@@ -1,0 +1,14 @@
+@Signals Officer
+*la rive est, à l'aube*
+---
+@Signals Officer
+**La mer s'est retirée.** Pas avec la marée -- plus loin qu'aucune marée dont
+on se souvienne, d'un seul coup, dans le noir. Des poissons se débattent sur
+la vase sur un mille, et les enfants courent les ramasser.
+---
+@Advisor
+Les vieux chants disent que c'est déjà arrivé une fois, il y a longtemps. Ils
+ne disent pas ce qui s'est passé ensuite.
+> Tout le monde aux collines. Maintenant. Laissez tout. -> run
+> Aux collines, en traînant les bateaux avec nous. -> drag
+> Ramasser les poissons tant qu'ils sont là. -> gather

@@ -1,0 +1,14 @@
+@Envoy
+*alla Porta Aurea, sotto bandiera di tregua*
+---
+@Envoy
+Il Sultano è misericordioso, e non è paziente. Dategli la città, e
+l'Imperatore potrà andare in Morea con la sua corte, il suo tesoro e il suo
+popolo, e governarla da amico del Sultano finché vivrà. Rifiutate, e in
+primavera la città sarà presa, e lasciata ai soldati per tre giorni.
+---
+@Advisor
+**È la Morea, e le nostre vite, contro la Città.** Nessun imperatore l'ha ceduta
+in mille anni.
+> Accettare. Roma è il suo popolo, non le sue mura. -> accept
+> Rifiutare. -> refuse

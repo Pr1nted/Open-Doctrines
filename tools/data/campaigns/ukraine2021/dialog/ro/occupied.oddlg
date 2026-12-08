@@ -1,0 +1,11 @@
+@Advisor
+Un raport despre teritoriile ocupate: pașapoarte noi, manuale noi, oameni
+aduși și oameni scoși.
+---
+@Advisor
+Putem aștepta — armistițiul ține, iar timpul nu e de partea lor la nesfârșit.
+Putem negocia — ceea ce funcționează doar dacă Moscova crede că le-am putea
+lua înapoi. Sau le putem lua, încălcând noi înșine armistițiul.
+> Așteptați. -> wait
+> Negociați. Faceți-le o ofertă. -> talk
+> Luați-le înapoi. -> take

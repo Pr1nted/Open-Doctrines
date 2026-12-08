@@ -1,0 +1,17 @@
+@Speaker
+*il margine delle paludi, dove il paese del Popolo delle Colline incontra il nostro*
+---
+@Speaker
+Il Popolo delle Colline ha più terra che gente, e le paludi sono umide e piene
+di uccelli, e nessuno dei nostri le vuole. **Portateci ambra e selce, e le
+vostre figlie in spose ai nostri figli, e le paludi potranno essere vostre.**
+---
+@Speaker
+E ricordate di chi è il paese dall'altra parte delle paludi. Staremo a
+guardare quanti di voi verranno.
+---
+@Advisor
+Se ne va tutto ciò che abbiamo messo da parte, e a ogni stagione di fame il
+Popolo delle Colline si ricorderà che siamo stranieri.
+> Dare loro ciò che chiedono. Le paludi andranno bene. -> ask
+> Non ancora. -> later

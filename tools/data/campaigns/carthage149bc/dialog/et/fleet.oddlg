@@ -1,0 +1,10 @@
+@Advisor
+Linnas on puitu ja vanu laevameistreid, kes mäletavad, kuidas. Võime
+salaja ehitada laevastiku, sisesadamas — viiskümmend laeva. Või panna iga
+puusepa müüridele.
+---
+@Signals Officer
+Laevastik võiks blokaadi murda. See võiks ka viia rahva kuhugi, kus Roomat
+pole, kui asi selleni jõuab.
+> Ehitage laevastik. -> fleet
+> Kõik müüridele. -> walls

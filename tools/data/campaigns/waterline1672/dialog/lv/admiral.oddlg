@@ -1,0 +1,13 @@
+@Admiral
+*flagmanis pie Flandrijas sēkļiem*
+---
+@Admiral
+Angļu un franču flotes ir kopā Soulbejā, uzņem ūdeni un tīra kuģu dibenus.
+Viņi domā, ka mēs esam ostā. **Ja izbrauksim šonakt, rītausmā būsim pie
+viņiem**, un viņi cīnīsies ar pusi kuģu vēl uz enkura.
+---
+@Advisor
+Ja kaut kas noies greizi, mums nebūs flotes, un nekas neliegs viņiem izsēsties
+krastā aiz ūdens.
+> Izbraukt šonakt. -> fight
+> Paturēt floti mājās krasta sargāšanai. -> guard

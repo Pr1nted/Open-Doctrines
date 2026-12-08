@@ -1,0 +1,12 @@
+@Advisor
+Un rapport sur les territoires occupés : nouveaux passeports, nouveaux
+manuels scolaires, des gens installés et des gens déplacés.
+---
+@Advisor
+Nous pouvons attendre — l'armistice tient, et le temps ne sera pas toujours
+de leur côté. Nous pouvons négocier — ce qui ne marche que si Moscou croit
+que nous pourrions le reprendre. Ou nous pouvons le prendre, et rompre
+nous-mêmes l'armistice.
+> Attendre. -> wait
+> Négocier. Leur faire une offre. -> talk
+> Le reprendre. -> take

@@ -1,0 +1,10 @@
+@Advisor
+V meste je drevo a starí lodiari, ktorí si pamätajú, ako na to. Môžeme
+tajne postaviť loďstvo vo vnútornom prístave — päťdesiat lodí. Alebo môžeme
+každého tesára poslať na hradby.
+---
+@Signals Officer
+Loďstvo by mohlo prelomiť blokádu. Mohlo by aj odviezť ľud niekam, kde Rím
+nie je, ak by na to prišlo.
+> Postaviť loďstvo. -> fleet
+> Všetko na hradby. -> walls

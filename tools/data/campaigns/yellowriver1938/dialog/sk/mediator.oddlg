@@ -1,0 +1,15 @@
+@Mediator
+*súkromná miestnosť na veľvyslanectve*
+---
+@Mediator
+Tokio požiadalo moju vládu, aby odovzdala správu. Uznajte Mandžukuo, prijmite
+japonské posádky na severe a vládu v Nankingu, ktorú Tokio považuje za
+rozumnú, a vojna sa skončí. **Ešte tento rok by bol mier.** Berlín si myslí,
+že by ste to mali prijať; Berlín by bol radšej, keby Japonsko bojovalo
+s Rusmi.
+---
+@Advisor
+Je to všetko na sever od Žltej rieky a bábka v našom starom hlavnom meste.
+Bol by to však aj mier.
+> Prijať. -> accept
+> Odmietnuť. -> refuse

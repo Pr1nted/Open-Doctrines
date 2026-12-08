@@ -1,0 +1,13 @@
+@Mediator
+*találkozó a vonalak között, fehér zászló alatt*
+---
+@Mediator
+A Szövetség hajlandó békét kötni. A Chaco Argentínáé lesz, az Apától északra
+eső föld Brazíliáé, az asuncióni kormány pedig gazdát cserél -- azokkal, akik
+ezt a háborút elkezdték, nem lesz béke.
+---
+@Advisor
+Azt kérik, adjuk fel az ország vezetését és a földje harmadát. Különben a
+háború folytatódik, amíg nem marad senki, akinek békét lehetne kötni.
+> Elfogadjuk. Paraguay megmarad, kisebben és nélkülünk. -> accept
+> Elutasítjuk. Humaitá kitart. -> refuse

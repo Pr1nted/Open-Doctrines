@@ -1,0 +1,16 @@
+@Signals Officer
+*digul de la Muiden, cu paznicii ecluzelor*
+---
+@Signals Officer
+Francezii au trecut Rinul și au intrat în Betuwe. Garnizoanele de pe IJssel
+s-au predat fără luptă. **Apei îi trebuie o lună ca să crească.** Dacă
+deschidem ecluzele acum, crește înainte să ajungă ei la Utrecht. Dacă
+așteptăm, fermierii își păstrează recolta, iar noi sperăm.
+---
+@Advisor
+Linia întreagă, de la Zuiderzee până la râuri, închide Olanda. Doar jumătatea
+nordică -- de la Muiden la Gorinchem -- costă pe jumătate și lasă râurile din
+sud drept singura cale de intrare.
+> Deschideți toate ecluzele. Linia întreagă. -> full
+> Doar linia nordică. -> north
+> Așteptați. Nu încă. -> wait

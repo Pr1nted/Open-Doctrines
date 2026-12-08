@@ -1,0 +1,14 @@
+@Signals Officer
+*die Ostküste, im Morgengrauen*
+---
+@Signals Officer
+**Das Meer ist hinausgegangen.** Nicht mit der Ebbe -- weiter als jede Ebbe,
+an die sich jemand erinnert, auf einmal, im Dunkeln. Eine Meile weit zappeln
+Fische im Schlick, und die Kinder laufen hinaus, um sie aufzusammeln.
+---
+@Advisor
+Die alten Lieder sagen, das sei vor langer Zeit schon einmal geschehen. Sie
+sagen nicht, was danach geschah.
+> Alle auf die Hügel. Sofort. Alles zurücklassen. -> run
+> Auf die Hügel, und die Boote mit hinaufziehen. -> drag
+> Die Fische einsammeln, solange sie da sind. -> gather

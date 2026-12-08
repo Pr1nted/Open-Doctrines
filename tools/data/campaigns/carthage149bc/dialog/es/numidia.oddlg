@@ -1,0 +1,13 @@
+@Prince
+*un jinete bajo bandera de tregua*
+---
+@Prince
+Mi padre ha muerto. Fue amigo de Roma durante sesenta años, y Roma ha
+repartido su reino entre mis hermanos y yo como si fuera una finca. Algunos
+preferiríamos no ser la finca de nadie.
+---
+@Advisor
+Si Numidia cambia de bando, los romanos estarán luchando en medio de un país
+enemigo. Nos costará la plata que nos queda, y los Emporia, que eran nuestros.
+> Ofrecer la plata y los Emporia. -> offer
+> Numidia nos quitó los Emporia. Que se quede con sus rencores. -> refuse

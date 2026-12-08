@@ -1,0 +1,14 @@
+@Kessler
+*cortese, come è cortese un uomo che ha già deciso*
+---
+@Kessler
+Il Reich chiede pochissimo. Danzica, che è tedesca, torna alla Germania. E una
+strada e una ferrovia attraverso il vostro corridoio, perché i tedeschi possano
+andare dai tedeschi senza il permesso polacco.
+---
+@Advisor
+Dategli Danzica, e poi toccherà al corridoio. Rifiutate, e avranno il loro
+pretesto.
+> Rifiutare. Neanche un palmo. -> refuse
+> Dare loro Danzica. Comprare la pace. -> danzig
+> Non dire ancora nulla. Prima chiedere a Londra. -> london

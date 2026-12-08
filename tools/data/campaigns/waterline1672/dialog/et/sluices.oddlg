@@ -1,0 +1,16 @@
+@Signals Officer
+*tamm Muideni juures, koos lüüsivahtidega*
+---
+@Signals Officer
+Prantslased on üle Reini ja Betuwes. IJsseli garnisonid alistusid ilma
+võitluseta. **Vesi tõuseb kuu aega.** Kui avame lüüsid kohe, on see üleval
+enne, kui nad Utrechti jõuavad. Kui ootame, jääb talupoegadele nende saak, ja
+me loodame.
+---
+@Advisor
+Kogu joon, Zuiderzeest jõgedeni, sulgeb Hollandi. Ainult põhjapoolne pool --
+Muidenist Gorinchemini -- säästab poole kuludest ja jätab ainsaks sissepääsuks
+lõunapoolsed jõed.
+> Avage kõik lüüsid. Kogu joon. -> full
+> Ainult põhjapoolne joon. -> north
+> Oodake. Veel mitte. -> wait

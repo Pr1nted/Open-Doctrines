@@ -1,0 +1,14 @@
+@Consul
+*ant pakylos Utikoje, pasiuntiniai apačioje*
+---
+@Consul
+Senatas apsvarstys jūsų prašymą dėl taikos. Geros valios ženklan Kartagina
+išsiųs į Siciliją tris šimtus įkaitų: jūsų tarybos narių sūnus. Per trisdešimt
+dienų.
+---
+@Advisor
+Mūsų pačių vaikai. Tai nekainuoja nė vieno kareivio ir nė vieno laivo. Arba
+atsisakome dabar, kol kariuomenė ir laivynas dar mūsų rankose, – ir Roma
+gauna savo karą mėnesiu anksčiau.
+> Išsiųsti įkaitus. -> comply
+> Atsisakyti. Jei karas, tegul jis būna dabar. -> refuse

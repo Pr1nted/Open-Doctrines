@@ -1,0 +1,13 @@
+@Speaker
+*fortul de pe deal, cu ceata de război adunându-se*
+---
+@Speaker
+Oamenii de dincolo de dealurile din vest ne prădează pășunile de vară.
+Oamenii Dealurilor vor pune capăt acestui lucru. **Tinerii voștri ne datorează
+o vară.**
+---
+@Advisor
+Unii dintre ei nu se vor întoarce. Dacă refuzăm, Oamenii Dealurilor își vor
+aminti asta de fiecare dată când ne numără.
+> Trimiteți-i. -> go
+> Am îngropat destui oameni anul acesta. -> refuse

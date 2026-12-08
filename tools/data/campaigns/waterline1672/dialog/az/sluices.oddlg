@@ -1,0 +1,16 @@
+@Signals Officer
+*Möydendə bənd, şlüz keşikçiləri ilə*
+---
+@Signals Officer
+Fransızlar Reyni keçib Betüveyə giriblər. Eyseldəki qarnizonlar döyüşsüz
+təslim oldular. **Suyun qalxması bir ay çəkir.** Şlüzləri indi açsaq,
+onlar Utrextə çatmamış su qalxacaq. Gözləsək, kəndlilər məhsullarını
+saxlayacaq, biz də ümid edəcəyik.
+---
+@Advisor
+Zuyderzedən çaylara qədər bütün xətt Hollandiyanı qapayır. Təkcə şimal
+yarısı -- Möydendən Xorinxemə qədər -- xərcin yarısına qənaət edir, amma
+içəri girmək üçün yeganə yol olaraq cənubdakı çayları açıq qoyur.
+> Bütün şlüzləri açın. Bütün xətti. -> full
+> Yalnız şimal xətti. -> north
+> Gözləyin. Hələ yox. -> wait

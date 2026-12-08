@@ -1,0 +1,16 @@
+@Signals Officer
+*der Deich bei Muiden, mit den Schleusenwärtern*
+---
+@Signals Officer
+Die Franzosen sind über den Rhein und in der Betuwe. Die Garnisonen an der
+IJssel haben sich kampflos ergeben. **Das Wasser braucht einen Monat, um zu
+steigen.** Öffnen wir die Schleusen jetzt, steht es, bevor sie Utrecht
+erreichen. Warten wir, behalten die Bauern ihre Ernte, und wir hoffen.
+---
+@Advisor
+Die ganze Linie, von der Zuiderzee bis zu den Flüssen, riegelt Holland ab. Die
+nördliche Hälfte allein -- Muiden bis Gorinchem -- spart die halben Kosten und
+lässt die Flüsse im Süden als einzigen Weg hinein.
+> Jede Schleuse öffnen. Die ganze Linie. -> full
+> Nur die nördliche Linie. -> north
+> Warten. Noch nicht. -> wait

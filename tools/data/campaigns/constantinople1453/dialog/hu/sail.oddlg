@@ -1,0 +1,10 @@
+@Advisor
+*a kikötő, éjjel*
+---
+@Advisor
+Van egy hajó a kikötőben, egy velencei, amely ma éjjel áttöri a blokádot.
+Elviheti a császárt, az udvart és a koronázási jelvényeket a Moreára. **A
+város már nem tart ki sokáig.** Ha a császárt elfogják, Róma itt ér véget. Ha
+Misztrában van, Róma ott van, ahol ő.
+> Hajózzunk. Róma a Moreán folytatódik. -> sail
+> A császár a városával marad. -> stay

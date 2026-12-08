@@ -1,0 +1,14 @@
+@Admiral
+*la nave capitana, frente a los bancos de Flandes*
+---
+@Admiral
+Las flotas inglesa y francesa están juntas en Sole Bay, haciendo aguada y
+carenando. Creen que estamos en puerto. **Si zarpamos esta noche, podemos caer
+sobre ellos al amanecer**, y lucharán con la mitad de sus barcos todavía
+fondeados.
+---
+@Advisor
+Si sale mal, no tenemos flota, y nada les impide desembarcar en la costa que
+hay detrás del agua.
+> Zarpar esta noche. -> fight
+> Mantener la flota en casa para guardar la costa. -> guard

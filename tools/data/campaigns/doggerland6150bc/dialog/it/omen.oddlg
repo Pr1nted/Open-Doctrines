@@ -1,0 +1,14 @@
+@Signals Officer
+*la riva orientale, all'alba*
+---
+@Signals Officer
+**Il mare si è ritirato.** Non con la marea -- più lontano di qualunque marea
+si ricordi, tutto in una volta, nel buio. Ci sono pesci che si dibattono nel
+fango per un miglio, e i bambini corrono fuori a raccoglierli.
+---
+@Advisor
+I vecchi canti dicono che è successo una volta, tanto tempo fa. Non dicono cosa
+è successo dopo.
+> Tutti sulle colline. Subito. Lasciate tutto. -> run
+> Sulle colline, e trasciniamoci dietro le barche. -> drag
+> Raccogliere il pesce finché c'è. -> gather

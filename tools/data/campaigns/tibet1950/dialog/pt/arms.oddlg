@@ -1,0 +1,13 @@
+@Signals Officer
+*um relatório da fronteira oriental*
+---
+@Signals Officer
+O exército tem espingardas para um homem em cada três. Há duas maneiras de
+resolver isso, e o conselho só vai financiar uma.
+---
+@Advisor
+A Índia vende-nos espingardas e morteiros modernos, e treina homens para os
+usar. Ou os mosteiros dão-nos homens: dezenas de milhares, mal armados, que
+não vão fugir.
+> Comprar espingardas à Índia. -> india
+> Levantar as levas dos mosteiros. -> levies

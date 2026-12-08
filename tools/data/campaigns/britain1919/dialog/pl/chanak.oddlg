@@ -1,0 +1,16 @@
+@Signals Officer
+*Dardanele, wrzesień*
+---
+@Signals Officer
+Armia turecka zepchnęła Greków do morza pod Smyrną i maszeruje na cieśniny.
+Pod Çanakkale stoi jeden brytyjski batalion. Gabinet chce poprosić dominia
+o żołnierzy.
+---
+@Macleod
+*depesza z Ottawy*
+---
+@Macleod
+Dominia same zdecydują, czy pójść na wojnę. Chcielibyśmy zostać zapytani,
+zanim powie się o tym gazetom.
+> Wezwać dominia, by stanęły pod Çanakkale. -> call
+> Stanąć samemu. -> alone

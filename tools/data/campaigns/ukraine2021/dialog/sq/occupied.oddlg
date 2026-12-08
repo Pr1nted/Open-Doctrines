@@ -1,0 +1,11 @@
+@Advisor
+Një raport për territoret e pushtuara: pasaporta të reja, tekste shkollore të
+reja, njerëz të sjellë dhe njerëz të larguar.
+---
+@Advisor
+Mund të presim — armëpushimi mban, dhe koha nuk është përgjithmonë në anën e
+tyre. Mund të bisedojmë — gjë që funksionon vetëm nëse Moska beson se mund ta
+marrim mbrapsht. Ose mund ta marrim, dhe ta shkelim vetë armëpushimin.
+> Prisni. -> wait
+> Bisedoni. Bëjuni një ofertë. -> talk
+> Merreni mbrapsht. -> take

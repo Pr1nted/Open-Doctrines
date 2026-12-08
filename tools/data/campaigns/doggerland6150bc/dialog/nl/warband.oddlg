@@ -1,0 +1,13 @@
+@Speaker
+*de heuvelburcht, waar de krijgersbende zich verzamelt*
+---
+@Speaker
+Het volk achter de westelijke heuvels plundert onze zomerweiden. Het
+Heuvelvolk gaat daar een eind aan maken. **Jullie jonge mannen zijn ons een
+zomer schuldig.**
+---
+@Advisor
+Sommigen van hen komen niet terug. Als we weigeren, zal het Heuvelvolk het
+zich herinneren, elke keer dat ze ons tellen.
+> Stuur ze. -> go
+> We hebben dit jaar genoeg mensen begraven. -> refuse

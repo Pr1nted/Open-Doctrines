@@ -1,0 +1,14 @@
+@Consul
+*pe o tribună la Utica, cu solii dedesubt*
+---
+@Consul
+Senatul va lua în considerare cererea voastră de pace. Ca semn de bună
+credință, Cartagina va trimite trei sute de ostatici în Sicilia: fiii
+membrilor consiliului vostru. În treizeci de zile.
+---
+@Advisor
+Propriii noștri copii. Nu costă niciun soldat și nicio navă. Sau refuzăm,
+acum, cu armata și flota încă în mâinile noastre — iar Roma își are războiul
+cu o lună mai devreme.
+> Trimiteți ostaticii. -> comply
+> Refuzați. Dacă e război, să fie război acum. -> refuse

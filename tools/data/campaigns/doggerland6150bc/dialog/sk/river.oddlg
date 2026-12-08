@@ -1,0 +1,17 @@
+@Elder
+*vydlabaný čln z juhu, pri obrate prílivu*
+---
+@Elder
+Cesta cez močiare do leta nebude cestou. Riečny ľud má na severnom brehu
+zem, ktorú v zime zaplavuje; postavte si domy na mohylách ako my a je vaša.
+**Príďte teraz, kým sa tam ešte dá dôjsť pešo.**
+---
+@Elder
+Nedávame ju zadarmo. Naši mladí muži chodia každý rok k hranici Lesného ľudu
+a niektorí sa nevrátia. Vaši pôjdu s nimi.
+---
+@Advisor
+Je to najľahšia cesta, akú nám ponúknu. Môže to byť aj naposledy, čo sa nás
+niekto pýta, čo chceme.
+> Ísť na juh, všetci, kým sa močiare neuzavrú. -> south
+> Ešte nie. Doggerský ľud nikam nejde ako niečí mladí muži. -> stay

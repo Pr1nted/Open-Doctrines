@@ -1,0 +1,17 @@
+@Byrne
+*une déclaration, lue à la Mansion House de Dublin*
+---
+@Byrne
+Les représentants élus du peuple irlandais se sont réunis en parlement de
+l'Irlande. L'Irlande est une république. Nous demandons aux nations du monde
+de la reconnaître, et nous demandons à la Grande-Bretagne de retirer sa
+garnison.
+---
+@Advisor
+L'autonomie a été promise en 1914 et remisée pour la durée de la guerre.
+Accordez-la maintenant, et les républicains se contenteront peut-être de
+moins qu'une république. Ou envoyez des soldats et des gendarmes, et voyez
+qui se lassera le premier.
+> Proposer l'autonomie. -> home_rule
+> Réprimer le Dáil. Envoyer les gendarmes et les soldats. -> suppress
+> L'ignorer. Dublin n'est pas Paris. -> ignore

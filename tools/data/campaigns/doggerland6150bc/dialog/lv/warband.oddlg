@@ -1,0 +1,12 @@
+@Speaker
+*kalnu pilskalns, pulcējas kara pulks*
+---
+@Speaker
+Ļaudis aiz rietumu kalniem siro mūsu vasaras ganībās. Kalnu ļaudis tam darīs
+galu. **Jūsu jaunie vīri mums ir parādā vienu vasaru.**
+---
+@Advisor
+Daži no viņiem neatgriezīsies. Ja atteiksim, Kalnu ļaudis to atcerēsies katru
+reizi, kad mūs skaitīs.
+> Sūtīt viņus. -> go
+> Šogad esam apglabājuši pietiekami daudz ļaužu. -> refuse

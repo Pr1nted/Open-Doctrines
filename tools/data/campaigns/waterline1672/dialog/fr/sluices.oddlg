@@ -1,0 +1,17 @@
+@Signals Officer
+*la digue de Muiden, avec les gardiens des écluses*
+---
+@Signals Officer
+Les Français ont franchi le Rhin et sont entrés dans la Betuwe. Les
+garnisons de l'IJssel se sont rendues sans combattre. **L'eau met un mois à
+monter.** Si nous ouvrons les écluses maintenant, elle sera haute avant
+qu'ils n'atteignent Utrecht. Si nous attendons, les paysans gardent leur
+récolte, et nous espérons.
+---
+@Advisor
+La ligne entière, du Zuiderzee aux fleuves, ferme la Hollande. La moitié nord
+seule -- de Muiden à Gorinchem -- coûte deux fois moins, et laisse les
+fleuves du sud comme seule entrée.
+> Ouvrir toutes les écluses. La ligne entière. -> full
+> La ligne nord seulement. -> north
+> Attendre. Pas encore. -> wait

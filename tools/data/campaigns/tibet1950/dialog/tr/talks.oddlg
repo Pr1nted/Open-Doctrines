@@ -1,0 +1,15 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Han
+*sabırlı görünmesi söylenmiş*
+---
+@Han
+Platodaki savaş Pekin'in beklediğinden pahalıya patladı. Merkezi Halk Hükümeti
+durmaya hazır. Tibet'in hükümeti kalır, ordusu kalır, dini kalır. Tibet Çin'in
+bir parçasıdır. Lhasa'da değil, Chamdo'da bir Çin garnizonu.
+---
+@Advisor
+Bu kadarını hiç önermediler ve bir daha önermeyecekler. Bu, Pekin özerkliği
+işine geldiği sürece özerklik. Ya da savaş.
+> Kabul edin. Hükümeti Lhasa'da tutun. -> accept
+> Reddedin. Plato dayanıyor. -> refuse

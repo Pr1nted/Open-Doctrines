@@ -1,0 +1,10 @@
+@Advisor
+Daar is hout in die stad, en ou skeepsbouers wat onthou hoe. Ons kan in die
+geheim 'n vloot bou, in die binnehawe — vyftig skepe. Of ons kan elke
+timmerman op die mure sit.
+---
+@Signals Officer
+'n Vloot kan die blokkade breek. Dit kan ook die mense neem na 'n plek waar
+Rome nie is nie, as dit daarop uitloop.
+> Bou die vloot. -> fleet
+> Alles op die mure. -> walls

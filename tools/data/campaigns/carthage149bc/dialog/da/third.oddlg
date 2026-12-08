@@ -1,0 +1,13 @@
+@Consul
+*han venter, til den sidste vogn med rustninger er inde i lejren*
+---
+@Consul
+Én ting står tilbage. Karthago skal forlades. Dets folk må bygge en ny by,
+hvor de vil, blot den ligger ti mil fra havet. Den gamle vil blive revet ned.
+---
+@Advisor
+En handelsby ti mil fra havet er ikke en by. Det er en mark med mennesker
+stående i. **Dette er det sidste krav. Der er intet tilbage at kræve efter
+dette.**
+> Gå med til det. Karthago flytter ind i landet. -> comply
+> Nej. Luk portene. -> refuse

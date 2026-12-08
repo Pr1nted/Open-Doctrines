@@ -1,0 +1,11 @@
+@Advisor
+Pranešimas apie okupuotas teritorijas: nauji pasai, nauji vadovėliai, vieni
+žmonės atkelti, kiti iškelti.
+---
+@Advisor
+Galime laukti – paliaubos laikosi, o laikas ne amžinai jų pusėje. Galime
+derėtis – tai veikia tik tada, jei Maskva tiki, kad galėtume tai atsiimti. Arba
+galime atsiimti ir patys sulaužyti paliaubas.
+> Laukti. -> wait
+> Derėtis. Pateikti jiems pasiūlymą. -> talk
+> Atsiimti. -> take

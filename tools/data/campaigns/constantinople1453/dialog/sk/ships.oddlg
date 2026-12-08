@@ -1,0 +1,13 @@
+@Signals Officer
+*z námorných hradieb, za úsvitu*
+---
+@Signals Officer
+Pretiahli lode cez kopec za Galatou, po namastených kmeňoch, a spustili ich do
+Zlatého rohu za reťazou. Sedemdesiat. **Teraz treba obsadiť aj prístavné
+hradby**, mužmi, ktorých nemáme.
+---
+@Advisor
+Mohli by sme na ne dnes v noci poslať zápalné lode. Ak útok niekto prezradí,
+prídeme o mužov aj o lode.
+> Poslať zápalné lode. -> fireships
+> Obsadiť prístavné hradby a čakať. -> wait

@@ -1,0 +1,14 @@
+@Consul
+*sobre una tribuna en Útica, los enviados a sus pies*
+---
+@Consul
+El Senado considerará vuestra petición de paz. Como muestra de buena fe,
+Cartago enviará trescientos rehenes a Sicilia: los hijos de los miembros de
+vuestro consejo. En treinta días.
+---
+@Advisor
+Nuestros propios hijos. No cuesta ni un soldado ni una nave. O nos negamos,
+ahora, con el ejército y la flota aún en nuestras manos, y Roma tiene su
+guerra un mes antes.
+> Enviar los rehenes. -> comply
+> Negarse. Si ha de ser guerra, que sea ahora. -> refuse

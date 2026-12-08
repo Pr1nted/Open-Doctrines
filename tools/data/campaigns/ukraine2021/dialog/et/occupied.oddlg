@@ -1,0 +1,11 @@
+@Advisor
+Ettekanne okupeeritud aladest: uued passid, uued kooliõpikud, inimesi
+toodud sisse ja inimesi viidud välja.
+---
+@Advisor
+Võime oodata — vaherahu peab ja aeg ei ole igavesti nende poolel. Võime
+rääkida — mis toimib ainult siis, kui Moskva usub, et suudaksime selle
+tagasi võtta. Või võime selle võtta ja vaherahu ise murda.
+> Oodake. -> wait
+> Rääkige. Tehke neile pakkumine. -> talk
+> Võtke see tagasi. -> take

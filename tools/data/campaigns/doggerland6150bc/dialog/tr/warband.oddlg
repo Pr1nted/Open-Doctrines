@@ -1,0 +1,14 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Speaker
+*tepedeki kale, savaşçı grubu toplanırken*
+---
+@Speaker
+Batı tepelerinin ötesindeki insanlar yaz otlaklarımıza akın ediyor. Tepe Halkı
+buna son verecek. **Gençleriniz bize bir yaz borçlu.**
+---
+@Advisor
+Bazıları geri dönmeyecek. Reddedersek Tepe Halkı bizi her saydığında bunu
+hatırlayacak.
+> Gönderin. -> go
+> Bu yıl yeterince insan gömdük. -> refuse

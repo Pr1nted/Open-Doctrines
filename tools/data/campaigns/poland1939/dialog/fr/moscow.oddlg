@@ -1,0 +1,18 @@
+@Volkov
+*il lit, il ne parle pas*
+---
+@Volkov
+L'État polonais a cessé de fonctionner. Le gouvernement soviétique ne peut
+rester indifférent au sort de ses frères ukrainiens et biélorusses. L'Armée
+rouge entrera dans les provinces orientales pour les protéger.
+---
+@Volkov
+Varsovie peut nous inviter. Cela épargnerait bien des désagréments.
+---
+@Advisor
+Ils viendront de toute façon. La question est de savoir si nous leur
+remettons l'est, ou si nous les obligeons à le prendre — ou si nous demandons
+à Londres de leur dire de ne pas venir.
+> Refuser. Ils devront le prendre. -> refuse
+> Les inviter. Céder l'est, garder l'Armée rouge hors de la guerre. -> invite
+> Demander à Londres de mettre Moscou en garde. -> warn

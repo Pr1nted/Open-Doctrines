@@ -1,0 +1,10 @@
+@Advisor
+In città c'è legname, e vecchi maestri d'ascia che ricordano come si fa.
+Possiamo costruire una flotta in segreto, nel porto interno — cinquanta navi.
+Oppure mettere ogni carpentiere sulle mura.
+---
+@Signals Officer
+Una flotta potrebbe rompere il blocco. Potrebbe anche portare il popolo dove
+Roma non c'è, se si arrivasse a tanto.
+> Costruire la flotta. -> fleet
+> Tutto sulle mura. -> walls

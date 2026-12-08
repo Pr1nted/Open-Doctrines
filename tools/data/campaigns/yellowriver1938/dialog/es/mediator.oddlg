@@ -1,0 +1,15 @@
+@Mediator
+*un despacho privado en la embajada*
+---
+@Mediator
+Tokio ha pedido a mi gobierno que transmita un mensaje. Reconozcan Manchukuo,
+acepten guarniciones japonesas en el norte y un gobierno en Nankín que a Tokio
+le parezca razonable, y la guerra termina. **Sería la paz este mismo año.**
+Berlín cree que deberían aceptar; Berlín preferiría que Japón luchara contra
+los rusos.
+---
+@Advisor
+Es todo lo que hay al norte del río Amarillo, y un títere en nuestra antigua
+capital. También sería la paz.
+> Aceptar. -> accept
+> Rechazar. -> refuse

@@ -1,0 +1,14 @@
+@Prince
+*ein Reiter unter weißer Fahne*
+---
+@Prince
+Mein Vater ist tot. Er war sechzig Jahre lang Roms Freund, und Rom hat sein
+Königreich zwischen meinen Brüdern und mir aufgeteilt wie ein Landgut. Manche
+von uns wären lieber niemandes Landgut.
+---
+@Advisor
+Wenn Numidien die Seiten wechselt, kämpfen die Römer mitten in feindlichem
+Land. Es kostet uns das Silber, das uns bleibt, und die Emporia, die einmal uns
+gehörten.
+> Das Silber und die Emporia anbieten. -> offer
+> Numidien hat die Emporia genommen. Es kann seinen Groll behalten. -> refuse

@@ -1,0 +1,10 @@
+@Regent
+*una carta, con el sello del regente*
+---
+@Regent
+Tengo una tregua con el sultán, firmada y jurada. Luché contra su padre en
+Varna y en Kosovo, y sé lo que es. La romperé si la cristiandad me lo pide --
+**si me lo pide el papa**, y si la ciudad puede resistir hasta que el ejército
+haya cruzado el Danubio. Seis meses, como mínimo.
+> Pedirle que marche. -> ask
+> No llegará a tiempo. No malgastes el correo. -> no

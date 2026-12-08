@@ -1,0 +1,6 @@
+@Advisor
+Referendums par Savienību. Viens jautājums: vai jūs vēlaties saglabāt
+Savienību kā atjaunotu līdztiesīgu suverēnu republiku federāciju? Sešas
+republikas to boikotēs. Pārējās, visticamāk, teiks "jā".
+> Rīkot to. Lai tauta pasaka, ka grib Savienību. -> hold
+> Nerīkot. Uz jautājumu var atbildēt nepareizi. -> skip

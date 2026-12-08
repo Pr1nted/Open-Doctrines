@@ -1,0 +1,13 @@
+@Captain
+*due galee nel porto, e settecento uomini in armatura sulla banchina*
+---
+@Captain
+Sono venuto a mie spese, da Genova e da Chio. Ho già difeso delle mura.
+Difenderò le vostre, se l'Imperatore mi farà capitano delle mura di terra -- e
+se, quando tutto sarà finito, l'isola di Lemno sarà mia.
+---
+@Advisor
+Settecento uomini che sanno il fatto loro, e un uomo che conosce le mura. Vuole
+un'isola che comunque potremmo non avere più, quando tutto sarà finito.
+> Lemno è sua. Dategli le mura di terra. -> lemnos
+> Non regaliamo l'Impero ai mercenari. -> decline

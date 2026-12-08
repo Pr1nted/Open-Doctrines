@@ -1,0 +1,17 @@
+@Elder
+*uma piroga vinda do sul, na viragem da maré*
+---
+@Elder
+O caminho do pântano não será caminho no verão. O Povo do Rio tem terras na
+margem norte que alagam no inverno; construam as vossas casas em montículos,
+como nós, e são vossas. **Venham agora, enquanto ainda o podem fazer a pé.**
+---
+@Elder
+Não as estamos a dar. Os nossos jovens vão todos os anos à fronteira do Povo
+da Floresta, e alguns não voltam. Os vossos irão com eles.
+---
+@Advisor
+É o caminho mais fácil que nos vão oferecer. Pode também ser a última vez que
+alguém nos pergunta o que queremos.
+> Ir para sul, todos, antes que o pântano feche. -> south
+> Ainda não. A gente de Dogger não vai a lado nenhum como jovens de outros. -> stay

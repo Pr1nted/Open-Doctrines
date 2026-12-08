@@ -1,0 +1,13 @@
+@Headman
+*un grido sull'acqua da una barca che non si avvicina*
+---
+@Headman
+Vediamo le vostre barche sulla nostra riva. **Il Popolo dei Fiordi non divide
+i suoi cumuli di conchiglie.** Tornate, e vi accoglieremo con le lance.
+---
+@Advisor
+Hanno una costa lunga, buona pesca e poca gente. Con abbastanza barche,
+potremmo prenderne un tratto. Sarebbe una guerra, e una guerra costa gente che
+non possiamo permetterci di perdere.
+> Prendere loro una riva. -> raid
+> Lasciarli stare. -> leave

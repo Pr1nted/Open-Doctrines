@@ -1,0 +1,13 @@
+@Signals Officer
+*de pe zidurile dinspre mare, în zori*
+---
+@Signals Officer
+Au tras corăbii peste dealul din spatele Galatei, pe bușteni unși, și le-au
+pus în Cornul de Aur, în spatele lanțului. Șaptezeci. **Acum trebuie apărat și
+zidul portului**, cu oameni pe care nu-i avem.
+---
+@Advisor
+Am putea trimite brulote asupra lor la noapte. Dacă atacul e trădat, pierdem
+și oamenii, și corăbiile.
+> Trimiteți brulotele. -> fireships
+> Apărați zidul portului și așteptați. -> wait

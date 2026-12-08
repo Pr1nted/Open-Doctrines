@@ -1,0 +1,11 @@
+@Advisor
+Relatio de territoriis occupatis: nova diplomata, novi libri scholastici,
+homines inducti et homines deducti.
+---
+@Advisor
+Exspectare possumus — indutiae tenent, et tempus non semper pro eis erit.
+Colloqui possumus — quod ita demum procedit, si Moscua credit nos ea recipere
+posse. Aut ea capere, et ipsi indutias rumpere.
+> Exspecta. -> wait
+> Colloquere. Condicionem eis offer. -> talk
+> Recipe. -> take

@@ -1,0 +1,11 @@
+@Advisor
+Raport o terytoriach okupowanych: nowe paszporty, nowe podręczniki, ludzie
+przesiedlani tam i stamtąd.
+---
+@Advisor
+Możemy czekać — rozejm trwa, a czas nie będzie grał na ich korzyść wiecznie.
+Możemy rozmawiać — co zadziała tylko wtedy, gdy Moskwa uwierzy, że możemy to
+odbić. Albo możemy to odbić i sami złamać rozejm.
+> Czekać. -> wait
+> Rozmawiać. Złożyć im ofertę. -> talk
+> Odbić to. -> take

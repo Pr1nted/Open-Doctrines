@@ -1,0 +1,17 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Advisor
+*Binnenhof, pencerelerin dışında bir kalabalık*
+---
+@Advisor
+Kasabalar genç Prens için ayaklanıyor. Regentlerin ülkeyi sattığını, gemilere
+para ödemek için ordunun aç bırakıldığını, Cumhuriyet'i ancak bir Orange'ın
+kurtarabileceğini söylüyorlar. **Meclis onu Stadhouder ve Başkomutan
+yapabilir**, kalabalığın istediği de bu -- ya da Raadpensionaris'in yirmi
+yıldır kurduğu regentler Cumhuriyeti'nin arkasında durabilir.
+---
+@Prince
+Hanedanım için hiçbir şey istemiyorum. Bir ordu ve ona komuta etme hakkı
+istiyorum.
+> Prensi Stadhouder yapın. -> prince
+> Cumhuriyet'in bir prense ihtiyacı yok. -> regents

@@ -1,0 +1,13 @@
+@Kessler
+*suena menos seguro que en agosto*
+---
+@Kessler
+La guerra en el este ha durado más de lo que nadie en Berlín pretendía. El
+Reich está dispuesto a detenerse. Dánzig y el corredor, y la Alta Silesia; el
+resto de Polonia sigue siendo polaco. Neutral, por supuesto.
+---
+@Advisor
+Una Polonia más pequeña, en paz, con los alemanes en el Vístula. O la guerra,
+y lo que la guerra traiga.
+> Aceptar. Conservar lo que queda. -> accept
+> Negarse. Se están cansando. Nosotros también, pero ellos se cansan. -> refuse

@@ -1,0 +1,18 @@
+@Elder
+*una piroga da sud, al cambio della marea*
+---
+@Elder
+La strada della palude per l'estate non sarà più una strada. Il Popolo del
+Fiume ha terra sulla sponda nord che d'inverno si allaga; costruite le vostre
+case sui tumuli, come facciamo noi, ed è vostra. **Venite ora, finché potete
+ancora arrivarci a piedi.**
+---
+@Elder
+Non la regaliamo. I nostri giovani vanno ogni anno al confine con il Popolo
+delle Foreste, e alcuni non tornano. I vostri andranno con loro.
+---
+@Advisor
+È la strada più facile che ci verrà offerta. Potrebbe anche essere l'ultima
+volta che qualcuno ci chiede cosa vogliamo.
+> Andare a sud, tutti, prima che la palude si chiuda. -> south
+> Non ancora. Il popolo del Dogger non va da nessuna parte come giovani di qualcun altro. -> stay

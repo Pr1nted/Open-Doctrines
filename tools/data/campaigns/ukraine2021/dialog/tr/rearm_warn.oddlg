@@ -1,0 +1,14 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Signals Officer
+Uydu görüntüleri: Belarus'ta ve Rostov çevresinde yeni tümenler kuruluyor.
+Urallardaki fabrikalar üç vardiya çalışıyor.
+---
+@Advisor
+Kaybettiklerini yeniden inşa ediyorlar, hem de hızla. Bitirdiklerinde bize
+bakıp karar verecekler. **Bakacakları şey caydırıcılık.**
+---
+@Advisor
+Şimdi hazinenin yarısını silah sanayisine yatırabiliriz.
+> Sanayiye yatırım yapın. Hazinenin yarısı. -> invest
+> Hayır. Yeniden inşanın buna ihtiyacı var. -> no

@@ -1,0 +1,14 @@
+@Consul
+*op een podium bij Utica, de gezanten beneden hem*
+---
+@Consul
+De Senaat zal uw verzoek om vrede in overweging nemen. Als teken van goede
+trouw stuurt Carthago driehonderd gijzelaars naar Sicilië: de zonen van de
+leden van uw raad. Binnen dertig dagen.
+---
+@Advisor
+Onze eigen kinderen. Het kost geen soldaat en geen schip. Of we weigeren, nu,
+met het leger en de vloot nog in onze handen — en Rome heeft zijn oorlog een
+maand eerder.
+> Stuur de gijzelaars. -> comply
+> Weiger. Als het oorlog wordt, dan nu. -> refuse

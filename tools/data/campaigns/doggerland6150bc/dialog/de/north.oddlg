@@ -1,0 +1,14 @@
+@Signals Officer
+*der Strand der Bootsbauer, die Flotte an Land gezogen*
+---
+@Signals Officer
+Die Boote, die letzten Sommer nach Norden fuhren, sind zurückgekommen. **Dort
+oben gibt es eine Küste mit steilen Fjorden und kaltem Wasser und überhaupt
+niemandem**, voller Fische und Robben. Jedes Boot, das wir haben, kann eine
+Familie tragen. Jede Familie ohne Boot bleibt.
+---
+@Advisor
+Es ist ein hartes Land. Der erste Winter wird einige von uns töten. Es gehört
+niemandem, und niemand wird es zurückhaben wollen.
+> Die Boote beladen. Nach Norden. -> sail
+> Nicht das kalte Land. Noch nicht. -> stay

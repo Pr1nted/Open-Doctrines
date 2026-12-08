@@ -1,0 +1,15 @@
+@Envoy
+*am Goldenen Tor, unter weißer Fahne*
+---
+@Envoy
+Der Sultan ist gnädig, und er ist nicht geduldig. Gebt ihm die Stadt, und der
+Kaiser darf mit seinem Hof, seinen Schätzen und seinem Volk in die Morea
+ziehen und sie als Freund des Sultans regieren, solange er lebt. Weigert euch,
+und im Frühjahr wird die Stadt genommen und den Soldaten für drei Tage
+überlassen.
+---
+@Advisor
+**Es ist die Morea, und unser Leben, gegen die Stadt.** Kein Kaiser hat sie in
+tausend Jahren aufgegeben.
+> Annehmen. Rom ist sein Volk, nicht seine Mauern. -> accept
+> Ablehnen. -> refuse

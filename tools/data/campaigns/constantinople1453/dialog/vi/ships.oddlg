@@ -1,0 +1,13 @@
+@Signals Officer
+*từ tường thành ven biển, lúc rạng đông*
+---
+@Signals Officer
+Chúng đã kéo tàu qua ngọn đồi sau Galata, trên những khúc gỗ bôi mỡ, và thả
+chúng vào vịnh Sừng Vàng phía sau sợi xích. Bảy mươi chiếc. **Giờ tường thành
+bên cảng cũng phải có người canh giữ**, bằng những người ta không có.
+---
+@Advisor
+Đêm nay ta có thể thả thuyền lửa tấn công chúng. Nếu cuộc tấn công bị phản
+bội, ta mất cả người lẫn thuyền.
+> Thả thuyền lửa. -> fireships
+> Canh giữ tường thành bên cảng và chờ đợi. -> wait

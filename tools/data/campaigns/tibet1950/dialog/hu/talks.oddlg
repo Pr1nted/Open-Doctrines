@@ -1,0 +1,13 @@
+@Han
+*azt mondták neki, hogy türelmesnek hangozzon*
+---
+@Han
+A fennsíki háború többe került, mint Peking várta. A Központi Népi Kormány
+kész megállni. Tibet kormánya marad, a hadserege marad, a vallása marad. Tibet
+Kína része. Kínai helyőrség Csamdóban, nem Lhászában.
+---
+@Advisor
+Ennyit még sosem ajánlottak, és többé nem is fognak. Ez autonómia, ameddig
+Pekingnek kényelmes az autonómia. Vagy a háború.
+> Elfogadjuk. A kormány Lhászában marad. -> accept
+> Elutasítjuk. A fennsík kitart. -> refuse

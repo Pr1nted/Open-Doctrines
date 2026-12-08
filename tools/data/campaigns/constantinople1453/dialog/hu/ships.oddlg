@@ -1,0 +1,13 @@
+@Signals Officer
+*a tengeri falakról, hajnalban*
+---
+@Signals Officer
+Hajókat vontattak át a Galata mögötti dombon, zsírozott gerendákon, és a lánc
+mögé, az Aranyszarvba engedték őket. Hetvenet. **Most a kikötői falat is
+védeni kell**, olyan emberekkel, akik nincsenek.
+---
+@Advisor
+Ma éjjel gyújtóhajókat küldhetnénk ellenük. Ha a támadást elárulják,
+elveszítjük az embereket és a hajókat is.
+> Küldjük a gyújtóhajókat. -> fireships
+> Megerősítjük a kikötői falat, és várunk. -> wait

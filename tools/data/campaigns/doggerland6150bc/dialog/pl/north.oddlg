@@ -1,0 +1,14 @@
+@Signals Officer
+*plaża szkutników, z wyciągniętą na brzeg flotą*
+---
+@Signals Officer
+Łodzie, które zeszłego lata popłynęły na północ, wróciły. **Jest tam wybrzeże
+stromych fiordów i zimnej wody, i nie ma tam nikogo**, za to pełno ryb
+i fok. Każda nasza łódź może zabrać jedną rodzinę. Każda rodzina bez łodzi
+zostaje.
+---
+@Advisor
+To surowy kraj. Pierwsza zima zabije niektórych z nas. Nie należy do nikogo
+i nikt nie będzie chciał go z powrotem.
+> Ładować łodzie. Na północ. -> sail
+> Nie do zimnego kraju. Jeszcze nie. -> stay

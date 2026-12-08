@@ -1,0 +1,13 @@
+@Signals Officer
+*un rapport de la frontière orientale*
+---
+@Signals Officer
+L'armée a des fusils pour un homme sur trois. Il y a deux façons d'y
+remédier, et le conseil n'en financera qu'une.
+---
+@Advisor
+L'Inde nous vendra des fusils et des mortiers modernes, et formera des
+hommes à s'en servir. Ou les monastères nous donneront des hommes : des
+dizaines de milliers, mal armés, qui ne fuiront pas.
+> Acheter des fusils à l'Inde. -> india
+> Lever les recrues des monastères. -> levies

@@ -1,0 +1,16 @@
+@Signals Officer
+*Dardaneli, rujan*
+---
+@Signals Officer
+Turska je vojska otjerala Grke u more kod Smirne i maršira na Tjesnace. Kod
+Chanaka je jedan britanski bataljun. Vlada želi zatražiti vojnike od
+dominiona.
+---
+@Macleod
+*brzojav iz Ottawe*
+---
+@Macleod
+Dominioni će sami odlučiti hoće li ići u rat. Voljeli bismo da nas se pita
+prije nego što se obavijeste novine.
+> Pozovite dominione da stanu kod Chanaka. -> call
+> Stanite sami. -> alone

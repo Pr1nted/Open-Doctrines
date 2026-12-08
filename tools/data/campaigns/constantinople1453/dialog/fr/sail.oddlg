@@ -1,0 +1,10 @@
+@Advisor
+*le port, de nuit*
+---
+@Advisor
+Il y a dans le port un navire, un vénitien, qui forcera le blocus cette nuit.
+Il peut emmener l'Empereur, la cour et les insignes impériaux en Morée. **La
+ville ne peut plus tenir bien longtemps.** Si l'Empereur est pris, Rome
+s'arrête ici. S'il est à Mistra, Rome est partout où il se trouve.
+> Partir. Rome continue en Morée. -> sail
+> L'Empereur reste avec sa ville. -> stay

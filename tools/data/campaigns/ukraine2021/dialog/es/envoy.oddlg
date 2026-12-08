@@ -1,0 +1,14 @@
+@Whitcombe
+Seré breve. El presidente quiere que esto termine. Hay un alto el fuego sobre
+la mesa: las líneas tal como están, ninguna tropa extranjera, ninguna promesa
+de nadie.
+---
+@Whitcombe
+Fírmenlo, y el dinero para la reconstrucción sigue llegando. Recházenlo, y
+tendrán que explicarle a mi presidente por qué.
+---
+@Advisor
+Un alto el fuego sin nadie detrás. Si Moscú vuelve, no hay nada por escrito
+que diga que alguien vendrá con nosotros.
+> Aceptar el alto el fuego. -> accept
+> Negarse. No sin garantías. -> refuse

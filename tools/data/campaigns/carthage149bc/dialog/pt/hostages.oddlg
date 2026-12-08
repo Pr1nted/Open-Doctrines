@@ -1,0 +1,14 @@
+@Consul
+*num estrado em Útica, com os enviados abaixo dele*
+---
+@Consul
+O Senado considerará o vosso pedido de paz. Como sinal de boa-fé, Cartago
+enviará trezentos reféns para a Sicília: os filhos dos membros do vosso
+conselho. No prazo de trinta dias.
+---
+@Advisor
+Os nossos próprios filhos. Não custa um soldado nem um navio. Ou recusamos,
+já, com o exército e a frota ainda nas nossas mãos — e Roma tem a sua guerra
+um mês mais cedo.
+> Enviar os reféns. -> comply
+> Recusar. Se é guerra, que seja guerra agora. -> refuse

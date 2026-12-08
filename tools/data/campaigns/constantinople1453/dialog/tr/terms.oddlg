@@ -1,0 +1,16 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Envoy
+*Altın Kapı'da, ateşkes bayrağı altında*
+---
+@Envoy
+Sultan merhametlidir ama sabırlı değildir. Şehri ona verin; İmparator sarayı,
+hazinesi ve halkıyla Mora'ya gidebilir ve ömrü boyunca orayı Sultan'ın dostu
+olarak yönetebilir. Reddedin; baharda şehir alınacak ve üç gün boyunca askerlere
+bırakılacak.
+---
+@Advisor
+**Mora ve canlarımız, Şehre karşı.** Bin yıldır hiçbir imparator onu teslim
+etmedi.
+> Kabul edin. Roma surları değil, halkıdır. -> accept
+> Reddedin. -> refuse

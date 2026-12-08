@@ -1,0 +1,15 @@
+@Mediator
+*egy különszoba a nagykövetségen*
+---
+@Mediator
+Tokió megkérte a kormányomat, hogy adjon át egy üzenetet. Ismerjék el
+Mandzsukuót, fogadják el a japán helyőrségeket északon, és egy nankingi
+kormányt, amelyet Tokió elfogadhatónak tart, és a háború véget ér. **Még idén
+béke lenne.** Berlin szerint el kellene fogadniuk; Berlin jobban szeretné, ha
+Japán az oroszokkal harcolna.
+---
+@Advisor
+Ez minden, ami a Sárga-folyótól északra van, és egy báb a régi fővárosunkban.
+De béke is lenne.
+> Elfogadjuk. -> accept
+> Elutasítjuk. -> refuse

@@ -1,0 +1,14 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Consul
+*son zırh arabası ordugâha girene kadar bekler*
+---
+@Consul
+Geriye bir şey kaldı. Kartaca terk edilecek. Halkı, denizden on mil uzakta
+olmak şartıyla, istediği yerde yeni bir şehir kurabilir. Eskisi yıkılacak.
+---
+@Advisor
+Denizden on mil uzaktaki bir ticaret şehri şehir değildir. İçinde insanlar
+duran bir tarladır. **Bu son talep. Bundan sonra istenecek bir şey kalmıyor.**
+> Kabul edin. Kartaca iç kesime taşınsın. -> comply
+> Hayır. Kapıları kapatın. -> refuse

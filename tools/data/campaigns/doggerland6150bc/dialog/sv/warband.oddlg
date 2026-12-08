@@ -1,0 +1,12 @@
+@Speaker
+*kullfästet, där krigarskaran samlas*
+---
+@Speaker
+Folket bortom de västra kullarna plundrar våra sommarbeten. Kullfolket ska göra
+slut på det. **Era unga män är skyldiga oss en sommar.**
+---
+@Advisor
+Några av dem kommer inte tillbaka. Om vi vägrar kommer Kullfolket att minnas
+det varje gång de räknar oss.
+> Skicka dem. -> go
+> Vi har begravt nog många i år. -> refuse

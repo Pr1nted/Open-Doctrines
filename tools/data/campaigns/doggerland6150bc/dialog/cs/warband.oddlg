@@ -1,0 +1,12 @@
+@Speaker
+*hradiště na vrchu, kde se shromažďuje válečná družina*
+---
+@Speaker
+Lidé za západními vrchy přepadají naše letní pastviny. Lid z vrchů tomu udělá
+konec. **Vaši mladí muži nám dluží jedno léto.**
+---
+@Advisor
+Někteří z nich se nevrátí. Když odmítneme, Lid z vrchů si na to vzpomene
+pokaždé, když nás bude počítat.
+> Pošlete je. -> go
+> Letos jsme pohřbili dost lidí. -> refuse

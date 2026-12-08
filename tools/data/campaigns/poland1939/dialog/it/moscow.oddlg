@@ -1,0 +1,17 @@
+@Volkov
+*legge, non parla*
+---
+@Volkov
+Lo stato polacco ha cessato di funzionare. Il governo sovietico non può
+restare indifferente alla sorte dei suoi fratelli ucraini e bielorussi.
+L'Armata Rossa entrerà nelle province orientali per proteggerli.
+---
+@Volkov
+Varsavia può invitarci. Si eviterebbero molte spiacevolezze.
+---
+@Advisor
+Verranno comunque. La domanda è se consegnargli l'est, o costringerli a
+prenderlo — o chiedere a Londra di dir loro di non farlo.
+> Rifiutare. Dovranno prenderlo. -> refuse
+> Invitarli. Cedere l'est, tenere l'Armata Rossa fuori dalla guerra. -> invite
+> Chiedere a Londra di diffidare Mosca. -> warn

@@ -1,0 +1,13 @@
+@Headman
+*ein Ruf übers Wasser, aus einem Boot, das nicht näher kommt*
+---
+@Headman
+Wir sehen eure Boote an unserer Küste. **Das Fjordvolk teilt seine
+Muschelhaufen nicht.** Kommt wieder, und wir empfangen euch mit Speeren.
+---
+@Advisor
+Sie haben eine lange Küste, guten Fischfang und nicht viele Menschen darauf.
+Mit genug Booten könnten wir uns ein Stück davon nehmen. Es wäre ein Krieg, und
+ein Krieg kostet Menschen, die wir nicht übrig haben.
+> Ihnen eine Küste nehmen. -> raid
+> Sie in Ruhe lassen. -> leave

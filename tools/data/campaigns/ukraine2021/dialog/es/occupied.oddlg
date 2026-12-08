@@ -1,0 +1,11 @@
+@Advisor
+Un informe sobre los territorios ocupados: pasaportes nuevos, libros de texto
+nuevos, gente traída y gente sacada.
+---
+@Advisor
+Podemos esperar: el armisticio se mantiene, y el tiempo no estará de su parte
+para siempre. Podemos negociar, lo que solo funciona si Moscú cree que
+podríamos recuperarlo. O podemos tomarlo, y romper nosotros el armisticio.
+> Esperar. -> wait
+> Negociar. Hacerles una oferta. -> talk
+> Recuperarlo. -> take

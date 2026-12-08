@@ -1,0 +1,11 @@
+@Consul
+Die Geiseln sind angekommen. Rom ist zufrieden. Da Karthago Frieden will,
+braucht Karthago keine Waffen. Jede Rüstung, jedes Katapult, jedes
+Kriegsschiff, abgeliefert im römischen Lager.
+---
+@Advisor
+Zweihunderttausend Rüstungen. Zweitausend Katapulte. Geben wir sie ab, haben
+wir nichts mehr, womit wir uns weigern könnten. Weigern wir uns, sind die
+Geiseln auf Sizilien, und Rom wird sich erinnern, wer sie geschickt hat.
+> Die Waffen ausliefern. -> comply
+> Sich weigern. -> refuse

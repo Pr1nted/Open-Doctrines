@@ -1,0 +1,13 @@
+@Signals Officer
+*dalle mura marittime, all'alba*
+---
+@Signals Officer
+Hanno trascinato navi sulla collina dietro Galata, su tronchi unti, e le hanno
+messe nel Corno d'Oro dietro la catena. Settanta. **Ora bisogna presidiare
+anche le mura del porto**, con uomini che non abbiamo.
+---
+@Advisor
+Potremmo mandare stanotte dei brulotti contro di loro. Se l'attacco viene
+tradito, perdiamo sia gli uomini sia le navi.
+> Mandare i brulotti. -> fireships
+> Presidiare le mura del porto e aspettare. -> wait

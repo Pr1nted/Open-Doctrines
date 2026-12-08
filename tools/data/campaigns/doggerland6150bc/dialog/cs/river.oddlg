@@ -1,0 +1,17 @@
+@Elder
+*vydlabaný člun z jihu, při obratu přílivu*
+---
+@Elder
+Do léta už cesta přes močál nebude cestou. Lid od řeky má na severním břehu
+zemi, kterou v zimě zaplavuje voda; postavte si domy na pahorcích jako my
+a je vaše. **Přijďte teď, dokud se tam dá dojít pěšky.**
+---
+@Elder
+Nedáváme ji zadarmo. Naši mladí muži chodí každý rok na hranici Lidu z lesů
+a někteří se nevrátí. Vaši půjdou s nimi.
+---
+@Advisor
+Je to nejsnazší cesta, jakou nám kdo nabídne. Možná je to také naposledy,
+kdy se nás někdo ptá, co chceme.
+> Na jih, všichni, než se močál uzavře. -> south
+> Ještě ne. Doggeřané nikam nepůjdou jako něčí mladí muži. -> stay

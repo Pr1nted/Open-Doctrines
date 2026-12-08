@@ -1,0 +1,23 @@
+@Signals Officer
+*un'auto dello stato maggiore sull'argine a Huayuankou*
+---
+@Signals Officer
+Qui il Fiume Giallo scorre sopra la pianura, più in alto dei tetti, trattenuto
+dalle dighe. **Fate saltare la diga, e il fiume lascia il suo letto e va a
+sud-est attraverso la pianura fino allo Huai.** Nessun esercito lo
+attraverserà per un anno. L'offensiva giapponese su Zhengzhou finisce dove
+comincia l'acqua.
+---
+@Advisor
+Su quella pianura ci sono milioni di persone, nei villaggi, nelle fattorie.
+Non possiamo avvertirle senza avvertire i giapponesi. **In una settimana
+uccideremo più gente nostra di quanta i giapponesi ne abbiano uccisa in un
+anno**, e nessuno potrà mai contarli.
+---
+@Advisor
+Oppure resistiamo a Zhengzhou con tutte le divisioni che possiamo portare, e le
+perdiamo, come le abbiamo perse a Xuzhou. Oppure cediamo il nodo ai giapponesi,
+e combattiamo per Wuhan sul fiume.
+> Far saltare la diga. -> breach
+> Resistere a Zhengzhou. -> stand
+> Cedere Zhengzhou. Combattere per Wuhan. -> withdraw

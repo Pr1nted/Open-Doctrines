@@ -1,0 +1,14 @@
+@Admiral
+*flaggskipet, utenfor de flamske bankene*
+---
+@Admiral
+Den engelske og den franske flåten ligger sammen i Sole Bay og tar inn vann
+og kjølhaler. De tror vi ligger i havn. **Seiler vi i kveld, kan vi være over
+dem ved daggry**, og de må kjempe med halvparten av skipene fortsatt for
+anker.
+---
+@Advisor
+Går det galt, har vi ingen flåte, og ingenting hindrer dem i å gå i land på
+kysten bak vannet.
+> Seil i kveld. -> fight
+> Hold flåten hjemme for å vokte kysten. -> guard

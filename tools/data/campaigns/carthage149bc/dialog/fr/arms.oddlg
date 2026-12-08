@@ -1,0 +1,11 @@
+@Consul
+Les otages sont arrivés. Rome est satisfaite. Puisque Carthage veut la paix,
+Carthage n'a pas besoin d'armes. Chaque armure, chaque catapulte, chaque
+navire de guerre, livrés au camp romain.
+---
+@Advisor
+Deux cent mille armures. Deux mille catapultes. Si nous les livrons, il ne
+nous reste plus rien pour refuser. Si nous refusons, les otages sont en
+Sicile, et Rome se souviendra de qui les a envoyés.
+> Livrer les armes. -> comply
+> Refuser. -> refuse

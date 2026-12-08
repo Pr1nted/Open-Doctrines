@@ -1,0 +1,15 @@
+@Byrne
+*deklaracija, pročitana u Mansion Houseu u Dublinu*
+---
+@Byrne
+Izabrani predstavnici irskog naroda sastali su se kao parlament Irske. Irska
+je republika. Tražimo od naroda svijeta da je priznaju, a od Britanije da
+povuče svoj garnizon.
+---
+@Advisor
+Samouprava je obećana 1914. i odložena zbog rata. Dajte je sada, i
+republikanci bi se mogli zadovoljiti nečim manjim od republike. Ili pošaljite
+vojnike i policajce, pa da vidimo ko će se prvi umoriti.
+> Ponudite samoupravu. -> home_rule
+> Ugušite Dáil. Pošaljite policajce i vojnike. -> suppress
+> Ignorišite to. Dublin nije Pariz. -> ignore

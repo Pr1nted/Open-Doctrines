@@ -1,0 +1,13 @@
+@Signals Officer
+*dəniz divarlarından, sübh çağı*
+---
+@Signals Officer
+Gəmiləri yağlanmış kötüklərin üstündə Qalatanın arxasındakı təpədən sürüyüb
+zəncirin arxasında Qızıl Buynuza salıblar. Yetmiş gəmi. **İndi liman divarını
+da adamla təmin etmək lazımdır** — olmayan adamlarla.
+---
+@Advisor
+Bu gecə onlara yanğın gəmiləri göndərə bilərik. Hücum satılsa, həm adamları,
+həm də gəmiləri itirərik.
+> Yanğın gəmilərini göndərin. -> fireships
+> Liman divarına adam qoyun və gözləyin. -> wait

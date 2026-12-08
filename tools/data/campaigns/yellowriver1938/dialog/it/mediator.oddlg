@@ -1,0 +1,15 @@
+@Mediator
+*una stanza riservata all'ambasciata*
+---
+@Mediator
+Tokyo ha chiesto al mio governo di portare un messaggio. Riconoscete il
+Manciukuò, accettate guarnigioni giapponesi al nord, e un governo a Nanchino
+che Tokyo trovi ragionevole, e la guerra finisce. **Sarebbe la pace
+quest'anno.** Berlino pensa che dovreste accettare; Berlino preferirebbe che il
+Giappone combattesse i russi.
+---
+@Advisor
+È tutto ciò che sta a nord del Fiume Giallo, e un fantoccio nella nostra
+vecchia capitale. Sarebbe anche la pace.
+> Accettare. -> accept
+> Rifiutare. -> refuse

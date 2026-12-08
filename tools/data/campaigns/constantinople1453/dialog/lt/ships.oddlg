@@ -1,0 +1,13 @@
+@Signals Officer
+*nuo pajūrio sienų, auštant*
+---
+@Signals Officer
+Jie per kalvą už Galatos, tepalu išteptais rąstais, pertempė laivus ir
+nuleido juos į Aukso Ragą už grandinės. Septyniasdešimt laivų. **Dabar reikia
+ginti ir uosto sieną**, o tam neturime vyrų.
+---
+@Advisor
+Šiąnakt galėtume pasiųsti prieš juos ugnies laivus. Jei puolimas bus
+išduotas, prarasime ir vyrus, ir laivus.
+> Siųsti ugnies laivus. -> fireships
+> Užimti uosto sieną ir laukti. -> wait

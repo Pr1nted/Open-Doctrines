@@ -1,0 +1,12 @@
+@Speaker
+*gród na wzgórzu, gdzie zbiera się drużyna wojenna*
+---
+@Speaker
+Ludzie zza zachodnich wzgórz napadają na nasze letnie pastwiska. Ludzie Wzgórz
+zamierzają z tym skończyć. **Wasi młodzi mężczyźni są nam winni jedno lato.**
+---
+@Advisor
+Niektórzy z nich nie wrócą. Jeśli odmówimy, Ludzie Wzgórz będą o tym
+pamiętać za każdym razem, gdy będą nas liczyć.
+> Wysłać ich. -> go
+> W tym roku pochowaliśmy już dość ludzi. -> refuse

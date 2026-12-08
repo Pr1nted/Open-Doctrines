@@ -1,0 +1,10 @@
+@Advisor
+Há madeira na cidade, e velhos construtores navais que se lembram de como se
+faz. Podemos construir uma frota em segredo, no porto interior — cinquenta
+navios. Ou podemos pôr todos os carpinteiros nas muralhas.
+---
+@Signals Officer
+Uma frota poderia romper o bloqueio. Poderia também levar o povo para onde
+Roma não está, se for preciso.
+> Construir a frota. -> fleet
+> Tudo para as muralhas. -> walls

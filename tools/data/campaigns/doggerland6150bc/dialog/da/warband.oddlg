@@ -1,0 +1,12 @@
+@Speaker
+*bakkeborgen, hvor krigerflokken samles*
+---
+@Speaker
+Folket bag de vestlige bakker plyndrer vores sommergræsgange. Bakkefolket vil
+gøre en ende på det. **Jeres unge mænd skylder os en sommer.**
+---
+@Advisor
+Nogle af dem kommer ikke tilbage. Hvis vi nægter, vil Bakkefolket huske det,
+hver gang de tæller os.
+> Send dem. -> go
+> Vi har begravet nok mennesker i år. -> refuse

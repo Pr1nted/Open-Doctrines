@@ -1,0 +1,13 @@
+@Signals Officer
+*un informe de la frontera oriental*
+---
+@Signals Officer
+El ejército tiene fusiles para uno de cada tres hombres. Hay dos maneras de
+arreglarlo, y el consejo solo financiará una.
+---
+@Advisor
+La India nos venderá fusiles y morteros modernos, y formará a hombres para
+usarlos. O los monasterios nos darán hombres: decenas de miles, mal armados,
+que no huirán.
+> Comprar fusiles a la India. -> india
+> Reclutar las levas de los monasterios. -> levies

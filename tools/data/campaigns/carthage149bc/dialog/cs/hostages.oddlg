@@ -1,0 +1,12 @@
+@Consul
+*na tribuně v Utice, vyslanci pod ním*
+---
+@Consul
+Senát zváží vaši žádost o mír. Na znamení dobré vůle pošle Kartágo na
+Sicílii tři sta rukojmích: syny členů vaší rady. Do třiceti dnů.
+---
+@Advisor
+Naše vlastní děti. Nestojí to jediného vojáka ani loď. Nebo odmítneme, teď,
+dokud máme vojsko a loďstvo v rukou — a Řím bude mít svou válku o měsíc dřív.
+> Poslat rukojmí. -> comply
+> Odmítnout. Má-li být válka, ať je teď. -> refuse

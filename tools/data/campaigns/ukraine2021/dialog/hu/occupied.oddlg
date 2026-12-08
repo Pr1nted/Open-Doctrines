@@ -1,0 +1,12 @@
+@Advisor
+Jelentés a megszállt területekről: új útlevelek, új tankönyvek, embereket
+betelepítettek, embereket kitelepítettek.
+---
+@Advisor
+Várhatunk -- a fegyverszünet tart, és az idő nem örökké nekik dolgozik.
+Tárgyalhatunk -- ez csak akkor működik, ha Moszkva elhiszi, hogy vissza
+tudnánk venni. Vagy visszavehetjük, és mi magunk szegjük meg a
+fegyverszünetet.
+> Várunk. -> wait
+> Tárgyalunk. Teszünk nekik egy ajánlatot. -> talk
+> Visszavesszük. -> take

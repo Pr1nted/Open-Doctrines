@@ -1,0 +1,6 @@
+@Advisor
+İttifaq barədə referendum. Bir sual: İttifaqı bərabərhüquqlu suveren
+respublikaların yenilənmiş federasiyası kimi qorumaq istəyirsinizmi? Altı
+respublika onu boykot edəcək. Qalanları yəqin ki, "hə" deyəcək.
+> Keçirin. Qoy xalq İttifaqı istədiyini desin. -> hold
+> Keçirməyin. Suala səhv cavab verilə bilər. -> skip

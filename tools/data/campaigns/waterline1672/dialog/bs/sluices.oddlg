@@ -1,0 +1,16 @@
+@Signals Officer
+*nasip kod Muidena, s čuvarima ustava*
+---
+@Signals Officer
+Francuzi su prešli Rajnu i ušli u Betuwe. Garnizoni na IJsselu predali su se
+bez borbe. **Vodi treba mjesec dana da naraste.** Ako sada otvorimo ustave,
+bit će gore prije nego što stignu do Utrechta. Ako čekamo, seljaci zadržavaju
+žetvu, a mi se nadamo.
+---
+@Advisor
+Cijela linija, od Zuiderzeea do rijeka, zatvara Holandiju. Samo sjeverna
+polovina -- od Muidena do Gorinchema -- štedi pola troška, a rijeke na jugu
+ostavlja kao jedini ulaz.
+> Otvorite sve ustave. Cijelu liniju. -> full
+> Samo sjevernu liniju. -> north
+> Čekajte. Ne još. -> wait

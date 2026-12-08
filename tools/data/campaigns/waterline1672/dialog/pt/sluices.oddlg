@@ -1,0 +1,16 @@
+@Signals Officer
+*o dique de Muiden, com os guardas das comportas*
+---
+@Signals Officer
+Os franceses atravessaram o Reno e entraram na Betuwe. As guarnições do
+IJssel renderam-se sem combater. **A água leva um mês a subir.** Se abrirmos
+as comportas agora, estará alta antes de chegarem a Utreque. Se esperarmos,
+os camponeses ficam com a colheita, e nós ficamos com a esperança.
+---
+@Advisor
+A linha inteira, do Zuiderzee aos rios, isola a Holanda. Só a metade norte
+-- de Muiden a Gorinchem -- poupa metade do custo, e deixa os rios a sul como
+única entrada.
+> Abrir todas as comportas. A linha inteira. -> full
+> Só a linha norte. -> north
+> Esperar. Ainda não. -> wait

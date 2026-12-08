@@ -1,0 +1,12 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Advisor
+Şehirde kereste ve işi hâlâ hatırlayan yaşlı gemi ustaları var. İç limanda
+gizlice bir donanma kurabiliriz: elli gemi. Ya da bütün marangozları surlara
+verebiliriz.
+---
+@Signals Officer
+Bir donanma ablukayı kırabilir. İş o noktaya gelirse halkı Roma'nın olmadığı
+bir yere de götürebilir.
+> Donanmayı kurun. -> fleet
+> Her şey surlara. -> walls

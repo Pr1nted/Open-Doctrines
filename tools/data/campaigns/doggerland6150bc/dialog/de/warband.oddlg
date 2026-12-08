@@ -1,0 +1,13 @@
+@Speaker
+*die Hügelburg, die Kriegerschar sammelt sich*
+---
+@Speaker
+Die Leute jenseits der westlichen Hügel überfallen unsere Sommerweiden. Das
+Hügelvolk wird dem ein Ende machen. **Eure jungen Männer schulden uns einen
+Sommer.**
+---
+@Advisor
+Manche von ihnen werden nicht zurückkommen. Wenn wir uns weigern, wird das
+Hügelvolk sich jedes Mal daran erinnern, wenn es uns zählt.
+> Sie schicken. -> go
+> Wir haben dieses Jahr genug Menschen begraben. -> refuse

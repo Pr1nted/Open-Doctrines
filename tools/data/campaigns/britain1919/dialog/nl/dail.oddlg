@@ -1,0 +1,16 @@
+@Byrne
+*een verklaring, voorgelezen in het Mansion House in Dublin*
+---
+@Byrne
+De gekozen vertegenwoordigers van het Ierse volk zijn bijeengekomen als het
+parlement van Ierland. Ierland is een republiek. We vragen de naties van de
+wereld haar te erkennen, en we vragen Groot-Brittannië zijn garnizoen terug
+te trekken.
+---
+@Advisor
+Home Rule werd in 1914 beloofd en voor de oorlog in de ijskast gezet. Geef het
+nu, en de republikeinen nemen misschien genoegen met minder dan een republiek.
+Of stuur soldaten en agenten, en kijk wie het eerst moe wordt.
+> Bied Home Rule aan. -> home_rule
+> Onderdruk de Dáil. Stuur de agenten en de soldaten. -> suppress
+> Negeer het. Dublin is Parijs niet. -> ignore

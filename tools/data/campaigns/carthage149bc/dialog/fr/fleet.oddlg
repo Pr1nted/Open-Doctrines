@@ -1,0 +1,11 @@
+@Advisor
+Il y a du bois dans la ville, et de vieux charpentiers de marine qui se
+souviennent du métier. Nous pouvons construire une flotte en secret, dans le
+port intérieur — cinquante navires. Ou nous pouvons mettre chaque charpentier
+sur les murailles.
+---
+@Signals Officer
+Une flotte pourrait briser le blocus. Elle pourrait aussi emmener le peuple
+là où Rome n'est pas, s'il le faut.
+> Construire la flotte. -> fleet
+> Tout pour les murailles. -> walls

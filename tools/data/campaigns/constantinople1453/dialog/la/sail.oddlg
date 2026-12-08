@@ -1,0 +1,10 @@
+@Advisor
+*portus, noctu*
+---
+@Advisor
+Navis in portu est, Veneta, quae hac nocte obsidionem perrumpet. Imperatorem,
+aulam et insignia in Moream ferre potest. **Urbs non multo diutius tenere
+potest.** Si Imperator captus erit, Roma hic finitur. Si Mistrae est, Roma
+ubicumque ille est.
+> Naviga. Roma in Morea pergit. -> sail
+> Imperator cum urbe sua manet. -> stay

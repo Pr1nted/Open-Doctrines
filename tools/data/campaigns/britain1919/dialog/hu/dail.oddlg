@@ -1,0 +1,16 @@
+@Byrne
+*egy nyilatkozat, amelyet a dublini Mansion House-ban olvastak fel*
+---
+@Byrne
+Az ír nép választott képviselői Írország parlamentjeként ültek össze.
+Írország köztársaság. Kérjük a világ nemzeteit, hogy ismerjék el, és kérjük
+Nagy-Britanniát, hogy vonja ki helyőrségét.
+---
+@Advisor
+Az önkormányzatot 1914-ben megígérték, és a háború idejére félretették. Ha
+most megadjuk, a köztársaságiak talán beérik kevesebbel, mint egy
+köztársaság. Vagy küldünk katonákat és csendőröket, és meglátjuk, ki fárad el
+előbb.
+> Felajánljuk az önkormányzatot. -> home_rule
+> Elfojtjuk a Dáilt. Küldjük a csendőröket és a katonákat. -> suppress
+> Figyelmen kívül hagyjuk. Dublin nem Párizs. -> ignore

@@ -1,0 +1,17 @@
+@Elder
+*lõunast tulnud ruuhk, tõusu pöördel*
+---
+@Elder
+Soorada pole suveks enam rada. Jõerahval on põhjakaldal maad, mis talvel üle
+ujutatakse; ehitage oma majad küngastele, nagu meie, ja see on teie oma.
+**Tulge nüüd, kuni saate seda veel jalgsi läbida.**
+---
+@Elder
+Me ei anna seda ära. Meie noored mehed lähevad igal aastal Metsarahva piirile,
+ja mõni ei tule tagasi. Teie omad lähevad nendega.
+---
+@Advisor
+See on kergeim tee, mida meile pakutakse. See võib olla ka viimane kord, kui
+keegi meilt küsib, mida me tahame.
+> Minge lõunasse, kõik, enne kui soo sulgub. -> south
+> Veel mitte. Doggeri rahvas ei lähe kuhugi kellegi noorte meestena. -> stay

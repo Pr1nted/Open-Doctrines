@@ -1,0 +1,13 @@
+@Consul
+*han väntar tills den sista vagnen med rustningar är inne i lägret*
+---
+@Consul
+En sak återstår. Karthago ska överges. Dess folk får bygga en ny stad var de
+vill, så länge den ligger femton kilometer från havet. Den gamla ska rivas.
+---
+@Advisor
+En handelsstad femton kilometer från havet är ingen stad. Det är en åker med folk som
+står i den. **Det här är det sista kravet. Det finns inget kvar att begära
+efter detta.**
+> Gå med på det. Karthago flyttar inåt landet. -> comply
+> Nej. Stäng portarna. -> refuse

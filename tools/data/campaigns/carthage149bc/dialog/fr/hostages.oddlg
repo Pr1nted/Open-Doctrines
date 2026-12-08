@@ -1,0 +1,14 @@
+@Consul
+*sur une estrade à Utique, les envoyés en contrebas*
+---
+@Consul
+Le Sénat examinera votre demande de paix. En gage de bonne foi, Carthage
+enverra trois cents otages en Sicile : les fils des membres de votre conseil.
+Sous trente jours.
+---
+@Advisor
+Nos propres enfants. Cela ne coûte ni un soldat ni un navire. Ou nous
+refusons, maintenant, avec l'armée et la flotte encore entre nos mains — et
+Rome a sa guerre un mois plus tôt.
+> Envoyer les otages. -> comply
+> Refuser. Si c'est la guerre, que ce soit maintenant. -> refuse

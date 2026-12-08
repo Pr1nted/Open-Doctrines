@@ -1,0 +1,14 @@
+@Consul
+*espera até a última carroça de armaduras estar dentro do acampamento*
+---
+@Consul
+Resta uma coisa. Cartago será abandonada. O seu povo pode construir uma nova
+cidade onde quiser, desde que fique a dez milhas do mar. A antiga será
+arrasada.
+---
+@Advisor
+Uma cidade mercantil a dez milhas do mar não é uma cidade. É um campo com
+gente lá dentro. **Esta é a última exigência. Depois desta, não resta nada
+para pedir.**
+> Aceitar. Cartago muda-se para o interior. -> comply
+> Não. Fechem as portas. -> refuse

@@ -1,0 +1,13 @@
+@Admiral
+*vlajková loď pri flámskych plytčinách*
+---
+@Admiral
+Anglické a francúzske loďstvo stoja spolu v Sole Bay, naberajú vodu a čistia
+trupy. Myslia si, že sme v prístave. **Ak vyplávame dnes v noci, môžeme na
+nich udrieť za úsvitu** a budú bojovať s polovicou lodí ešte na kotve.
+---
+@Advisor
+Ak sa to pokazí, nebudeme mať loďstvo a nič im nezabráni vylodiť sa na pobreží
+za vodou.
+> Vyplávať dnes v noci. -> fight
+> Nechať loďstvo doma na ochranu pobrežia. -> guard

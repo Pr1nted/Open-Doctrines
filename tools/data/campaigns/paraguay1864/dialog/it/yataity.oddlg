@@ -1,0 +1,13 @@
+@Mediator
+*un incontro tra le linee, sotto bandiera bianca*
+---
+@Mediator
+L'Alleanza farà la pace. Il Chaco va all'Argentina, la terra a nord dell'Apa al
+Brasile, e il governo di Asunción cambia mano — non ci sarà pace con gli uomini
+che hanno cominciato questa guerra.
+---
+@Advisor
+Ci chiedono di rinunciare alla guida del paese e a un terzo della sua terra.
+Altrimenti la guerra continua, finché non resterà nessuno per cui fare la pace.
+> Accettare. Il Paraguay sopravvive, più piccolo e senza di noi. -> accept
+> Rifiutare. Humaitá resiste. -> refuse

@@ -1,0 +1,14 @@
+@Mediator
+*ein Treffen zwischen den Linien, unter weißer Fahne*
+---
+@Mediator
+Die Allianz wird Frieden schließen. Der Chaco geht an Argentinien, das Land
+oberhalb des Apa an Brasilien, und die Regierung in Asunción wechselt — mit den
+Männern, die diesen Krieg begonnen haben, wird es keinen Frieden geben.
+---
+@Advisor
+Sie verlangen, dass wir die Führung des Landes und ein Drittel seines Gebiets
+aufgeben. Sonst geht der Krieg weiter, bis niemand mehr da ist, für den man
+Frieden schließen könnte.
+> Annehmen. Paraguay überlebt, kleiner und ohne uns. -> accept
+> Ablehnen. Humaitá hält. -> refuse

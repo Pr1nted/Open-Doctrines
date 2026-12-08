@@ -1,0 +1,14 @@
+@Admiral
+*das Flaggschiff, vor den Flämischen Bänken*
+---
+@Admiral
+Die englische und die französische Flotte liegen zusammen in der Sole Bay,
+nehmen Wasser an Bord und kielholen. Sie glauben, wir seien im Hafen. **Laufen
+wir heute Nacht aus, können wir im Morgengrauen über ihnen sein**, und sie
+werden mit der Hälfte ihrer Schiffe noch vor Anker kämpfen.
+---
+@Advisor
+Geht es schief, haben wir keine Flotte mehr, und nichts hindert sie, an der
+Küste hinter dem Wasser zu landen.
+> Heute Nacht auslaufen. -> fight
+> Die Flotte zum Schutz der Küste daheim behalten. -> guard

@@ -1,0 +1,13 @@
+@Consul
+*na tribúne v Utike, vyslanci pod ním*
+---
+@Consul
+Senát zváži vašu žiadosť o mier. Na znak dobrej vôle pošle Kartágo na
+Sicíliu tristo rukojemníkov: synov členov vašej rady. Do tridsiatich dní.
+---
+@Advisor
+Naše vlastné deti. Nestojí to ani jedného vojaka, ani jednu loď. Alebo
+odmietneme hneď, kým sú armáda a loďstvo ešte v našich rukách — a Rím bude
+mať svoju vojnu o mesiac skôr.
+> Poslať rukojemníkov. -> comply
+> Odmietnuť. Ak má byť vojna, nech je teraz. -> refuse

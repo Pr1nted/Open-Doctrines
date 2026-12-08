@@ -1,0 +1,16 @@
+@Signals Officer
+*pylimas prie Muideno, su šliuzų prižiūrėtojais*
+---
+@Signals Officer
+Prancūzai persikėlė per Reiną ir įžengė į Betuvę. Eiselio įgulos pasidavė be
+kovos. **Vanduo kyla mėnesį.** Jei atidarysime šliuzus dabar, jis pakils
+anksčiau, nei jie pasieks Utrechtą. Jei lauksime, ūkininkai išsaugos derlių,
+o mes tikėsimės.
+---
+@Advisor
+Visa linija, nuo Zeiderzės iki upių, uždaro Holandiją. Vien šiaurinė pusė –
+nuo Muideno iki Gorinchemo – kainuoja perpus mažiau, bet vieninteliu keliu
+vidun palieka upes pietuose.
+> Atidaryti visus šliuzus. Visą liniją. -> full
+> Tik šiaurinę liniją. -> north
+> Laukti. Dar ne. -> wait

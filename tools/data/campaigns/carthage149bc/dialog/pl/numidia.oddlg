@@ -1,0 +1,13 @@
+@Prince
+*jeździec pod flagą parlamentariusza*
+---
+@Prince
+Mój ojciec nie żyje. Przez sześćdziesiąt lat był przyjacielem Rzymu, a Rzym
+podzielił jego królestwo między mnie i moich braci jak majątek ziemski.
+Niektórzy z nas woleliby nie być niczyim majątkiem.
+---
+@Advisor
+Jeśli Numidia zmieni stronę, Rzymianie będą walczyć pośrodku wrogiego kraju.
+Będzie nas to kosztować resztę srebra i Emporia, które były nasze.
+> Zaoferować srebro i Emporia. -> offer
+> Numidia zabrała Emporia. Niech zachowa swoje urazy. -> refuse

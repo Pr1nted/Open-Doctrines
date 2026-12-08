@@ -1,0 +1,13 @@
+@Mediator
+*tikšanās starp frontes līnijām, zem baltā karoga*
+---
+@Mediator
+Alianse slēgs mieru. Čako tiek Argentīnai, zeme uz ziemeļiem no Apas --
+Brazīlijai, un valdība Asunsjonā mainās: ar cilvēkiem, kas sāka šo karu,
+miera nebūs.
+---
+@Advisor
+Viņi prasa, lai mēs atdodam valsts vadību un trešo daļu tās zemes. Citādi karš
+turpināsies, līdz vairs nebūs neviena, kura dēļ slēgt mieru.
+> Piekrist. Paragvaja izdzīvo, mazāka un bez mums. -> accept
+> Atteikt. Umaita turas. -> refuse

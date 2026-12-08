@@ -1,0 +1,14 @@
+@Han
+*le télégramme de la délégation, depuis Pékin*
+---
+@Han
+L'accord est prêt. Dix-sept points. Le Tibet retourne dans la famille de la
+mère patrie. Le gouvernement local reste, le dalaï-lama reste, la religion
+est respectée. L'Armée populaire de libération entre au Tibet, pacifiquement.
+---
+@Advisor
+Si nous signons, personne ne se bat. Si nous signons, il y a une armée
+chinoise à Lhassa, et elle y sera demain et le jour d'après. Si nous
+refusons, la route est presque finie.
+> Signer. -> accept
+> Refuser, et rappeler la délégation. -> refuse

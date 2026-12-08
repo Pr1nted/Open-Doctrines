@@ -1,0 +1,18 @@
+@Signals Officer
+*bir il*
+---
+@Signals Officer
+Bir il əvvəl üç günə plan qururdular. Kiyev dayanır. Cəbhə Dneprdən sərhədə
+qədər uzanır və tərpənməyi dayandırıb.
+---
+@Hale
+Hər paytaxtda sual eynidir: ikinci il necə olacaq? Mənim adamlarım ondan
+istifadə planı görsələr, daha çox göndərərlər.
+---
+@Advisor
+Masada üç plan var. Cənuba zərbə — Krıma quru dəhlizi uğrunda. Şərqə zərbə —
+Xarkovun arxa bölgəsi və dəmir yolları uğrunda. Ya da torpağa gömülmək —
+minalar, səngərlər, üç xətt dərinliyində — qoy onun üstündə parçalansınlar.
+> Cənub. Quru dəhlizini kəsin. -> south
+> Şərq. Onları Xarkovdan geri itələyin. -> east
+> Torpağa gömülün. Qoy özləri bizə gəlsinlər. -> dig

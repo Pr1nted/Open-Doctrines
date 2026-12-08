@@ -1,0 +1,13 @@
+@Admiral
+*la nave ammiraglia, al largo dei banchi fiamminghi*
+---
+@Admiral
+Le flotte inglese e francese sono insieme nella baia di Sole, a fare acqua e a
+carenare. Pensano che siamo in porto. **Se salpiamo stanotte, possiamo essere
+loro addosso all'alba**, e combatteranno con metà delle navi ancora all'ancora.
+---
+@Advisor
+Se va male non abbiamo più una flotta, e nulla impedisce loro di sbarcare
+sulla costa alle spalle dell'acqua.
+> Salpare stanotte. -> fight
+> Tenere la flotta a casa a guardia della costa. -> guard

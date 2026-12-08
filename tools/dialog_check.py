@@ -124,7 +124,9 @@ def main():
         langs = sorted(d for d in os.listdir(root)
                        if d != "en" and os.path.isdir(os.path.join(root, d)))
         if only:
-            langs = [only] if os.path.isdir(os.path.join(root, only)) or not tag else []
+            # Asked for one language: a campaign with no folder for it at all
+            # is every script untranslated, not nothing to check.
+            langs = [only]
 
         for lang in langs:
             for s in scripts:

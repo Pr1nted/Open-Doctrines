@@ -1,0 +1,6 @@
+@Advisor
+Plebiscitum de Unione. Una quaestio: visne Unionem servari ut foederationem
+renovatam aequalium rerum publicarum sui iuris? Sex res publicae id
+recusabunt. Ceterae probabiliter assentientur.
+> Habe. Populus dicat se Unionem velle. -> hold
+> Noli. Quaestioni perperam responderi potest. -> skip

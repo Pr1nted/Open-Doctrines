@@ -1,0 +1,13 @@
+@Advisor
+Die Langstreckendrohnen erreichen jetzt die Raffinerien. Jede, die wir
+treffen, ist Treibstoff, den Moskau nicht verkauft, und Diesel, den seine
+Armee nicht bekommt.
+---
+@Hale
+*vorsichtig*
+---
+@Hale
+Meine Regierung hat den Benzinpreis bemerkt. Ihr steht eine Wahl bevor. Es wäre
+ihr lieber, Sie träfen andere Dinge.
+> Die Raffinerien angreifen. -> strike
+> Abwarten. Washington nahe halten. -> hold

@@ -2597,6 +2597,7 @@ set(OD_SHIPPED_DATA STDmaps audio flags fonts icons symbols licenses comms
                     # theme builds on, so without it no menu theme loads at all.
                     # A player's own themes live in data/themes/, not here.
                     menus
+                    docs
                     ai/model.bin tips.json credits.txt policies.json
                     # Missing from 1.2.2a on every platform: the Districts tab
                     # listed no laws, parties were absent, and the installers

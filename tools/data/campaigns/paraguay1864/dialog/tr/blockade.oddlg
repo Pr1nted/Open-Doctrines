@@ -1,0 +1,12 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Signals Officer
+Humaitá'da tayın yarıya indi. Garnizon katırları yiyor.
+---
+@Advisor
+Asunción'da, hazinenin alabildiği her şeyle yüklenip gece ırmağı denemeye
+hazır bir buharlı gemi var. Geçerse kale yarım yıl daha dayanır ve Rio
+gazeteleri beş zırhlının tek bir buharlıyı nasıl kaçırdığını sorar. Geçemezse
+para ırmağın dibini boylar.
+> Ablukayı yarın. Hazinenin yarısı. -> run
+> Parayı saklayın. Humaitá elindekiyle dayanır. -> hold

@@ -1,0 +1,14 @@
+@Advisor
+*Binnenhof, o mulțime sub ferestre*
+---
+@Advisor
+Orașele se ridică pentru tânărul Prinț. Spun că regenții au vândut țara, că
+armata a fost lăsată să flămânzească ca să se plătească corăbiile, că doar un
+Orania poate salva Republica. **Statele îl pot face stathouder și
+căpitan-general**, ceea ce vrea mulțimea -- sau pot rămâne alături de
+Republica regenților, pe care Marele Pensionar a construit-o douăzeci de ani.
+---
+@Prince
+Nu cer nimic pentru casa mea. Cer o armată și dreptul de a o comanda.
+> Faceți-l pe Prinț stathouder. -> prince
+> Republica n-are nevoie de un prinț. -> regents

@@ -1,0 +1,13 @@
+@Consul
+*megvárja, amíg az utolsó páncélos szekér is bent van a táborban*
+---
+@Consul
+Egy dolog maradt. Karthágót el kell hagyni. Népe új várost építhet, ahol csak
+akar, ha az tíz mérföldre van a tengertől. A régit lerombolják.
+---
+@Advisor
+Egy kereskedőváros tíz mérföldre a tengertől nem város. Egy mező, rajta
+álldogáló emberekkel. **Ez az utolsó követelés. Ezután már nincs mit
+kérniük.**
+> Beleegyezünk. Karthágó beljebb költözik. -> comply
+> Nem. Zárjátok be a kapukat. -> refuse

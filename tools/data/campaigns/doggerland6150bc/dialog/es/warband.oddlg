@@ -1,0 +1,13 @@
+@Speaker
+*el fuerte de la colina, con la partida de guerra reuniéndose*
+---
+@Speaker
+La gente de más allá de las colinas del oeste asalta nuestros pastos de
+verano. La Gente de las Colinas va a acabar con eso. **Vuestros jóvenes nos
+deben un verano.**
+---
+@Advisor
+Algunos no volverán. Si nos negamos, la Gente de las Colinas lo recordará cada
+vez que nos cuente.
+> Enviarlos. -> go
+> Ya hemos enterrado a bastante gente este año. -> refuse

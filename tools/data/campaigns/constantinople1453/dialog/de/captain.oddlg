@@ -1,0 +1,15 @@
+@Captain
+*zwei Galeeren im Hafen und siebenhundert Mann in Rüstung am Kai*
+---
+@Captain
+Ich bin auf eigene Kosten gekommen, aus Genua und Chios. Ich habe schon Mauern
+verteidigt. Ich verteidige auch eure, wenn der Kaiser mich zum Hauptmann der
+Landmauern macht -- und wenn, sobald dies vorbei ist, die Insel Lemnos mir
+gehört.
+---
+@Advisor
+Siebenhundert Mann, die ihr Handwerk verstehen, und ein Mann, der Mauern
+versteht. Er will eine Insel, die wir nach alldem vielleicht ohnehin nicht mehr
+haben.
+> Lemnos gehört ihm. Gebt ihm die Landmauern. -> lemnos
+> Wir verschenken das Reich nicht an Söldner. -> decline

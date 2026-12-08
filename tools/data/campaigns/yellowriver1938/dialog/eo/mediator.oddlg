@@ -1,0 +1,14 @@
+@Mediator
+*privata ĉambro en la ambasadejo*
+---
+@Mediator
+Tokio petis mian registaron transdoni mesaĝon. Agnosku Manĉukuon, akceptu
+japanajn garnizonojn en la nordo kaj registaron en Nankino, kiun Tokio trovas
+akceptebla, kaj la milito finiĝos. **Estus paco ĉi-jare.** Berlino opinias, ke
+vi akceptu; Berlino preferus, ke Japanio batalu kontraŭ la rusoj.
+---
+@Advisor
+Temas pri ĉio norde de la Flava Rivero, kaj marioneto en nia malnova
+ĉefurbo. Ĝi ankaŭ estus paco.
+> Akcepti. -> accept
+> Rifuzi. -> refuse

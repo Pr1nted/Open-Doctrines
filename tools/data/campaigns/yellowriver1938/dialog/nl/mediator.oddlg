@@ -1,0 +1,15 @@
+@Mediator
+*een besloten kamer op de ambassade*
+---
+@Mediator
+Tokio heeft mijn regering gevraagd een boodschap over te brengen. Erken
+Mantsjoekwo, aanvaard Japanse garnizoenen in het noorden, en een regering in
+Nanjing die Tokio redelijk vindt, en de oorlog is voorbij. **Het zou dit jaar
+vrede zijn.** Berlijn vindt dat u het moet aannemen; Berlijn ziet Japan liever
+tegen de Russen vechten.
+---
+@Advisor
+Het is alles ten noorden van de Gele Rivier, en een marionet in onze oude
+hoofdstad. Het zou ook vrede zijn.
+> Aanvaard. -> accept
+> Weiger. -> refuse

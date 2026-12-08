@@ -1,0 +1,15 @@
+@Han
+*el telegrama de la delegación, desde Pekín*
+---
+@Han
+El acuerdo está listo. Diecisiete puntos. El Tíbet vuelve a la familia de la
+madre patria. El gobierno local se queda, el Dalái Lama se queda, la religión
+se respeta. El Ejército Popular de Liberación entra en el Tíbet,
+pacíficamente.
+---
+@Advisor
+Si firmamos, nadie lucha. Si firmamos, hay un ejército chino en Lhasa, y
+estará allí mañana y pasado mañana. Si nos negamos, la carretera está casi
+terminada.
+> Firmar. -> accept
+> Negarse, y llamar de vuelta a la delegación. -> refuse

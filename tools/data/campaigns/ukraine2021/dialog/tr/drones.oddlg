@@ -1,0 +1,12 @@
+// Çeviri. :: satırları ve konuşmacı adları tanımlayıcıdır - çevrilmez.
+
+@Advisor
+Attığımız her mermiyi başkası üretti. Her biri yabancı bir parlamentoda bir
+tartışmayla birlikte geliyor.
+---
+@Advisor
+Garajlarda ve okul bodrumlarında insansız hava aracı üreten üç yüz atölye
+var. Onlara sözleşme, elektrik ve bütçe verin, bir yılda bir sanayi olurlar.
+**Hazinenin yarısını alır.**
+> Kendimiz üretelim. Hazinenin yarısı. -> build
+> Satın almaya devam edin. Müttefikler daha iyi silah yapıyor. -> buy

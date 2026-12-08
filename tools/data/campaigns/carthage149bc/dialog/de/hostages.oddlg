@@ -1,0 +1,14 @@
+@Consul
+*auf einer Tribüne in Utica, die Gesandten unter ihm*
+---
+@Consul
+Der Senat wird euer Friedensgesuch prüfen. Als Zeichen guten Willens schickt
+Karthago dreihundert Geiseln nach Sizilien: die Söhne der Mitglieder eures
+Rates. Binnen dreißig Tagen.
+---
+@Advisor
+Unsere eigenen Kinder. Es kostet keinen Soldaten und kein Schiff. Oder wir
+weigern uns, jetzt, solange Heer und Flotte noch in unserer Hand sind — und Rom
+bekommt seinen Krieg einen Monat früher.
+> Die Geiseln schicken. -> comply
+> Sich weigern. Wenn es Krieg sein soll, dann jetzt. -> refuse

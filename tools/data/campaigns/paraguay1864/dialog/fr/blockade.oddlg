@@ -1,0 +1,10 @@
+@Signals Officer
+Humaitá est à demi-ration. La garnison mange les mulets.
+---
+@Advisor
+Il y a à Asunción un vapeur qui pourrait tenter le fleuve de nuit, chargé de
+tout ce que le trésor peut acheter. S'il passe, la forteresse tient encore
+six mois, et les journaux de Rio voudront savoir comment cinq cuirassés ont
+manqué un seul vapeur. S'il ne passe pas, l'argent est au fond du fleuve.
+> Forcer le blocus. La moitié du trésor. -> run
+> Garder l'argent. Humaitá tiendra avec ce qu'elle a. -> hold

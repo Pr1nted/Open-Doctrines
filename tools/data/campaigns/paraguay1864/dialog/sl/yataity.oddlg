@@ -1,0 +1,14 @@
+@Mediator
+*srečanje med linijama, pod belo zastavo*
+---
+@Mediator
+Zavezništvo bo sklenilo mir. Chaco pripade Argentini, ozemlje nad Apo
+Braziliji, vlada v Asunciónu pa zamenja roke — z možmi, ki so začeli to vojno,
+miru ne bo.
+---
+@Advisor
+Prosijo nas, naj se odpovemo vodstvu države in tretjini njenega ozemlja.
+Sicer se vojna nadaljuje, dokler ne bo nikogar več, za katerega bi sklepali
+mir.
+> Sprejmite. Paragvaj preživi, manjši in brez nas. -> accept
+> Zavrnite. Humaitá zdrži. -> refuse

@@ -1,0 +1,6 @@
+@Advisor
+Un referéndum sobre la Unión. Una sola pregunta: ¿quiere usted preservar la
+Unión como una federación renovada de repúblicas soberanas iguales? Seis
+repúblicas lo boicotearán. Las demás probablemente dirán que sí.
+> Convocarlo. Que el pueblo diga que quiere la Unión. -> hold
+> No. Una pregunta puede responderse mal. -> skip

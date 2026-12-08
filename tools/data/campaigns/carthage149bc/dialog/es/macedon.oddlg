@@ -1,0 +1,9 @@
+@Pretender
+*una carta, traída por un mercader de Tesalónica*
+---
+@Pretender
+Macedonia vuelve a tener rey, y los romanos tienen una guerra más de las que
+quisieran. Un poco de plata, unas pocas naves, y tendrán que mandar al este
+legiones que pensaban mandaros a vosotros.
+> Enviar plata y naves a Macedonia. -> send
+> Guardarlo todo para las murallas. -> keep

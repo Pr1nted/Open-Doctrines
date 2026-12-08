@@ -1,0 +1,14 @@
+@Consul
+*su una tribuna a Utica, gli inviati sotto di lui*
+---
+@Consul
+Il Senato valuterà la vostra richiesta di pace. In segno di buona fede,
+Cartagine manderà trecento ostaggi in Sicilia: i figli dei membri del vostro
+consiglio. Entro trenta giorni.
+---
+@Advisor
+I nostri stessi figli. Non costa un soldato né una nave. Oppure rifiutiamo,
+ora, con l'esercito e la flotta ancora in mano nostra — e Roma avrà la sua
+guerra con un mese d'anticipo.
+> Mandare gli ostaggi. -> comply
+> Rifiutare. Se dev'essere guerra, che sia ora. -> refuse

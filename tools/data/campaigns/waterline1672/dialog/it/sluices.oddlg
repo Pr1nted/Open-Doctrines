@@ -1,0 +1,16 @@
+@Signals Officer
+*la diga di Muiden, con i guardiani delle chiuse*
+---
+@Signals Officer
+I francesi hanno passato il Reno e sono entrati nella Betuwe. Le guarnigioni
+sull'IJssel si sono arrese senza combattere. **L'acqua impiega un mese a
+salire.** Se apriamo le chiuse ora, sarà alta prima che arrivino a Utrecht. Se
+aspettiamo, i contadini si tengono il raccolto, e noi speriamo.
+---
+@Advisor
+L'intera linea, dallo Zuiderzee ai fiumi, chiude fuori l'Olanda. La sola metà
+settentrionale -- da Muiden a Gorinchem -- costa la metà, e lascia i fiumi a
+sud come unica via d'ingresso.
+> Aprire tutte le chiuse. L'intera linea. -> full
+> Solo la linea settentrionale. -> north
+> Aspettare. Non ancora. -> wait

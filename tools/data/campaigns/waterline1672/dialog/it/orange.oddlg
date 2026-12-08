@@ -1,0 +1,16 @@
+@Advisor
+*il Binnenhof, una folla sotto le finestre*
+---
+@Advisor
+Le città insorgono per il giovane Principe. Dicono che i reggenti hanno
+venduto il paese, che l'esercito è stato affamato per pagare le navi, che solo
+un Orange può salvare la Repubblica. **Gli Stati possono nominarlo statolder e
+capitano generale**, che è ciò che vuole la folla -- oppure restare fedeli
+alla Repubblica dei reggenti, che il Gran Pensionario ha passato vent'anni a
+costruire.
+---
+@Prince
+Non chiedo nulla per la mia casata. Chiedo un esercito, e il diritto di
+comandarlo.
+> Nominare il Principe statolder. -> prince
+> La Repubblica non ha bisogno di un principe. -> regents

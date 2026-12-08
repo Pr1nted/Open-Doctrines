@@ -1,0 +1,6 @@
+@Advisor
+Referendum o Zvezi. Eno vprašanje: ali želite ohraniti Zvezo kot prenovljeno
+federacijo enakopravnih suverenih republik? Šest republik ga bo bojkotiralo.
+Ostale bodo verjetno rekle da.
+> Izvedite ga. Naj ljudje povedo, da hočejo Zvezo. -> hold
+> Ne. Na vprašanje je mogoče odgovoriti napačno. -> skip

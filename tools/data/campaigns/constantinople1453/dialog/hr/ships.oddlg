@@ -1,0 +1,13 @@
+@Signals Officer
+*s morskih zidina, u zoru*
+---
+@Signals Officer
+Odvukli su brodove preko brda iza Galate, po namazanim balvanima, i spustili
+ih u Zlatni rog iza lanca. Sedamdeset ih je. **Sada treba posjeti i lučki
+zid**, ljudima koje nemamo.
+---
+@Advisor
+Noćas bismo na njih mogli poslati brodove-palitelje. Ako napad bude izdan,
+gubimo i ljude i brodove.
+> Pošaljite brodove-palitelje. -> fireships
+> Posjednite lučki zid i čekajte. -> wait
