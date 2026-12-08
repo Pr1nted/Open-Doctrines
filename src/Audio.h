@@ -266,6 +266,9 @@ public:
 
     /** False when the device never opened; every call above is then a no-op. */
     bool available() const { return m_available; }
+    // Open, but on miniaudio's Null backend: "initialized successfully" and
+    // nothing comes out. See tools/patch_raylib_audio_device.py.
+    bool silentBackend() const;
 
     // ── Where the sound goes (Settings -> Audio) ──────────────────────────
     // Through tools/patch_raylib_audio_device.py, which adds the choice and

@@ -225,6 +225,17 @@ CTXFAIL_NEW = """    if (result != MA_SUCCESS)
         OdAudioNote("No audio backend would start (no sound server, no sound card).");
         TRACELOG(LOG_WARNING, "AUDIO: Failed to initialize context");"""
 
+# Applied on its own (own marker), so a raudio.c patched before it was added
+# still gets it rather than being skipped as "already patched".
+NULL_MARKER = "silent Null backend"
+NULL_OLD = CTX_NEW
+NULL_NEW = CTX_NEW + """
+    // miniaudio's last resort is its Null backend: a device that opens, reports
+    // success and plays into nothing. A 32-bit build on a 64-bit Linux without
+    // the 32-bit libpulse/libasound lands here, and raylib calls it a success.
+    if (result == MA_SUCCESS && AUDIO.System.context.backend == ma_backend_null)
+        OdAudioNote("No sound system could be loaded (PulseAudio, ALSA, ...), so miniaudio fell back to its silent Null backend.");"""
+
 
 def main():
     if len(sys.argv) != 2:
@@ -233,7 +244,15 @@ def main():
     path = sys.argv[1]
     src = open(path, encoding="utf-8").read()
     if MARKER in src:
-        print("audio device choice: already patched")
+        if NULL_MARKER in src:
+            print("audio device choice: already patched")
+            return 0
+        if src.count(NULL_OLD) != 1:
+            sys.stderr.write("patch_raylib_audio_device: raudio.c has an older form of this patch that "
+                             "cannot be brought up to date; restore raudio.c and reconfigure\n")
+            return 1
+        open(path, "w", encoding="utf-8").write(src.replace(NULL_OLD, NULL_NEW))
+        print("audio device choice: added the Null-backend note to an earlier patch")
         return 0
     if "void InitAudioDevice(void)" not in src:
         print("audio device choice: raudio.c is a stub on this platform, nothing to patch")
@@ -244,7 +263,7 @@ def main():
                              "(raylib changed?); update tools/patch_raylib_audio_device.py\n")
             return 1
     src = src.replace(API_ANCHOR, API + API_ANCHOR)
-    src = src.replace(CTX_OLD, CTX_NEW).replace(DEV_OLD, DEV_NEW).replace(INIT_OLD, INIT_NEW).replace(CTXFAIL_OLD, CTXFAIL_NEW)
+    src = src.replace(CTX_OLD, NULL_NEW).replace(DEV_OLD, DEV_NEW).replace(INIT_OLD, INIT_NEW).replace(CTXFAIL_OLD, CTXFAIL_NEW)
     open(path, "w", encoding="utf-8").write(src)
     print("audio device choice: patched raudio.c (backend, output, miniaudio log)")
     return 0

@@ -2248,7 +2248,18 @@ static Font odLoadMergedFont(const std::string& primaryPath,
     // connection to fonts in its backtrace.
     for (int i = 0; i < font.glyphCount; ++i) {
         UnloadImage(font.glyphs[i].image);
-        font.glyphs[i].image = ImageFromImage(atlas, font.recs[i]);
+        const Rectangle r = font.recs[i];
+        if (r.width <= 0 || r.height <= 0) {
+            // A glyph with no ink (combining marks, zero-width joiners): it has
+            // no pixels to copy, and asking raylib for a 0x0 cut-out only buys
+            // an "ImageFromImage(), rectangle provided not valid" per glyph.
+            font.glyphs[i].image = Image{};
+            continue;
+        }
+        if (r.x < 0 || r.y < 0 || r.x + r.width > atlas.width || r.y + r.height > atlas.height)
+            std::cerr << "  Font atlas: U+" << std::hex << font.glyphs[i].value << std::dec
+                      << " lies outside the " << atlas.width << "x" << atlas.height << " atlas\n";
+        font.glyphs[i].image = ImageFromImage(atlas, r);
     }
     UnloadImage(atlas);
     return font;
@@ -5492,6 +5503,12 @@ void Game::drawPauseBody() {
             const std::string backend = Audio::get().backendName();
             if (!Audio::get().available() || backend.empty()) {
                 wrap(T("Sound output: none (no audio device opened)"), true);
+            } else if (Audio::get().silentBackend()) {
+                wrap(T("Sound output: none. No sound system could be loaded, so the game is silent."), true);
+#if defined(__linux__) && !defined(__ANDROID__)
+                if (sizeof(void*) == 4)
+                    wrap(T("This is the 32-bit game: install the 32-bit sound libraries (Arch: lib32-libpulse, lib32-alsa-lib) or use the 64-bit (x64) download."), true);
+#endif
             } else {
                 const std::string dev = Audio::get().deviceName();
                 wrap(T("Sound output:") + std::string(" ") + backend + (dev.empty() ? "" : " - " + dev), false);
@@ -5506,7 +5523,9 @@ void Game::drawPauseBody() {
             if (!probs.empty()) {
                 std::vector<std::string> pl;
                 std::istringstream ps(probs);
-                for (std::string l; std::getline(ps, l);) if (!l.empty()) pl.push_back(l);
+                for (std::string l; std::getline(ps, l);)
+                    // The Null-backend note is already said above, in the player's language.
+                    if (!l.empty() && l.find("silent Null backend") == std::string::npos) pl.push_back(l);
                 // The game's own one-line verdicts ("Output X is not there")
                 // first, then miniaudio's detail, which is what gets cut when
                 // the screen is short.

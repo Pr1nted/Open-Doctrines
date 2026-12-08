@@ -328,6 +328,14 @@ void Audio::init(const std::string& dataDir) {
         return;
     }
     LoadLog() << "  Audio output: " << backendName() << " | " << deviceName() << std::endl;
+    if (backendName() == "Null") {   // m_available is not set yet here
+        LoadLog() << "  WARNING: no sound system could be loaded; the game is SILENT (miniaudio's Null backend)." << std::endl;
+#if defined(__linux__) && !defined(__ANDROID__)
+        if (sizeof(void*) == 4)
+            LoadLog() << "  This is the 32-bit build. Install the 32-bit sound libraries (Arch: lib32-libpulse lib32-alsa-lib;"
+                         " Debian/Ubuntu: libpulse0:i386 libasound2:i386), or use the 64-bit (x64) download." << std::endl;
+#endif
+    }
     m_available = true;
 
     // Allocated once here, never from the audio thread.
@@ -360,6 +368,7 @@ void Audio::reopen(const std::string& backend, const std::string& device) {
 }
 
 std::string Audio::backendName() const { return OdAudioBackendName(); }
+bool Audio::silentBackend() const      { return m_available && backendName() == "Null"; }
 std::string Audio::deviceName() const  { return OdAudioDeviceName(); }
 std::string Audio::problems() const    { return OdAudioLog(); }
 
