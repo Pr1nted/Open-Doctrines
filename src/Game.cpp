@@ -28,6 +28,7 @@
 #include "Game_Gdtl.h"
 #include "OdFile.h"
 #include "util/WebPersist.h"
+#include "util/OsVersion.h"
 #if defined(PLATFORM_ANDROID)
 #include <unistd.h>          // ::chdir, in the Android branch of init() only
 #endif
@@ -3137,9 +3138,30 @@ void Game::drawDebugOverlay() {
         if (m_fogOfWar) DrawText(fogDebugLine().c_str(), 10, 1 + 64 + 16, 12, Color{150, 190, 230, 210});
     }
 
+    // Build vs machine: which download is running, and on what. Amber when
+    // they differ -- the 32-bit build on a 64-bit system, which on Linux runs
+    // silent without 32-bit sound libraries. Computed once; neither can change.
+    int y = m_config.showZoom ? (m_fogOfWar ? 100 : 84) : (m_config.showFps ? 32 : 10);
+    {
+        static const std::string build = od::buildArch();
+        static const std::string machine = od::machineArch();
+        static const bool mismatch = !od::buildMismatchNote().empty();
+        drawHybridText(10, y, 14,
+                       TextFormat(T("Build: %s, machine: %s"), build.c_str(),
+                                  machine.empty() ? "?" : machine.c_str()),
+                       mismatch ? Color{255, 190, 90, 235} : Color{140, 160, 180, 160});
+        y += 16;
+        if (mismatch) {
+            drawHybridText(10, y, 14,
+                           T("Wrong download for this machine: the 64-bit or native build fits it (details in the log)."),
+                           Color{255, 190, 90, 235});
+            y += 16;
+        }
+        y += 2;
+    }
+
     // AI decision feed: last decisions from the ring buffer, newest first
     if (m_config.aiDebug && m_ai) {
-        int y = (m_config.showZoom && m_fogOfWar) ? 100 : 84;
         // Translated, and the em dash is already non-ASCII in English.
         drawHybridText(10, y, 14,
                        TextFormat(T("AI decisions (turn, country, module, action) — %d this turn"),

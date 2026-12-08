@@ -2541,6 +2541,10 @@ public:
     // once rather than every frame.
     bool  m_modUpdatesAsked = false;
     bool  m_updatePanel = false;      // the game-update panel is open
+    bool  m_noSoundPanel = false;     // "no sound system could be loaded" is open
+    bool  m_noSoundAsked = false;     // checked once per session
+    void  drawNoSoundPanel();
+    bool  noSoundPanelClick(Vector2 mouse);
     bool  m_gameUpdateAsked = false;  // the check has been started this session
     int   m_modDeleteFor = -1;
     int   m_modAiWarnFor = -1;        // index awaiting the AI-learning interlock

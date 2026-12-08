@@ -37,6 +37,8 @@ std::string Game::feedbackDiagnostics() const {
     std::ostringstream o;
     o << "OpenDoctrines " << GAME_VERSION << "  (" << feedback::platform() << ")\n";
     o << "OS: " << od::osVersion() << "\n";
+    o << "Build: " << od::buildArch() << ", machine " << od::machineArch() << "\n";
+    if (const std::string n = od::buildMismatchNote(); !n.empty()) o << "  WARNING: " << n << "\n";
     o << "AI: " << ai::versionString() << "\n";
     o << "Window: " << m_screenW << "x" << m_screenH << " @ " << GetFPS() << " fps\n";
     o << "Language: " << od::i18n::language() << "\n";

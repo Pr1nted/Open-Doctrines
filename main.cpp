@@ -4,6 +4,7 @@
 #include "WinFatalDialog.h"
 #include "util/SoftwareGlRelaunch.h"
 #include "util/PlatformInfo.h"
+#include "util/OsVersion.h"
 #include "GifEncoder.h"
 #include "platform/Vita.h"
 #include <cstdio>
@@ -25,6 +26,15 @@ int main(int argc, char** argv) {
     // The ABI/platform report, before anything can fail -- so a crash log from a
     // machine nobody can reach still says what it was built for. See PlatformInfo.
     logPlatformInfo();
+    // The machine, next to the build: "arch" above is what this binary was
+    // compiled for. A 32-bit build on 64-bit Linux runs silent without 32-bit
+    // sound libraries, and the log is often all a bug report carries.
+    {
+        const std::string machine = od::machineArch();
+        LoadLog() << "[PLATFORM] machine: " << (machine.empty() ? "unknown" : machine) << "\n";
+        const std::string note = od::buildMismatchNote();
+        if (!note.empty()) LoadLog() << "[PLATFORM] WARNING: " << note << "\n";
+    }
 
 #if defined(__DJGPP__)
     // One console on DOS, and COMMAND.COM can redirect only standard output:

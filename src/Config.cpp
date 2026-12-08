@@ -239,6 +239,7 @@ bool Config::load(const std::string& path) {
     // player into an outbound request they never agreed to.
     modUpdateChecks = findBool(json, "modUpdateChecks", false);
     gameUpdateChecks = findBool(json, "gameUpdateChecks", true);
+    warnNoSound = findBool(json, "warnNoSound", true);
     usageReports = findBool(json, "usageReports", false);
     chatPlays = findBool(json, "chatPlays", false);
     accentColor = findInt(json, "accentColor", 0xFFD700);
@@ -414,6 +415,7 @@ bool Config::save(const std::string& path) {
     file << "  \"audioBackend\": \"" << plainConfigString(audioBackend) << "\",\n";
     file << "  \"modUpdateChecks\": " << (modUpdateChecks ? "true" : "false") << ",\n";
     file << "  \"gameUpdateChecks\": " << (gameUpdateChecks ? "true" : "false") << ",\n";
+    file << "  \"warnNoSound\": " << (warnNoSound ? "true" : "false") << ",\n";
     file << "  \"usageReports\": " << (usageReports ? "true" : "false") << ",\n";
     file << "  \"chatPlays\": " << (chatPlays ? "true" : "false") << ",\n";
     file << "  \"accentColor\": " << accentColor << ",\n";

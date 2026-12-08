@@ -290,6 +290,11 @@ struct Config {
     // no outbound traffic at all can switch it off in Settings > Advanced.
     bool gameUpdateChecks = true;
 
+    // Whether the main menu says so when no sound system could be loaded
+    // (miniaudio fell back to its silent Null backend). A player who is fine
+    // without sound turns it off from the panel itself.
+    bool warnNoSound = true;
+
     /**
      * Whether the game says how long a play session lasted.
      *

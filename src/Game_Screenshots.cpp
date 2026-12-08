@@ -364,6 +364,7 @@ const Shot SHOTS[] = {
     // (Game_MenuDrawer.cpp, Game_MenuEditor.cpp). The editor shot makes a
     // theme in data/themes/ to edit, so run the tour on a scratch data dir.
     {"menu-drawer",       30, false},
+    {"menu-no-sound",     30, false},
     {"menu-editor",       40, false},
     // The screens a theme draws since Phase 3 of the .odmenu plan, so a
     // theme's change to any of them can be seen (and Classic checked against
@@ -785,7 +786,17 @@ bool Game::tickScreenshotTour() {
             name != "world-portrait" && name != "orders-portrait" &&
             (GetScreenWidth() != shotW || GetScreenHeight() != shotH))
             SetWindowSize(shotW, shotH);   // undo the resize shot, for everyone after it
-        if (name == "tutorial-world") {
+        // The no-sound panel never opens by itself on the tour (CI has no sound
+        // either, and it would cover every menu shot); this one shot forces it.
+        m_noSoundPanel = false;
+        m_noSoundAsked = true;
+        if (name == "menu-no-sound") {
+            m_currentScreen = SCREEN_MENU;
+            m_inSettings = false;
+            m_menuDrawerOpen = false;
+            m_menuEditorOpen = false;
+            m_noSoundPanel = true;
+        } else if (name == "tutorial-world") {
             // The tour photographs one save; this shot needs a different map
             // entirely, so it loads it the way the menu button does and then
             // hand-cranks the loader, exactly as the world shots do.

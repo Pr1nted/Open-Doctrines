@@ -1647,6 +1647,7 @@ void Game::drawMainMenuOverlays() {
     odTheme::ChromeScope chromed;
     odTheme::g_chrome.screenArea = (float)m_screenW * (float)m_screenH;
     if (m_updatePanel) drawUpdatePanel();
+    if (m_noSoundPanel) drawNoSoundPanel();
     // Above the menu and below the state prompt: it is modal, and the thing it
     // is modal over is the menu.
     if (m_languageOpen) drawLanguagePicker();
@@ -1926,6 +1927,112 @@ void Game::drawUpdatePanel() {
              (int)(L.secondary.y + 12), 16, chov ? WHITE : Color{200, 200, 210, 255});
 }
 
+// ── "No sound" ─────────────────────────────────────────────────────────────
+//
+// Shown once per session on the main menu when miniaudio could load no sound
+// system and fell back to its silent Null backend. The game still plays, which
+// is exactly why it needs saying: raylib reports "Device initialized
+// successfully" either way, so a player otherwise finds out by wondering why
+// the music the game claims to play is silent. Not shown when the player chose
+// the Null backend themselves in Settings > Audio.
+
+namespace {
+
+struct NoSoundLayout {
+    Rectangle panel, settings, never, ok;
+};
+
+// The two paragraphs, shared by the layout (which sizes the panel to them)
+// and the drawing, so a long translation grows the panel instead of running
+// under the buttons.
+const char* noSoundBody() {
+    return T("Sound output: none. No sound system could be loaded, so the game is silent.");
+}
+const char* noSoundHint(bool& warn) {
+#if defined(__linux__)
+    if (sizeof(void*) == 4) {
+        warn = true;
+        return T("This is the 32-bit game: install the 32-bit sound libraries (Arch: lib32-libpulse, lib32-alsa-lib) or use the 64-bit (x64) download.");
+    }
+#endif
+    warn = false;
+    return T("Everything else works. Settings > Audio lists the outputs the game can see, and the log says what failed.");
+}
+constexpr int kNoSoundW = 620, kNoSoundPad = 28;
+
+NoSoundLayout noSoundLayout(int screenW, int screenH) {
+    NoSoundLayout L;
+    bool warn = false;
+    const int textW = kNoSoundW - 2 * kNoSoundPad;
+    const float w = (float)kNoSoundW;
+    const float h = (float)(24 + 40 + odText::measureWrapped(noSoundBody(), textW, 16) + 10 +
+                            odText::measureWrapped(noSoundHint(warn), textW, 15) + 8 + 24 + 40 + 20);
+    L.panel = {(float)(screenW / 2) - w / 2, (float)(screenH / 2) - h / 2, w, h};
+    const float by = L.panel.y + h - 60;
+    L.settings = {L.panel.x + 28, by, 180, 40};
+    L.never    = {L.panel.x + w - 360, by, 200, 40};
+    L.ok       = {L.panel.x + w - 148, by, 120, 40};
+    return L;
+}
+
+}  // namespace
+
+void Game::drawNoSoundPanel() {
+    NoSoundLayout L = noSoundLayout(m_screenW, m_screenH);
+    Color accent = hexToColor(m_config.accent());
+
+    DrawRectangle(0, 0, m_screenW, m_screenH, Color{0, 0, 0, 170});
+    DrawRectangleRounded(L.panel, 0.04f, 8, Color{24, 24, 30, 250});
+    DrawRectangleRoundedLines(L.panel, 0.04f, 8, ColorAlpha(accent, 0.6f));
+
+    const int x = (int)L.panel.x + kNoSoundPad;
+    int y = (int)L.panel.y + 24;
+    const int textW = kNoSoundW - 2 * kNoSoundPad;
+
+    DrawText(T("No sound"), x, y, 24, accent);
+    y += 40;
+    y += odText::drawWrapped(noSoundBody(), x, y, textW, 16, WHITE) + 10;
+    bool warn = false;
+    const char* hint = noSoundHint(warn);
+    odText::drawWrapped(hint, x, y, textW, 15, warn ? Color{255, 200, 120, 255} : Color{170, 170, 180, 255});
+
+    const Vector2 mouse = getMouse();
+    auto button = [&](Rectangle r, const char* label, bool primary) {
+        const bool hov = CheckCollisionPointRec(mouse, r);
+        if (primary)
+            DrawRectangleRounded(r, 0.25f, 8, ColorAlpha(accent, hov ? 0.85f : 0.6f));
+        else
+            DrawRectangleRounded(r, 0.25f, 8, hov ? Color{255, 255, 255, 30} : Color{255, 255, 255, 14});
+        const int fs = MeasureText(label, 16) > (int)r.width - 16 ? 14 : 16;
+        const int tw = MeasureText(label, fs);
+        DrawText(label, (int)(r.x + r.width / 2 - tw / 2), (int)(r.y + r.height / 2 - fs / 2), fs,
+                 primary ? Color{20, 20, 25, 255} : (hov ? WHITE : Color{200, 200, 210, 255}));
+    };
+    button(L.settings, T("Audio settings"), false);
+    button(L.never, T("Don't warn again"), false);
+    button(L.ok, T("OK"), true);
+}
+
+bool Game::noSoundPanelClick(Vector2 mouse) {
+    NoSoundLayout L = noSoundLayout(m_screenW, m_screenH);
+    if (CheckCollisionPointRec(mouse, L.ok)) { m_noSoundPanel = false; return true; }
+    if (CheckCollisionPointRec(mouse, L.never)) {
+        m_noSoundPanel = false;
+        m_config.warnNoSound = false;
+        m_config.save(m_configPath);
+        return true;
+    }
+    if (CheckCollisionPointRec(mouse, L.settings)) {
+        m_noSoundPanel = false;
+        m_inSettings = true;
+        m_settingsTab = 2;   // Audio, as in Game_Screenshots' settings-audio
+        m_settingsIndex = 0;
+        m_settingsScroll = 0;
+        return true;
+    }
+    return CheckCollisionPointRec(mouse, L.panel);
+}
+
 // Returns true when the click was the panel's, so the caller can stop looking
 // at the menu underneath it.
 bool Game::updatePanelClick(Vector2 mouse) {
@@ -1975,6 +2082,13 @@ void Game::updateMainMenu() {
         m_gameUpdateAsked = true;
         GameUpdates::get().check(m_config.gameUpdateChecks);
     }
+    // Once per session: say so when there is no sound at all -- unless the
+    // player picked the silent backend themselves, or asked not to be told.
+    if (!m_noSoundAsked) {
+        m_noSoundAsked = true;
+        m_noSoundPanel = m_config.warnNoSound && m_config.audioBackend != "Null" &&
+                         Audio::get().silentBackend() && !m_shotTour;
+    }
 
     // Ignore input while the intro slide is still playing — the drawn
     // positions are offset mid-animation, so a click would otherwise land on
@@ -1987,6 +2101,11 @@ void Game::updateMainMenu() {
     if (m_updatePanel) {
         if (IsKeyPressed(KEY_ESCAPE)) { m_updatePanel = false; return; }
         if (clickReleasedHere()) updatePanelClick(getMouse());
+        return;
+    }
+    if (m_noSoundPanel) {
+        if (IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_ENTER)) { m_noSoundPanel = false; return; }
+        if (clickReleasedHere()) noSoundPanelClick(getMouse());
         return;
     }
 
