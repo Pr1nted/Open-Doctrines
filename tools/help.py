@@ -396,6 +396,10 @@ GROUPS = [
         # A software-rendered build's screen readback (screenshots, feedback
         # pictures) right way up and in RGBA on rlsw. Applied to that build only.
         "patch_raylib_sw_readback.py",
+        # raudio picks the sound output and backend from the settings, keeps
+        # miniaudio's own errors for the Audio page, and says when it fell back
+        # to the silent Null backend. Applied to the raylib the build compiles.
+        "patch_raylib_audio_device.py",
         # The relations view says who is at war and who is allied with hue
         # alone, so whether those four can be told apart without normal colour
         # vision is a measurement rather than a claim.

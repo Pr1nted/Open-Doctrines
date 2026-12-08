@@ -91,9 +91,13 @@ $Legs = @(
     @{ Name = "full150"; Scale = 1.5; Full = $true  }
 )
 
+# A literal prefix, not -like: in a -like pattern "[DPI]" is a character class,
+# so "[DPI]*" matched "Data directory overridden..." and "[POINTER]*" matched
+# every "INFO:" line -- the probe read raylib's log as the game's answers and
+# failed every leg on lines that were never pointer reports.
 function Read-Lines($log, $tag) {
     if (-not (Test-Path $log)) { return @() }
-    return @(Get-Content -LiteralPath $log -ErrorAction SilentlyContinue | Where-Object { $_ -like "$tag*" })
+    return @(Get-Content -LiteralPath $log -ErrorAction SilentlyContinue | Where-Object { $_.StartsWith($tag) })
 }
 function Parse-Kv($line) {
     $kv = @{}
