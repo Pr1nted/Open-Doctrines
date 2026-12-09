@@ -103,7 +103,9 @@ check "Alice gets her own country back" "has_line 'ROSTER me=$alice_cid *' '$wor
 # Turn 1 resolves on its deadline with nobody connected; turn 2 opens.
 for _ in $(seq 1 600); do grep -Fq "turn 1 resolved" "$work/run2.log" && break; sleep 0.1; done
 check "turn 1 resolves on its deadline" "grep -qF 'turn 1 resolved' '$work/run2.log'"
-check "and the resolved turn is in the save" "unzip -l '$save' | grep -qF 'turns/t_00001.dat'"
+# Python's zipfile, not unzip: the windows-11-arm runner image has no unzip.
+check "and the resolved turn is in the save" \
+    "python3 -c 'import sys, zipfile; sys.exit(\"turns/t_00001.dat\" not in zipfile.ZipFile(sys.argv[1]).namelist())' '$save'"
 check "its orders file is gone once they are in the world" "[ ! -f '$save.odorders' ]"
 
 # ── a deadline that passes while the server is down ──
