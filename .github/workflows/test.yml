@@ -720,6 +720,10 @@ jobs:
 
       - name: The whole suite
         shell: bash
+        # armv7 runs under QEMU on an x86_64 host, so uname cannot tell the
+        # tests; a modern-map server takes over 3 minutes to open there.
+        env:
+          OD_SERVER_OPEN_TRIES: ${{ matrix.name == 'linux-armv7' && '6000' || '' }}
         run: tests/run_all.sh build
 
   # The web build is a platform too, and the one where "it compiled" is least
