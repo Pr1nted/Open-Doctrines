@@ -122,11 +122,12 @@ if [ -z "$final" ] || [ "$peak" = 0 ]; then
     printf '  %-64s %s\n' "  (rss_mb returned nothing; the two memory checks did not run)" ""
 else
     # The cap is for the hosts a server is deployed on. macOS on Apple silicon
-    # reports ~275 MB resident for the same server that is ~110 MB on Linux,
-    # Windows and Intel macOS -- flat from turn 10 to 60 on the CI runner, so
-    # it is the baseline, not growth, and the check below still sees growth.
+    # reports ~275 MB resident (CI) to ~320 MB (an M-series desktop) for the
+    # same server that is ~110 MB on Linux, Windows and Intel macOS -- flat from
+    # turn 10 to 60 on both, so it is the baseline, not growth, and the check
+    # below still sees growth.
     cap=256
-    [ "$(uname -s)-$(uname -m)" = Darwin-arm64 ] && cap=320
+    [ "$(uname -s)-$(uname -m)" = Darwin-arm64 ] && cap=384
     check "it never used more than ${cap} MB (peak ${peak} MB)" "[ '$peak' -le $cap ]"
     check "memory did not keep climbing (warm ${warm} MB, now ${final} MB)" \
           "[ '$warm' -gt 0 ] && [ '$final' -le \$(( warm + warm / 4 + 150 )) ]"
