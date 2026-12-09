@@ -36,9 +36,13 @@ echo '{"accountAgreed": true}' > "$work/data/config.json"
 
 OD_EXILE=1 OD_EXILE_TRACE=1 "$srv" --train-ai 1 1 0 777 --data "$work/data/" \
     < /dev/null > "$work/server.log" 2>&1
+rc=$?
 line="$(grep -m1 -F 'EXILE-TRACE] turn 0:' "$work/server.log")"
 if [ -z "$line" ]; then
     echo "  the server generated and played a world                         FAILED"
+    # The exit status is the only witness when the log stops dead: on Windows
+    # it ended after the [PLATFORM] lines with nothing else said (Dec 2026).
+    echo "  (server exit status $rc; last lines of its log follow)"
     tail -20 "$work/server.log"
     exit 1
 fi

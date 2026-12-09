@@ -18,7 +18,19 @@ having to cooperate with each other:
 The lock lives on an inherited fd, so it is released by the kernel when
 the process dies -- including SIGKILL, which is how these get stopped.
 """
-import argparse, fcntl, os, sys, time
+import argparse, os, subprocess, sys, time
+
+# WINDOWS HAS NO fcntl. Importing it unconditionally made every
+# `odlock.py -- server ...` on a Windows runner die with ModuleNotFoundError
+# before the server started, which tests/pop_audit_test.sh reported as "the
+# server exited 1" from the day it was added (2026-11-30 to 12-09). There the
+# command runs ungated: CI runners are one job per machine, and nobody trains
+# on a Windows box. os.execvp is no use there either -- Windows has no exec,
+# so Python starts the child and exits 0 at once -- hence subprocess.
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOCKDIR = os.path.join(ROOT, "data", "ai", ".odlocks")
@@ -70,6 +82,8 @@ def main():
     cmd = a.cmd[1:] if a.cmd and a.cmd[0] == "--" else a.cmd
     if not cmd:
         ap.error("no command given")
+    if fcntl is None:
+        sys.exit(subprocess.call(cmd))
     acquire(max(1, a.slots), a.timeout, a.label or os.path.basename(cmd[0]))
     os.execvp(cmd[0], cmd)
 
