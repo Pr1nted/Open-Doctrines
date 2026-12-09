@@ -2,8 +2,8 @@
 //
 //   node tests/web_pointer/probe.mjs [build-web dir]
 //
-// Serves the built page, opens it in headless Chrome at devicePixelRatio 1,
-// 1.25, 1.5 and 2, clicks at known CSS positions with real (CDP) mouse input,
+// Serves the built page, opens it in headless Chrome at devicePixelRatio 0.8,
+// 1, 1.25, 1.5 and 2, clicks at known CSS positions with real (CDP) mouse input,
 // and reads the game's [POINTER] line (OD_POINTER_PROBE, enabled on web by
 // ?od_pointer_probe). The click in screen pixels is css * canvas.width /
 // cssWidth; the game's interpretation in screen pixels is getMouse() * ui.
@@ -20,7 +20,9 @@ import { join, extname, resolve } from "node:path";
 import puppeteer from "puppeteer";
 
 const root = resolve(process.argv[2] || "build-web");
-const DPRS = [1, 1.25, 1.5, 2];
+// 0.8 is browser zoom 80% on a 100% display: below 1 the canvas backing is
+// clamped to 1 while devicePixelRatio is not, which 1.3.4b got wrong too.
+const DPRS = [0.8, 1, 1.25, 1.5, 2];
 const VIEW = { width: 1280, height: 720 };
 // Away from the centre menu column and the corner icons; a click that hits
 // nothing still produces a [POINTER] line, which is all this needs.
