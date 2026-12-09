@@ -222,7 +222,13 @@ void Game::runAITraining(int numMaps, int turnsPerMap, int numCountries, unsigne
     // hours of [TRAIN] and [AI] output sit in a 4 KB buffer instead of
     // appearing. Line buffering costs nothing here and is the difference
     // between a log you can tail and one that looks like a hung process.
+#ifdef _WIN32
+    // MSVC has no line buffering and takes _IOLBF with size 0 as an invalid
+    // parameter: the CRT fails fast (0xC0000409) before a line is printed.
+    setvbuf(stdout, nullptr, _IONBF, 0);
+#else
     setvbuf(stdout, nullptr, _IOLBF, 0);
+#endif
     const bool infinite = numMaps <= 0;
     printf("[TRAIN] Self-play: %s x %d turn(s)%s, base seed %u\n",
            infinite ? "endless maps" : TextFormat("%d map(s)", numMaps), turnsPerMap,
@@ -1020,7 +1026,13 @@ void Game::runAITraining(int numMaps, int turnsPerMap, int numCountries, unsigne
 bool Game::runAIEvaluation(int numMaps, int turnsPerMap, unsigned int baseSeed,
                            int difficulty, bool vsRandom,
                            const std::string& opponentModel, bool scenarios) {
+#ifdef _WIN32
+    // MSVC has no line buffering and takes _IOLBF with size 0 as an invalid
+    // parameter: the CRT fails fast (0xC0000409) before a line is printed.
+    setvbuf(stdout, nullptr, _IONBF, 0);
+#else
     setvbuf(stdout, nullptr, _IOLBF, 0);
+#endif
 
     // ── Who the control cohort is ──
     //

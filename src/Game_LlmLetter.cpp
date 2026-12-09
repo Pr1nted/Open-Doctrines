@@ -47,7 +47,13 @@ void Game::beginLlmLetterWalk(const std::string& savePath,
     // Line-buffered: this mode is watched from a log while it runs, and a
     // 4 KB buffer means the last thing it printed before anything went wrong
     // is exactly the part that never reaches the file.
+#ifdef _WIN32
+    // MSVC has no line buffering and takes _IOLBF with size 0 as an invalid
+    // parameter: the CRT fails fast (0xC0000409) before a line is printed.
+    setvbuf(stdout, nullptr, _IONBF, 0);
+#else
     setvbuf(stdout, nullptr, _IOLBF, 0);
+#endif
     m_llmLetter = true;
     m_llmLetterPhase = 0;
     m_llmLetterFrame = 0;
