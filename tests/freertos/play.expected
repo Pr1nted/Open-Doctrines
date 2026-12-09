@@ -58,9 +58,9 @@ ordered: 0 men from Sweden #1234 against 0 defenders; frontage 83,350
 > attack 134 128
 ordered: 164,959 men from Sweden #1232 against 0 defenders; frontage 74,650
 > end 2
-turn 2: 12 provinces, 382,775 men, treasury 33.3, 1 battles world-wide
+turn 2: 12 provinces, 382,775 men, treasury 33.3, 0 battles world-wide
   took Norway #817
-turn 3: 12 provinces, 382,775 men, treasury 55.0, 4 battles world-wide
+turn 3: 12 provinces, 382,775 men, treasury 55.0, 0 battles world-wide
 > log
 nothing of yours happened
 > list
@@ -91,12 +91,12 @@ pacifying with 20% of income
 > recruit 154 max
 ordered: raise 294,110 men in Sweden #1234, for 30.5
 > end 5
-turn 4: 12 provinces, 676,885 men, treasury 40.8, 4 battles world-wide
+turn 4: 12 provinces, 676,885 men, treasury 40.8, 0 battles world-wide
   raised 294110 men in Sweden #1234
-turn 5: 12 provinces, 676,885 men, treasury 55.7, 12 battles world-wide
+turn 5: 12 provinces, 676,885 men, treasury 55.7, 0 battles world-wide
 turn 6: 12 provinces, 676,885 men, treasury 70.6, 0 battles world-wide
-turn 7: 12 provinces, 676,885 men, treasury 85.5, 1 battles world-wide
-turn 8: 12 provinces, 676,885 men, treasury 100.4, 1 battles world-wide
+turn 7: 12 provinces, 676,885 men, treasury 85.5, 2 battles world-wide
+turn 8: 12 provinces, 676,885 men, treasury 100.4, 5 battles world-wide
 > countries 10
   1. UNC Unclaimed            100 prov             0 men        10.0 in treasury
   2. RUS Russia                93 prov     7,600,000 men     1,682.9 in treasury
@@ -113,40 +113,40 @@ Sweden is at war with Finland
 > peace
 at peace
 > end 20
-turn 9: 12 provinces, 676,885 men, treasury 115.3, 1 battles world-wide
-turn 10: 12 provinces, 676,885 men, treasury 130.5, 1 battles world-wide
-turn 11: 12 provinces, 676,885 men, treasury 146.5, 0 battles world-wide
-turn 12: 12 provinces, 676,885 men, treasury 162.6, 5 battles world-wide
-turn 13: 12 provinces, 676,885 men, treasury 183.9, 1 battles world-wide
-turn 14: 12 provinces, 676,885 men, treasury 205.2, 0 battles world-wide
-turn 15: 12 provinces, 676,885 men, treasury 226.5, 1 battles world-wide
-turn 16: 12 provinces, 676,885 men, treasury 247.8, 5 battles world-wide
-turn 17: 12 provinces, 676,885 men, treasury 269.1, 5 battles world-wide
-turn 18: 12 provinces, 676,885 men, treasury 290.4, 3 battles world-wide
-turn 19: 12 provinces, 676,885 men, treasury 311.7, 5 battles world-wide
-turn 20: 12 provinces, 676,885 men, treasury 333.0, 3 battles world-wide
-turn 21: 12 provinces, 676,885 men, treasury 354.3, 3 battles world-wide
-turn 22: 12 provinces, 676,885 men, treasury 375.6, 1 battles world-wide
+turn 9: 12 provinces, 676,885 men, treasury 115.3, 8 battles world-wide
+turn 10: 12 provinces, 676,885 men, treasury 130.5, 2 battles world-wide
+turn 11: 12 provinces, 676,885 men, treasury 146.5, 3 battles world-wide
+turn 12: 12 provinces, 676,885 men, treasury 162.6, 3 battles world-wide
+turn 13: 12 provinces, 676,885 men, treasury 183.9, 3 battles world-wide
+turn 14: 12 provinces, 676,885 men, treasury 205.2, 5 battles world-wide
+turn 15: 12 provinces, 676,885 men, treasury 226.5, 5 battles world-wide
+turn 16: 12 provinces, 676,885 men, treasury 247.8, 1 battles world-wide
+turn 17: 12 provinces, 676,885 men, treasury 269.1, 1 battles world-wide
+turn 18: 12 provinces, 676,885 men, treasury 290.4, 0 battles world-wide
+turn 19: 12 provinces, 676,885 men, treasury 311.7, 0 battles world-wide
+turn 20: 12 provinces, 676,885 men, treasury 333.0, 0 battles world-wide
+turn 21: 12 provinces, 676,885 men, treasury 354.3, 0 battles world-wide
+turn 22: 12 provinces, 676,885 men, treasury 375.6, 0 battles world-wide
 turn 23: 12 provinces, 676,885 men, treasury 396.9, 0 battles world-wide
 turn 24: 12 provinces, 676,885 men, treasury 418.2, 0 battles world-wide
 turn 25: 12 provinces, 676,885 men, treasury 439.5, 0 battles world-wide
-turn 26: 12 provinces, 676,885 men, treasury 460.8, 0 battles world-wide
-turn 27: 12 provinces, 676,885 men, treasury 482.1, 0 battles world-wide
-turn 28: 12 provinces, 676,885 men, treasury 503.4, 0 battles world-wide
+turn 26: 12 provinces, 676,885 men, treasury 460.8, 2 battles world-wide
+turn 27: 12 provinces, 676,885 men, treasury 482.1, 2 battles world-wide
+turn 28: 12 provinces, 676,885 men, treasury 503.4, 1 battles world-wide
 > status
 Sweden (SWE), turn 28
   12 provinces, 676,885 men, income 25.6 a turn, treasury 503.4
   pacifying: 20% of income
 > hk
 > new 7
-a new world: 1632 provinces, 183 countries
+a new world: 1632 provinces, 187 countries
 > play FRA
 France (FRA), turn 0
   17 provinces, 0 men, income 278.1 a turn, treasury 278.1
 > end 3
 turn 1: 17 provinces, 0 men, treasury 553.8, 0 battles world-wide
-turn 2: 17 provinces, 0 men, treasury 829.5, 1 battles world-wide
-turn 3: 17 provinces, 0 men, treasury 1,105.2, 1 battles world-wide
+turn 2: 17 provinces, 0 men, treasury 829.5, 0 battles world-wide
+turn 3: 17 provinces, 0 men, treasury 1,105.2, 0 battles world-wide
 > countries 3
   1. UNC Unclaimed            100 prov             0 men        10.0 in treasury
   2. RUS Russia                93 prov     6,600,000 men       787.4 in treasury

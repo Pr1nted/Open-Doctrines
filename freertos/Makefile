@@ -79,7 +79,9 @@ $(ELF): $(CORE) core/od_main.c ports/$(BOARD)/board.c $(BSRC) $(WORLD) $(wildcar
 
 HOST := $(ROOT)/build/freertos/host/od_host
 host: $(HOST)
-$(HOST): $(CORE) host/od_host.c $(wildcard core/*.h)
+# The world too: without it a re-baked templeos/world.odw left the host build
+# on the old data and tests/freertos_test.sh compared a stale game (Dec 2026).
+$(HOST): $(CORE) host/od_host.c $(wildcard core/*.h) $(ROOT)/templeos/world.odw $(ROOT)/tools/freertos_world.py
 	@mkdir -p $(dir $@)
 	$(PY) $(ROOT)/tools/freertos_world.py $(ROOT)/templeos/world.odw $(dir $@)od_world_data.c
 	$(HOSTCC) -std=c99 -O2 -Wall -Wextra -Werror -Icore -I$(ROOT)/templeos $(CORE) host/od_host.c \
