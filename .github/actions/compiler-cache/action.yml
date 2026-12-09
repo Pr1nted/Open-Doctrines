@@ -40,6 +40,24 @@ runs:
       run: |
         printf 'Acquire::Retries "10";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' |
           sudo tee /etc/apt/apt.conf.d/80-od-retries >/dev/null
+    # The action runs `brew install ccache` unless ccache is already on PATH.
+    # Homebrew no longer builds bottles for Intel macOS, so on the macos-15
+    # x86-64 image of Dec 2026 that compiled Python, z3 and LLVM from source
+    # and ran the release job into its 2-hour limit. Upstream's darwin build
+    # is a universal binary: pinned and hash-checked, it serves both macs.
+    - name: ccache from upstream on macOS
+      if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        v=4.14.4
+        sum=de1429cbcd37d761c5b01153aa99f6f7df7b9a6796d0bd6661bea72782954c72
+        d="$RUNNER_TEMP/ccache-bin"; mkdir -p "$d"
+        curl -fsSL --retry 3 -o "$d/c.tgz" \
+          "https://github.com/ccache/ccache/releases/download/v$v/ccache-$v-darwin.tar.gz"
+        echo "$sum  $d/c.tgz" | shasum -a 256 -c -
+        tar xzf "$d/c.tgz" -C "$d" --strip-components 1
+        "$d/ccache" --version | head -1
+        echo "$d" >> "$GITHUB_PATH"
     - uses: hendrikmuhs/ccache-action@v1.2.14
       with:
         key: ${{ inputs.key }}
