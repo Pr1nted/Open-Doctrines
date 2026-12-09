@@ -42,7 +42,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: freertos-${{ github.ref }}
+  group: freertos-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:

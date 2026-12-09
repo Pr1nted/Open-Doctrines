@@ -8,6 +8,7 @@
 #include <emscripten.h>
 #elif defined(__ANDROID__)
 #include <sys/system_properties.h>
+#include <sys/utsname.h>   // machineArch() takes the __unix__ path
 #elif defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN

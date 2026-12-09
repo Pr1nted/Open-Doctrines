@@ -103,7 +103,11 @@ def changed_files(ev):
 
 def decide(name, files, labels):
     why = {}
-    if name in FULL_EVENTS or (name == "push" and os.environ.get("GITHUB_REF", "").startswith("refs/tags/")):
+    if name in FULL_EVENTS or name == "push":
+        # A push is to main or a tag (the workflows take no other branch), and
+        # both run everything: main is what a release is cut from, and the
+        # nightly run alone left a regression on the wide tier unseen for up to
+        # a day of pushes.
         why["full"] = f"{name} runs everything"
     elif "ci:full" in labels:
         why["full"] = "labelled ci:full"

@@ -67,7 +67,7 @@ permissions:
 # anywhere else every run finishes. github.workflow is the CALLER's name when
 # this is called, so a release and a dry run never share a group.
 concurrency:
-  group: bsd-${{ github.workflow }}-${{ github.ref }}
+  group: bsd-${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

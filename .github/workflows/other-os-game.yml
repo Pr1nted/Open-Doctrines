@@ -49,7 +49,7 @@ permissions:
 # As bsd-game.yml: on a pull request the newest commit makes an older run
 # moot; anywhere else every run finishes.
 concurrency:
-  group: other-os-${{ github.workflow }}-${{ github.ref }}
+  group: other-os-${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

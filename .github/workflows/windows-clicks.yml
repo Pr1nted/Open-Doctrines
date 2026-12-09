@@ -27,8 +27,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: windows-clicks-${{ github.ref }}
-  cancel-in-progress: true
+  group: windows-clicks-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   clicks:

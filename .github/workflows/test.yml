@@ -72,8 +72,17 @@ on:
 # So: main runs to completion, everything else still yields to its successor.
 # The cost is runner minutes on superseded pushes to one branch. The thing it
 # buys is that "is main green" has an answer.
+#
+# AND ON MAIN THE GROUP IS THE COMMIT, not the branch. cancel-in-progress:false
+# only protects a run that has STARTED: GitHub keeps one PENDING run per group
+# and a newer push cancels it before it gets a runner. With one group for main,
+# every push but the last in a burst was cancelled on arrival (2026-12-08: four
+# Test runs in a row), so "is main green" was again unanswered for most
+# commits. One group per commit means every push to main gets its own verdict.
+# The same key is used by bsd-game, other-os-game, windows-clicks, freertos
+# and plan9.
 concurrency:
-  group: test-${{ github.ref }}
+  group: test-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
