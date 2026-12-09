@@ -25,7 +25,6 @@ save anything at all, then run this. It is overwritten on the first publish.
 """
 
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -56,12 +55,22 @@ def wiki_remote():
     if override:
         return override
     origin = run(["git", "-C", ROOT, "remote", "get-url", "origin"]).stdout.strip()
-    return re.sub(r"(\.git)?$", ".wiki.git", origin, count=1)
+    # Swap a trailing .git for .wiki.git, or append .wiki.git when there is none.
+    nl = "\n" if origin.endswith("\n") else ""
+    body = origin[:len(origin) - len(nl)]
+    if body.endswith(".git"):
+        body = body[:-len(".git")]
+    return body + ".wiki.git" + nl
 
 
 def wiki_url():
     """The Wiki tab a person can open, for messages that ask them to."""
-    return re.sub(r"\.wiki\.git$", "/wiki", wiki_remote())
+    remote = wiki_remote()
+    nl = "\n" if remote.endswith("\n") else ""
+    body = remote[:len(remote) - len(nl)]
+    if body.endswith(".wiki.git"):
+        return body[:-len(".wiki.git")] + "/wiki" + nl
+    return remote
 
 
 def remote_url():

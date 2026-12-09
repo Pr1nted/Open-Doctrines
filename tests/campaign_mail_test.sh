@@ -51,13 +51,13 @@ echo "=== letters between players, and to the host's model ==="
 start_server "$work/server.log" || { bad "the server opens a session"; tail -20 "$work/server.log"; exit 1; }
 ok "the server opens a session"
 check "the server says its model answers" \
-      "grep -q 'language model: test-model' '$work/server.log'" "$(grep -i 'language model' "$work/server.log")"
+      "grep -qF 'language model: test-model' '$work/server.log'" "$(grep -Fi 'language model' "$work/server.log")"
 
 secret="Alice writes privately to a neighbour nobody plays"
 client dev-alice --claim-index 0 --mail-to-index 5 --mail-body "$secret" \
        --submit --submit-after 2 --seconds 180 --until BOTMAIL > "$work/alice.log" 2>&1 &
 alice_pid=$!; pids+=("$alice_pid")
-for _ in $(seq 1 100); do grep -q "^ROSTER me=[1-9]" "$work/alice.log" && break; sleep 0.1; done
+wait_for_line "$work/alice.log" 'ROSTER me=[1-9]*' 100
 client dev-bob --claim-index 1 --mail-to-index 0 --mail-body "Bob to Alice: hello, neighbour" \
        --submit --submit-after 2 --seconds 240 > "$work/bob.log" 2>&1 &
 bob_pid=$!; pids+=("$bob_pid")
@@ -66,51 +66,51 @@ wait "$alice_pid"
 sleep 3   # anything the model would wrongly have said as Bob arrives with Alice's reply
 kill "$bob_pid" 2>/dev/null; wait "$bob_pid" 2>/dev/null
 
-alice_cid="$(sed -n 's/^ROSTER me=\([1-9][0-9]*\).*/\1/p' "$work/alice.log" | head -1)"
-bob_cid="$(sed -n 's/^ROSTER me=\([1-9][0-9]*\).*/\1/p' "$work/bob.log" | head -1)"
-ai_cid="$(sed -n 's/^MAILSENT to=\([0-9]*\).*/\1/p' "$work/alice.log" | head -1)"
+alice_cid="$(lines_like 'ROSTER me=[1-9]*' "$work/alice.log" | head -1 | field me)"
+bob_cid="$(lines_like 'ROSTER me=[1-9]*' "$work/bob.log" | head -1 | field me)"
+ai_cid="$(lines_like 'MAILSENT to=*' "$work/alice.log" | head -1 | field to)"
 check "both hold a country, and Alice wrote to a third" \
       "[ -n '$alice_cid' ] && [ -n '$bob_cid' ] && [ -n '$ai_cid' ] && [ '$ai_cid' != '$bob_cid' ]" \
       "alice=$alice_cid bob=$bob_cid ai=$ai_cid"
-check "players are told the host's model answers" "grep -q '^SESSION llm=1' '$work/alice.log'"
+check "players are told the host's model answers" "has_line 'SESSION llm=1*' '$work/alice.log'"
 check "Bob's letter reaches Alice" \
-      "grep -q '^MAIL from=$bob_cid to=$alice_cid history=0 status=1 body=Bob to Alice' '$work/alice.log'" \
-      "$(grep '^MAIL' "$work/alice.log")"
+      "has_line 'MAIL from=$bob_cid to=$alice_cid history=0 status=1 body=Bob to Alice*' '$work/alice.log'" \
+      "$(lines_like 'MAIL*' "$work/alice.log")"
 check "and not before the turn it was posted on" \
-      "awk '/^DELTA/{d=1} /^MAIL from=$bob_cid/{exit !d}' '$work/alice.log'"
+      "awk -v m='MAIL from=$bob_cid' 'index(\$0, \"DELTA\") == 1 { d = 1 } index(\$0, m) == 1 { exit !d }' '$work/alice.log'"
 curl -s "$issuer/llm-stats" > "$work/llm-stats.json"
 check "Alice's letter reached the host's model" \
-      "grep -q 'Alice writes privately' '$work/llm-stats.json'" "$(head -c 300 "$work/llm-stats.json")"
+      "grep -qF 'Alice writes privately' '$work/llm-stats.json'" "$(head -c 300 "$work/llm-stats.json")"
 check "a rate-limited model is waited for, not given up on" \
-      "python3 -c \"import json,sys; d=json.load(open('$work/llm-stats.json')); sys.exit(d['refused'] != 2)\" && grep -q 'is rate-limited; asking again in' '$work/server.log'" \
+      "python3 -c \"import json,sys; d=json.load(open('$work/llm-stats.json')); sys.exit(d['refused'] != 2)\" && grep -qF 'is rate-limited; asking again in' '$work/server.log'" \
       "$(python3 -c "import json; print('refused:', json.load(open('$work/llm-stats.json')).get('refused'))")"
 check "a model whose day is spent hands the letter to the next" \
-      "python3 -c \"import json,sys; d=json.load(open('$work/llm-stats.json')); sys.exit(not (d['dailyRefused'] >= 1 and d['answeredBy'] and set(d['answeredBy']) == {'test-model-2'}))\" && grep -q 'test-model has used its daily allowance.*trying test-model-2' '$work/server.log'" \
+      "python3 -c \"import json,sys; d=json.load(open('$work/llm-stats.json')); sys.exit(not (d['dailyRefused'] >= 1 and d['answeredBy'] and set(d['answeredBy']) == {'test-model-2'}))\" && has_line '*test-model has used its daily allowance*trying test-model-2*' '$work/server.log'" \
       "$(python3 -c "import json; d=json.load(open('$work/llm-stats.json')); print('daily refusals:', d.get('dailyRefused'), 'answered by:', d.get('answeredBy'))")"
 check "one letter, one request, however many turns it took" \
       "python3 -c \"import json,sys; sys.exit(json.load(open('$work/llm-stats.json'))['requests'] != 1)\"" \
       "$(python3 -c "import json; print('requests:', json.load(open('$work/llm-stats.json'))['requests'])")"
 check "and its reply came back to her, as the model's" \
-      "grep -q '^BOTMAIL from=$ai_cid to=$alice_cid history=0 status=1 body=Our ministry' '$work/alice.log'" \
-      "$(grep -E '^(BOT)?MAIL' "$work/alice.log")"
+      "has_line 'BOTMAIL from=$ai_cid to=$alice_cid history=0 status=1 body=Our ministry*' '$work/alice.log'" \
+      "$(awk 'index($0, "MAIL") == 1 || index($0, "BOTMAIL") == 1' "$work/alice.log")"
 check "the model never answered as Bob, whom a person plays" \
-      "! grep -q '^BOTMAIL from=$alice_cid' '$work/bob.log' && ! grep -q '^BOTMAIL from=$bob_cid' '$work/alice.log'" \
-      "$(grep BOTMAIL "$work/bob.log" "$work/alice.log")"
-check "nor as Alice, whom Bob wrote to" "! grep -q '^BOTMAIL' '$work/bob.log'" "$(grep BOTMAIL "$work/bob.log")"
+      "! has_line 'BOTMAIL from=$alice_cid*' '$work/bob.log' && ! has_line 'BOTMAIL from=$bob_cid*' '$work/alice.log'" \
+      "$(grep -F BOTMAIL "$work/bob.log" "$work/alice.log")"
+check "nor as Alice, whom Bob wrote to" "! has_line 'BOTMAIL*' '$work/bob.log'" "$(grep -F BOTMAIL "$work/bob.log")"
 
 echo "=== who else sees it ==="
 client dev-carol --secret "$secret" --seconds 30 --until SNAPSHOT > "$work/carol.log" 2>&1
-check "a late joiner is sent the world" "grep -q '^SNAPSHOT' '$work/carol.log'" "$(tail -3 "$work/carol.log")"
-check "and nobody's letters in it" "grep -q '^SNAPSHOT .* secret=0' '$work/carol.log'" \
-      "$(grep SNAPSHOT "$work/carol.log")"
-check "nor any letter of anybody's" "! grep -qE '^(BOT)?MAIL' '$work/carol.log'"
+check "a late joiner is sent the world" "has_line 'SNAPSHOT*' '$work/carol.log'" "$(tail -3 "$work/carol.log")"
+check "and nobody's letters in it" "has_line 'SNAPSHOT * secret=0*' '$work/carol.log'" \
+      "$(grep -F SNAPSHOT "$work/carol.log")"
+check "nor any letter of anybody's" "! has_line 'MAIL*' '$work/carol.log' && ! has_line 'BOTMAIL*' '$work/carol.log'"
 
 client dev-alice --seconds 30 --until BOTMAIL > "$work/alice2.log" 2>&1
 check "Alice reconnecting gets her correspondence back" \
-      "grep -q '^MAILRESET' '$work/alice2.log' && grep -q '^MAIL from=$alice_cid to=$ai_cid history=1 .*body=$secret' '$work/alice2.log'" \
-      "$(grep -E 'MAIL' "$work/alice2.log")"
+      "has_line 'MAILRESET*' '$work/alice2.log' && has_line 'MAIL from=$alice_cid to=$ai_cid history=1 *body=$secret*' '$work/alice2.log'" \
+      "$(grep -F 'MAIL' "$work/alice2.log")"
 check "with the model's reply in it" \
-      "grep -q '^BOTMAIL from=$ai_cid to=$alice_cid history=1' '$work/alice2.log'"
+      "has_line 'BOTMAIL from=$ai_cid to=$alice_cid history=1*' '$work/alice2.log'"
 
 echo "=== the post survives the server stopping ==="
 # A free host restarts whenever it likes. The world was saved at the last turn,
@@ -118,23 +118,23 @@ echo "=== the post survives the server stopping ==="
 # used to come back empty.
 kill -TERM "$server_pid"; wait "$server_pid"
 start_server "$work/restart1.log" || { bad "the server comes back"; tail -20 "$work/restart1.log"; }
-check "the post is read back on resume" "grep -q 'restored [1-9][0-9]* letter(s)' '$work/restart1.log'" \
-      "$(grep -i 'letter' "$work/restart1.log" | tail -2)"
+check "the post is read back on resume" "has_line '*restored [1-9]* letter(s)*' '$work/restart1.log'" \
+      "$(grep -Fi 'letter' "$work/restart1.log" | tail -2)"
 client dev-alice --seconds 30 --until BOTMAIL > "$work/alice3.log" 2>&1
 check "after a clean stop, Alice still has her letter and the reply" \
-      "grep -q '^MAIL from=$alice_cid to=$ai_cid history=1 .*body=$secret' '$work/alice3.log' && grep -q '^BOTMAIL from=$ai_cid to=$alice_cid history=1' '$work/alice3.log'" \
-      "$(grep -E 'MAIL' "$work/alice3.log")"
-check "and Bob his" "client dev-bob --seconds 30 --until 'MAIL from=$bob_cid' 2>&1 | grep -q '^MAIL from=$bob_cid to=$alice_cid history=1'"
+      "has_line 'MAIL from=$alice_cid to=$ai_cid history=1 *body=$secret*' '$work/alice3.log' && has_line 'BOTMAIL from=$ai_cid to=$alice_cid history=1*' '$work/alice3.log'" \
+      "$(grep -F 'MAIL' "$work/alice3.log")"
+check "and Bob his" "client dev-bob --seconds 30 --until 'MAIL from=$bob_cid' 2>&1 | has_line 'MAIL from=$bob_cid to=$alice_cid history=1*'"
 # A crash: no shutdown path runs at all. What is on disk is what the last
 # few seconds' saving left.
 sleep 6
 kill -9 "$server_pid"; wait "$server_pid" 2>/dev/null
 start_server "$work/restart2.log" || { bad "the server comes back after SIGKILL"; tail -20 "$work/restart2.log"; }
 client dev-alice --seconds 30 --until BOTMAIL > "$work/alice4.log" 2>&1
-check "after a crash too" "grep -q '^BOTMAIL from=$ai_cid to=$alice_cid history=1' '$work/alice4.log'" \
-      "$(grep -E 'MAIL' "$work/alice4.log")"
+check "after a crash too" "has_line 'BOTMAIL from=$ai_cid to=$alice_cid history=1*' '$work/alice4.log'" \
+      "$(grep -F 'MAIL' "$work/alice4.log")"
 check "and the post file stays out of the snapshot's way: still nobody else's letters" \
-      "client dev-carol --secret '$secret' --seconds 30 --until SNAPSHOT 2>&1 | grep -q '^SNAPSHOT .* secret=0'"
+      "client dev-carol --secret '$secret' --seconds 30 --until SNAPSHOT 2>&1 | has_line 'SNAPSHOT * secret=0*'"
 
 kill -TERM "$server_pid"; wait "$server_pid"
 echo

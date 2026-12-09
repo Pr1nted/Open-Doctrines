@@ -29,7 +29,6 @@ QEMU emulates the CPU, and 9front still boots in a minute or two).
 import argparse
 import gzip
 import os
-import re
 import select
 import shutil
 import subprocess
@@ -233,15 +232,15 @@ class Guest:
             self.p.stdin.flush()
             time.sleep(0.005)
 
-    def wait(self, pattern, deadline, since):
-        rx = re.compile(pattern)
+    def wait(self, find, deadline, since, what):
+        """Read until find(text) gives an end offset; `what` names it in the error."""
         while time.time() < deadline:
             text = self.out[since:].decode("latin-1")
-            m = rx.search(text)
-            if m:
-                return since + m.end()
+            end = find(text)
+            if end is not None:
+                return since + end
             self.read(0.5)
-        raise TimeoutError(f"no {pattern!r} from the guest")
+        raise TimeoutError(f"no {what!r} from the guest")
 
     def kill(self):
         if self.p.poll() is None:
@@ -249,8 +248,76 @@ class Guest:
         self.p.wait()
 
 
+# How a timeout names rc's prompt; prompt_end() is what looks for it.
 PROMPT = r"(term|cpu|[a-z]+)% $"
-ASKS = r"(\[[^\]\n]*\]: ?$|\? ?$|bootargs is.*\n?.*: ?$)"
+
+
+def prompt_end(text):
+    """Where rc's prompt ends, if the text ends with one, else None.
+
+    The prompt is the system name -- lowercase letters -- then "% ", at the
+    very end of the text or just before one final newline.
+    """
+    ends = [len(text)] + ([len(text) - 1] if text.endswith("\n") else [])
+    for e in ends:
+        if e >= 3 and text[e - 2:e] == "% " and "a" <= text[e - 3] <= "z":
+            return e
+    return None
+
+
+def asks(tail):
+    """Does this last line (no newline in it) end in a question for the boot?
+
+    Three shapes, each optionally followed by one space: "...[default]:",
+    "...?", and "bootargs is ...:".
+    """
+    body = tail[:-1] if tail.endswith(" ") else tail
+    if body.endswith("?"):
+        return True
+    if body.endswith("]:"):
+        seg = body[:-2]
+        if "[" in seg[seg.rfind("]") + 1:]:
+            return True
+    if body.endswith(":"):
+        at = tail.find("bootargs is")
+        if at != -1 and len(body) - 1 >= at + len("bootargs is"):
+            return True
+    return False
+
+
+def first_nonspace_end(text):
+    """Just past the first non-whitespace character, or None."""
+    for i, c in enumerate(text):
+        if not c.isspace():
+            return i + 1
+    return None
+
+
+def strip_ansi(text):
+    """Every ESC [ digits/;/? letter sequence replaced by a newline."""
+    out, at, i = [], 0, text.find("\x1b[")
+    while i != -1:
+        j = i + 2
+        while j < len(text) and text[j] in "0123456789;?":
+            j += 1
+        if j < len(text) and ("A" <= text[j] <= "Z" or "a" <= text[j] <= "z"):
+            out.append(text[at:i])
+            out.append("\n")
+            at = j + 1
+            i = text.find("\x1b[", at)
+        else:
+            i = text.find("\x1b[", i + 1)
+    out.append(text[at:])
+    return "".join(out)
+
+
+def at_9boot_prompt(text):
+    """Does the text end in a ">" on a line of its own (whitespace aside)?"""
+    r = text.rstrip()
+    if not r.endswith(">"):
+        return False
+    before = r[:-1]
+    return "\n" in before[len(before.rstrip()):]
 
 
 def boot(g, deadline):
@@ -258,10 +325,10 @@ def boot(g, deadline):
     since = 0
     while True:
         text = g.out[since:].decode("latin-1").replace("\r", "")
-        if re.search(PROMPT, text):
+        if prompt_end(text) is not None:
             return len(g.out)
         tail = text.rstrip("\n").split("\n")[-1] if text else ""
-        if re.search(ASKS, tail) and not re.search(PROMPT, tail):
+        if asks(tail) and prompt_end(tail) is None:
             g.send("\n")
             since = len(g.out)
         if time.time() > deadline:
@@ -283,11 +350,10 @@ def boot9(g, deadline):
     seen_boot = None
     while time.time() < deadline:
         # sercon draws the BIOS screen with ANSI sequences: drop them
-        text = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "\n",
-                      g.out[since:].decode("latin-1")).replace("\r", "\n")
+        text = strip_ansi(g.out[since:].decode("latin-1")).replace("\r", "\n")
         if seen_boot is None and "Booting from" in text:
             seen_boot = time.time()
-        if re.search(r"\n\s*>\s*$", text):
+        if at_9boot_prompt(text):
             print("9boot prompt: console=0, boot", flush=True)
             g.send("\b" * 8 + "console=0\r")
             settle = time.time() + 2
@@ -305,7 +371,7 @@ def boot9(g, deadline):
 def run(g, cmd, deadline):
     since = len(g.out)
     g.send(cmd + "\n")
-    return g.wait(PROMPT, deadline, since)
+    return g.wait(prompt_end, deadline, since, PROMPT)
 
 
 def main():
@@ -358,7 +424,8 @@ def main():
             print("+ " + " ".join(cmd), flush=True)
             g = Guest(cmd, log)
             try:
-                g.wait(r"\S", min(deadline, time.time() + (90 if kvm else 240)), 0)
+                g.wait(first_nonspace_end, min(deadline, time.time() + (90 if kvm else 240)),
+                       0, r"\S")
             except (TimeoutError, EOFError) as e:
                 print(f"direct kernel boot: {e}; output: {g.out[-500:]!r}", flush=True)
                 g.kill()
@@ -382,10 +449,18 @@ def main():
         text = g.out.decode("latin-1").replace("\r", "")
         # The game's last words are a "> " with no newline, so the end marker
         # follows on the same line.
-        m = re.search(r"\n" + BEGIN + r"\n(.*?)" + END + r"\n", text, re.S)
-        if m:
-            raw = m.group(1)
-        mk = re.findall(r"\nOD-MK-(\S*)", text)
+        begin_at = text.find("\n" + BEGIN + "\n")
+        end_at = -1 if begin_at == -1 else text.find(END + "\n", begin_at + len(BEGIN) + 2)
+        if end_at != -1:
+            raw = text[begin_at + len(BEGIN) + 2:end_at]
+        mk = []
+        i = text.find("\nOD-MK-")
+        while i != -1:
+            j = i + len("\nOD-MK-")
+            while j < len(text) and not text[j].isspace():
+                j += 1
+            mk.append(text[i + len("\nOD-MK-"):j])
+            i = text.find("\nOD-MK-", j)
         print(f"mk: {mk[-1] if mk else 'no status'}", flush=True)
     except (TimeoutError, EOFError) as e:
         print(f"guest: {e}", flush=True)

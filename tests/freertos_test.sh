@@ -46,7 +46,7 @@ play() {      # name, command...
         cp "$out/$name.txt" "$dir/play.expected"
         echo "updated tests/freertos/play.expected"
     elif diff -u "$dir/play.expected" "$out/$name.txt" > "$out/$name.diff"; then
-        echo "ok    $name: $(grep -c '^> ' "$out/$name.txt") commands, transcript as expected"
+        echo "ok    $name: $(awk 'index($0, "> ") == 1 { n++ } END { print n + 0 }' "$out/$name.txt") commands, transcript as expected"
     else
         echo "FAILED: $name played a different game:"
         head -40 "$out/$name.diff"

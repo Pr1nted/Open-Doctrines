@@ -16,12 +16,49 @@ Usage:  python3 tools/check_web_font.py
 """
 
 import os
-import re
 import subprocess
 import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def language_rows(text):
+    """Every { "xx", "endonym", "English" row of the language table, as
+    (code, endonym, english): a two-letter lower-case code, then two strings."""
+    def skip_space(j):
+        while j < len(text) and text[j].isspace():
+            j += 1
+        return j
+
+    def string(j):            # '"..."' at j -> (contents, index after), or None
+        if text[j:j + 1] != '"':
+            return None
+        end = text.find('"', j + 1)
+        return None if end < 0 else (text[j + 1:end], end + 1)
+
+    rows = []
+    i = text.find("{")
+    while i >= 0:
+        row, j = None, skip_space(i + 1)
+        code = string(j)
+        if code and len(code[0]) == 2 and all("a" <= c <= "z" for c in code[0]):
+            j = skip_space(code[1])
+            if text[j:j + 1] == ",":
+                endonym = string(skip_space(j + 1))
+                if endonym:
+                    j = skip_space(endonym[1])
+                    if text[j:j + 1] == ",":
+                        english = string(skip_space(j + 1))
+                        if english:
+                            row = (code[0], endonym[0], english[0])
+                            j = english[1]
+        if row:
+            rows.append(row)
+            i = text.find("{", j)
+        else:
+            i = text.find("{", i + 1)
+    return rows
 
 
 def main():
@@ -46,7 +83,7 @@ def main():
         cmap = TTFont(out).getBestCmap()
 
     locale = open(os.path.join(ROOT, "src", "i18n", "Locale.cpp"), encoding="utf-8").read()
-    rows = re.findall(r'\{\s*"([a-z]{2})"\s*,\s*"([^"]*)"\s*,\s*"([^"]*)"', locale)
+    rows = language_rows(locale)
     if len(rows) < 10:
         print("FAILED: could not read the language table")
         return 1

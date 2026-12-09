@@ -72,7 +72,22 @@ branch=campaign
 lockbranch=heartbeat
 
 say() { echo "campaign_sync: $*"; }
-redact() { sed -E 's#(https?://)[^@/]*@#\1***@#g'; }
+# Every http:// or https:// followed by credentials (anything up to an @ that
+# comes before any /): the credentials become ***.
+redact() {
+    awk '{ s = $0; out = ""
+           while ((i = index(s, "http")) > 0) {
+               p = i + 4; if (substr(s, p, 1) == "s") p++
+               e = p + 3
+               if (substr(s, p, 3) == "://") {
+                   while (e <= length(s) && substr(s, e, 1) != "@" && substr(s, e, 1) != "/") e++
+               }
+               if (substr(s, p, 3) == "://" && substr(s, e, 1) == "@") {
+                   out = out substr(s, 1, p + 2) "***@"; s = substr(s, e + 1)
+               } else { out = out substr(s, 1, i); s = substr(s, i + 1) }
+           }
+           print out s }'
+}
 git_q() { git -c user.name=od-server -c user.email=od-server@localhost "$@"; }
 
 # A public repository would publish the token. github.com answers an anonymous
@@ -80,8 +95,20 @@ git_q() { git -c user.name=od-server -c user.email=od-server@localhost "$@"; }
 check_private() {
     case "$repo" in
         https://*github.com/*)
-            local bare; bare="$(printf '%s' "$repo" | sed -E 's#https://[^@/]*@#https://#; s#\.git$##')"
-            local api; api="$(printf '%s' "$bare" | sed -E 's#https://github.com/#https://api.github.com/repos/#')"
+            # Without credentials (the first https://...@) or a trailing .git.
+            local bare; bare="$(printf '%s' "$repo" | awk '{ s = $0; pre = ""
+                while ((i = index(s, "https://")) > 0) {
+                    e = i + 8
+                    while (e <= length(s) && substr(s, e, 1) != "@" && substr(s, e, 1) != "/") e++
+                    if (substr(s, e, 1) == "@") { s = substr(s, 1, i + 7) substr(s, e + 1); break }
+                    pre = pre substr(s, 1, i); s = substr(s, i + 1)
+                }
+                s = pre s
+                if (length(s) >= 4 && substr(s, length(s) - 3) == ".git") s = substr(s, 1, length(s) - 4)
+                print s }')"
+            local api; api="$(printf '%s' "$bare" | awk '{ i = index($0, "https://github.com/")
+                if (i) $0 = substr($0, 1, i - 1) "https://api.github.com/repos/" substr($0, i + 19)
+                print }')"
             if command -v curl >/dev/null &&
                [ "$(curl -s -o /dev/null -w '%{http_code}' "$api")" = 200 ]; then
                 say "REFUSING: $bare is PUBLIC. It would publish your session token and"
@@ -103,7 +130,13 @@ checkout() {                       # a fresh shallow copy of <branch> in $work/<
 }
 
 world_files() {                    # the files of the world server.json names
-    local save; save="$(sed -n 's/.*"load-save": "\([^"]*\)".*/\1/p' "$cfg" 2>/dev/null | head -1)"
+    # The value of the last `"load-save": "..."` on the first line that has one.
+    local save; save="$(awk '{ t = "\"load-save\": \""; v = ""; ok = 0; from = 0
+                                while ((i = index(substr($0, from + 1), t)) > 0) {
+                                    from += i; r = substr($0, from + length(t)); q = index(r, "\"")
+                                    if (q) { v = substr(r, 1, q - 1); ok = 1 }
+                                }
+                                if (ok) print v }' "$cfg" 2>/dev/null | head -1)"
     [ -n "$save" ] || return 0
     for f in "$save" "$save.odhost" "$save.odorders" "$save.odkey" "$save.odmail"; do
         [ -f "$data/saves/$f" ] && echo "saves/$f"
@@ -212,8 +245,8 @@ commands)
     f="$work/commands/commands.txt"
     [ -s "$f" ] || exit 0
     inbox="$(dirname "$cfg")/commands.txt"
-    n=$(grep -cv '^[[:space:]]*$' "$f" || true)
-    grep -v '^[[:space:]]*$' "$f" >> "$inbox" || true
+    n=$(awk 'function blank(s) { while (s != "" && index(" \t\r\f\v", substr(s, 1, 1))) s = substr(s, 2); return s == "" } !blank($0) { n++ } END { print n + 0 }' "$f" || true)
+    awk 'function blank(s) { while (s != "" && index(" \t\r\f\v", substr(s, 1, 1))) s = substr(s, 2); return s == "" } !blank($0)' "$f" >> "$inbox" || true
     : > "$f"
     ( cd "$work/commands" && git_q add commands.txt &&
       git_q commit -q -m "ran $n command(s) on $me" &&

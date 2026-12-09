@@ -39,7 +39,11 @@ cd "$sdkgo"
 # list is exactly what the host checks against your granted capabilities.
 if command -v wasm-objdump >/dev/null 2>&1; then
     echo "--- imports/exports ---"
-    wasm-objdump -x "$here/mod.wasm" | sed -n '/^Import\[/,/^$/p;/^Export\[/,/^$/p'
+    # Each section from its "Import[" / "Export[" line to the blank line after it.
+    wasm-objdump -x "$here/mod.wasm" | awk '{ p = 0
+        if (a) { p++; if ($0 == "") a = 0 } else if (index($0, "Import[") == 1) { p++; a = 1 }
+        if (b) { p++; if ($0 == "") b = 0 } else if (index($0, "Export[") == 1) { p++; b = 1 }
+        while (p-- > 0) print }'
 fi
 
 "$root/tools/pack_odmod.sh" "$here" "$here/hello-panel-go.odmod"

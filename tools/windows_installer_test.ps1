@@ -94,7 +94,7 @@ $installDir = $null
 if ($entry) {
     $installDir = $entry.InstallLocation
     if (-not $installDir -and $entry.UninstallString) {
-        $installDir = Split-Path ($entry.UninstallString -replace '"', '')
+        $installDir = Split-Path (([string]$entry.UninstallString).Replace('"', ''))
     }
     Check ($null -ne $entry.DisplayVersion -and $entry.DisplayVersion -ne "") `
           "and gives a version" $entry.DisplayVersion
@@ -152,7 +152,7 @@ if ($entry -and $entry.UninstallString) {
     # to its %TEMP% copy, so its exit code says nothing and there is nothing to
     # wait on. Poll for the outcome instead, which is the claim worth making
     # anyway: after uninstalling, the machine is back.
-    $un = $entry.UninstallString -replace '"', ''
+    $un = ([string]$entry.UninstallString).Replace('"', '')
     Start-Process -FilePath $un -ArgumentList "/S"
 
     $gone = $false

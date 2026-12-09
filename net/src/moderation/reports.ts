@@ -32,6 +32,7 @@ import type { Account, Sanction } from "../accounts/store.js";
 import { getAccount, sanctionsOf, setBanned } from "../accounts/store.js";
 import { normalize } from "../accounts/nickname.js";
 import { randomId } from "../util/crypto.js";
+import { stripControls } from "../util/encoding.js";
 
 /** What the reporter says is wrong. Stable wire values. */
 export const REASONS = [
@@ -101,8 +102,7 @@ export interface Rejected {
  */
 function clean(value: unknown, max: number): string {
     if (typeof value !== "string") return "";
-    // eslint-disable-next-line no-control-regex
-    const stripped = value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "");
+    const stripped = stripControls(value);
     return stripped.trim().slice(0, max);
 }
 

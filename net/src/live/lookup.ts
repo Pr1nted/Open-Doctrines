@@ -80,6 +80,8 @@ async function appToken(env: Env, cacheKey: string, url: string, body: string):
         Promise<string | null> {
     const key = new Request(`https://od.invalid/token/${cacheKey}`);
     const cache = caches.default;
+    // Cache.match is the Cache API's only lookup, and takes a Request, not a pattern.
+    // can't change regex here, still hate it though
     const hit = await cache.match(key);
     if (hit) {
         const cached = await hit.json<{ token?: string }>()
@@ -124,6 +126,8 @@ export async function isLive(env: Env, platform: Platform, rawChannel: string):
 
     const cacheKey = new Request(`https://od.invalid/live/${platform}/${channel}`);
     const cache = caches.default;
+    // Cache.match again: a Request lookup, not a pattern.
+    // can't change regex here, still hate it though
     const hit = await cache.match(cacheKey);
     if (hit) return await hit.json<Live>().catch(() => OFFLINE);
 

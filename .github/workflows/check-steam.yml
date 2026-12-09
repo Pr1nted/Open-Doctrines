@@ -44,9 +44,12 @@ jobs:
             echo "STEAM_APPID is not set on this repository."
             echo "Add it with: gh variable set STEAM_APPID --body 1234560"
             fail=1
-          elif ! printf '%s' "$STEAM_APPID" | grep -qE '^[0-9]+$'; then
-            echo "STEAM_APPID is '$STEAM_APPID', which is not a number."
-            fail=1
+          else
+            case $STEAM_APPID in
+              *[!0-9]*)
+                echo "STEAM_APPID is '$STEAM_APPID', which is not a number."
+                fail=1 ;;
+            esac
           fi
           if [ -z "$STEAM_USERNAME" ]; then
             echo "STEAM_USERNAME is not set (the builder account's login name)."
@@ -111,8 +114,9 @@ jobs:
           # do. A session that prompts would read EOF from < /dev/null and
           # fail as an invalid password, which is the same symptom as a wrong
           # one and worth distinguishing in the log.
-          if grep -q "Logging in using cached credentials" login.txt \
-             && grep -qE "Logging in user .* to Steam Public\.\.\.OK" login.txt; then
+          if grep -qF "Logging in using cached credentials" login.txt \
+             && awk '{ i = index($0, "Logging in user ")
+                       if (i && index(substr($0, i + 16), " to Steam Public...OK")) f = 1 } END { exit !f }' login.txt; then
             echo "Steam builder session is valid."
           else
             echo "::error title=Steam login failed::The stored session did not \

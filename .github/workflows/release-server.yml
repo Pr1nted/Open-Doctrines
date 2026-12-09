@@ -155,7 +155,7 @@ jobs:
                    build/Release/OpenDoctrinesServer; do
             [ -f "$c" ] && { cp "$c" "$out/"; break; }
           done
-          ls "$out" | grep -qi OpenDoctrinesServer || { echo "no binary was packaged"; exit 1; }
+          ls "$out" | grep -qiF OpenDoctrinesServer || { echo "no binary was packaged"; exit 1; }
 
           # Only what a server reads. No fonts, no audio, no flags: it never
           # draws, and shipping the artwork would multiply the download for

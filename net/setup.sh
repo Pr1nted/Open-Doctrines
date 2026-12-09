@@ -26,6 +26,41 @@ command -v node >/dev/null || die "node is required"
 
 wrangler() { npx --no-install wrangler "$@"; }
 
+# The first 32 lower-case hex digits in a row: a Cloudflare account or namespace id.
+hex32() {
+    awk '{ n = 0
+           for (i = 1; i <= length($0); i++)
+               if (index("0123456789abcdef", substr($0, i, 1))) {
+                   if (++n == 32) { print substr($0, i - 31, 32); exit }
+               } else n = 0 }'
+}
+# The string in `key = "value"` lines: from the quote after the last "=" that
+# one opens, to the last quote, and whatever follows that. A line with no such
+# pair is passed through whole.
+toml_value() {
+    awk '{
+        s = $0; at = 0
+        for (p = 1; p <= length(s); p++) if (substr(s, p, 1) == "=") {
+            q = p + 1; while (substr(s, q, 1) == " ") q++
+            if (substr(s, q, 1) == "\"" && index(substr(s, q + 1), "\"")) at = q
+        }
+        if (!at) { print; next }
+        for (k = at + 1; k <= length(s); k++) if (substr(s, k, 1) == "\"") last = k
+        print substr(s, at + 1, last - at - 1) substr(s, last + 1)
+    }'
+}
+# The first https://<lower-case letters, digits, dots, dashes>workers.dev.
+workers_url() {
+    awk '{ s = $0
+           while ((i = index(s, "https://")) > 0) {
+               s = substr(s, i + 8); n = 0
+               while (n < length(s) && index("abcdefghijklmnopqrstuvwxyz0123456789.-", substr(s, n + 1, 1))) n++
+               r = substr(s, 1, n); at = 0; t = r; off = 0
+               while ((j = index(t, "workers.dev")) > 0) { at = off + j; off = at; t = substr(r, at + 1) }
+               if (at > 1) { print "https://" substr(r, 1, at + 10); exit }
+           } }'
+}
+
 # --------------------------------------------------------------- account ----
 
 bold "1. Cloudflare account"
@@ -33,7 +68,7 @@ if ! wrangler whoami >/dev/null 2>&1; then
     warn "Not logged in. A browser window will open."
     wrangler login
 fi
-ACCOUNT="$(wrangler whoami 2>/dev/null | grep -oE '[0-9a-f]{32}' | head -1 || true)"
+ACCOUNT="$(wrangler whoami 2>/dev/null | hex32 || true)"
 info "Logged in${ACCOUNT:+ (account ${ACCOUNT:0:8}…)}"
 
 # ------------------------------------------------------- workers.dev name ----
@@ -57,7 +92,7 @@ echo
 SUB_API="https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/subdomain"
 TOKEN_FILE="$HOME/Library/Preferences/.wrangler/config/default.toml"
 [ -f "$TOKEN_FILE" ] || TOKEN_FILE="$HOME/.wrangler/config/default.toml"
-TOKEN="$(grep '^oauth_token' "$TOKEN_FILE" 2>/dev/null | sed 's/.*= *"\(.*\)"/\1/')"
+TOKEN="$(awk 'index($0, "oauth_token") == 1 { print; f = 1 } END { exit !f }' "$TOKEN_FILE" 2>/dev/null | toml_value)"
 
 CURRENT=""
 if [ -n "$TOKEN" ] && [ -n "$ACCOUNT" ]; then
@@ -67,7 +102,7 @@ fi
 
 if [ -n "$CURRENT" ]; then
     info "Already set to \"$CURRENT\" — this cannot be changed."
-    if [ -n "${CURRENT##*[!a-z0-9-]*}" ] && printf '%s' "$CURRENT" | grep -q '-'; then
+    if [ -n "${CURRENT##*[!a-z0-9-]*}" ] && printf '%s' "$CURRENT" | grep -Fq -e '-'; then
         warn "If that looks like your name, the only fixes are a support request"
         warn "or a fresh Cloudflare account under a project email address."
     fi
@@ -79,7 +114,7 @@ else
         RESP="$(curl -s -m 20 -X PUT -H "Authorization: Bearer $TOKEN" \
                  -H "content-type: application/json" \
                  --data "{\"subdomain\":\"$WANT\"}" "$SUB_API")"
-        if printf '%s' "$RESP" | grep -q '"success":true'; then
+        if printf '%s' "$RESP" | grep -Fq '"success":true'; then
             info "Claimed $WANT.workers.dev"
         else
             warn "Could not claim it:"
@@ -97,9 +132,10 @@ bold "3. KV namespace"
 # A namespace id from a DIFFERENT account is worse than none: the id is
 # syntactically fine, so a naive "is it filled in?" check skips creation and the
 # deploy then fails on a binding that does not exist here. Verify it is ours.
-CONFIGURED="$(grep -A2 'kv_namespaces' wrangler.toml | grep -oE '[0-9a-f]{32}' | head -1 || true)"
+# The first run of 32 lowercase hex digits within two lines of kv_namespaces.
+CONFIGURED="$(grep -F -A2 'kv_namespaces' wrangler.toml | awk '{ n = 0; for (i = 1; i <= length($0); i++) { if (index("0123456789abcdef", substr($0, i, 1))) { if (++n == 32) { print substr($0, i - 31, 32); exit } } else n = 0 } }' | head -1 || true)"
 if [ -n "$CONFIGURED" ]; then
-    if ! wrangler kv namespace list 2>/dev/null | grep -q "$CONFIGURED"; then
+    if ! wrangler kv namespace list 2>/dev/null | grep -Fq "$CONFIGURED"; then
         warn "wrangler.toml names a KV namespace this account does not have."
         warn "It probably belongs to a previous account. Creating a fresh one."
         node -e '
@@ -110,10 +146,10 @@ if [ -n "$CONFIGURED" ]; then
     fi
 fi
 
-if grep -q 'REPLACE_WITH_YOUR_KV_NAMESPACE_ID' wrangler.toml; then
+if grep -Fq 'REPLACE_WITH_YOUR_KV_NAMESPACE_ID' wrangler.toml; then
     info "Creating OD_ACCOUNTS…"
     OUT="$(wrangler kv namespace create OD_ACCOUNTS 2>&1)" || { echo "$OUT"; die "could not create the namespace"; }
-    ID="$(printf '%s' "$OUT" | grep -oE '[0-9a-f]{32}' | head -1)"
+    ID="$(printf '%s' "$OUT" | hex32)"
     [ -n "$ID" ] || { echo "$OUT"; die "could not find the namespace id in wrangler's output"; }
     # In-place, with a backup, because this file is the only record of the id.
     node -e '
@@ -131,8 +167,8 @@ fi
 # ---------------------------------------------------------------- secrets ----
 
 secret_exists() {
-    wrangler secret list 2>/dev/null | grep -q "\"$1\"" || \
-    wrangler secret list 2>/dev/null | grep -q "^ *$1 *$"
+    wrangler secret list 2>/dev/null | grep -Fq "\"$1\"" || \
+    wrangler secret list 2>/dev/null | awk -v name="$1" '{ s = $0; while (substr(s, 1, 1) == " ") s = substr(s, 2); while (substr(s, length(s)) == " ") s = substr(s, 1, length(s) - 1); if (s == name) { f = 1; exit } } END { exit !f }'
 }
 
 put_secret() {   # name, value on stdin
@@ -142,7 +178,7 @@ put_secret() {   # name, value on stdin
 bold "4. Signing and hashing keys"
 EXISTING="$(wrangler secret list 2>/dev/null || echo '[]')"
 
-if printf '%s' "$EXISTING" | grep -q 'IDENT_KEY'; then
+if printf '%s' "$EXISTING" | grep -Fq 'IDENT_KEY'; then
     info "IDENT_KEY and PAIRWISE_KEY already set — left alone."
     warn "Rotating these would lock every existing account out permanently."
 else
@@ -210,7 +246,7 @@ EOF
 echo
 
 for P in GOOGLE DISCORD GITHUB; do
-    if printf '%s' "$EXISTING" | grep -q "${P}_CLIENT_ID"; then
+    if printf '%s' "$EXISTING" | grep -Fq "${P}_CLIENT_ID"; then
         info "$P already configured — skipping."
         continue
     fi
@@ -239,7 +275,7 @@ fi
 # ----------------------------------------------------------------- deploy ----
 
 bold "7. Deploy"
-if grep -q 'CONTROLLER NAME' PRIVACY.md; then
+if grep -Fq 'CONTROLLER NAME' PRIVACY.md; then
     warn "PRIVACY.md still has [CONTROLLER NAME] and [CONTACT EMAIL] in it."
     warn "Those are required under the GDPR and are served at /privacy as-is."
     read -r -p "  Deploy anyway? [y/N] " GO
@@ -248,9 +284,14 @@ fi
 
 wrangler deploy
 
-URL="$(wrangler deployments list 2>/dev/null | grep -oE 'https://[a-z0-9.-]+workers\.dev' | head -1 || true)"
+URL="$(wrangler deployments list 2>/dev/null | workers_url || true)"
 if [ -z "$URL" ]; then
-    NAME="$(grep -E '^name *=' wrangler.toml | head -1 | sed 's/.*"\(.*\)".*/\1/')"
+    # The first `name =` line, and the text between its last two quotes.
+    NAME="$(awk '{ r = $0 } index(r, "name") == 1 { r = substr(r, 5); while (substr(r, 1, 1) == " ") r = substr(r, 2)
+                     if (substr(r, 1, 1) == "=") { print; f = 1; exit } } END { exit !f }' wrangler.toml |
+            awk '{ a = 0; b = 0
+                   for (k = 1; k <= length($0); k++) if (substr($0, k, 1) == "\"") { a = b; b = k }
+                   print (a ? substr($0, a + 1, b - a - 1) : $0) }')"
     URL="https://$NAME.<your-subdomain>.workers.dev"
 fi
 

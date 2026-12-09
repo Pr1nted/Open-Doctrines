@@ -40,16 +40,102 @@ import errno
 import os
 import pathlib
 import random
-import re
 import subprocess
 import sys
 import threading
 import time
 
-TURN_RE = re.compile(r"^\[AGENT\] ===== turn (\d+)/(\d+)")
-MENU_RE = re.compile(r"^\[AGENT\] (economy|politics|war|navy)\s+(.*)$")
-ITEM_RE = re.compile(r"([epwn]):(\d+) (.+?)(?=\s{2}[epwn]:\d|\s*$)")
-BUDGET_RE = re.compile(r"^\[AGENT\] budget e:(\d+) p:(\d+) w:(\d+) n:(\d+)")
+MENUS = ("economy", "politics", "war", "navy")
+
+
+def _digits_end(s: str, j: int) -> int:
+    """End of the run of digits starting at s[j] (== j when there is none)."""
+    while j < len(s) and s[j].isdecimal():
+        j += 1
+    return j
+
+
+def _fields(line: str, parts: tuple[str, ...]) -> list[str] | None:
+    """line opens with parts[0], a number, parts[1], a number, ...: the numbers.
+    Whatever follows the last number is ignored."""
+    out, j = [], 0
+    for lit in parts:
+        if not line.startswith(lit, j):
+            return None
+        j += len(lit)
+        k = _digits_end(line, j)
+        if k == j:
+            return None
+        out.append(line[j:k])
+        j = k
+    return out
+
+
+def turn_line(line: str) -> list[str] | None:
+    """[turn, of] from "[AGENT] ===== turn 3/120", or None."""
+    t = _fields(line, ("[AGENT] ===== turn ",))
+    if t is None or not line.startswith("/", len("[AGENT] ===== turn ") + len(t[0])):
+        return None
+    rest = line[len("[AGENT] ===== turn ") + len(t[0]) + 1:]
+    k = _digits_end(rest, 0)
+    return None if k == 0 else [t[0], rest[:k]]
+
+
+def budget_line(line: str) -> list[str] | None:
+    """[e, p, w, n] from "[AGENT] budget e:3 p:3 w:3 n:3", or None."""
+    return _fields(line, ("[AGENT] budget e:", " p:", " w:", " n:"))
+
+
+def menu_line(line: str) -> tuple[str, str] | None:
+    """(menu, items) from "[AGENT] economy  e:1 ...", or None."""
+    head = "[AGENT] "
+    if not line.startswith(head):
+        return None
+    for menu in MENUS:
+        if line.startswith(menu, len(head)):
+            break
+    else:
+        return None
+    a = len(head) + len(menu)
+    w = a
+    while w < len(line) and line[w].isspace():
+        w += 1
+    # At least one space, then the rest of the line -- which must be the last
+    # line: a newline is allowed only as the very last character.
+    for start in range(w, a, -1):
+        end = line.find("\n", start)
+        if end < 0:
+            end = len(line)
+        if end >= len(line) - 1:
+            return menu, line[start:end]
+    return None
+
+
+def menu_items(text: str) -> list[tuple[str, str, str]]:
+    """(letter, number, name) for each "e:3 Name" item. A name runs until two
+    spaces before the next item, or until only spaces are left."""
+    items, i = [], 0
+    while i < len(text):
+        hit = None
+        if text[i] in "epwn" and text.startswith(":", i + 1):
+            d = _digits_end(text, i + 2)
+            if d > i + 2 and text.startswith(" ", d):
+                start = d + 1
+                q = start + 1
+                while q <= len(text) and "\n" not in text[q - 1:q]:
+                    nxt = text[q:q + 5]
+                    if ((len(nxt) == 5 and nxt[0].isspace() and nxt[1].isspace()
+                         and nxt[2] in "epwn" and nxt[3] == ":" and nxt[4].isdecimal())
+                            or not text[q:].strip()):
+                        hit = (text[i], text[i + 2:d], text[start:q]), q
+                        break
+                    q += 1
+        if hit:
+            items.append(hit[0])
+            i = hit[1]
+        else:
+            i += 1
+    return items
 
 
 def write_atomic(path: pathlib.Path, text: str) -> None:
@@ -91,18 +177,34 @@ def send_line(fifo: str, line: str, proc: subprocess.Popen, timeout: float = 60.
         os.close(fd)
 
 
+def header_turn(head: str) -> str | None:
+    """The number in a "# turn 12" header, or None."""
+    if not head.startswith("#"):
+        return None
+    j = 1
+    while j < len(head) and head[j].isspace():
+        j += 1
+    if not head.startswith("turn", j):
+        return None
+    k = j = j + len("turn")
+    while k < len(head) and head[k].isspace():
+        k += 1
+    d = _digits_end(head, k)
+    return head[k:d] if k > j and d > k else None
+
+
 def parse_menus(block: list[str]) -> dict[str, list[tuple[int, str]]]:
     out: dict[str, list[tuple[int, str]]] = {}
     for line in block:
-        if m := MENU_RE.match(line):
-            out[m[1]] = [(int(n), name.strip()) for _, n, name in ITEM_RE.findall(m[2])]
+        if m := menu_line(line):
+            out[m[0]] = [(int(n), name.strip()) for _, n, name in menu_items(m[1])]
     return out
 
 
 def parse_budget(block: list[str]) -> dict[str, int]:
     for line in block:
-        if m := BUDGET_RE.match(line):
-            return dict(zip("epwn", (int(x) for x in m.groups())))
+        if m := budget_line(line):
+            return dict(zip("epwn", (int(x) for x in m)))
     return {"e": 3, "p": 3, "w": 3, "n": 3}
 
 
@@ -201,8 +303,8 @@ def run(build: str, bridge_dir: str, seat: str, seed: int, turns: int,
             block = lines[:at]
             turn_no = 0
             for ln in reversed(block):
-                if m := TURN_RE.match(ln):
-                    turn_no = int(m[1])
+                if m := turn_line(ln):
+                    turn_no = int(m[0])
                     break
             body = "\n".join(l for l in block[seen:] if l.startswith("[AGENT]"))
             seen = at
@@ -251,8 +353,8 @@ def wait_for_orders(path: pathlib.Path, turn_no: int, proc, poll: float):
             time.sleep(poll)
             continue
         head, _, rest = text.partition("\n")
-        m = re.match(r"#\s*turn\s+(\d+)", head.strip())
-        if not m:
+        m = header_turn(head.strip())
+        if m is None:
             # No header at all: an older client, or somebody typing by hand.
             # Accept it, because refusing a turn over a missing comment would be
             # pedantry, and say so once.
@@ -261,7 +363,7 @@ def wait_for_orders(path: pathlib.Path, turn_no: int, proc, poll: float):
                 return body
             time.sleep(poll)
             continue
-        if int(m[1]) != turn_no:
+        if int(m) != turn_no:
             time.sleep(poll)
             continue
         return rest.strip()

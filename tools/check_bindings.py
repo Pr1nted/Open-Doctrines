@@ -23,11 +23,79 @@ It is a lint, not a proof. It cannot tell you the argument order is right.
 
 import json
 import os
-import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SDK = os.path.join(ROOT, "sdk")
+
+def is_word(c):
+    return c.isalnum() or c == "_"
+
+
+def has_word(text, w):
+    """True if w occurs in text with a word boundary on both sides."""
+    def boundary(p):
+        before = p > 0 and is_word(text[p - 1])
+        after = p < len(text) and is_word(text[p])
+        return before != after
+    i = text.find(w)
+    while i >= 0:
+        if boundary(i) and boundary(i + len(w)):
+            return True
+        i = text.find(w, i + 1)
+    return False
+
+
+MODULE_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.")
+
+
+def module_strings(text):
+    """Every gearbox:<module> in text."""
+    found = []
+    i = text.find("gearbox:")
+    while i >= 0:
+        k = i + len("gearbox:")
+        while k < len(text) and text[k] in MODULE_CHARS:
+            k += 1
+        if k > i + len("gearbox:"):
+            found.append(text[i:k])
+            i = text.find("gearbox:", k)
+        else:
+            i = text.find("gearbox:", i + 1)
+    return found
+
+
+def word_end(text, j):
+    while j < len(text) and is_word(text[j]):
+        j += 1
+    return j
+
+
+def called_names(text, prefix, typed, space):
+    """NAME in every `prefix NAME(` in text. typed: a type word and one space
+    come between prefix and NAME. space: spaces may come before the "("."""
+    found = []
+    i = text.find(prefix)
+    while i >= 0:
+        j = i + len(prefix)
+        hit = None
+        if typed:
+            t = word_end(text, j)
+            j = t + 1 if t > j and text.startswith(" ", t) else -1
+        if j >= 0:
+            k = word_end(text, j)
+            p = k
+            while space and p < len(text) and text[p].isspace():
+                p += 1
+            if k > j and text.startswith("(", p):
+                hit = text[j:k], p + 1
+        if hit:
+            found.append(hit[0])
+            i = text.find(prefix, hit[1])
+        else:
+            i = text.find(prefix, i + 1)
+    return found
+
 
 SOURCE_EXT = {".rs", ".zig", ".go", ".cs", ".swift", ".ts", ".wat", ".h",
               ".c", ".cpp", ".java", ".kt"}
@@ -119,7 +187,7 @@ def main():
         problems = []
 
         # 1. every gearbox:* string must name a real module
-        for m in sorted(set(re.findall(r"gearbox:[A-Za-z0-9_.]+", text))):
+        for m in sorted(set(module_strings(text))):
             if m not in known_modules:
                 problems.append(f"unknown import module {m!r}")
 
@@ -128,18 +196,18 @@ def main():
         partial = PARTIAL.get(name)
         missing = [f"{m}.{n}" for m, n in imports
                    if f'"{n}"' not in text and f"'{n}'" not in text
-                   and not re.search(rf"\b{re.escape(n)}\b", text)]
+                   and not has_word(text, n)]
         if missing and not partial:
             problems.append(f"{len(missing)} import(s) not mentioned: "
                             + ", ".join(missing[:4])
                             + (" …" if len(missing) > 4 else ""))
 
         # 3. mod_load must appear; it is the only mandatory export
-        if not re.search(r"\bmod_load\b", text):
+        if not has_word(text, "mod_load"):
             problems.append("mod_load is never mentioned")
 
         missing_exports = [e for e in export_names
-                           if not re.search(rf"\b{re.escape(e)}\b", text)]
+                           if not has_word(text, e)]
 
         if problems:
             failures += 1
@@ -191,30 +259,30 @@ def main():
 # declares. Cheap, needs no toolchain, and would have caught it on day one.
 WRAPPERS = [
     ("java", "sdk/java/gearbox/src/main/java/org/opendoctrines/gearbox/GearboxRaw.java",
-     r"public static native \w+ (\w+)\(",
+     ("public static native ", True, False),          # public static native T NAME(
      ["sdk/java/gearbox/src/main/java/org/opendoctrines/gearbox/Gearbox.java"],
-     r"GearboxRaw\.(\w+)\s*\("),
+     ("GearboxRaw.", False, True)),                   # GearboxRaw.NAME (
     ("rust", "sdk/rust/src/ffi_generated.rs",
-     r"pub fn (\w+)\(",
+     ("pub fn ", False, False),                       # pub fn NAME(
      ["sdk/rust/src/lib.rs", "sdk/rust/src/fmt.rs"],
-     r"ffi::(\w+)\s*\("),
+     ("ffi::", False, True)),                         # ffi::NAME (
 ]
 
 
 def check_wrappers():
     print()
     bad = 0
-    for name, rawp, rawre, wraps, usere in WRAPPERS:
+    for name, rawp, rawdecl, wraps, usecall in WRAPPERS:
         rp = os.path.join(ROOT, rawp)
         if not os.path.exists(rp):
             print(f"skip  {name} wrapper  —  no {rawp}")
             continue
-        declared = set(re.findall(rawre, open(rp).read()))
+        declared = set(called_names(open(rp).read(), *rawdecl))
         used = set()
         for w in wraps:
             wp = os.path.join(ROOT, w)
             if os.path.exists(wp):
-                used |= set(re.findall(usere, open(wp).read()))
+                used |= set(called_names(open(wp).read(), *usecall))
         missing = sorted(used - declared)
         if missing:
             bad += 1

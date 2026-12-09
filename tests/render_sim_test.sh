@@ -77,7 +77,7 @@ docker run --rm --user 0 --entrypoint sh -v "$vol:/repo" "$img" \
 docker run -d --name "$id-issuer" --network "$net" -v "$root/tests:/t:ro" \
     -e MOCK_LLM_DELAY_MS=4000 \
     --network-alias issuer node:20-slim node /t/mock_issuer.mjs --port 8787 >/dev/null
-for _ in $(seq 1 60); do docker logs "$id-issuer" 2>&1 | grep -q "ready on" && break; sleep 1; done
+for _ in $(seq 1 60); do docker logs "$id-issuer" 2>&1 | grep -Fq "ready on" && break; sleep 1; done
 
 # One instance, as Render would start it. In the stand-in service's network
 # namespace, so it is reachable as localhost: the game refuses to send account
@@ -102,13 +102,16 @@ instance() {   # <name>
 health() { docker exec "$1" python3 -c "import urllib.request,sys; r=urllib.request.urlopen('http://127.0.0.1:$(port_of "$1")/healthz', timeout=3); print(r.status, r.read().decode().strip())" 2>/dev/null; }
 wait_open() {   # <name> <seconds>
     for _ in $(seq 1 "$2"); do
-        docker logs "$1" 2>&1 | grep -q "session open" && return 0
+        docker logs "$1" 2>&1 | grep -Fq "session open" && return 0
         [ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" = true ] || return 1
         sleep 1
     done
     return 1
 }
-code_of() { docker logs "$1" 2>&1 | sed -n 's/.*Join code: \([A-Z0-9-]*\).*/\1/p' | tail -1; }
+# The code after the last "Join code: " on the last line that has one.
+code_of() { docker logs "$1" 2>&1 | awk '{ s = $0; found = 0; while ((j = index(s, "Join code: ")) > 0) { s = substr(s, j + 11); found = 1 }
+    if (found) { n = 0; while (n < length(s) && index("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-", substr(s, n + 1, 1))) n++; c = substr(s, 1, n); any = 1 } }
+    END { if (any) print c }'; }
 player() {   # <args...>
     docker run --rm --network "container:$id-issuer" "$cimg" /src/build/CampaignClient \
         --issuer http://localhost:8787 --address "" --code "$code" --token dev-alice "$@"
@@ -116,7 +119,11 @@ player() {   # <args...>
 sample() {   # peak memory of any instance, every 2 s
     while :; do
         docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' 2>/dev/null |
-            awk -v id="$id" '$1 ~ id"-[abcd]$" { v=$2; u=v; gsub(/[0-9.]/,"",u); gsub(/[A-Za-z]/,"",v);
+            awk -v id="$id" '
+                 function strip(s, set,    r, i, c) { r = ""; for (i = 1; i <= length(s); i++) { c = substr(s, i, 1); if (!index(set, c)) r = r c } return r }
+                 { k = length($1) - length(id) - 1 }
+                 k >= 1 && substr($1, k, length(id) + 1) == id "-" && index("abcd", substr($1, length($1))) && substr($1, length($1)) != "" {
+                 v=$2; u = strip(v, "0123456789."); v = strip(v, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz");
                  m = (u=="GiB") ? v*1024 : (u=="KiB") ? v/1024 : v; if (m>max) max=m } END { print int(max) }' |
             while read -r m; do [ "${m:-0}" -gt "$(cat "$peak_file")" ] && echo "$m" > "$peak_file"; done
         sleep 2
@@ -128,44 +135,45 @@ echo "=== first start ==="
 t0=$(date +%s)
 instance "$id-a"
 h=""; for _ in $(seq 1 20); do h="$(health "$id-a")"; [ -n "$h" ] && break; sleep 1; done
-check "the health check answers within 20 s, before the world loads" "printf '%s' '$h' | grep -q '^200 ok'" "got: $h"
+check "the health check answers within 20 s, before the world loads" "printf '%s' '$h' | cut -c1-6 | grep -Fqx '200 ok'" "got: $h"
 wait_open "$id-a" 900; opened=$(( $(date +%s) - t0 ))
-check "the server opens on Modern Day at 0.1 CPU (${opened}s)" "docker logs '$id-a' 2>&1 | grep -q 'session open'" \
+check "the server opens on Modern Day at 0.1 CPU (${opened}s)" "docker logs '$id-a' 2>&1 | grep -Fq 'session open'" \
       "$(docker logs "$id-a" 2>&1 | tail -15)"
-check "it says the model answers" "docker logs '$id-a' 2>&1 | grep -q 'language model: sim-model'"
+check "it says the model answers" "docker logs '$id-a' 2>&1 | grep -Fq 'language model: sim-model'"
 code="$(code_of "$id-a")"
 check "it has a join code" "[ -n '$code' ]"
-for _ in $(seq 1 30); do health "$id-a" | grep -q serving && break; sleep 2; done
-check "and the health stage says it is serving" "health '$id-a' | grep -q serving" "$(health "$id-a")"
+for _ in $(seq 1 30); do health "$id-a" | grep -Fq serving && break; sleep 2; done
+check "and the health stage says it is serving" "health '$id-a' | grep -Fq serving" "$(health "$id-a")"
 
 # Until the claim lands: the first roster line always says no country yet.
 player --claim-index 0 --seconds 30 > /tmp/$id-p1.log 2>&1
-mine="$(sed -n 's/^ROSTER me=\([1-9][0-9]*\).*/\1/p' /tmp/$id-p1.log | head -1)"
+# The number after a leading "ROSTER me=", if it does not start with 0.
+mine="$(awk 'index($0, "ROSTER me=") == 1 && index("123456789", substr($0, 11, 1)) && substr($0, 11, 1) != "" { n = 1; while (index("0123456789", substr($0, 11 + n, 1)) && substr($0, 11 + n, 1) != "") n++; print substr($0, 11, n); exit }' /tmp/$id-p1.log)"
 check "a player joins through the relay with the code alone, and claims" "[ -n '$mine' ]" \
-      "$(grep -vE '^(LOBBYMAP|COUNTRIES)' /tmp/$id-p1.log | tail -5)"
+      "$(awk 'index($0, "LOBBYMAP") != 1 && index($0, "COUNTRIES") != 1' /tmp/$id-p1.log | tail -5)"
 sleep 15
-check "it stays a lobby: nothing starts by itself" "! docker logs '$id-a' 2>&1 | grep -q 'turn 1 resolved'"
+check "it stays a lobby: nothing starts by itself" "! docker logs '$id-a' 2>&1 | grep -Fq 'turn 1 resolved'"
 
 echo "=== a redeploy: new instance first, old one stopped once it is healthy ==="
 instance "$id-b"
 h=""; for _ in $(seq 1 30); do h="$(health "$id-b")"; [ -n "$h" ] && break; sleep 1; done
-check "the new instance is healthy while the old one still runs" "printf '%s' '$h' | grep -q '^200 ok'" "got: $h"
-for _ in $(seq 1 30); do docker logs "$id-b" 2>&1 | grep -q "waiting for the previous instance" && break; sleep 2; done
+check "the new instance is healthy while the old one still runs" "printf '%s' '$h' | cut -c1-6 | grep -Fqx '200 ok'" "got: $h"
+for _ in $(seq 1 30); do docker logs "$id-b" 2>&1 | grep -Fq "waiting for the previous instance" && break; sleep 2; done
 check "and it waits instead of hosting the same campaign twice" \
-      "docker logs '$id-b' 2>&1 | grep -q 'waiting for the previous instance' && ! docker logs '$id-b' 2>&1 | grep -q 'session open'"
+      "docker logs '$id-b' 2>&1 | grep -Fq 'waiting for the previous instance' && ! docker logs '$id-b' 2>&1 | grep -Fq 'session open'"
 t_stop=$(date +%s); docker stop -t "$stop_s" "$id-a" >/dev/null; t_stop=$(( $(date +%s) - t_stop ))
 check "and did it inside Render free's ${stop_s}s shutdown window (${t_stop}s)" \
       "[ '$t_stop' -lt '$stop_s' ] && [ \"\$(docker inspect -f '{{.State.ExitCode}}' '$id-a')\" != 137 ]" \
       "exit $(docker inspect -f '{{.State.ExitCode}}' "$id-a"), ${t_stop}s"
 check "the old instance saved and let go when stopped" \
-      "docker logs '$id-a' 2>&1 | grep -q 'campaign_sync: pushed' && docker logs '$id-a' 2>&1 | grep -q 'campaign_sync: released'" \
-      "$(docker logs "$id-a" 2>&1 | grep -E 'campaign_sync|stopping|saving' | tail -5)"
+      "docker logs '$id-a' 2>&1 | grep -Fq 'campaign_sync: pushed' && docker logs '$id-a' 2>&1 | grep -Fq 'campaign_sync: released'" \
+      "$(docker logs "$id-a" 2>&1 | grep -F -e campaign_sync -e stopping -e saving | tail -5)"
 wait_open "$id-b" 900
-check "the new instance takes over" "docker logs '$id-b' 2>&1 | grep -q 'session open'" "$(docker logs "$id-b" 2>&1 | tail -8)"
+check "the new instance takes over" "docker logs '$id-b' 2>&1 | grep -Fq 'session open'" "$(docker logs "$id-b" 2>&1 | tail -8)"
 check "with the same join code" "[ '$(code_of "$id-b")' = '$code' ]" "was $code, now $(code_of "$id-b")"
 player --seconds 60 --until "ROSTER me=$mine " > /tmp/$id-p2.log 2>&1
-check "and the player gets their country back" "grep -q '^ROSTER me=$mine ' /tmp/$id-p2.log" \
-      "$(grep ROSTER /tmp/$id-p2.log | tail -3)"
+check "and the player gets their country back" "awk -v p='ROSTER me=$mine ' 'index(\$0, p) == 1 { f = 1 } END { exit !f }' /tmp/$id-p2.log" \
+      "$(grep -F ROSTER /tmp/$id-p2.log | tail -3)"
 
 echo "=== a crash: killed, no goodbye ==="
 docker kill "$id-b" >/dev/null
@@ -173,47 +181,53 @@ t1=$(date +%s)
 instance "$id-c"
 wait_open "$id-c" 1200
 check "a new instance takes over once the dead one's lock is stale ($(( $(date +%s) - t1 ))s)" \
-      "docker logs '$id-c' 2>&1 | grep -q 'session open'" "$(docker logs "$id-c" 2>&1 | tail -8)"
+      "docker logs '$id-c' 2>&1 | grep -Fq 'session open'" "$(docker logs "$id-c" 2>&1 | tail -8)"
 player --seconds 60 --until "ROSTER me=$mine " > /tmp/$id-p3.log 2>&1
-check "the player still has their country" "grep -q '^ROSTER me=$mine ' /tmp/$id-p3.log"
+check "the player still has their country" "awk -v p='ROSTER me=$mine ' 'index(\$0, p) == 1 { f = 1 } END { exit !f }' /tmp/$id-p3.log"
 
 echo "=== the game, started by hand ==="
 docker exec "$id-c" sh -c 'echo start >> /state/commands.txt'
 player --mail-to-index 7 --mail-body "We propose a trade agreement. What do you say?" \
        --submit --submit-after 1 --seconds 900 --until BOTMAIL > /tmp/$id-p4.log 2>&1
-check "a turn resolves on 0.1 CPU" "docker logs '$id-c' 2>&1 | grep -q 'turn 1 resolved'" \
-      "$(docker logs "$id-c" 2>&1 | grep -E 'resolved|start' | tail -3)"
+check "a turn resolves on 0.1 CPU" "docker logs '$id-c' 2>&1 | grep -Fq 'turn 1 resolved'" \
+      "$(docker logs "$id-c" 2>&1 | grep -F -e resolved -e start | tail -3)"
 check "the letter reached the model, and its reply reached the player" \
-      "grep -q '^BOTMAIL ' /tmp/$id-p4.log" "$(grep -E '^(TURN|DELTA|MAIL|BOTMAIL|TIMEOUT)' /tmp/$id-p4.log | tail -6)"
-turns="$(docker logs "$id-c" 2>&1 | grep -c 'resolved\.')"
-docker logs "$id-c" 2>&1 | grep -E '^\[[0-9:]+ INFO\] turn [0-9]+ resolved' | head -3
+      "cut -c1-8 /tmp/$id-p4.log | grep -Fqx 'BOTMAIL '" "$(awk 'index($0, "TURN") == 1 || index($0, "DELTA") == 1 || index($0, "MAIL") == 1 || index($0, "BOTMAIL") == 1 || index($0, "TIMEOUT") == 1' /tmp/$id-p4.log | tail -6)"
+turns="$(docker logs "$id-c" 2>&1 | grep -Fc 'resolved.')"
+# "[<digits and colons>] INFO] turn <digits> resolved" at the start of a line.
+docker logs "$id-c" 2>&1 | awk '{ s = $0; if (substr(s, 1, 1) != "[") next; n = 0
+    while (n < length(s) - 1 && index("0123456789:", substr(s, n + 2, 1))) n++
+    if (!n || substr(s, n + 2, 7) != " INFO] ") next; s = substr(s, n + 9)
+    if (substr(s, 1, 5) != "turn ") next; n = 0
+    while (n < length(s) - 5 && index("0123456789", substr(s, n + 6, 1))) n++
+    if (n && substr(s, n + 6, 9) == " resolved") print }' | head -3
 
 echo "=== a restart in the middle of the game ==="
 docker stop -t "$stop_s" "$id-c" >/dev/null
 instance "$id-d"
 wait_open "$id-d" 900
 check "it comes back into the game, not the lobby" \
-      "docker logs '$id-d' 2>&1 | grep -q 'Resumed the campaign at turn'" \
-      "$(docker logs "$id-d" 2>&1 | grep -iE 'resum|lobby' | tail -3)"
+      "docker logs '$id-d' 2>&1 | grep -Fq 'Resumed the campaign at turn'" \
+      "$(docker logs "$id-d" 2>&1 | grep -Fi -e resum -e lobby | tail -3)"
 player --seconds 120 --until BOTMAIL > /tmp/$id-p5.log 2>&1
 check "the player is still theirs, with their letters" \
-      "grep -q '^ROSTER me=$mine ' /tmp/$id-p5.log && grep -q '^BOTMAIL .*history=1' /tmp/$id-p5.log" \
-      "$(grep -E '^(ROSTER|BOTMAIL|MAIL)' /tmp/$id-p5.log | tail -4)"
+      "awk -v p='ROSTER me=$mine ' 'index(\$0, p) == 1 { f = 1 } END { exit !f }' /tmp/$id-p5.log && awk 'index(\$0, \"BOTMAIL \") == 1 && index(substr(\$0, 9), \"history=1\") { f = 1 } END { exit !f }' /tmp/$id-p5.log" \
+      "$(awk 'index($0, "ROSTER") == 1 || index($0, "BOTMAIL") == 1 || index($0, "MAIL") == 1' /tmp/$id-p5.log | tail -4)"
 
 echo "=== what is in the campaign repository ==="
 docker run --rm --entrypoint sh -v "$vol:/repo" "$img" -c \
-    'cd /tmp && git clone -q -b campaign /repo/campaign.git c && cd c && ls -1 && ! grep -rq SIM-SECRET-KEY . ; echo key_absent=$?' \
+    'cd /tmp && git clone -q -b campaign /repo/campaign.git c && cd c && ls -1 && ! grep -rFq SIM-SECRET-KEY . ; echo key_absent=$?' \
     > /tmp/$id-repo.txt 2>&1
 check "it holds the world, the settings and the identity" \
-      "grep -q server.json /tmp/$id-repo.txt && grep -q saves /tmp/$id-repo.txt && grep -q account.json /tmp/$id-repo.txt" \
+      "grep -Fq server.json /tmp/$id-repo.txt && grep -Fq saves /tmp/$id-repo.txt && grep -Fq account.json /tmp/$id-repo.txt" \
       "$(cat /tmp/$id-repo.txt)"
-check "and NOT the model's API key" "grep -q 'key_absent=0' /tmp/$id-repo.txt" "$(cat /tmp/$id-repo.txt)"
+check "and NOT the model's API key" "grep -Fq 'key_absent=0' /tmp/$id-repo.txt" "$(cat /tmp/$id-repo.txt)"
 
 echo "=== the plan's limits ==="
 peak="$(cat "$peak_file")"
 check "peak memory stayed under 512 MB (${peak} MB)" "[ '$peak' -gt 0 ] && [ '$peak' -lt 480 ]"
 oom=""; for c in "$id-d"; do oom="$oom$(docker inspect -f '{{.State.OOMKilled}}' "$c" 2>/dev/null)"; done
-check "nothing was killed for memory" "! printf '%s' '$oom' | grep -q true"
+check "nothing was killed for memory" "! printf '%s' '$oom' | grep -Fq true"
 
 docker stop -t "$stop_s" "$id-d" >/dev/null
 echo

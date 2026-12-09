@@ -32,6 +32,53 @@ CODES = ["uk", "be", "kk", "ja", "zh", "de", "it", "fr", "es", "cs", "sl", "sk",
          "bs", "lv", "et", "lt", "hy", "ka", "az", "ro", "sr", "hu", "la", "eo"]
 
 
+SPEC_FLAGS = frozenset("-+0123456789.*")
+ASCII_LETTERS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
+# What separates words for the mixed-script lint, besides whitespace.
+WORD_BREAKS = frozenset(".,:;!?()[]/|+\u2014\u2013-")
+
+
+def format_specs(s, percent=True):
+    """(start, end) of every printf specifier in s, left to right:
+    %, then any of -+0-9.*, then ll/z/h optionally, then a letter -- or a
+    second % when percent is set."""
+    conv = ASCII_LETTERS | {"%"} if percent else ASCII_LETTERS
+    out, i = [], 0
+    while True:
+        i = s.find("%", i)
+        if i < 0:
+            return out
+        p = i + 1
+        while p < len(s) and s[p] in SPEC_FLAGS:
+            p += 1
+        end = None
+        for length in ("ll", "z", "h", ""):
+            q = p + len(length)
+            if s.startswith(length, p) and q < len(s) and s[q] in conv:
+                end = q + 1
+                break
+        if end is None:
+            i += 1
+        else:
+            out.append((i, end))
+            i = end
+
+
+def words(s):
+    """The runs of s that hold no whitespace and none of WORD_BREAKS."""
+    out, cur = [], []
+    for c in s:
+        if c.isspace() or c in WORD_BREAKS:
+            if cur:
+                out.append("".join(cur))
+                cur = []
+        else:
+            cur.append(c)
+    if cur:
+        out.append("".join(cur))
+    return out
+
+
 def game_codes():
     """The codes the game itself offers, read out of the source."""
     src = os.path.join(ROOT, "src", "i18n", "Locale.cpp")
@@ -77,8 +124,7 @@ def main():
         # shows as garbage or a crash, in one language, on one screen. Two
         # French strings had three where English had two, from trying to make
         # the participle agree in number as well as the noun.
-        import re as _re
-        spec = lambda s: sorted(_re.findall(r"%[-+0-9.*]*(?:ll|z|h)?[a-zA-Z%]", s))
+        spec = lambda s: sorted(s[a:b] for a, b in format_specs(s))
         mismatched = 0
         for code in CODES:
             path = os.path.join(LANG, f"{code}.json")
@@ -101,7 +147,6 @@ def main():
         #
         # Format specifiers and real Latin tokens (Shift, Ctrl, GitHub) are not
         # typos, so they come out before anything is judged.
-        import re
         CYR = set("абвгдежзийклмнопрстуфхцчшщъыьэюяёіїєґўәғқңөұүһ"
                   "АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯЁІЇЄҐЎӘҒҚҢӨҰҮҺ")
         LAT = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
@@ -242,8 +287,12 @@ def main():
             for key, val in d.items():
                 if not val:
                     continue
-                stripped = re.sub(r"%[-+0-9.*]*(?:ll|z|h)?[a-zA-Z]", " ", val)
-                for word in re.findall(r"[^\s.,:;!?()\[\]/|+—–-]+", stripped):
+                stripped, at = [], 0
+                for a, b in format_specs(val, percent=False):
+                    stripped += [val[at:a], " "]
+                    at = b
+                stripped = "".join(stripped) + val[at:]
+                for word in words(stripped):
                     if any(c in CYR for c in word) and any(c in LAT for c in word):
                         print(f"  {code}: {word!r} in {key!r}")
                         problems += 1

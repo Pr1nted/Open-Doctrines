@@ -53,7 +53,7 @@ echo "building the sanitised fuzzer with $cxx"
     "$root/tools/map_generator/miniz_tdef.c" \
     "$root/tools/map_generator/miniz_tinfl.c" \
     "$root/tools/map_generator/miniz_zip.c" \
-    2>&1 | grep -vE 'treating .c. input as .c\+\+.' || true
+    2>&1 | awk '{ s = $0; while ((i = index(s, "treating ")) > 0) { if (substr(s, i + 10, 1) == "c" && substr(s, i + 12, 10) == " input as " && substr(s, i + 23, 3) == "c++" && length(s) >= i + 26) next; s = substr(s, i + 1) } print }' || true
 test -x "$out/fuzz" || { echo "the fuzzer did not build" >&2; exit 1; }
 
 # -fno-sanitize-recover makes UBSan EXIT rather than print and carry on, so a

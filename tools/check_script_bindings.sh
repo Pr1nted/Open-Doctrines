@@ -81,11 +81,11 @@ if [ "$have_python_headers" -eq 0 ]; then
     :   # already reported above; nothing to compile against
 elif cc -fsyntax-only -Wno-unknown-attributes \
       -I "$root/sdk" -I "$root/sdk/python" $inc "$work/check.c" 2>"$work/err"; then
-    n=$(grep -c '^static PyObject \*gbxpy_' "$root/sdk/python/gearbox_py_generated.h")
+    n=$(awk 'index($0, "static PyObject *gbxpy_") == 1 { n++ } END { print n + 0 }' "$root/sdk/python/gearbox_py_generated.h")
     echo "  ok       $n generated Python bindings compile"
 else
     echo "  FAILED   the generated Python bindings do not compile"
-    grep "error:" "$work/err" | head -10 | sed 's/^/      /'
+    grep -F "error:" "$work/err" | head -10 | awk '{print "      " $0}'
     rc=1
 fi
 
@@ -108,11 +108,11 @@ else
         echo 'int main(void) { (void)f; return 0; }'
     } > "$work/lua.c"
     if cc -fsyntax-only -Wno-unknown-attributes -I "$root/sdk" -I "$root/sdk/lua"           -I "$(dirname "$lua_src")" "$work/lua.c" 2>"$work/luaerr"; then
-        n=$(grep -c '^static int gbxlua_' "$root/sdk/lua/gearbox_lua_generated.h")
+        n=$(awk 'index($0, "static int gbxlua_") == 1 { n++ } END { print n + 0 }' "$root/sdk/lua/gearbox_lua_generated.h")
         echo "  ok       $n generated Lua bindings compile"
     else
         echo "  FAILED   the generated Lua bindings do not compile"
-        grep "error:" "$work/luaerr" | head -10 | sed 's/^/      /'
+        grep -F "error:" "$work/luaerr" | head -10 | awk '{print "      " $0}'
         rc=1
     fi
 fi
@@ -135,11 +135,11 @@ else
         echo 'int main(void) { (void)f; (void)arg_i32; return 0; }'
     } > "$work/js.c"
     if cc -fsyntax-only -Wno-unknown-attributes -Wno-unused-function           -I "$root/sdk" -I "$root/sdk/js" -I "$(dirname "$qjs")"           "$work/js.c" 2>"$work/jserr"; then
-        n=$(grep -c '^static JSValue gbxjs_' "$root/sdk/js/gearbox_js_generated.h")
+        n=$(awk 'index($0, "static JSValue gbxjs_") == 1 { n++ } END { print n + 0 }' "$root/sdk/js/gearbox_js_generated.h")
         echo "  ok       $n generated JS bindings compile"
     else
         echo "  FAILED   the generated JS bindings do not compile"
-        grep "error:" "$work/jserr" | head -10 | sed 's/^/      /'
+        grep -F "error:" "$work/jserr" | head -10 | awk '{print "      " $0}'
         rc=1
     fi
 fi
@@ -158,8 +158,44 @@ fi
 # So: each GBX_WITH_* a host names must be one the generated code actually
 # gates on. A macro nothing reads is a capability the host thinks it enabled.
 python3 - "$root" <<'DEFEOF' || rc=1
-import pathlib, re, sys
+import pathlib, sys
 root = pathlib.Path(sys.argv[1])
+UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ_"
+
+def macros(text):
+    """Every GBX_WITH_ followed by one or more of A-Z and _."""
+    found, i = set(), 0
+    while True:
+        j = text.find("GBX_WITH_", i)
+        if j < 0:
+            return found
+        e = j + len("GBX_WITH_")
+        while e < len(text) and text[e] in UPPER:
+            e += 1
+        if e > j + len("GBX_WITH_"):
+            found.add(text[j:e]); i = e
+        else:
+            i = j + 1
+
+def cut(text, start, stop, keep_stop):
+    """Each `start` ... first `stop` after it, replaced by a space. Without
+    keep_stop the stop is cut too; with it, it is kept (and a missing stop
+    means the end of the text)."""
+    out, i = [], 0
+    while True:
+        j = text.find(start, i)
+        if j < 0:
+            break
+        e = text.find(stop, j + len(start))
+        if e < 0:
+            if not keep_stop:
+                break
+            e = len(text)
+        out.append(text[i:j]); out.append(" ")
+        i = e if keep_stop else e + len(stop)
+    out.append(text[i:])
+    return "".join(out)
+
 hosts = {
     "lua":    ("sdk/lua/gearbox_lua.c",  ["sdk/lua/gearbox_lua_generated.h",
                                           "sdk/lua/gearbox_lua_funcs.inc"]),
@@ -172,12 +208,12 @@ bad = 0
 for lang, (host, generated) in hosts.items():
     used = set()
     for g in generated:
-        used |= set(re.findall(r"GBX_WITH_[A-Z_]+", (root / g).read_text()))
+        used |= macros((root / g).read_text())
     # Comments stripped first: these files EXPLAIN the macro that went wrong,
     # and a check that reads prose as code fails on its own documentation.
-    src = re.sub(r"/\*.*?\*/", " ", (root / host).read_text(), flags=re.S)
-    src = re.sub(r"//[^\n]*", " ", src)
-    named = set(re.findall(r"GBX_WITH_[A-Z_]+", src))
+    src = cut((root / host).read_text(), "/*", "*/", keep_stop=False)
+    src = cut(src, "//", "\n", keep_stop=True)
+    named = macros(src)
     orphans = sorted(named - used)
     if orphans:
         print("  FAILED   %s names %s, which the generated bindings never read"

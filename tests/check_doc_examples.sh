@@ -32,7 +32,7 @@ if [ -z "$CC" ]; then
         # is a posix_spawn of a linker that is not there, which reads as a
         # broken doc example rather than a missing toolchain. Probe a real
         # compile AND link. Same trap as tests/build_capability_mods.sh.
-        "$c" --print-targets 2>/dev/null | grep -qi wasm32 || continue
+        "$c" --print-targets 2>/dev/null | grep -Fqi wasm32 || continue
         probe_c="${TMPDIR:-/tmp}/od_doc_probe_$$.c"
         probe_wasm="${TMPDIR:-/tmp}/od_doc_probe_$$.wasm"
         if printf 'int f(void){return 0;}\n' > "$probe_c" 2>/dev/null &&

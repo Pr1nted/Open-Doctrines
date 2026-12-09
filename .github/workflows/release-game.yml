@@ -236,7 +236,7 @@ jobs:
           # the check worse: it stopped finding the URL on macOS, where the
           # raw grep had been finding it correctly. The plain grep is the one
           # with evidence behind it.
-          found=$(LC_ALL=C grep -rla "$issuer" "dist/${{ matrix.artifact }}" 2>/dev/null | head -3 || true)
+          found=$(LC_ALL=C grep -rlaF "$issuer" "dist/${{ matrix.artifact }}" 2>/dev/null | head -3 || true)
           if [ -z "$found" ]; then
             # SAY WHAT WAS ACTUALLY THERE. "not found" alone sent an
             # investigation through the shell, the locale and the strip step
@@ -248,13 +248,13 @@ jobs:
             echo "binary: ${exe:-<none found>}"
             if [ -n "$exe" ]; then
               file "$exe" || true
-              echo "hits for 'workers.dev'   : $(LC_ALL=C grep -c "workers.dev" "$exe" 2>/dev/null || echo 0)"
-              echo "hits for 'opendoctrines' : $(LC_ALL=C grep -c "opendoctrines" "$exe" 2>/dev/null || echo 0)"
-              echo "hits for 'accountIssuer' : $(LC_ALL=C grep -c "accountIssuer" "$exe" 2>/dev/null || echo 0)"
+              echo "hits for 'workers.dev'   : $(LC_ALL=C grep -cF "workers.dev" "$exe" 2>/dev/null || echo 0)"
+              echo "hits for 'opendoctrines' : $(LC_ALL=C grep -cF "opendoctrines" "$exe" 2>/dev/null || echo 0)"
+              echo "hits for 'accountIssuer' : $(LC_ALL=C grep -cF "accountIssuer" "$exe" 2>/dev/null || echo 0)"
               echo "the strings that mention the host:"
-              LC_ALL=C strings -a "$exe" 2>/dev/null | grep -i "workers.dev\|opendoctrines" | sort -u | head -8 || true
+              LC_ALL=C strings -a "$exe" 2>/dev/null | grep -iF -e "workers.dev" -e "opendoctrines" | sort -u | head -8 || true
               echo "and with a shorter minimum run length:"
-              LC_ALL=C strings -a -n 4 "$exe" 2>/dev/null | grep -i "opendoctrines" | sort -u | head -8 || true
+              LC_ALL=C strings -a -n 4 "$exe" 2>/dev/null | grep -iF "opendoctrines" | sort -u | head -8 || true
             fi
             echo "--------------------------------------"
             echo "::error title=No account service in ${{ matrix.artifact }}::This \
@@ -283,7 +283,7 @@ jobs:
           # in a binary and fails a release that is perfectly correct: tried
           # locally on a build that demonstrably contained the id, and plain
           # `grep -l` reported it missing while `grep -la` found it.
-          found=$(LC_ALL=C grep -rla "$appid" "dist/${{ matrix.artifact }}" 2>/dev/null | head -3 || true)
+          found=$(LC_ALL=C grep -rlaF "$appid" "dist/${{ matrix.artifact }}" 2>/dev/null | head -3 || true)
           if [ -z "$found" ]; then
             echo "::error title=No Discord app id in ${{ matrix.artifact }}::This \
             build does not contain $appid, so rich presence would be missing for \
@@ -314,7 +314,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          found=$(LC_ALL=C grep -rla "dragoman_sidecar" "dist/${{ matrix.artifact }}" 2>/dev/null | head -3 || true)
+          found=$(LC_ALL=C grep -rlaF "dragoman_sidecar" "dist/${{ matrix.artifact }}" 2>/dev/null | head -3 || true)
           if [ -z "$found" ]; then
             echo "::error title=No translation layer in ${{ matrix.artifact }}::This \
             build has no open-dragoman in it, so Settings -> Experimental -> GDTL \
@@ -544,10 +544,10 @@ jobs:
         run: |
           set -eu
           deb=$(ls dist/linux/*.deb)
-          dpkg-deb -c "$deb" | grep -q 'usr/lib/opendoctrines/MANAGED' \
+          dpkg-deb -c "$deb" | grep -qF 'usr/lib/opendoctrines/MANAGED' \
             && echo "  deb: MANAGED present" \
             || { echo "  deb: MANAGED MISSING"; exit 1; }
-          rpm -qlp dist/linux/*.rpm 2>/dev/null | grep -q '/usr/lib/opendoctrines/MANAGED' \
+          rpm -qlp dist/linux/*.rpm 2>/dev/null | grep -qF '/usr/lib/opendoctrines/MANAGED' \
             && echo "  rpm: MANAGED present" \
             || { echo "  rpm: MANAGED MISSING"; exit 1; }
 
@@ -724,15 +724,47 @@ jobs:
       - name: Point the manifest at what we just built
         run: |
           python3 - <<'EOF'
-          import re, pathlib, glob
+          import pathlib, glob
           src = pathlib.Path("packaging/linux/io.github.Pr1nted.OpenDoctrines.yml")
           m = src.read_text(encoding="utf-8")
           zip_path = sorted(glob.glob("incoming/*.zip"))[0]
+
+          def word_end(s, i):
+              # the end of the run of non-whitespace starting at i
+              while i < len(s) and not s[i].isspace():
+                  i += 1
+              return i
+
+          def source_entries(s, head, tail):
+              # (start, value start, value end, end) of each `head<value>\n`,
+              # left to right; a value is one or more non-blank characters.
+              # With a tail, `head<value><tail><value>\n`.
+              i = s.find(head)
+              while i >= 0:
+                  a = i + len(head)
+                  b = word_end(s, a)
+                  end = -1
+                  if b > a and tail is None:
+                      if s.startswith("\n", b):
+                          end = b + 1
+                  elif b > a and s.startswith(tail, b):
+                      c = b + len(tail)
+                      d = word_end(s, c)
+                      if d > c and s.startswith("\n", d):
+                          end = d + 1
+                  if end >= 0:
+                      yield i, a, b, end
+                      i = s.find(head, end)
+                  else:
+                      i = s.find(head, i + 1)
+
           # Swap the published-URL source for the local archive. path: is
           # relative to the manifest, so it is resolved to an absolute one.
-          m = re.sub(r"      - type: archive\n        url: \S+\n        sha256: \S+\n",
-                     f"      - type: archive\n        path: {pathlib.Path(zip_path).resolve()}\n",
-                     m, count=1)
+          for i, _, _, end in source_entries(m, "      - type: archive\n        url: ",
+                                             "\n        sha256: "):
+              m = (m[:i] + f"      - type: archive\n        path: {pathlib.Path(zip_path).resolve()}\n"
+                   + m[end:])
+              break
           assert "path: " in m, "the archive source was not rewritten"
           # The file: sources are relative TO THE MANIFEST, and this rewritten
           # manifest is written to the repository root rather than beside the
@@ -742,10 +774,12 @@ jobs:
           #   Can't find file at opendoctrines-launcher
           # which is why no release has ever carried a .flatpak. Made absolute,
           # the same treatment the archive above already gets.
-          m = re.sub(r"(      - type: file\n        path: )(\S+)\n",
-                     lambda mm: mm.group(1)
-                                + str((src.parent / mm.group(2)).resolve()) + "\n",
-                     m)
+          head = "      - type: file\n        path: "
+          out, last = [], 0
+          for i, a, b, end in source_entries(m, head, None):
+              out.append(m[last:i] + head + str((src.parent / m[a:b]).resolve()) + "\n")
+              last = end
+          m = "".join(out) + m[last:]
           pathlib.Path("build-manifest.yml").write_text(m, encoding="utf-8")
           print(m.split("sources:")[1])
           EOF
@@ -838,7 +872,9 @@ jobs:
           # always looked like. Splitting on /^## / therefore stopped at the
           # first section INSIDE the notes: the v1.0.5a release shipped its
           # opening paragraph and silently dropped every word after it.
-          awk -v kind=game '/^## (game|sdk) [0-9]/{ if (p) exit; p = ($2 == kind) } p' CHANGELOG.md > notes.md
+          # A release header is "## game" or "## sdk", a space, and a digit.
+          awk -v kind=game '{ h = index($0, "## game ") == 1 ? 9 : index($0, "## sdk ") == 1 ? 8 : 0 }
+               h && substr($0, h, 1) != "" && index("0123456789", substr($0, h, 1)) { if (p) exit; p = ($2 == kind) } p' CHANGELOG.md > notes.md
           echo "Release notes:"; cat notes.md
 
       # ── THE LAUNCHER SHIPS WITH EVERY RELEASE ──
@@ -963,7 +999,7 @@ jobs:
             > MANAGED
           for z in artifacts/**/*.zip; do
             name=$(basename "$z" .zip)
-            channel=$(printf '%s' "$name" | sed 's/^OpenDoctrines-//')
+            channel=${name#OpenDoctrines-}
             # Not the web upload. It is flat, so there is no <folder>/ to put
             # the marker in, and nothing to mark: a page in an iframe has no
             # installed copy and no updater to hold off.
@@ -1008,7 +1044,8 @@ jobs:
           fi
           [ -x ./butler ] || { curl -sL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default && unzip -q -o butler.zip && chmod +x butler; }
           for z in launcher/*.zip; do
-            channel="launcher-$(basename "$z" .zip | sed 's/^Unifico-//')"
+            channel="$(basename "$z" .zip)"
+            channel="launcher-${channel#Unifico-}"
             echo "pushing $z -> $ITCH_TARGET:$channel"
             ./butler push "$z" "$ITCH_TARGET:$channel"
           done
@@ -1089,11 +1126,12 @@ jobs:
           # arithmetic further down and a non-numeric appid fails there instead
           # -- two steps later, in a message about depots. Same check
           # check-steam.yml makes, for the same reason.
-          if ! printf '%s' "$STEAM_APPID" | grep -qE '^[0-9]+$'; then
-            echo "::error title=Bad STEAM_APPID::STEAM_APPID is \
-            '$STEAM_APPID', which is not a number."
-            exit 1
-          fi
+          case $STEAM_APPID in
+            ''|*[!0-9]*)
+              echo "::error title=Bad STEAM_APPID::STEAM_APPID is \
+              '$STEAM_APPID', which is not a number."
+              exit 1 ;;
+          esac
           echo "go=yes" >> "$GITHUB_OUTPUT"
 
       - name: Stage the depot content
@@ -1160,16 +1198,17 @@ jobs:
           # own directory, so the substituted copy is written into the staging
           # root rather than left in packaging/.
           #
-          # `|` as the sed delimiter because every substituted value here is an
-          # absolute path.
-          sed -e "s|__APPID__|$STEAM_APPID|g" \
-              -e "s|__BUILDDESC__|${GITHUB_REF_NAME} (${GITHUB_SHA:0:7})|g" \
-              -e "s|__BRANCH__|${STEAM_BRANCH}|g" \
-              -e "s|__DEPOT_WINDOWS__|$dwin|g" \
-              -e "s|__DEPOT_LINUX__|$dlin|g" \
-              -e "s|__CONTENT_WINDOWS__|$PWD/steam/content/windows/OpenDoctrines-windows-x64|g" \
-              -e "s|__CONTENT_LINUX__|$PWD/steam/content/linux/OpenDoctrines-linux-x64|g" \
-              packaging/steam/app_build.vdf > steam/app_build.vdf
+          # Plain string replacement: the replacements are quoted, so nothing
+          # in a value (an `&`, a `/` in a path) is read as anything but text.
+          vdf=$(cat packaging/steam/app_build.vdf)
+          vdf=${vdf//__APPID__/"$STEAM_APPID"}
+          vdf=${vdf//__BUILDDESC__/"${GITHUB_REF_NAME} (${GITHUB_SHA:0:7})"}
+          vdf=${vdf//__BRANCH__/"${STEAM_BRANCH}"}
+          vdf=${vdf//__DEPOT_WINDOWS__/"$dwin"}
+          vdf=${vdf//__DEPOT_LINUX__/"$dlin"}
+          vdf=${vdf//__CONTENT_WINDOWS__/"$PWD/steam/content/windows/OpenDoctrines-windows-x64"}
+          vdf=${vdf//__CONTENT_LINUX__/"$PWD/steam/content/linux/OpenDoctrines-linux-x64"}
+          printf '%s\n' "$vdf" > steam/app_build.vdf
 
           # No placeholder left in it, or steamcmd reads a literal token as an
           # app number and reports something unrelated.
@@ -1179,8 +1218,23 @@ jobs:
           # placeholder -- and to say so it has to contain one. A plain search
           # for the token shape matches that sentence and fails every release,
           # in a step whose whole purpose is catching a mistake nobody made.
-          leftover=$(grep -vE '^[[:space:]]*//' steam/app_build.vdf \
-                     | grep -E '__[A-Z_]+__' || true)
+          # A token is __, one or more of A-Z and _, then __. All of it is
+          # A-Z/_, so look in each run of those for a "__" with another "__"
+          # starting at least three characters later.
+          leftover=$(awk '{
+              s = $0
+              while ((c = substr(s, 1, 1)) != "" && index(" \t\v\f\r", c)) s = substr(s, 2)
+              if (substr(s, 1, 2) == "//") next
+              n = length($0); run = ""
+              for (i = 1; i <= n + 1; i++) {
+                c = (i <= n) ? substr($0, i, 1) : ""
+                if (c != "" && index("ABCDEFGHIJKLMNOPQRSTUVWXYZ_", c)) { run = run c; continue }
+                first = index(run, "__"); last = 0
+                for (k = length(run) - 1; k >= 1; k--) if (substr(run, k, 2) == "__") { last = k; break }
+                if (first && last - first >= 3) { print; next }
+                run = ""
+              }
+            }' steam/app_build.vdf || true)
           if [ -n "$leftover" ]; then
             echo "::error title=Unsubstituted token::steam/app_build.vdf still \
             contains a placeholder. One was added to the template without a \
@@ -1233,7 +1287,7 @@ jobs:
           # THE LOG IS THE RESULT, not the exit code. steamcmd exits 0 on
           # several kinds of failure, including a rejected login, so trusting
           # $? would report a successful release that uploaded nothing.
-          if grep -qi "Successfully finished" build.log; then
+          if grep -qiF "Successfully finished" build.log; then
             echo "Uploaded to Steam."
             if [ -z "$STEAM_BRANCH" ]; then
               echo "::notice title=Set it live::The build is uploaded but on \
@@ -1306,22 +1360,27 @@ jobs:
 
           # Anchored on the leading two spaces so these only ever match the
           # stanzas, never the same strings inside the comment block above them.
-          sed -i -E \
-            -e "s|^  version \".*\"$|  version \"${version}\"|" \
-            -e "s|^  sha256 arm:   \".*\",$|  sha256 arm:   \"${SHA_ARM}\",|" \
-            -e "s|^         intel: \".*\"$|         intel: \"${SHA_X64}\"|" \
-            "$cask"
+          # A stanza is the whole line: its exact prefix, then its closing quote.
+          VERSION="$version" awk '
+            function stanza(s, pre, post) {
+              return index(s, pre) == 1 && length(s) >= length(pre) + length(post) &&
+                     substr(s, length(s) - length(post) + 1) == post }
+            stanza($0, "  version \"", "\"")       { $0 = "  version \"" ENVIRON["VERSION"] "\"" }
+            stanza($0, "  sha256 arm:   \"", "\",") { $0 = "  sha256 arm:   \"" ENVIRON["SHA_ARM"] "\"," }
+            stanza($0, "         intel: \"", "\"")  { $0 = "         intel: \"" ENVIRON["SHA_X64"] "\"" }
+            { print }' "$cask" > "$cask.new"
+          mv "$cask.new" "$cask"
 
-          # Prove the rewrite landed before committing. A sed that matched
+          # Prove the rewrite landed before committing. A rewrite that matched
           # nothing exits 0 and leaves the old version in place, which would
           # publish a "new" release nobody can install.
-          grep -q "version \"${version}\"" "$cask" || {
+          grep -qF "version \"${version}\"" "$cask" || {
             echo "::error title=Cask rewrite failed::version stanza did not \
             change -- the cask's formatting has drifted from what the sed \
             expects. Fix packaging/macos/opendoctrines.rb and the tap together."
             exit 1
           }
-          grep -q "$SHA_ARM" "$cask" && grep -q "$SHA_X64" "$cask" || {
+          grep -qF "$SHA_ARM" "$cask" && grep -qF "$SHA_X64" "$cask" || {
             echo "::error title=Cask rewrite failed::a sha256 stanza did not change."
             exit 1
           }

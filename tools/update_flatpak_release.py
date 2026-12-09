@@ -30,7 +30,6 @@ right when someone submits.
 import argparse
 import hashlib
 import os
-import re
 import subprocess
 import sys
 import urllib.request
@@ -44,23 +43,84 @@ ARCHIVE = "OpenDoctrines-linux-x64.zip"
 URL = "https://github.com/Pr1nted/Open-Doctrines/releases/download/v{v}/" + ARCHIVE
 
 
+def is_version(v):
+    """1.3.3b: three dotted numbers and one lower-case letter."""
+    if not v or not ("a" <= v[-1] <= "z"):
+        return False
+    parts = v[:-1].split(".")
+    return len(parts) == 3 and all(p.isdecimal() for p in parts)
+
+
+def value_after(text, key):
+    """(start, end) of the first word after the first `key` that has one
+    (spaces, line breaks included, may sit between them), or None."""
+    i = text.find(key)
+    while i >= 0:
+        a = i + len(key)
+        while a < len(text) and text[a].isspace():
+            a += 1
+        b = a
+        while b < len(text) and not text[b].isspace():
+            b += 1
+        if b > a:
+            return a, b
+        i = text.find(key, i + 1)
+    return None
+
+
+def replace_value(text, key, value):
+    """text with the first word after `key` replaced by value."""
+    span = value_after(text, key)
+    return text if span is None else text[:span[0]] + value + text[span[1]:]
+
+
 def current_version():
     out = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "odver.py")],
                          capture_output=True, text=True)
     v = out.stdout.strip().splitlines()[0].strip() if out.stdout.strip() else ""
-    if not re.fullmatch(r"\d+\.\d+\.\d+[a-z]", v):
+    if not is_version(v):
         sys.exit(f"tools/odver.py gave {v!r}, which is not a version")
     return v
 
 
 def manifest_version(text):
-    m = re.search(r"url:\s*\S+/download/v(\S+?)/" + re.escape(ARCHIVE), text)
-    return m.group(1) if m else None
+    # The version in the first `url: .../download/v<VERSION>/<ARCHIVE>`. The
+    # last /download/v in the URL wins, then the first /<ARCHIVE> after it.
+    tail = "/" + ARCHIVE
+    i = text.find("url:")
+    while i >= 0:
+        a = i + len("url:")
+        while a < len(text) and text[a].isspace():
+            a += 1
+        b = a
+        while b < len(text) and not text[b].isspace():
+            b += 1
+        tok = text[a:b]
+        d = tok.rfind("/download/v")
+        while d >= 1:
+            v = d + len("/download/v")
+            e = tok.find(tail, v + 1)
+            if e >= 0:
+                return tok[v:e]
+            d = tok.rfind("/download/v", 0, d + len("/download/v") - 1)
+        i = text.find("url:", i + 1)
+    return None
 
 
 def metainfo_version(text):
-    m = re.search(r'<release\s+version="([^"]+)"', text)
-    return m.group(1) if m else None
+    i = text.find("<release")
+    while i >= 0:
+        j = i + len("<release")
+        k = j
+        while k < len(text) and text[k].isspace():
+            k += 1
+        if k > j and text.startswith('version="', k):
+            k += len('version="')
+            close = text.find('"', k)
+            if close > k:
+                return text[k:close]
+        i = text.find("<release", i + 1)
+    return None
 
 
 def main():
@@ -111,8 +171,8 @@ def main():
             sys.exit(f"could not fetch it ({e}). Pass --sha if it is not published yet.")
     print(f"  v{v}  sha256 {sha}")
 
-    man2 = re.sub(r"(url:\s*)\S+", lambda m: m.group(1) + url, man, count=1)
-    man2 = re.sub(r"(sha256:\s*)\S+", lambda m: m.group(1) + sha, man2, count=1)
+    man2 = replace_value(man, "url:", url)
+    man2 = replace_value(man2, "sha256:", sha)
     if man2 == man:
         sys.exit("nothing in the manifest matched url:/sha256:")
     open(MANIFEST, "w", encoding="utf-8").write(man2)

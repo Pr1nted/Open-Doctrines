@@ -131,12 +131,30 @@ if [ ! -f "$cfg" ]; then
     "$bin" --write-config --config "$cfg" --data "$data" >/dev/null
 fi
 python3 - "$cfg" "$relay" <<'PY'
-import os, re, sys
+import os, sys
 p, relay = sys.argv[1], sys.argv[2] == "1"
 s = open(p).read()
+def set_value(s, key, text):
+    """Each `"key": <value>` -- the value running to the next comma or newline,
+    at least one character of it -- becomes `"key": text`. Returns (s, count)."""
+    needle = '"%s": ' % key
+    out, i, n = [], 0, 0
+    while True:
+        j = s.find(needle, i)
+        if j < 0:
+            break
+        end = j + len(needle)
+        while end < len(s) and s[end] not in ",\n":
+            end += 1
+        if end == j + len(needle):        # no value here: keep looking
+            out.append(s[i:j + 1]); i = j + 1
+            continue
+        out.append(s[i:j]); out.append(needle + text); i = end; n += 1
+    out.append(s[i:])
+    return "".join(out), n
 def put(key, value):
     global s
-    s = re.sub(r'"%s": [^,\n]+' % re.escape(key), '"%s": %s' % (key, value), s)
+    s, _ = set_value(s, key, value)
 def text(v): return '"' + v.replace('\\', '\\\\').replace('"', '\\"') + '"'
 env = os.environ
 # Where the platform routes traffic, every start: it can change between starts.
@@ -190,7 +208,7 @@ if [ -n "${OD_CAMPAIGN_REPO:-}" ]; then
           fi
           # Console commands the host left in the repository (no shell on a
           # free plan): see `campaign_sync.sh commands`.
-          /opt/od/campaign_sync.sh commands 2>&1 | grep -v '^$' || true
+          /opt/od/campaign_sync.sh commands 2>&1 | grep -Fvx '' || true
       done ) &
     beat_pid=$!
 fi

@@ -104,7 +104,7 @@ run_case() {
 
     # Wait for it to say it is listening rather than sleeping a fixed amount.
     local waited=0
-    while ! grep -q "mock-issuer ready" "$log" 2>/dev/null; do
+    while ! grep -Fq "mock-issuer ready" "$log" 2>/dev/null; do
         sleep 0.1
         waited=$((waited + 1))
         if [ "$waited" -gt 100 ]; then
@@ -125,7 +125,13 @@ run_case() {
     # assuming we know it. Anchored on the URL and digits so the trailing
     # " (publishing a WRONG key)" of the --wrong-key case cannot confuse it.
     local port
-    port="$(sed -n 's|.*mock-issuer ready on http://localhost:\([0-9][0-9]*\).*|\1|p' "$log" | head -1)"
+    port="$(awk '{ t = "mock-issuer ready on http://localhost:"; v = ""; from = 0
+                 while ((i = index(substr($0, from + 1), t)) > 0) {
+                     from += i; r = substr($0, from + length(t)); n = 0
+                     while (n < length(r) && index("0123456789", substr(r, n + 1, 1))) n++
+                     if (n) v = substr(r, 1, n)
+                 }
+                 if (v != "") print v }' "$log" | head -1)"
     if [ -z "$port" ]; then
         echo "the stand-in account service came up but reported no port:"
         cat "$log"

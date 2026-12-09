@@ -29,6 +29,7 @@
 
 import type { Env } from "../env.js";
 import { hmacId } from "../util/crypto.js";
+import { stripControls } from "../util/encoding.js";
 
 /** What the report is about. The game shows these as the category chips. */
 export const CATEGORIES = [
@@ -139,8 +140,7 @@ export interface Rejected {
  */
 export function clean(value: unknown, max: number): string {
     if (typeof value !== "string") return "";
-    // eslint-disable-next-line no-control-regex
-    const stripped = value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "");
+    const stripped = stripControls(value);
     return stripped.trim().slice(0, max);
 }
 

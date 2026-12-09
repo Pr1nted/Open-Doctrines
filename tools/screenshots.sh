@@ -122,7 +122,7 @@ if [ ! -f "$data/saves/$save_name.odsv" ]; then
     turns="${OD_SHOT_TURNS:-12}"
     echo "simulating $turns turns for the in-game shots (a few minutes)..."
     OD_DATA_DIR="$data" "$game" --simulate "$root/data/STDmaps/1939.odmap" "$turns" "$save_name" \
-        2>&1 | grep -E '^\[SIM\]' || true
+        2>&1 | awk 'index($0, "[SIM]") == 1' || true
     [ -f "$data/saves/$save_name.odsv" ] || {
         echo "the simulation did not leave a save behind" >&2; exit 1; }
 else
@@ -130,8 +130,8 @@ else
 fi
 
 # ---- the tour ---------------------------------------------------------------
-OD_DATA_DIR="$data" "$game" --screenshots "$out" "$save_name.odsv" 2>&1 | grep -E '^\[SHOT\]'
+OD_DATA_DIR="$data" "$game" --screenshots "$out" "$save_name.odsv" 2>&1 | awk 'index($0, "[SHOT]") == 1 { print; f = 1 } END { exit !f }'
 
 echo
 echo "images in $out:"
-ls -1 "$out"/*.png 2>/dev/null | sed 's|^|  |'
+ls -1 "$out"/*.png 2>/dev/null | awk '{print "  " $0}'

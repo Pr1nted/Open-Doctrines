@@ -27,8 +27,17 @@
 
 import type { Env } from "../env.js";
 import { fail, json, readJson } from "../http.js";
+import { ALNUM, charsBetween, DIGITS } from "../util/encoding.js";
 
-const TOKEN = /^[A-Za-z0-9._:-]{1,40}$/;
+const isToken = (v: string) => charsBetween(v, ALNUM + "._:-", 1, 40);
+
+/** A UUID-ish run of [0-9a-f-], or GA's own `digits.digits` client id. */
+function isClientId(value: string): boolean {
+    const v = String(value);
+    if (charsBetween(v, DIGITS + "abcdef-", 16, 40)) return true;
+    const parts = v.split(".");
+    return parts.length === 2 && parts.every((p) => charsBetween(p, DIGITS, 6, 12));
+}
 
 /** Event -> the parameters it may carry. */
 export const GA_EVENTS: Record<string, readonly string[]> = {
@@ -62,7 +71,7 @@ export function cleanEvents(events: unknown): GaEvent[] {
         for (const key of allowed) {
             const v = (raw as Record<string, unknown>)[key];
             if (typeof v === "number" && Number.isFinite(v)) params[key] = Math.round(v);
-            else if (typeof v === "string" && TOKEN.test(v)) params[key] = v;
+            else if (typeof v === "string" && isToken(v)) params[key] = v;
         }
         out.push({ name, params });
     }
@@ -112,7 +121,7 @@ export async function analyticsEvent(request: Request, env: Env, ctx?: Execution
     const body = await readJson<{ client_id?: string; session_id?: unknown; events?: unknown }>(request, 4 * 1024);
     const clientId = body?.client_id ?? "";
     // GA's own client-id shape, or a UUID: a random token, never an account.
-    if (!/^[0-9a-f-]{16,40}$|^\d{6,12}\.\d{6,12}$/.test(clientId)) return fail(400, "bad_request", "Bad client id.");
+    if (!isClientId(clientId)) return fail(400, "bad_request", "Bad client id.");
     const events = cleanEvents(body?.events);
     if (events.length === 0) return json({ ok: true, sent: 0 });
     const p = forward(env, clientId, events, cleanSessionId(body?.session_id));

@@ -20,6 +20,7 @@
 import type { Env } from "../env.js";
 import { sign, verify } from "../auth/token.js";
 import { HUMAN_ALPHABET, humanCode, randomId } from "../util/crypto.js";
+import { charsBetween } from "../util/encoding.js";
 
 export const AUD_SERVER_CRED = "od-server-cred";
 export const AUD_SESSION = "od-session";
@@ -77,10 +78,15 @@ export function newSessionCode(): string {
     return humanCode(SESSION_CODE_CHARS);
 }
 
-// Built from the generator's own alphabet and length, so the two cannot drift.
-const SESSION_CODE_SHAPE = new RegExp(
-    `^[${HUMAN_ALPHABET}]{${SESSION_CODE_CHARS / 2}}-[${HUMAN_ALPHABET}]{${SESSION_CODE_CHARS / 2}}$`,
-);
+// Read from the generator's own alphabet and length, so the two cannot drift:
+// two halves of SESSION_CODE_CHARS / 2 alphabet characters, joined by a "-".
+function hasSessionCodeShape(value: string): boolean {
+    const half = SESSION_CODE_CHARS / 2;
+    const v = String(value);
+    return v.length === 2 * half + 1 && v[half] === "-"
+        && charsBetween(v.slice(0, half), HUMAN_ALPHABET, half, half)
+        && charsBetween(v.slice(half + 1), HUMAN_ALPHABET, half, half);
+}
 
 /**
  * Whether a string is shaped like a code we could have issued.
@@ -101,7 +107,7 @@ const SESSION_CODE_SHAPE = new RegExp(
  * 404, with no binding touched.
  */
 export function isSessionCode(value: string): boolean {
-    return SESSION_CODE_SHAPE.test(value);
+    return hasSessionCodeShape(value);
 }
 
 export function issueSessionDescriptor(

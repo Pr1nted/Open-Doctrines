@@ -50,7 +50,7 @@ done
 for view in political troops population; do
     echo "=== $view ==="
     OD_DATA_DIR="$data" "$game" --export-timelapse "$save" \
-        "$out/$view.gif" 1920x960 "$view" --no-watermark 2>&1 | grep -iE "saved|error" | tail -1
+        "$out/$view.gif" 1920x960 "$view" --no-watermark 2>&1 | grep -Fi -e "saved" -e "error" | tail -1
     ffmpeg -y -v error -i "$out/$view.gif" \
         -vf "select='not(mod(n,20))',crop=1920:832:0:0,setpts=N/30/TB" -an \
         -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -r 30 "$out/$view-fast.mp4"

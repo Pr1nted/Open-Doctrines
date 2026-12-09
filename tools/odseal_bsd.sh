@@ -45,7 +45,7 @@ ${AR:-ar} rcs out/libodseal.a odseal.o
 GOT="$(${NM:-nm} -g out/libodseal.a | awk '$2=="T"{print $3}' | sort | tr '\n' ' ')"
 echo "exports: $GOT"
 for sym in od_fz od_k9 od_s7 od_v3; do
-  printf '%s\n' $GOT | grep -qx "$sym" || { echo "missing entry point: $sym"; exit 1; }
+  printf '%s\n' $GOT | grep -Fqx "$sym" || { echo "missing entry point: $sym"; exit 1; }
 done
 for sym in $GOT; do
   case " od_fz od_k9 od_p2 od_p3 od_s7 od_t4 od_v3 " in

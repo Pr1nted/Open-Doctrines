@@ -11,7 +11,7 @@ if [ -z "$CXX" ]; then
              /usr/local/Cellar/emscripten/*/libexec/llvm/bin/clang++ \
              /opt/homebrew/opt/llvm/bin/clang++; do
         [ -x "$c" ] || continue
-        if "$c" --print-targets 2>/dev/null | grep -qi wasm32; then CXX="$c"; break; fi
+        if "$c" --print-targets 2>/dev/null | grep -Fqi wasm32; then CXX="$c"; break; fi
     done
 fi
 [ -n "$CXX" ] || { echo "no wasm32-capable clang++ found (set CXX=)"; exit 1; }

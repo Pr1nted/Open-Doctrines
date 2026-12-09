@@ -56,8 +56,9 @@ sec() { printf '\n== %s ==\n' "$1"; }
 sec "an emulator"
 "$ADB" start-server >/dev/null 2>&1
 
-if ! "$ADB" devices | grep -q "emulator-.*device$"; then
-    if ! "$AVDMAN" list avd 2>/dev/null | grep -q "Name: $AVD"; then
+# A line with "emulator-" and, somewhere after it, "device" at the very end.
+if ! "$ADB" devices | awk '{ i = index($0, "emulator-"); n = length($0) } i && n - 5 >= i + 9 && substr($0, n - 5) == "device" { f = 1 } END { exit !f }'; then
+    if ! "$AVDMAN" list avd 2>/dev/null | grep -Fq "Name: $AVD"; then
         echo "  creating the '$AVD' AVD"
         img=$(ls -d "$SDK"/system-images/*/*/* 2>/dev/null | head -1)
         [ -n "$img" ] || { echo "no system image installed -- sdkmanager 'system-images;android-34;google_apis;arm64-v8a'"; exit 1; }
@@ -89,7 +90,7 @@ case "$out" in
     *Success*) ok "the APK installs ($(du -h "$APK" | cut -f1))" ;;
     *)         bad "the APK installs" "$(printf '%s' "$out" | tail -1)" ;;
 esac
-"$ADB" shell pm list packages 2>/dev/null | grep -q "$PKG" \
+"$ADB" shell pm list packages 2>/dev/null | grep -Fq "$PKG" \
     && ok "the package manager lists it" || bad "the package manager lists it"
 
 # ── run ──────────────────────────────────────────────────────────────────────
@@ -133,7 +134,7 @@ done
 # below catches the launcher instead of the menu.
 up=0
 for _ in $(seq 1 "${OD_ANDROID_WAIT:-60}"); do
-    grep -q "GL: OpenGL device information" "$log" 2>/dev/null && { up=1; break; }
+    grep -Fq "GL: OpenGL device information" "$log" 2>/dev/null && { up=1; break; }
     sleep 2
 done
 
@@ -151,11 +152,11 @@ printf '  (logcat: %s lines -> %s)\n' "$(wc -l < "$log" | tr -d ' ')" "$log"
 # raylib's own TraceLog goes to logcat under the "raylib" tag; the game's
 # printf does not, so these are the lines that prove the native library
 # loaded and brought a context up.
-grep -q "Initializing raylib" "$log" \
+grep -Fq "Initializing raylib" "$log" \
     && ok "raylib initialised inside the app" || bad "raylib initialised inside the app"
-grep -q "PLATFORM: ANDROID: Initialized successfully" "$log" \
+grep -Fq "PLATFORM: ANDROID: Initialized successfully" "$log" \
     && ok "the Android backend came up" || bad "the Android backend came up"
-if grep -qiE "GL: OpenGL device information|OPENGL: Version" "$log"; then
+if grep -Fqi -e "GL: OpenGL device information" -e "OPENGL: Version" "$log"; then
     ok "it got a GL context"
 else
     bad "it got a GL context"
@@ -163,7 +164,7 @@ fi
 
 # A crash here is a native one -- there is no Java in this app at all -- so it
 # arrives as a signal and a tombstone, not an exception.
-crash=$(grep -E "Fatal signal|>>> $PKG <<<|FATAL EXCEPTION" "$log" | head -1)
+crash=$(grep -F -e "Fatal signal" -e ">>> $PKG <<<" -e "FATAL EXCEPTION" "$log" | head -1)
 [ -z "$crash" ] && ok "nothing crashed" || bad "nothing crashed" "$crash"
 
 # ── did it DRAW ──────────────────────────────────────────────────────────────
@@ -216,7 +217,7 @@ fi
 sec "removing it"
 "$ADB" shell am force-stop "$PKG" >/dev/null 2>&1
 "$ADB" uninstall "$PKG" >/dev/null 2>&1
-"$ADB" shell pm list packages 2>/dev/null | grep -q "$PKG" \
+"$ADB" shell pm list packages 2>/dev/null | grep -Fq "$PKG" \
     && bad "uninstall removes it" || ok "uninstall removes it"
 
 printf '\n%d checks, %d failed\n' "$checks" "$failed"

@@ -44,7 +44,7 @@ Usage:
     python3 tools/llm_comprehend.py --no-state           # skip the world load
     python3 tools/llm_comprehend.py --json out.json      # for tracking over time
 """
-import argparse, json, os, pathlib, re, subprocess, sys, urllib.request
+import argparse, json, os, pathlib, subprocess, sys, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -200,6 +200,124 @@ TOOL_QUESTIONS = [
 ]
 
 
+LOWER_ = frozenset("abcdefghijklmnopqrstuvwxyz_")
+
+
+def is_word(c):
+    return c.isalnum() or c == "_"
+
+
+def skip_space(s, j):
+    while j < len(s) and s[j].isspace():
+        j += 1
+    return j
+
+
+def name_end(s, j):
+    """End of the run of a-z and _ at s[j] (== j if there is none)."""
+    while j < len(s) and s[j] in LOWER_:
+        j += 1
+    return j
+
+
+def strip_line_comments(text):
+    """text with every // and the rest of its line removed (the newline stays)."""
+    out, done = [], 0
+    i = text.find("//")
+    while i >= 0:
+        out.append(text[done:i])
+        nl = text.find("\n", i)
+        done = len(text) if nl < 0 else nl
+        i = text.find("//", done)
+    return "".join(out) + text[done:]
+
+
+def string_literals(text):
+    """The contents of every "..." C string literal in text, escapes left as
+    written. A backslash escapes any character but a newline."""
+    out = []
+    i = text.find('"')
+    while i >= 0:
+        j = i + 1
+        while j < len(text) and text[j] != '"':
+            if text[j] == "\\":
+                if j + 1 >= len(text) or text[j + 1] == "\n":
+                    j = len(text)       # an escape with nothing to escape
+                    break
+                j += 2
+            else:
+                j += 1
+        if j < len(text):
+            out.append(text[i + 1:j])
+            i = text.find('"', j + 1)
+        else:
+            i = text.find('"', i + 1)
+    return out
+
+
+def tool_names(block):
+    """name in every {"name", of the catalogue."""
+    names = []
+    i = block.find('{"')
+    while i >= 0:
+        k = name_end(block, i + 2)
+        if k > i + 2 and block.startswith('",', k):
+            names.append(block[i + 2:k])
+            i = block.find('{"', k + 2)
+        else:
+            i = block.find('{"', i + 1)
+    return names
+
+
+def tool_entries(block):
+    """(name, body) for every {"name", body} entry: the body ends at the first
+    '}' that is followed by ", {", by "," and the end, or by the end."""
+    def entry_ends(q):
+        w = skip_space(block, q + 1) if block[q:q + 1] == "," else -1
+        return (w >= 0 and (w == len(block) or block[w] == "{")) or skip_space(block, q) == len(block)
+
+    entries = []
+    i = block.find('{"')
+    while i >= 0:
+        k = name_end(block, i + 2)
+        hit = None
+        if k > i + 2 and block.startswith('",', k):
+            close = block.find("}", k + 2)
+            while close >= 0 and not entry_ends(close + 1):
+                close = block.find("}", close + 1)
+            if close >= 0:
+                hit = (block[i + 2:k], block[k + 2:close]), close + 1
+        if hit:
+            entries.append(hit[0])
+            i = block.find('{"', hit[1])
+        else:
+            i = block.find('{"', i + 1)
+    return entries
+
+
+def tool_answer(line):
+    """(tool, answer) from a "]  tool: answer" line of the OD_LLM_TOOLS dump."""
+    i = line.find("]")
+    while i >= 0:
+        j = skip_space(line, i + 1)
+        k = name_end(line, j)
+        if j - i - 1 >= 2 and k > j and line.startswith(": ", k):
+            nl = line.find("\n", k + 2)
+            if nl < 0 or nl == len(line) - 1:
+                return line[j:k], line[k + 2:len(line) if nl < 0 else nl]
+        i = line.find("]", i + 1)
+    return None
+
+
+def answer_letter(reply):
+    """The first A, B, C or D in reply standing alone as a word, or None."""
+    for i, c in enumerate(reply):
+        if (c in "ABCD" and (i == 0 or not is_word(reply[i - 1]))
+                and (i + 1 == len(reply) or not is_word(reply[i + 1]))):
+            return c
+    return None
+
+
 def parse_tools():
     """The catalogue, PARSED not restated -- the same approach as
     check_llm_tools.py, so this test cannot test a tool list the game no
@@ -210,7 +328,7 @@ def parse_tools():
     if start < 0 or end < 0:
         sys.exit("llm_comprehend: could not find the kTools catalogue")
     block = adv[start:end]
-    names = re.findall(r'\{"([a-z_]+)",', block)
+    names = tool_names(block)
     if len(names) < 10:
         sys.exit(f"llm_comprehend: parsed only {len(names)} tools, the format moved")
     # Descriptions as well, for --open-book: the catalogue the game really
@@ -225,11 +343,10 @@ def parse_tools():
     # own description, in open-book mode, as fact. It duly agreed, and the run
     # read as "our documentation misleads the model" when the truth was "the
     # test quoted the wrong answer at it". Guarded below as well.
-    nocomments = re.sub(r'//[^\n]*', '', block)
+    nocomments = strip_line_comments(block)
     descs = {}
-    for name, body in re.findall(r'\{"([a-z_]+)",(.*?)\}(?=,\s*(?:\{|$)|\s*$)',
-                                 nocomments, re.S):
-        parts = re.findall(r'"((?:[^"\\]|\\.)*)"', body)
+    for name, body in tool_entries(nocomments):
+        parts = string_literals(body)
         if parts:
             # The description is the concatenation of the adjacent literals that
             # form it, which in this catalogue is everything before the argName.
@@ -241,8 +358,8 @@ def parse_tools():
     rules = []
     rb, re_ = adv.find("WORLD-RULES-BEGIN"), adv.find("WORLD-RULES-END")
     if rb >= 0 and re_ > rb:
-        region = re.sub(r'//[^\n]*', '', adv[rb:re_])
-        for lit in re.findall(r'"((?:[^"\\]|\\.)*)"', region):
+        region = strip_line_comments(adv[rb:re_])
+        for lit in string_literals(region):
             lit = lit.replace("\\n", " ").strip()
             if len(lit) > 20:
                 rules.append(lit)
@@ -270,9 +387,9 @@ def world_state(iso, binary):
         return None
     answers = {}
     for line in out.splitlines():
-        m = re.search(r'\]\s{2,}([a-z_]+): (.*)$', line)
-        if m and m.group(1) not in ("advisor",):
-            answers[m.group(1)] = m.group(2).strip()
+        m = tool_answer(line)
+        if m and m[0] not in ("advisor",):
+            answers[m[0]] = m[1].strip()
     return answers or None
 
 
@@ -368,8 +485,7 @@ def run_block(name, items, endpoint, model, key, tool_names=None, context=None):
             reply = ask(endpoint, model, key, SYSTEM, f"{head}{q}\n\n{listing}\n\nAnswer:")
         except Exception as e:
             rows.append((q, "ERR", LETTERS[ans], str(e)[:40], "", opts[ans])); continue
-        m = re.search(r'\b([A-D])\b', reply.strip().upper())
-        got = m.group(1) if m else "?"
+        got = answer_letter(reply.strip().upper()) or "?"
         ok = (got == LETTERS[ans])
         right += ok
         rows.append((q, got, LETTERS[ans], src,

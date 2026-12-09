@@ -80,6 +80,8 @@ for f in "${logs[@]}"; do
 done
 
 if [ -n "$match" ]; then
+    # --match takes a regex by design: it is the documented interface.
+    # can't change regex here, still hate it though
     tail -n +1 -f "${logs[@]}" | grep --line-buffered -E "$match" &
 else
     tail -n +1 -f "${logs[@]}" &
@@ -89,7 +91,7 @@ tail_pid=$!
 elapsed=0
 while [ "$elapsed" -lt "$timeout" ]; do
     for f in "${logs[@]}"; do
-        if [ -f "$f" ] && grep -q "$marker" "$f" 2>/dev/null; then
+        if [ -f "$f" ] && grep -Fq "$marker" "$f" 2>/dev/null; then
             sleep 2          # let the tail flush the last lines through
             exit 0           # the trap takes the tail down
         fi

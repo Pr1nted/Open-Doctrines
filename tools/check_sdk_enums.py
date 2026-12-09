@@ -15,7 +15,6 @@ Run with --check in tests/run_all.sh. Exits non-zero on any disagreement.
 """
 import json
 import os
-import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -31,6 +30,36 @@ MIRRORED = {
 }
 
 
+def enum_constants(header):
+    """[(name, value)] for every GEARBOX_<A-Z0-9_> = <digits>, the name
+    starting a word."""
+    out, key = [], "GEARBOX_"
+    allowed = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
+    i = header.find(key)
+    while i >= 0:
+        prev = header[i - 1] if i > 0 else ""
+        j = a = i + len(key)
+        while j < len(header) and header[j] in allowed:
+            j += 1
+        if not (prev.isalnum() or prev == "_") and j > a:
+            k = j
+            while k < len(header) and header[k].isspace():
+                k += 1
+            if header.startswith("=", k):
+                d = k + 1
+                while d < len(header) and header[d].isspace():
+                    d += 1
+                e = d
+                while e < len(header) and header[e].isdecimal():
+                    e += 1
+                if e > d:
+                    out.append((header[i:j], header[d:e]))
+                    i = header.find(key, e)
+                    continue
+        i = header.find(key, i + 1)
+    return out
+
+
 def main() -> int:
     with open(os.path.join(ROOT, "sdk", "abi.json")) as f:
         abi = json.load(f)
@@ -38,7 +67,7 @@ def main() -> int:
         header = f.read()
 
     # NAME = 0 or NAME = 0,  -- the comment after it is prose and is ignored.
-    found = dict(re.findall(r"\b(GEARBOX_[A-Z0-9_]+)\s*=\s*(\d+)", header))
+    found = dict(enum_constants(header))
     bad = []
     checked = 0
 

@@ -43,7 +43,6 @@ import argparse
 import concurrent.futures as cf
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -54,13 +53,136 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GAME_MAC = os.path.join(ROOT, "cmake-build-debug", "OpenDoctrines.app", "Contents", "MacOS", "OpenDoctrines")
 GAME_OTHER = os.path.join(ROOT, "cmake-build-debug", "OpenDoctrines")
 
-ASK = re.compile(r"\[ASK\] n=(\d+) turn=(-?\d+) dialog=(\S+) options=(\S*) chose=(\S+)")
-SHOW = re.compile(r"\[SHOW\] dialog=(\S+) turn=(-?\d+)")
-COVER = re.compile(r"\[COVER\] (\S+) (\S+) (-?\d+)")
-ENDED = re.compile(r"\[ENDING\] (win|lose) turn=(-?\d+)")
-ENDTEXT = re.compile(r"\[SCRIPT\] campaign (?:WON|LOST): (.*)$")
-ENDING = re.compile(r'^\s*(win|lose)\s+"(.*)"\s*$')
-LABEL = re.compile(r"^\s*label\s+(\S+)")
+# ── reading tagged log lines ────────────────────────────────────────
+# A line is described as a sequence of parts: a str is literal text, a
+# tuple of str is "one of these" (captured), and a field reader below takes
+# the longest run of its characters (captured, except SPACE). fields()
+# returns [whole match, captured...] -- so m[1] is the first field -- or None.
+
+def _run(ok, least=1):
+    def read(s, j):
+        k = j
+        while k < len(s) and ok(s[k]):
+            k += 1
+        return k if k - j >= least else -1
+    return read
+
+
+INT = _run(str.isdecimal)                                   # 12
+NUM = _run(lambda c: c in "0123456789.")                    # 1.25
+WORD = _run(lambda c: c.isalnum() or c == "_")              # consumer
+TOKEN = _run(lambda c: not c.isspace())                     # any non-space run
+TOKEN0 = _run(lambda c: not c.isspace(), 0)                 # ... possibly empty
+SPACE = _run(str.isspace)                                   # not captured
+
+
+def SIGNED(s, j):                                           # -3, 12
+    if s.startswith("-", j) and s[j + 1:j + 2].isdecimal():
+        j += 1
+    return INT(s, j)
+
+
+def fields(line, parts, j=0):
+    """Match parts at line[j:]; [whole, captured...] or None."""
+    start, got = j, [None]
+    for part in parts:
+        if isinstance(part, str):
+            if not line.startswith(part, j):
+                return None
+            j += len(part)
+        elif isinstance(part, tuple):
+            for alt in part:
+                if line.startswith(alt, j):
+                    got.append(alt)
+                    j += len(alt)
+                    break
+            else:
+                return None
+        else:
+            k = part(line, j)
+            if k < 0:
+                return None
+            if part is not SPACE:
+                got.append(line[j:k])
+            j = k
+    got[0] = line[start:j]
+    return got
+
+
+def find_fields(text, parts):
+    """fields() at the first place in text it matches; parts[0] must be str."""
+    i = text.find(parts[0])
+    while i >= 0:
+        m = fields(text, parts, i)
+        if m:
+            return m
+        i = text.find(parts[0], i + 1)
+    return None
+
+
+ASK = ("[ASK] n=", INT, " turn=", SIGNED, " dialog=", TOKEN, " options=", TOKEN0, " chose=", TOKEN)
+SHOW = ("[SHOW] dialog=", TOKEN, " turn=", SIGNED)
+COVER = ("[COVER] ", TOKEN, " ", TOKEN, " ", SIGNED)
+ENDED = ("[ENDING] ", ("win", "lose"), " turn=", SIGNED)
+TAGS = ("[ENDING]", "[ASK]", "[SHOW]", "[COVER]")
+
+
+def end_text(line):
+    """What follows "[SCRIPT] campaign WON: " (or LOST), to the end of the
+    line, or None."""
+    head = "[SCRIPT] campaign "
+    i = line.find(head)
+    while i >= 0:
+        j = i + len(head)
+        for verdict in ("WON: ", "LOST: "):
+            if line.startswith(verdict, j):
+                k = j + len(verdict)
+                nl = line.find("\n", k)
+                if nl < 0 or nl == len(line) - 1:
+                    return line[k:len(line) if nl < 0 else nl]
+        i = line.find(head, i + 1)
+    return None
+
+
+def ending_line(line):
+    """(win|lose, text) from a script's `win "text"` line, or None."""
+    j = SPACE(line, 0)
+    m = fields(line, (("win", "lose"), SPACE, '"'), 0 if j < 0 else j)
+    if not m:
+        return None
+    start = (0 if j < 0 else j) + len(m[0])
+    nl = line.find("\n", start)
+    q = line.rfind('"', start, len(line) if nl < 0 else nl)
+    while q >= 0:
+        if not line[q + 1:].strip():
+            return m[1], line[start:q]
+        q = line.rfind('"', start, q)
+    return None
+
+
+def label_line(line):
+    """The name in a script's `label NAME` line, or None."""
+    j = SPACE(line, 0)
+    m = fields(line, ("label", SPACE, TOKEN), 0 if j < 0 else j)
+    return m[1] if m else None
+
+
+def tagged_pieces(line):
+    """Each [ENDING]/[ASK]/[SHOW]/[COVER] in line with the text after it up
+    to the next "["."""
+    pieces = []
+    i = line.find("[")
+    while i >= 0:
+        tag = next((t for t in TAGS if line.startswith(t, i)), None)
+        if tag is None:
+            i = line.find("[", i + 1)
+            continue
+        end = line.find("[", i + len(tag))
+        if end < 0:
+            end = len(line)
+        pieces.append(line[i:end])
+        i = line.find("[", end) if end < len(line) else -1
+    return pieces
 
 
 def game_binary(explicit):
@@ -80,12 +202,12 @@ def read_map(odmap):
         if n.startswith("scripts/") and not n.endswith("/"):
             script = os.path.basename(n).rsplit(".", 1)[0]
             for line in z.read(n).decode("utf-8", "replace").splitlines():
-                m = LABEL.match(line)
+                m = label_line(line)
                 if m:
-                    labels.add((script, m.group(1)))
-                m = ENDING.match(line)
+                    labels.add((script, m))
+                m = ending_line(line)
                 if m:
-                    endings.append((m.group(1), m.group(2)))
+                    endings.append(m)
     return dialogs, labels, endings
 
 
@@ -131,35 +253,35 @@ def run(binary, odmap, turns, picks, workroot, index):
         # stdout and stderr share the pipe, unbuffered against each other: a
         # [TAG] line can land in the middle of a printf's. Take the tagged
         # lines out wherever they are, then read what is left.
-        for tagged in re.findall(r"\[(?:ENDING|ASK|SHOW|COVER)\][^\[]*", line):
-            m = ENDED.search(tagged)
+        for tagged in tagged_pieces(line):
+            m = find_fields(tagged, ENDED)
             if m:
-                ended = (m.group(1), int(m.group(2)))
+                ended = (m[1], int(m[2]))
             if tagged.startswith("[ENDING]"):
                 line = line.replace(tagged, "")
-        m = ASK.search(line)
+        m = find_fields(line, ASK)
         if m:
-            d = m.group(3)
+            d = m[3]
             k = seen_in.get(d, 0)
             seen_in[d] = k + 1
-            asks.append({"q": f"{d}#{k}", "turn": int(m.group(2)),
-                         "options": [o for o in m.group(4).split("|") if o],
-                         "chose": m.group(5)})
+            asks.append({"q": f"{d}#{k}", "turn": int(m[2]),
+                         "options": [o for o in m[4].split("|") if o],
+                         "chose": m[5]})
             continue
-        m = SHOW.search(line)
+        m = find_fields(line, SHOW)
         if m:
-            shown.append(m.group(1))
+            shown.append(m[1])
             # A dialogue shown again restarts its question count: "#0" is
             # its first question each time it is shown.
-            seen_in[m.group(1)] = 0
+            seen_in[m[1]] = 0
             continue
-        m = ENDTEXT.search(line)
-        if m:
-            endtext = m.group(1).strip()
+        m = end_text(line)
+        if m is not None:
+            endtext = m.strip()
             continue
-        m = COVER.search(line)
+        m = find_fields(line, COVER)
         if m:
-            covered.add((m.group(1), m.group(2)))
+            covered.add((m[1], m[2]))
             continue
         if "[SCRIPT]" in line and "rror" in line:
             errors.append(line.strip())

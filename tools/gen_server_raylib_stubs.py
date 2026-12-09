@@ -29,7 +29,6 @@ reach a graphics layer that is not in the binary.
 
 import argparse
 import os
-import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -59,6 +58,45 @@ CANDIDATES = [
 CMAKELISTS = os.path.join(ROOT, "CMakeLists.txt")
 
 
+def is_word(c):
+    return c.isalnum() or c == "_"
+
+
+def skip_space(s, j):
+    while j < len(s) and s[j].isspace():
+        j += 1
+    return j
+
+
+def word_end(s, j):
+    while j < len(s) and is_word(s[j]):
+        j += 1
+    return j
+
+
+def version_after(s, j):
+    """A version number ("6.2", "v5.5") at s[j], without the v, or None."""
+    if s[j:j + 1] == "v" and "0" <= s[j + 1:j + 2] <= "9" and s[j + 1:j + 2]:
+        j += 1
+    if not (s[j:j + 1] and "0" <= s[j] <= "9"):
+        return None
+    k = j + 1
+    while k < len(s) and s[k] in "0123456789.":
+        k += 1
+    return s[j:k]
+
+
+def call_open(text, i, func, arg):
+    """If text[i:] is `func ( arg`, the index after arg, else -1."""
+    if not text.startswith(func, i):
+        return -1
+    j = skip_space(text, i + len(func))
+    if text[j:j + 1] != "(":
+        return -1
+    j = skip_space(text, j + 1)
+    return j + len(arg) if text.startswith(arg, j) else -1
+
+
 def pinned_version():
     """The raylib release CMakeLists.txt builds against, or None.
 
@@ -69,19 +107,52 @@ def pinned_version():
         text = open(CMAKELISTS, encoding="utf-8", errors="ignore").read()
     except OSError:
         return None
-    m = re.search(r"FetchContent_Declare\s*\(\s*raylib\b(.*?)\)", text, re.S)
-    if m:
-        tag = re.search(r"GIT_TAG\s+v?([0-9][0-9.]*)", m.group(1))
-        if tag:
-            return tag.group(1)
-    m = re.search(r"find_package\s*\(\s*raylib\s+v?([0-9][0-9.]*)", text)
-    return m.group(1) if m else None
+    # FetchContent_Declare(raylib ... ): the first one, up to its first ')'.
+    body = None
+    i = text.find("FetchContent_Declare")
+    while i >= 0 and body is None:
+        j = call_open(text, i, "FetchContent_Declare", "raylib")
+        if j >= 0 and (j >= len(text) or not is_word(text[j])):
+            close = text.find(")", j)
+            if close >= 0:
+                body = text[j:close]
+        i = text.find("FetchContent_Declare", i + 1)
+    if body is not None:
+        # GIT_TAG <spaces> [v]6.2 -- the first that has a version after it.
+        i = body.find("GIT_TAG")
+        while i >= 0:
+            j = skip_space(body, i + len("GIT_TAG"))
+            tag = version_after(body, j) if j > i + len("GIT_TAG") else None
+            if tag:
+                return tag
+            i = body.find("GIT_TAG", i + 1)
+    # find_package(raylib <spaces> [v]6.2
+    i = text.find("find_package")
+    while i >= 0:
+        j = call_open(text, i, "find_package", "raylib")
+        if j >= 0:
+            k = skip_space(text, j)
+            ver = version_after(text, k) if k > j else None
+            if ver:
+                return ver
+        i = text.find("find_package", i + 1)
+    return None
 
 
 def header_version(path):
-    m = re.search(r'#define\s+RAYLIB_VERSION\s+"([^"]+)"',
-                  open(path, encoding="utf-8", errors="ignore").read())
-    return m.group(1) if m else None
+    text = open(path, encoding="utf-8", errors="ignore").read()
+    i = text.find("#define")
+    while i >= 0:
+        j = skip_space(text, i + len("#define"))
+        if j > i + len("#define") and text.startswith("RAYLIB_VERSION", j):
+            k = j + len("RAYLIB_VERSION")
+            q = skip_space(text, k)
+            if q > k and text[q:q + 1] == '"':
+                close = text.find('"', q + 1)
+                if close > q + 1:
+                    return text[q + 1:close]
+        i = text.find("#define", i + 1)
+    return None
 
 
 def find_header():
@@ -116,6 +187,87 @@ def find_header():
     sys.exit("\n".join(lines))
 
 
+def rlapi_declaration(line):
+    """(return type, name, arguments) of `RLAPI <ret> name(<args>);`, or None.
+
+    The return type is the shortest text after RLAPI that leaves a whole word
+    and a '(' after it; the arguments run to the last ')' before a ';'."""
+    if not line.startswith("RLAPI"):
+        return None
+    s = skip_space(line, len("RLAPI"))
+    if s == len("RLAPI"):
+        return None
+
+    def rest(r):
+        x = skip_space(line, r)
+        if x >= len(line) or not is_word(line[x]) or (x > 0 and is_word(line[x - 1])):
+            return None
+        name_end = word_end(line, x)
+        paren = skip_space(line, name_end)
+        if line[paren:paren + 1] != "(":
+            return None
+        # The type and the arguments never cross a line break; the spaces may.
+        args_stop = line.find("\n", paren + 1)
+        p = line.rfind(")", paren + 1, len(line) if args_stop < 0 else args_stop)
+        while p >= 0:
+            if line[skip_space(line, p + 1):].startswith(";"):
+                return line[x:name_end], line[paren + 1:p]
+            p = line.rfind(")", paren + 1, p)
+        return None
+
+    type_stop = line.find("\n", s)
+    for r in range(s + 1, (len(line) if type_stop < 0 else type_stop) + 1):
+        got = rest(r)
+        if got:
+            return (line[s:r],) + got
+    # A return type made of nothing but one space character: only when RLAPI
+    # is followed by two or more, so one can stand in for the type -- the last
+    # of them that is not a line break.
+    got = rest(s)
+    if got:
+        for t in range(s - 1, len("RLAPI"), -1):
+            if line[t] != "\n":
+                return (line[t],) + got
+    return None
+
+
+def defined_functions(text):
+    """Names of the functions text defines: a line that opens with words,
+    '*' and spaces, then name(args) -- args on that line, no ';' -- and '{'."""
+    names = []
+    start = 0
+    while start <= len(text):
+        prefix_end = start
+        while prefix_end < len(text) and (is_word(text[prefix_end]) or text[prefix_end] in "* "):
+            prefix_end += 1
+        end = None
+        for r in range(start + 1, prefix_end):
+            if text[r - 1] not in "* " or not is_word(text[r]):
+                continue
+            name_end = word_end(text, r)
+            paren = skip_space(text, name_end)
+            if text[paren:paren + 1] != "(":
+                continue
+            stop = paren + 1
+            while stop < len(text) and text[stop] not in ";\n":
+                stop += 1
+            p = text.rfind(")", paren + 1, stop)
+            while p >= 0:
+                brace = skip_space(text, p + 1)
+                if text[brace:brace + 1] == "{":
+                    names.append(text[r:name_end])
+                    end = brace + 1
+                    break
+                p = text.rfind(")", paren + 1, p)
+            if end is not None:
+                break
+        nl = text.find("\n", end if end is not None else start)
+        if nl < 0:
+            break
+        start = nl + 1
+    return names
+
+
 def declarations(header_text):
     """name -> (return type, argument list), from raylib.h's RLAPI lines."""
     out = {}
@@ -123,10 +275,10 @@ def declarations(header_text):
         line = line.split("//")[0].strip()
         if not line.startswith("RLAPI "):
             continue
-        m = re.match(r"RLAPI\s+(.+?)\s*\b(\w+)\s*\((.*)\)\s*;", line)
+        m = rlapi_declaration(line)
         if not m:
             continue
-        ret, name, args = m.group(1).strip(), m.group(2), m.group(3).strip()
+        ret, name, args = m[0].strip(), m[1], m[2].strip()
         out[name] = (ret, args or "void")
     return out
 
@@ -134,14 +286,15 @@ def declarations(header_text):
 def implemented(path):
     """Function names ServerRaylib.cpp defines by hand.
 
-    The argument list is matched WITHOUT newlines ([^;\\n]) on purpose. Allowing
-    them lets the match run greedily to the last `) {` in the file, swallow every
-    definition in between, and report one function as implemented where there
-    were thirty -- which shows up as a duplicate-symbol link error naming
-    whichever one happened to survive, and nothing pointing at this regex.
+    The argument list is matched WITHOUT newlines or ';' on purpose (see
+    defined_functions). Allowing them lets the match run on to the last `) {`
+    in the file, swallow every definition in between, and report one function
+    as implemented where there were thirty -- which shows up as a
+    duplicate-symbol link error naming whichever one happened to survive, and
+    nothing pointing at this scan.
     """
     text = open(path).read()
-    return set(re.findall(r"^[\w\* ]+?\b(\w+)\s*\([^;\n]*\)\s*\{", text, re.M))
+    return set(defined_functions(text))
 
 
 def zero(ret):

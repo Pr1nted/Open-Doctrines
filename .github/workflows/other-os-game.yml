@@ -166,7 +166,7 @@ jobs:
         run: |
           set -e
           issuer="https://opendoctrines-net.opendoctrines.workers.dev"
-          found=$(LC_ALL=C grep -rla "$issuer" "dist/$ARTIFACT" 2>/dev/null | head -3 || true)
+          found=$(LC_ALL=C grep -rlaF "$issuer" "dist/$ARTIFACT" 2>/dev/null | head -3 || true)
           if [ -z "$found" ]; then
             echo "::error title=No account service::$ARTIFACT does not carry $issuer."
             exit 1
@@ -314,8 +314,14 @@ jobs:
       - name: The binary is a SerenityOS x86-64 program
         run: |
           for b in build/OpenDoctrines build/OpenDoctrinesServer; do
-            readelf -h "$b" | grep -q "Advanced Micro Devices X86-64" || { echo "$b: not x86-64"; exit 1; }
-            interp=$(readelf -l "$b" | sed -n 's/.*Requesting program interpreter: \(.*\)]/\1/p')
+            readelf -h "$b" | grep -qF "Advanced Micro Devices X86-64" || { echo "$b: not x86-64"; exit 1; }
+            # "...Requesting program interpreter: <path>]" -> <path>: the text after it,
+            # less its last "]".
+            interp=$(readelf -l "$b" | awk '{
+                i = index($0, "Requesting program interpreter: "); if (!i) next
+                r = substr($0, i + 32); e = 0
+                while ((k = index(substr(r, e + 1), "]")) > 0) e += k
+                if (e) print substr(r, 1, e - 1) substr(r, e + 1) }')
             echo "$b: interpreter $interp"
             [ "$interp" = "/usr/lib/Loader.so" ] || { echo "$b: not a SerenityOS program"; exit 1; }
           done
@@ -328,7 +334,7 @@ jobs:
         run: |
           set -e
           issuer="https://opendoctrines-net.opendoctrines.workers.dev"
-          found=$(LC_ALL=C grep -rla "$issuer" "dist/$ARTIFACT" 2>/dev/null | head -3 || true)
+          found=$(LC_ALL=C grep -rlaF "$issuer" "dist/$ARTIFACT" 2>/dev/null | head -3 || true)
           if [ -z "$found" ]; then
             echo "::error title=No account service::$ARTIFACT does not carry $issuer."
             exit 1
@@ -406,7 +412,7 @@ jobs:
         run: |
           exe=build/OpenDoctrines.exe
           [ "$(head -c 2 "$exe")" = "MZ" ] || { echo "$exe: not an MZ executable"; exit 1; }
-          LC_ALL=C grep -qa "go32stub" "$exe" || { echo "$exe: no DJGPP stub"; exit 1; }
+          LC_ALL=C grep -qaF "go32stub" "$exe" || { echo "$exe: no DJGPP stub"; exit 1; }
           "$DJGPP_PREFIX/bin/i586-pc-msdosdjgpp-strip" "$exe"
           ls -l "$exe"
 
@@ -425,7 +431,7 @@ jobs:
         run: |
           set -e
           issuer="https://opendoctrines-net.opendoctrines.workers.dev"
-          found=$(LC_ALL=C grep -rla "$issuer" "dist/$ARTIFACT" 2>/dev/null | head -3 || true)
+          found=$(LC_ALL=C grep -rlaF "$issuer" "dist/$ARTIFACT" 2>/dev/null | head -3 || true)
           if [ -z "$found" ]; then
             echo "::error title=No account service::$ARTIFACT does not carry $issuer."
             exit 1
@@ -448,7 +454,12 @@ jobs:
             echo "--- DOSBOX.LOG (tail)"; tail -25 "$game/DOSBOX.LOG" 2>/dev/null || true
             # A CPU exception names its EIP; the instruction there is the
             # answer to "what does this machine not have".
-            eip=$(grep -o 'at eip=[0-9a-f]*' "$game/OUT.TXT" 2>/dev/null | head -1 | cut -d= -f2)
+            # The hex digits after the first "at eip=".
+            eip=$(awk '{
+                i = index($0, "at eip="); if (!i) next
+                s = substr($0, i + 7); h = ""
+                while (s != "" && index("0123456789abcdef", substr(s, 1, 1))) { h = h substr(s, 1, 1); s = substr(s, 2) }
+                print h; exit }' "$game/OUT.TXT" 2>/dev/null || true)
             if [ -n "$eip" ]; then
               a=$((0x$eip - 16)); b=$((0x$eip + 16))
               echo "--- the code at eip=$eip"
@@ -470,7 +481,7 @@ jobs:
             fi
           done
           tools/dos_run.sh --memsize 2048 --timeout 3000 "$game" "$run" | tee dos-sim.log || true
-          grep -q '^\[SIM\] turn 3/3' dos-sim.log || { show_log; echo "::error title=DOS::the game did not finish three turns"; exit 1; }
+          awk 'index($0, "[SIM] turn 3/3") == 1 { f = 1 } END { exit !f }' dos-sim.log || { show_log; echo "::error title=DOS::the game did not finish three turns"; exit 1; }
 
       # The game started as a player starts it, the screen captured as it
       # comes up. Not a pass/fail on its own (the timeout ends it); what VESA
@@ -557,14 +568,14 @@ jobs:
       - name: The binary is a Wii program
         run: |
           elf=$(ls build/OpenDoctrines.elf build/OpenDoctrines 2>/dev/null | head -1)
-          readelf -h "$elf" | grep -q "Machine:.*PowerPC" || { echo "$elf: not PowerPC"; exit 1; }
-          readelf -h "$elf" | grep -q "big endian" || { echo "$elf: not big-endian"; exit 1; }
+          readelf -h "$elf" | awk '{ i = index($0, "Machine:"); if (i && index(substr($0, i + 8), "PowerPC")) f = 1 } END { exit !f }' || { echo "$elf: not PowerPC"; exit 1; }
+          readelf -h "$elf" | grep -qF "big endian" || { echo "$elf: not big-endian"; exit 1; }
           ls -l "$elf" build/OpenDoctrines.dol
 
       - name: The build carries the account service
         run: |
           issuer="https://opendoctrines-net.opendoctrines.workers.dev"
-          LC_ALL=C grep -qa "$issuer" build/OpenDoctrines.dol || {
+          LC_ALL=C grep -qaF "$issuer" build/OpenDoctrines.dol || {
             echo "::error title=No account service::the Wii build does not carry $issuer."; exit 1; }
 
       - name: Package (SD card layout)
@@ -635,8 +646,8 @@ jobs:
       - name: The binary is a 3DS program
         run: |
           elf=$(ls build/OpenDoctrines.elf build/OpenDoctrines 2>/dev/null | head -1)
-          readelf -h "$elf" | grep -q "Machine:.*ARM" || { echo "$elf: not ARM"; exit 1; }
-          readelf -h "$elf" | grep -q "little endian" || { echo "$elf: not little-endian"; exit 1; }
+          readelf -h "$elf" | awk '{ i = index($0, "Machine:"); if (i && index(substr($0, i + 8), "ARM")) f = 1 } END { exit !f }' || { echo "$elf: not ARM"; exit 1; }
+          readelf -h "$elf" | grep -qF "little endian" || { echo "$elf: not little-endian"; exit 1; }
           # The game's own code, compiled for the ARM11 (armv6k). Not the
           # linked ELF's tag: that is the highest architecture of ANY input,
           # and a toolchain object marked v7 lifts it without any v7 code of
@@ -644,18 +655,18 @@ jobs:
           bad=0; n=0
           for o in $(find build/CMakeFiles/OpenDoctrines.dir -name '*.o' -o -name '*.obj'); do
             n=$((n+1))
-            readelf -A "$o" | grep -q "Tag_CPU_arch: v6K" || { echo "not armv6k: $o"; readelf -A "$o" | grep Tag_CPU; bad=1; }
+            readelf -A "$o" | grep -qF "Tag_CPU_arch: v6K" || { echo "not armv6k: $o"; readelf -A "$o" | grep -F Tag_CPU; bad=1; }
           done
           [ "$n" -gt 0 ] || { echo "no game objects found under build/CMakeFiles/OpenDoctrines.dir"; exit 1; }
           [ "$bad" = 0 ] || { echo "$elf: game code not built for the ARM11 (armv6k)"; exit 1; }
-          echo "$n game objects, all armv6k; the linked ELF says: $(readelf -A "$elf" | grep -m1 Tag_CPU_name)"
+          echo "$n game objects, all armv6k; the linked ELF says: $(readelf -A "$elf" | grep -m1 -F Tag_CPU_name)"
           echo "ELF=$elf" >> "$GITHUB_ENV"
           ls -l "$elf"
 
       - name: The build carries the account service
         run: |
           issuer="https://opendoctrines-net.opendoctrines.workers.dev"
-          LC_ALL=C grep -qa "$issuer" "$ELF" || {
+          LC_ALL=C grep -qaF "$issuer" "$ELF" || {
             echo "::error title=No account service::the 3DS build does not carry $issuer."; exit 1; }
 
       - name: Package (SD card layout)
@@ -734,15 +745,15 @@ jobs:
       - name: The binary is a RISC OS program
         run: |
           elf=$(ls build/OpenDoctrines build/OpenDoctrines,e1f 2>/dev/null | head -1)
-          readelf -h "$elf" | grep -q "Machine:.*ARM" || { echo "$elf: not ARM"; exit 1; }
-          readelf -h "$elf" | grep -q "little endian" || { echo "$elf: not little-endian"; exit 1; }
+          readelf -h "$elf" | awk '{ i = index($0, "Machine:"); if (i && index(substr($0, i + 8), "ARM")) f = 1 } END { exit !f }' || { echo "$elf: not ARM"; exit 1; }
+          readelf -h "$elf" | grep -qF "little endian" || { echo "$elf: not little-endian"; exit 1; }
           echo "ELF=$elf" >> "$GITHUB_ENV"
           ls -l "$elf" build/RunImage 2>/dev/null || ls -l "$elf"
 
       - name: The build carries the account service
         run: |
           issuer="https://opendoctrines-net.opendoctrines.workers.dev"
-          LC_ALL=C grep -qa "$issuer" "$ELF" || {
+          LC_ALL=C grep -qaF "$issuer" "$ELF" || {
             echo "::error title=No account service::the RISC OS build does not carry $issuer."; exit 1; }
 
       - name: Package (an application directory)
@@ -829,12 +840,17 @@ jobs:
           [ -f "$elf" ] || { echo "no linked ELF to inspect"; exit 0; }
           echo "=== relocation type histogram ==="
           arm-vita-eabi-readelf -rW "$elf" 2>/dev/null \
-            | awk '/R_ARM_/{print $3}' | sort | uniq -c | sort -rn | head -30
+            | awk 'index($0, "R_ARM_") {print $3}' | sort | uniq -c | sort -rn | head -30
           echo "=== BASE_PREL (type 25) relocations, with symbols ==="
-          arm-vita-eabi-readelf -rW "$elf" 2>/dev/null | grep -i "BASE_PREL" | head -20
+          arm-vita-eabi-readelf -rW "$elf" 2>/dev/null | grep -iF "BASE_PREL" | head -20
           echo "=== functions that emit a BASE_PREL ==="
           arm-vita-eabi-objdump -dr "$elf" 2>/dev/null \
-            | awk '/^[0-9a-f]+ <.*>:/{fn=$0} /R_ARM_BASE_PREL/{print fn" | "$0}' \
+            | awk 'function hdr(s,  i, c) {   # "<hex> <name>:" -- a function heading
+                     i = 1
+                     while ((c = substr(s, i, 1)) != "" && index("0123456789abcdef", c)) i++
+                     if (i == 1 || substr(s, i, 2) != " <") return 0
+                     return index(substr(s, i + 2), ">:") > 0 }
+                   hdr($0) {fn=$0} index($0, "R_ARM_BASE_PREL") {print fn" | "$0}' \
             | sort -u | head -40
 
       # A 32-bit Arm program for the Vita, not something the runner's own
@@ -842,8 +858,8 @@ jobs:
       # from it.
       - name: The binary is a PS Vita program
         run: |
-          readelf -h build/OpenDoctrines | grep -q "Machine:.*ARM" || { echo "not an Arm ELF"; exit 1; }
-          readelf -h build/OpenDoctrines | grep -q "ELF32" || { echo "not 32-bit"; exit 1; }
+          readelf -h build/OpenDoctrines | awk '{ i = index($0, "Machine:"); if (i && index(substr($0, i + 8), "ARM")) f = 1 } END { exit !f }' || { echo "not an Arm ELF"; exit 1; }
+          readelf -h build/OpenDoctrines | grep -qF "ELF32" || { echo "not 32-bit"; exit 1; }
           head -c 4 build/eboot.bin | od -c | head -1
           [ "$(head -c 3 build/eboot.bin)" = "SCE" ] || { echo "eboot.bin is not a SELF"; exit 1; }
           ls -l build/OpenDoctrines build/eboot.bin
@@ -851,7 +867,7 @@ jobs:
       - name: The build carries the account service
         run: |
           issuer="https://opendoctrines-net.opendoctrines.workers.dev"
-          LC_ALL=C grep -qa "$issuer" build/OpenDoctrines || {
+          LC_ALL=C grep -qaF "$issuer" build/OpenDoctrines || {
             echo "::error title=No account service::the Vita build does not carry $issuer."; exit 1; }
 
       - name: Package (.vpk)

@@ -77,6 +77,9 @@ GROUPS = [
         # release workflows' artifacts, the download page's buttons -- checked
         # as one, so a new architecture cannot ship un-updatable or un-offered.
         "check_release_names.py",
+        # Regex is banned (CONTRIBUTING.md): finds any in Python, JS/TS, shell,
+        # workflows, PowerShell, CMake and C++, without using one itself.
+        "check_no_regex.py",
         # The newest Objective Judge Horizon benchmark run, copied in as one
         # JSON for the website's benchmark tab, which cannot reach that repo.
         "ojh_snapshot.py",

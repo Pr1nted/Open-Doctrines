@@ -29,7 +29,6 @@ ED_GUARD macros (which resolve `mi` and check `has(bit)`), and an inline
 """
 
 import os
-import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -74,12 +73,90 @@ def strip_cxx(src: str) -> str:
     return "".join(out)
 
 
+_ID_START = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_")
+
+
+def _is_word(c: str) -> bool:
+    return c.isalnum() or c == "_"
+
+
+def _skip_ws(s: str, i: int) -> int:
+    while i < len(s) and s[i].isspace():
+        i += 1
+    return i
+
+
+def _exec_env_definitions(src: str):
+    """Yield (name, start) for each `name(ExecEnv e ...) {`, in order, where
+    start is where the name begins: the first ASCII letter or underscore of
+    the word before the "(". The parameter list runs to the first ")", and
+    may not hold a ";" or "{" before it."""
+    last_end, key = 0, "ExecEnv"
+    at = src.find(key)
+    while at >= 0:
+        nxt = src.find(key, at + 1)
+        # backwards: optional spaces, "(", optional spaces, the name
+        k = at
+        while k > 0 and src[k - 1].isspace():
+            k -= 1
+        if k == 0 or src[k - 1] != "(":
+            at = nxt
+            continue
+        e = k - 1
+        while e > 0 and src[e - 1].isspace():
+            e -= 1
+        r = e
+        while r > 0 and _is_word(src[r - 1]):
+            r -= 1
+        p = max(r, last_end)
+        while p < e and src[p] not in _ID_START:
+            p += 1
+        if p >= e:
+            at = nxt
+            continue
+        # forwards: at least one space, "e" as a whole word, params, ")", "{"
+        i = at + len(key)
+        j = _skip_ws(src, i)
+        if j == i or not src.startswith("e", j) or (j + 1 < len(src) and _is_word(src[j + 1])):
+            at = nxt
+            continue
+        c = j + 1
+        while c < len(src) and src[c] not in ";{)":
+            c += 1
+        if c >= len(src) or src[c] != ")":
+            at = nxt
+            continue
+        b = _skip_ws(src, c + 1)
+        if not src.startswith("{", b):
+            at = nxt
+            continue
+        yield src[p:e], p
+        last_end = b + 1
+        at = src.find(key, last_end)
+
+
+def _game_members(body: str):
+    """Every identifier in `g_modGame-> identifier`."""
+    out, key = [], "g_modGame->"
+    at = body.find(key)
+    while at >= 0:
+        j = _skip_ws(body, at + len(key))
+        if j < len(body) and body[j] in _ID_START:
+            k = j + 1
+            while k < len(body) and _is_word(body[k]):
+                k += 1
+            out.append(body[j:k])
+            at = body.find(key, k)
+        else:
+            at = body.find(key, at + 1)
+    return out
+
+
 def functions(src: str):
     """Yield (name, body_text, line_no) for every `<ret> name(ExecEnv e, ...) {`
     definition, with body_text brace-matched."""
-    for m in re.finditer(r"([A-Za-z_]\w*)\s*\(\s*ExecEnv\s+e\b[^;{)]*\)\s*\{", src):
-        name = m.group(1)
-        brace = src.index("{", m.start())
+    for name, start in _exec_env_definitions(src):
+        brace = src.index("{", start)
         depth, i, n = 0, brace, len(src)
         while i < n:
             if src[i] == "{":
@@ -89,7 +166,7 @@ def functions(src: str):
                 if depth == 0:
                     break
             i += 1
-        yield name, src[brace:i + 1], src.count("\n", 0, m.start()) + 1
+        yield name, src[brace:i + 1], src.count("\n", 0, start) + 1
 
 
 def main() -> int:
@@ -99,8 +176,7 @@ def main() -> int:
     checked = 0
     unguarded = []
     for name, body, line in functions(src):
-        reached = sorted({m.group(1) for m in
-                          re.finditer(r"g_modGame->\s*([A-Za-z_]\w*)", body)})
+        reached = sorted(set(_game_members(body)))
         if not reached:
             continue
         checked += 1

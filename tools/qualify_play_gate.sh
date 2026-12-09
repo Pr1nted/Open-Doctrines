@@ -59,13 +59,12 @@ fi
 #   macOS    NSGL: Failed to find a suitable pixel format
 #   Windows  WGL: The driver does not appear to support OpenGL
 #   Linux    GLX / Failed to initialize GLFW  (usually avoided by xvfb)
-no_display_re='suitable pixel format|does not appear to support OpenGL|could not open a window|Failed to initialize GLFW|GLX'
-
 started=0
-grep -qE '^\[SIM\]' "$log" && started=1
+awk 'index($0, "[SIM]") == 1 { f = 1; exit } END { exit !f }' "$log" && started=1
 
 no_display=0
-grep -qE "$no_display_re" "$log" && no_display=1
+grep -Fq -e 'suitable pixel format' -e 'does not appear to support OpenGL' -e 'could not open a window' \
+         -e 'Failed to initialize GLFW' -e 'GLX' "$log" && no_display=1
 
 # A signal is worth naming. "exited 139" is a number; "killed by signal 11
 # (SIGSEGV)" is a diagnosis, and this gate exists because a crash was once

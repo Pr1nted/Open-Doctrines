@@ -27,9 +27,25 @@ warn() { printf '\033[33m  %s\033[0m\n' "$1"; }
 die()  { printf '\033[31mError: %s\033[0m\n' "$1" >&2; exit 1; }
 
 wrangler() { npx --no-install wrangler "$@"; }
+
+# The string in `key = "value"` lines: from the quote after the last "=" that
+# one opens, to the last quote, and whatever follows that. A line with no such
+# pair is passed through whole.
+toml_value() {
+    awk '{
+        s = $0; at = 0
+        for (p = 1; p <= length(s); p++) if (substr(s, p, 1) == "=") {
+            q = p + 1; while (substr(s, q, 1) == " ") q++
+            if (substr(s, q, 1) == "\"" && index(substr(s, q + 1), "\"")) at = q
+        }
+        if (!at) { print; next }
+        for (k = at + 1; k <= length(s); k++) if (substr(s, k, 1) == "\"") last = k
+        print substr(s, at + 1, last - at - 1) substr(s, last + 1)
+    }'
+}
 trim() { printf '%s' "$1" | tr -d '[:space:]'; }
 
-ISSUER="$(grep -E '^ISSUER' wrangler.toml | sed 's/.*= *"\(.*\)"/\1/')"
+ISSUER="$(awk 'index($0, "ISSUER") == 1 { print; f = 1 } END { exit !f }' wrangler.toml | toml_value)"
 
 # The repository this checkout points at.
 #

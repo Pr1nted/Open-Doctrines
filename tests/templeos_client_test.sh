@@ -48,14 +48,14 @@ else
               --data "$data" > "$out" 2>&1 &
     pid=$!
     for _ in $(seq 1 120); do
-        grep -q '^\[AGENT\] waiting$' "$out" 2>/dev/null && break
+        grep -Fqx '[AGENT] waiting' "$out" 2>/dev/null && break
         kill -0 "$pid" 2>/dev/null || break
         sleep 0.25
     done
     kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
 fi
 
-grep -q '^\[AGENT\] ' "$out" || { echo "the capture has no [AGENT] lines at all"; exit 1; }
+cut -c1-8 "$out" | grep -Fqx '[AGENT] ' || { echo "the capture has no [AGENT] lines at all"; exit 1; }
 
 "$PY" - "$client" "$out" <<'EOF'
 import re, sys

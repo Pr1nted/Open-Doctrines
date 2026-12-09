@@ -38,7 +38,6 @@ import json
 import hashlib
 import os
 import random
-import re
 import sys
 
 TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -56,7 +55,26 @@ MIN_SHARE = 0.5
 # national mix. Three overlapping boxes must not sum to 100 and erase everyone.
 MAX_CONCENTRATED = 92.0
 
-GENERIC_PATTERNS = re.compile(r"\b(Other|Generic|Misc)\b", re.I)
+GENERIC_WORDS = ("other", "generic", "misc")
+# Case-insensitive, the way the matcher this replaced was: dotted and dotless
+# I count as "i", and the long s as "s".
+_FOLDS = {"i": "iIİı", "s": "sSſ"}
+
+
+def _is_word(c):
+    return c.isalnum() or c == "_"
+
+
+def is_generic(name):
+    """True if name holds Other, Generic or Misc as a whole word, any case."""
+    for word in GENERIC_WORDS:
+        n = len(word)
+        for p in range(len(name) - n + 1):
+            if all(name[p + k] in _FOLDS.get(c, c + c.upper()) for k, c in enumerate(word)) \
+                    and (p == 0 or not _is_word(name[p - 1])) \
+                    and (p + n == len(name) or not _is_word(name[p + n])):
+                return True
+    return False
 
 
 def load_groups():
@@ -95,7 +113,7 @@ def clean_composition(groups, aliases):
     out = []
     for name, base in groups:
         name = aliases.get(name, name)
-        if GENERIC_PATTERNS.search(name.strip()):
+        if is_generic(name.strip()):
             continue
         out.append((name, float(base)))
     return out

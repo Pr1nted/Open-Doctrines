@@ -104,9 +104,25 @@ function Read-Lines($log, $tag) {
     if (-not (Test-Path $log)) { return @() }
     return @(Get-Content -LiteralPath $log -ErrorAction SilentlyContinue | Where-Object { $_.StartsWith($tag) })
 }
+# The digits and dots between the first "scale=" (any case) that has some and a
+# comma after them, or -1.
+function Get-Scale($s) {
+    if (-not $s) { return -1 }
+    $s = [string]$s
+    $i = $s.IndexOf("scale=", [StringComparison]::OrdinalIgnoreCase)
+    while ($i -ge 0) {
+        $j = $i + 6; $k = $j
+        while ($k -lt $s.Length -and "0123456789.".IndexOf($s[$k]) -ge 0) { $k++ }
+        if ($k -gt $j -and $k -lt $s.Length -and $s[$k] -eq [char]',') { return [double]$s.Substring($j, $k - $j) }
+        $i = $s.IndexOf("scale=", $i + 1, [StringComparison]::OrdinalIgnoreCase)
+    }
+    return -1
+}
 function Parse-Kv($line) {
     $kv = @{}
-    foreach ($t in ($line -split "\s+")) { $p = $t -split "=", 2; if ($p.Count -eq 2) { $kv[$p[0]] = $p[1] } }
+    # Split on each whitespace character: the empty pieces between a run of
+    # them have no "=" and are skipped, as before.
+    foreach ($t in ([string]$line).Split([char[]]@(' ', "`t", "`r", "`n", "`f", "`v"))) { $p = $t.Split([char[]]@('='), 2); if ($p.Count -eq 2) { $kv[$p[0]] = $p[1] } }
     return $kv
 }
 
@@ -167,7 +183,7 @@ foreach ($leg in $Legs) {
 
     # The leg must be what it says it is, or it proves nothing.
     $dpi = (Read-Lines $log "[DPI]") | Select-Object -First 1
-    $gotScale = if ($dpi -match "scale=([0-9.]+),") { [double]$Matches[1] } else { -1 }
+    $gotScale = Get-Scale $dpi
     $checks++
     if ([Math]::Abs($gotScale - $leg.Scale) -lt 0.01) {
         Write-Host "  ok   ${name}: content scale $gotScale, client $($g.W)x$($g.H)  $dpi"
@@ -206,7 +222,7 @@ foreach ($leg in $Legs) {
         if ($lines.Count -le $before) { Write-Host "  FAIL $name win ($px,$py): no [POINTER] line"; $fail++; continue }
         $line = $lines[-1]
         $kv = Parse-Kv $line
-        $gx0, $gy0 = $kv["got"] -split ","; $rw, $rh = $kv["render"] -split "x"
+        $gx0, $gy0 = ([string]$kv["got"]).Split(','); $rw, $rh = ([string]$kv["render"]).Split([char[]]@('x', 'X'))
         $ui = [double]$kv["ui"]
         $ex = $px * [double]$rw / $g.W; $ey = $py * [double]$rh / $g.H
         $gx = [double]$gx0 * $ui; $gy = [double]$gy0 * $ui

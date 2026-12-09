@@ -75,10 +75,28 @@ run)
         "$root/tools/campaign_sync.sh" pull
         # The server pushes after every turn; this says so in the config.
         python3 - "$dir/server.json" "$root/tools/campaign_sync.sh push" <<'PY'
-import re, sys
+import sys
 p, cmd = sys.argv[1], sys.argv[2]
 s = open(p).read()
-s = re.sub(r'"checkpoint-command": [^,\n]+', '"checkpoint-command": "%s"' % cmd, s)
+def set_value(s, key, text):
+    """Each `"key": <value>` -- the value running to the next comma or newline,
+    at least one character of it -- becomes `"key": text`. Returns (s, count)."""
+    needle = '"%s": ' % key
+    out, i, n = [], 0, 0
+    while True:
+        j = s.find(needle, i)
+        if j < 0:
+            break
+        end = j + len(needle)
+        while end < len(s) and s[end] not in ",\n":
+            end += 1
+        if end == j + len(needle):        # no value here: keep looking
+            out.append(s[i:j + 1]); i = j + 1
+            continue
+        out.append(s[i:j]); out.append(needle + text); i = end; n += 1
+    out.append(s[i:])
+    return "".join(out), n
+s, _ = set_value(s, "checkpoint-command", '"%s"' % cmd)
 open(p, "w").write(s)
 PY
     fi
@@ -199,7 +217,7 @@ log)
     ;;
 status)
     case "$(uname -s)" in
-    Darwin) launchctl list | grep "$label" || echo "not running"
+    Darwin) launchctl list | grep -F "$label" || echo "not running"
             tail -n 15 "$HOME/Library/Logs/OpenDoctrinesCampaign.log" 2>/dev/null || true ;;
     Linux)  systemctl --user status opendoctrines-campaign.service --no-pager | head -20 || true ;;
     esac

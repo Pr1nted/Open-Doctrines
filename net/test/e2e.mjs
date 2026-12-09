@@ -87,7 +87,7 @@ r = await post("/account/nickname", { nickname: "Vladimir" }, token);
 t("the first nickname change succeeds", r.status === 200 && r.json.account.nickname === "Vladimir", JSON.stringify(r.json));
 r = await post("/account/nickname", { nickname: "Vladislav" }, token);
 t("the second is refused by the cooldown", r.status === 429, JSON.stringify(r.json));
-t("and the message says 7 days", /7 days/.test(r.json.message || ""), r.json.message);
+t("and the message says 7 days", String(r.json.message || "").includes("7 days"), r.json.message);
 r = await post("/account/nickname", { nickname: "hello!" }, token);
 t("an invalid nickname is refused", r.status === 400 && r.json.error === "charset");
 
@@ -106,7 +106,7 @@ t("a wrong admin secret gets 404, not 403", r.status === 404);
 // --- export ---
 r = await get("/account/export", token);
 t("export returns every field", r.status === 200 && !!r.json.account.linkedIdentities[0].subjectHash);
-t("and says plainly that no email was collected", /never collected your email/i.test(JSON.stringify(r.json)));
+t("and says plainly that no email was collected", JSON.stringify(r.json).toLowerCase().includes("never collected your email"));
 
 // --- viewer links: the real router, real KV, real HTTP ---
 //
@@ -142,7 +142,7 @@ t("the second use still works", page.status === 200);
 page = await fetch(`${B}/j/${link.token}`);
 html = await page.text();
 t("the third is refused", page.status === 410);
-t("and says the link was used up", /used up/.test(html), html.slice(0, 200));
+t("and says the link was used up", html.includes("used up"), html.slice(0, 200));
 
 page = await fetch(`${B}/j/abcdefghjk`);
 t("an unknown token renders a page rather than an error", page.status === 410);

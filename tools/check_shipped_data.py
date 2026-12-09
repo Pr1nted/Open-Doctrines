@@ -13,7 +13,6 @@ list nor tools/release.py's KNOWN_USER_DATA.
 """
 
 import os
-import re
 import subprocess
 import sys
 
@@ -22,24 +21,48 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import release  # noqa: E402
 
 
+def quoted_strings(text):
+    """Every non-empty "..." in text, left to right, no escapes."""
+    out, i = [], text.find('"')
+    while i >= 0:
+        j = text.find('"', i + 1)
+        if j < 0:
+            break
+        if j == i + 1:          # "" is not a name; its closing quote may open one
+            i = j
+            continue
+        out.append(text[i + 1:j])
+        i = text.find('"', j + 1)
+    return out
+
+
 def cmake_list():
     # Comments first: the block's own comments contain parentheses.
     lines = open(os.path.join(ROOT, "CMakeLists.txt"), encoding="utf-8").read().splitlines()
     code = "\n".join(line.split("#", 1)[0] for line in lines)
-    m = re.search(r"set\(OD_SHIPPED_DATA\b([^)]*)\)", code)
-    if not m:
-        sys.exit("CMakeLists.txt: no set(OD_SHIPPED_DATA ...)")
-    return set(m.group(1).split())
+    key = "set(OD_SHIPPED_DATA"
+    at = code.find(key)
+    while at >= 0:
+        start = at + len(key)
+        nxt = code[start:start + 1]
+        if not (nxt.isalnum() or nxt == "_"):      # a whole word, not OD_SHIPPED_DATAX
+            end = code.find(")", start)
+            if end >= 0:
+                return set(code[start:end].split())
+        at = code.find(key, at + 1)
+    sys.exit("CMakeLists.txt: no set(OD_SHIPPED_DATA ...)")
 
 
 def odstate_list():
     """The names src/OdState.cpp treats as the build's rather than the player's."""
     src = open(os.path.join(ROOT, "src", "OdState.cpp"), encoding="utf-8").read()
-    m = re.search(r"const char\* kShipped\[\] = \{(.*?)\};", src, re.S)
-    if not m:
+    key = "const char* kShipped[] = {"
+    a = src.find(key)
+    b = src.find("};", a + len(key)) if a >= 0 else -1
+    if b < 0:
         sys.exit("src/OdState.cpp: no kShipped[]")
-    body = "\n".join(line.split("//", 1)[0] for line in m.group(1).splitlines())
-    return set(re.findall(r'"([^"]+)"', body))
+    body = "\n".join(line.split("//", 1)[0] for line in src[a + len(key):b].splitlines())
+    return set(quoted_strings(body))
 
 
 def main():

@@ -116,7 +116,7 @@ build_probe() {
              /usr/local/Cellar/emscripten/*/libexec/llvm/bin/clang \
              /opt/homebrew/opt/llvm/bin/clang; do
         [ -x "$c" ] || continue
-        if "$c" --print-targets 2>/dev/null | grep -qi wasm32; then cc="$c"; break; fi
+        if "$c" --print-targets 2>/dev/null | grep -Fqi wasm32; then cc="$c"; break; fi
     done
     [ -n "$cc" ] || { echo "--bridge-check needs a wasm32-capable clang" >&2; exit 1; }
     "$cc" --target=wasm32 -nostdlib -O2 -I "$root/sdk" \

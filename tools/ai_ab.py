@@ -55,14 +55,29 @@ thing that decides whether a change generalises.
 import argparse
 import json
 import os
-import re
 import statistics
 import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESULTS = os.path.join(ROOT, "build", "ai_ab_results.json")
-LAND = re.compile(r"^\[EVAL\] land held\s+([0-9.]+)%")
+LAND = "[EVAL] land held"
+
+
+def land_held(line):
+    """The percentage on an "[EVAL] land held  NN.N%" line, as text, or None."""
+    if not line.startswith(LAND):
+        return None
+    rest = line[len(LAND):]
+    num = rest.lstrip()
+    if num == rest:
+        return None             # at least one space after "held"
+    n = 0
+    while n < len(num) and num[n] in "0123456789.":
+        n += 1
+    if n == 0 or num[n:n + 1] != "%":
+        return None
+    return num[:n]
 
 # Fixed and arbitrary, which is the point: every run must use the SAME worlds or
 # two results are not comparable. Extending the list is fine; reordering it is
@@ -88,9 +103,9 @@ def run_one(binary, seed, turns, maps, difficulty, exploit, model):
         print(f"  seed {seed}: FAILED ({e})")
         return None
     for line in out.splitlines():
-        m = LAND.match(line)
-        if m:
-            return float(m.group(1)) / 100.0
+        pct = land_held(line)
+        if pct is not None:
+            return float(pct) / 100.0
     print(f"  seed {seed}: no 'land held' line in {len(out.splitlines())} lines")
     return None
 

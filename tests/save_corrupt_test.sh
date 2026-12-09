@@ -125,9 +125,9 @@ load() {  # load <save> <logfile> -> echoes the exit status
 #    does not load, "the bad one did not load either" is not a result.
 out="$work/good.log"
 rc=$(load ProbeGood.odsv "$out")
-if [ "$rc" -eq 0 ] && grep -q "world loaded:" "$out"; then
+if [ "$rc" -eq 0 ] && grep -Fq "world loaded:" "$out"; then
     ok "a sound save still loads"
-    note "$(grep -o 'world loaded:.*' "$out" | head -1)"
+    note "$(awk '(i = index($0, "world loaded:")) { print substr($0, i) }' "$out" | head -1)"
 else
     bad "a sound save still loads"
     note "exit $rc"
@@ -136,7 +136,7 @@ else
     # already finished. The load prints a [LOAD]/[MEM] line per phase, so the
     # tail says exactly where it died -- print it.
     echo "      --- what the server said (last 25 lines) ---"
-    tail -25 "$out" | sed 's/^/      /'
+    tail -25 "$out" | awk '{print "      " $0}'
 fi
 
 # 2. THE REGRESSION. Exit 134 here was the shipped bug.
@@ -144,7 +144,7 @@ out="$work/badstate.log"
 rc=$(load ProbeBadState.odsv "$out")
 if [ "$rc" -ge 128 ]; then
     bad "a damaged state.json does not kill the process"
-    note "killed by signal $((rc - 128)) -- $(grep -i 'terminating\|libc++abi' "$out" | head -1)"
+    note "killed by signal $((rc - 128)) -- $(awk '{ l = tolower($0) } index(l, "terminating") || index(l, "libc++abi")' "$out" | head -1)"
 elif [ "$rc" -eq 0 ]; then
     bad "a damaged state.json does not kill the process"
     note "loaded a damaged save as though it were sound"
@@ -155,7 +155,7 @@ fi
 
 # 3. AND IT SAYS SO. The report asked for this in as many words: "add error
 #    message before crashing the application".
-if grep -qiE "damaged|could not load the world" "$work/badstate.log"; then
+if grep -Fqi -e "damaged" -e "could not load the world" "$work/badstate.log"; then
     ok "and it says the save is damaged"
 else
     bad "and it says the save is damaged"

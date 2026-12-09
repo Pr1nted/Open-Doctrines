@@ -104,7 +104,9 @@ jobs:
                -o -name '.quickjs-src' \) -exec rm -rf {} + 2>/dev/null || true
           mkdir -p "dist/$OUT/docs"
           cp docs/gearbox-*.md docs/modding.md "dist/$OUT/docs/"
-          awk -v kind=sdk '/^## (game|sdk) [0-9]/{ if (p) exit; p = ($2 == kind) } p' CHANGELOG.md > "dist/$OUT/RELEASE-NOTES.md"
+          # A release header is "## game" or "## sdk", a space, and a digit.
+          awk -v kind=sdk '{ h = index($0, "## game ") == 1 ? 9 : index($0, "## sdk ") == 1 ? 8 : 0 }
+               h && substr($0, h, 1) != "" && index("0123456789", substr($0, h, 1)) { if (p) exit; p = ($2 == kind) } p' CHANGELOG.md > "dist/$OUT/RELEASE-NOTES.md"
           (cd dist && zip -qr "$OUT.zip" "$OUT")
           ls -lh dist/*.zip
 
@@ -128,7 +130,10 @@ jobs:
         with: { name: gearbox-sdk, path: dist }
 
       - name: Extract release notes
-        run: awk -v kind=sdk '/^## (game|sdk) [0-9]/{ if (p) exit; p = ($2 == kind) } p' CHANGELOG.md > notes.md
+        run: |
+          # A release header is "## game" or "## sdk", a space, and a digit.
+          awk -v kind=sdk '{ h = index($0, "## game ") == 1 ? 9 : index($0, "## sdk ") == 1 ? 8 : 0 }
+               h && substr($0, h, 1) != "" && index("0123456789", substr($0, h, 1)) { if (p) exit; p = ($2 == kind) } p' CHANGELOG.md > notes.md
 
       - uses: softprops/action-gh-release@v2
         with:

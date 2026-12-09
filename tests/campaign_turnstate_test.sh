@@ -46,38 +46,85 @@ client dev-dave --claim-index 2 --away-idle --seconds 400 --until "TURNSTATE tur
 d=$!; pids+=("$d")
 
 # Bob arrives mid-game, as a spectator, once a few turns have been played.
-wait_for_line "$alog" '^TURNSTATE turn=3' 2400 "$a"
+wait_for_line "$alog" 'TURNSTATE turn=3*' 2400 "$a"
 client dev-bob --seconds 60 --until "TURNSTATE" > "$blog" 2>&1
 wait "$a" "$c" "$d" 2>/dev/null
 
 echo "=== every turn, the state with it ==="
-deltas="$(grep -c '^DELTA' "$alog")"
+deltas="$(count_lines 'DELTA*' "$alog")"
 # Turn 0's came with the world at the start; every turn after has its own.
-states="$(grep -c '^TURNSTATE turn=[1-9]' "$alog")"
+states="$(count_lines 'TURNSTATE turn=[1-9]*' "$alog")"
 check "alice played $turns turns" "[ '$deltas' -ge $turns ]" "deltas=$deltas: $(tail -3 "$alog")"
 check "a state followed every turn" "[ '$states' = '$deltas' ]" "deltas=$deltas states=$states"
-check "no letters in any state" "! grep '^TURNSTATE' '$alog' '$clog' '$blog' | grep -q 'mail=1'"
-check "the map's starting wars came with the world" "grep '^TURNSTATE turn=0 ' '$alog' | grep -qE 'wars=[A-Z]{3}-[A-Z]{3}'" \
-      "$(grep '^TURNSTATE turn=0 ' "$alog")"
+check "no letters in any state" "! lines_like 'TURNSTATE*' '$alog' '$clog' '$blog' | grep -qF 'mail=1'"
+U='[ABCDEFGHIJKLMNOPQRSTUVWXYZ]'   # spelled out: [A-Z] follows the locale's collation
+check "the map's starting wars came with the world" "has_line 'TURNSTATE turn=0 *wars=$U$U$U-$U$U$U*' '$alog'" \
+      "$(lines_like 'TURNSTATE turn=0 *' "$alog")"
 
 # A war the server declared during turn k must be in the state for turn k.
 python3 - "$work/server.log" "$alog" <<'PY' > "$work/declared.txt"
-import re, sys
+import sys
 log, alog = sys.argv[1], sys.argv[2]
+
+def run(s, i, ok):
+    """The end of the run of characters from i on that satisfy ok."""
+    while i < len(s) and ok(s[i]):
+        i += 1
+    return i
+
+def word(c):
+    return c.isalnum() or c == "_"
+
+def resolved_turn(line):          # "... turn <n> resolved ..." -> n
+    i = line.find("turn ")
+    while i >= 0:
+        e = run(line, i + 5, str.isdecimal)
+        if e > i + 5 and line.startswith(" resolved", e):
+            return int(line[i + 5:e])
+        i = line.find("turn ", i + 1)
+    return None
+
+def war_declared(line):           # "[WAR] A declares war on B..." -> (A, B)
+    if not line.startswith("[WAR] "):
+        return None
+    e = run(line, 6, word)
+    if e == 6 or not line.startswith(" declares war on ", e):
+        return None
+    b = e + len(" declares war on ")
+    f = run(line, b, word)
+    return (line[6:e], line[b:f]) if f > b else None
+
+def turn_state(line):             # "TURNSTATE turn=<n> ... wars=W riso=R..." -> (n, W, R)
+    if not line.startswith("TURNSTATE turn="):
+        return None
+    e = run(line, 15, str.isdecimal)
+    if e == 15 or line[e:e + 1] != " ":
+        return None
+    nonspace = lambda c: not c.isspace()
+    w = line.rfind("wars=")
+    while w > e:                  # the last wars= that a riso= follows
+        we = run(line, w + 5, nonspace)
+        if line.startswith(" riso=", we):
+            return (int(line[15:e]), line[w + 5:we], line[we + 6:run(line, we + 6, nonspace)])
+        w = line.rfind("wars=", 0, w)
+    return None
+
 turn, found = 1, []
 for line in open(log, errors="replace"):
-    m = re.search(r"turn (\d+) resolved", line)
-    if m: turn = int(m.group(1)) + 1; continue
-    m = re.match(r"\[WAR\] (\w+) declares war on (\w+)", line)
-    if m: found.append((turn, "-".join(sorted(m.groups()))))
+    t = resolved_turn(line)
+    if t is not None: turn = t + 1; continue
+    m = war_declared(line)
+    if m: found.append((turn, "-".join(sorted(m))))
 states = {}
 for line in open(alog):
-    m = re.match(r"TURNSTATE turn=(\d+) .*wars=(\S*) riso=(\S*)", line)
-    if m: states[int(m.group(1))] = (set(m.group(2).split(",")), set(m.group(3).split(",")))
+    m = turn_state(line)
+    if m: states[m[0]] = (set(m[1].split(",")), set(m[2].split(",")))
 # A war on a rebel state that was crushed in the same turn ended with it, and
 # rightly is not there: only wars whose rebel side still exists are owed.
+def rebel_id(s):                  # R followed by digits only
+    return len(s) > 1 and s[0] == "R" and s[1:].isdecimal()
 def alive(t, w):
-    return all(not re.fullmatch(r"R\d+", s) or s in states[t][1] for s in w.split("-"))
+    return all(not rebel_id(s) or s in states[t][1] for s in w.split("-"))
 checked = [(t, w) for t, w in found if t in states and alive(t, w)]
 missing = [(t, w) for t, w in checked if w not in states[t][0]]
 print(len(checked), len(missing), " ".join("%d:%s" % x for x in missing[:5]))
@@ -87,9 +134,9 @@ check "the server declared wars to check against" "[ '$nwars' -gt 0 ]"
 check "every war it declared reached the players ($nwars)" "[ '$nmissing' = 0 ]" "missing: $why"
 
 echo "=== rebel states ==="
-last="$(grep '^TURNSTATE' "$alog" | tail -1)"
-rebels="$(printf '%s' "$last" | sed -n 's/.* rebels=\([0-9]*\).*/\1/p')"
-named="$(printf '%s' "$last" | sed -n 's/.* named=\([0-9]*\).*/\1/p')"
+last="$(lines_like 'TURNSTATE*' "$alog" | tail -1)"
+rebels="$(printf '%s' "$last" | field rebels)"
+named="$(printf '%s' "$last" | field named)"
 if [ "${rebels:-0}" -gt 0 ]; then
     check "every rebel state arrives named and flagged ($rebels)" "[ '$named' = '$rebels' ]" "$last"
 else
@@ -97,29 +144,42 @@ else
 fi
 
 echo "=== a late joiner ==="
-check "bob got the world" "grep -q '^SNAPSHOT' '$blog'" "$(tail -3 "$blog")"
-check "and the state with it" "grep -q '^TURNSTATE' '$blog'" "$(tail -3 "$blog")"
+check "bob got the world" "has_line 'SNAPSHOT*' '$blog'" "$(tail -3 "$blog")"
+check "and the state with it" "has_line 'TURNSTATE*' '$blog'" "$(tail -3 "$blog")"
 
 echo "=== who the AI plays ==="
-amine="$(grep '^TURNSTATE' "$alog" | sed -n 's/.* my=\([0-9]*\).*/\1/p' | sort -u)"
-cmine="$(grep '^TURNSTATE' "$clog" | sed -n 's/.* my=\([0-9]*\).*/\1/p' | sort -u)"
+amine="$(lines_like 'TURNSTATE*' "$alog" | field my | sort -u)"
+cmine="$(lines_like 'TURNSTATE*' "$clog" | field my | sort -u)"
 check "alice and carol each hold a country" "[ -n '$amine' ] && [ '$amine' != 0 ] && [ -n '$cmine' ] && [ '$cmine' != 0 ]" \
       "alice=$amine carol=$cmine"
-aseen="$(grep '^TURNSTATE' "$alog" | sed -n 's/.*\( alloc=[^ ]* active=[^ ]*\).*/\1/p' | sort -u | wc -l | tr -d ' ')"
-cseen="$(grep '^TURNSTATE' "$clog" | sed -n 's/.*\( alloc=[^ ]* active=[^ ]*\).*/\1/p' | sort -u | wc -l | tr -d ' ')"
+# " alloc=X active=Y" from each state in a log: this seat's research, as sent.
+research_of() {
+    lines_like 'TURNSTATE*' "$1" | awk '{
+        at = 0; from = 0
+        while ((i = index(substr($0, from + 1), " alloc=")) > 0) { at = from + i; from = at }
+        if (!at) next
+        r = substr($0, at + 7); sp = index(r, " "); if (!sp) next
+        alloc = substr(r, 1, sp - 1); r = substr(r, sp)
+        if (index(r, " active=") != 1) next
+        r = substr(r, 9); sp = index(r, " "); if (sp) r = substr(r, 1, sp - 1)
+        print " alloc=" alloc " active=" r
+    }'
+}
+aseen="$(research_of "$alog" | sort -u | wc -l | tr -d ' ')"
+cseen="$(research_of "$clog" | sort -u | wc -l | tr -d ' ')"
 check "alice submitted, so the AI never touched her research" "[ '$aseen' = 1 ]" \
-      "$(grep '^TURNSTATE' "$alog" | sed -n 's/.*\( alloc=[^ ]* active=[^ ]*\).*/\1/p' | sort -u | tr '\n' '|')"
+      "$(research_of "$alog" | sort -u | tr '\n' '|')"
 check "carol did not, so the AI played her (absent: AI)" "[ '$cseen' -gt 1 ]" \
-      "$(grep '^TURNSTATE' "$clog" | sed -n 's/.*\( alloc=[^ ]* active=[^ ]*\).*/\1/p' | sort -u | tr '\n' '|')"
-dseen="$(grep '^TURNSTATE' "$dlog" | sed -n 's/.*\( alloc=[^ ]* active=[^ ]*\).*/\1/p' | sort -u | wc -l | tr -d ' ')"
+      "$(research_of "$clog" | sort -u | tr '\n' '|')"
+dseen="$(research_of "$dlog" | sort -u | wc -l | tr -d ' ')"
 check "dave did not either, but asked to be left idle -- and was" "[ '$dseen' = 1 ]" \
-      "$(grep '^TURNSTATE' "$dlog" | sed -n 's/.*\( alloc=[^ ]* active=[^ ]*\).*/\1/p' | sort -u | tr '\n' '|')"
+      "$(research_of "$dlog" | sort -u | tr '\n' '|')"
 
 # Money lives on the country record, which no delta carried: a player's own
 # treasury sat at its join-time value for the whole game.
-moneys="$(grep '^TURNSTATE turn=[1-9]' "$alog" | sed -n 's/.* money=\([^ ]*\).*/\1/p' | sort -u | wc -l | tr -d ' ')"
+moneys="$(lines_like 'TURNSTATE turn=[1-9]*' "$alog" | field money | sort -u | wc -l | tr -d ' ')"
 check "alice's treasury reaches her, and moves with the turns" "[ '$moneys' -gt 1 ]" \
-      "$(grep '^TURNSTATE' "$alog" | sed -n 's/.*\( money=[^ ]*\).*/\1/p' | tr '\n' ' ')"
+      "$(lines_like 'TURNSTATE*' "$alog" | field money | awk '{ print " money=" $0 }' | tr '\n' ' ')"
 
 kill -TERM "$server_pid"; wait "$server_pid" 2>/dev/null
 echo

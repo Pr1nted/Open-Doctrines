@@ -70,24 +70,37 @@ if [ "$status" -ge 128 ]; then
 fi
 
 fail=0
-pat='^\[SCRIPT\] script_campaign( \[[^]]*\])?: '
-oks=$(grep -cE "${pat}ok" "$out")
-grep -E "$pat" "$out" | sed -E "s/${pat}/  /"
-if grep -qE "${pat}FAIL" "$out"; then fail=1; fi
-if grep -qE '^\[SCRIPT\] (Failed to load|Error in)' "$out"; then
+# script_line(s, name): s is "[SCRIPT] <name>: ..." or "[SCRIPT] <name> [tag]: ...",
+# the tag holding no "]". Leaves what follows the ": " in R.
+SCRIPT_AWK='
+function script_line(s, name,    t, j) {
+    t = "[SCRIPT] " name
+    if (index(s, t) != 1) return 0
+    s = substr(s, length(t) + 1)
+    if (substr(s, 1, 2) == " [") {
+        j = index(substr(s, 3), "]")
+        if (j > 0 && substr(s, 3 + j, 2) == ": ") { R = substr(s, 5 + j); return 1 }
+    }
+    if (substr(s, 1, 2) == ": ") { R = substr(s, 3); return 1 }
+    return 0
+}'
+oks=$(awk "$SCRIPT_AWK"' script_line($0, "script_campaign") && index(R, "ok") == 1 { n++ } END { print n + 0 }' "$out")
+awk "$SCRIPT_AWK"' script_line($0, "script_campaign") { print "  " R }' "$out"
+if awk "$SCRIPT_AWK"' script_line($0, "script_campaign") && index(R, "FAIL") == 1 { f = 1 } END { exit !f }' "$out"; then fail=1; fi
+if awk 'index($0, "[SCRIPT] Failed to load") == 1 || index($0, "[SCRIPT] Error in") == 1 { f = 1 } END { exit !f }' "$out"; then
     echo "  FAIL  the script reported errors:"
-    grep -E '^\[SCRIPT\] (Failed to load|Error in)' "$out" | sed 's/^/        /'
+    awk 'index($0, "[SCRIPT] Failed to load") == 1 || index($0, "[SCRIPT] Error in") == 1' "$out" | awk '{print "        " $0}'
     fail=1
 fi
-if ! grep -q '^\[SCRIPT\] script_campaign: done$' "$out"; then
+if ! grep -Fqx '[SCRIPT] script_campaign: done' "$out"; then
     echo "  FAIL  the script did not run to the end"
     tail -15 "$out"
     fail=1
 fi
 for want in "ok a task spawned before a wait still runs" "ok a jump inside an if leaves at once" "ok a stop inside an if"; do
-    if ! grep -qE "${pat}${want}" "$out"; then echo "  FAIL  missing: $want"; fail=1; fi
+    if ! awk -v want="$want" "$SCRIPT_AWK"' script_line($0, "script_campaign") && index(R, want) == 1 { f = 1 } END { exit !f }' "$out"; then echo "  FAIL  missing: $want"; fail=1; fi
 done
-if ! grep -qE "${pat}ok a task spawned before a wait still runs" "$out"; then
+if ! awk "$SCRIPT_AWK"' script_line($0, "script_campaign") && index(R, "ok a task spawned before a wait still runs") == 1 { f = 1 } END { exit !f }' "$out"; then
     echo "  FAIL  a task spawned by a flow that then waits never ran"
     fail=1
 fi
@@ -144,7 +157,7 @@ rm -f "$work/data/saves/CampaignSave.odsv"
     > "$work/sim.log" 2>&1
 save="$work/data/saves/CampaignSave.odsv"
 if [ ! -f "$save" ]; then
-    if grep -q '^\[SIM\]' "$work/sim.log"; then
+    if awk 'index($0, "[SIM]") == 1 { f = 1 } END { exit !f }' "$work/sim.log"; then
         echo "  FAIL  the simulation made no save"; tail -10 "$work/sim.log"; exit 1
     fi
     echo "  the game binary could not run here -- the save round trip is skipped"
@@ -169,16 +182,16 @@ fi
 "$srv" --data "$work/data" --load "$save" --check > "$work/load.log" 2>&1
 # The re-run at load executes turn 0 again -- the secession included -- before
 # the save's own state replaces it. It must not trip over its own country.
-if grep -qE '^\[SCRIPT\] (Failed to load|Error in)' "$work/load.log"; then
+if awk 'index($0, "[SCRIPT] Failed to load") == 1 || index($0, "[SCRIPT] Error in") == 1 { f = 1 } END { exit !f }' "$work/load.log"; then
     echo "  FAIL  reopening the save reported script errors:"
-    grep -E '^\[SCRIPT\] (Failed to load|Error in)' "$work/load.log" | sed 's/^/        /'
+    awk 'index($0, "[SCRIPT] Failed to load") == 1 || index($0, "[SCRIPT] Error in") == 1' "$work/load.log" | awk '{print "        " $0}'
     fail=1
 fi
-if grep -q '^\[SCRIPT\] restored 1 waiting flow(s), 1 variable(s)$' "$work/load.log"; then
+if grep -Fqx '[SCRIPT] restored 1 waiting flow(s), 1 variable(s)' "$work/load.log"; then
     echo "  ok reopened, the script resumes where it was"
 else
     echo "  FAIL  reopened, the script did not resume where it was"
-    grep SCRIPT "$work/load.log" | sed 's/^/        /'
+    grep -F SCRIPT "$work/load.log" | awk '{print "        " $0}'
     fail=1
 fi
 exit $fail

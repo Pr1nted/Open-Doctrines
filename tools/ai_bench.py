@@ -69,7 +69,6 @@ import atexit
 import json
 import os
 import random
-import re
 import shutil
 import statistics
 import subprocess
@@ -182,13 +181,120 @@ def find_binary():
 # Two shapes matter in the [EVAL] block: the headline ADVANTAGE line, and the
 # two-column "metric  model  random" rows. Histogram rows (which carry a '/' or
 # a '%)') are skipped -- they are per-action detail, not a per-run scalar.
-ADV_RE = re.compile(r"ADVANTAGE\s+([\d.]+)x")
-LAND_RE = re.compile(r"land held\s+([\d.]+)%")
-ROW_RE = re.compile(r"^\[EVAL\]\s{4,}(.+?)\s{2,}(-?[\d.]+)\s+(-?[\d.]+)\s*$")
+# A line is described as a sequence of parts: a str is literal text, a tuple
+# of str is "one of these" (captured), and a field reader takes the longest run
+# of its characters (captured, except the spacing readers). fields() returns
+# [whole match, captured...] -- so m[1] is the first field -- or None.
+
+def _run(ok, least=1):
+    def read(s, j):
+        k = j
+        while k < len(s) and ok(s[k]):
+            k += 1
+        return k if k - j >= least else -1
+    return read
+
+
+INT = _run(str.isdecimal)                                   # 12
+DNUM = _run(lambda c: c.isdecimal() or c == ".")            # 1.25
+TOKEN = _run(lambda c: not c.isspace())                     # any non-space run
+SPACE = _run(str.isspace)                                   # spacing: not captured
+SPACE0 = _run(str.isspace, 0)
+SPACE2 = _run(str.isspace, 2)
+
+
+def SNUM(s, j):                                             # -1.25, 3
+    if s.startswith("-", j) and DNUM(s, j + 1) > 0:
+        j += 1
+    return DNUM(s, j)
+
+
+def END(s, j):                                              # trailing spaces, then the end
+    k = SPACE0(s, j)
+    return k if k == len(s) else -1
+
+
+_UNCAPTURED = (SPACE, SPACE0, SPACE2, END)
+
+
+def fields(line, parts, j=0):
+    """Match parts at line[j:]; [whole, captured...] or None."""
+    start, got = j, [None]
+    for part in parts:
+        if isinstance(part, str):
+            if not line.startswith(part, j):
+                return None
+            j += len(part)
+        elif isinstance(part, tuple):
+            for alt in part:
+                if line.startswith(alt, j):
+                    got.append(alt)
+                    j += len(alt)
+                    break
+            else:
+                return None
+        else:
+            k = part(line, j)
+            if k < 0:
+                return None
+            if part not in _UNCAPTURED:
+                got.append(line[j:k])
+            j = k
+    got[0] = line[start:j]
+    return got
+
+
+def find_fields(text, parts):
+    """fields() at the first place in text it matches; parts[0] must be str."""
+    i = text.find(parts[0])
+    while i >= 0:
+        m = fields(text, parts, i)
+        if m:
+            return m
+        i = text.find(parts[0], i + 1)
+    return None
+
+
+def key_then(line, a, tail):
+    """[key, captured...]: key is the SHORTEST non-empty text from line[a]
+    after which tail matches through to the end of the line."""
+    for k in range(a + 1, len(line) + 1):
+        t = fields(line, tail, k)
+        if t:
+            return [line[a:k]] + t[1:]
+    return None
+
+
+def eval_row(line, min_space, tail):
+    """[key, captured...] for "[EVAL]<min_space or more spaces>key<tail>".
+
+    The key is the shortest that lets tail match. If no key after all of the
+    spaces works, one of the spaces may be the key itself -- the last that
+    leaves min_space before it."""
+    if not line.startswith("[EVAL]"):
+        return None
+    p = len("[EVAL]")
+    h = SPACE0(line, p) - p
+    if h < min_space:
+        return None
+    got = key_then(line, p + h, tail)
+    if got:
+        return got
+    for n in range(h - 1, min_space - 1, -1):
+        t = fields(line, tail, p + n + 1)
+        if t:
+            return [line[p + n:p + n + 1]] + t[1:]
+    return None
+
+
+ADV_RE = ("ADVANTAGE", SPACE, DNUM, "x")
+LAND_RE = ("land held", SPACE, DNUM, "%")
+# "[EVAL]" four or more spaces, the metric, two or more spaces, two numbers.
+ROW_RE = (4, (SPACE2, SNUM, SPACE, SNUM, END))
 # "calls answered/issued  0/3   0/4" -- ROW_RE cannot take this (the '/' guard
 # that keeps histogram rows out also excludes it), and it is the single most
 # player-visible number there is: an ally who never comes when called.
-CALLS_RE = re.compile(r"calls answered/issued\s+(\d+)/(\d+)\s+(\d+)/(\d+)")
+CALLS_RE = ("calls answered/issued", SPACE, INT, "/", INT, SPACE, INT, "/", INT)
 # "said yes/was asked  0/28  30/32" -- how often anything was AGREED to.
 #
 # This is the counter that would have caught a live bug for months. Every AI
@@ -196,14 +302,15 @@ CALLS_RE = re.compile(r"calls answered/issued\s+(\d+)/(\d+)\s+(\d+)/(\d+)")
 # formed; with no alliances nobody could issue a call to arms; and with no calls
 # issued the coalition gate saw "0 of 0" and correctly declined to judge an
 # empty denominator. A gate cannot protect a behaviour nothing counts.
-AGREE_RE = re.compile(r"said yes/was asked\s+(\d+)/(\d+)\s+(\d+)/(\d+)")
+AGREE_RE = ("said yes/was asked", SPACE, INT, "/", INT, SPACE, INT, "/", INT)
 # "training      econ 21024323  politics ...  war 0  navy ..."
-TRAIN_RE = re.compile(r"training\s+econ (\d+)\s+politics (\d+)\s+war (\d+)\s+navy (\d+)")
+TRAIN_RE = ("training", SPACE, "econ ", INT, SPACE, "politics ", INT, SPACE, "war ", INT,
+            SPACE, "navy ", INT)
 # The per-world table, e.g. "[EVAL] 1939           1      650      462     1.41x".
 # ONE space after [EVAL], which is what keeps ROW_RE (four or more) from taking
 # these as global metrics. The header row ends in the word ADVANTAGE rather than
 # a number and so does not match.
-WORLD_RE = re.compile(r"^\[EVAL\] (\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([\d.]+)x\s*$")
+WORLD_RE = ("[EVAL] ", TOKEN, SPACE, INT, SPACE, INT, SPACE, INT, SPACE, DNUM, "x", END)
 # "  save   1650/13   ( 0.8%)   1650/786   (47.6%)" -- offered/chosen per action.
 #
 # THE COUNTERS THE REWARD CONSTANTS ARE ACTUALLY ABOUT. Every documented
@@ -223,11 +330,21 @@ WORLD_RE = re.compile(r"^\[EVAL\] (\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([\d.]+)x\s*$"
 # read off a take rate was therefore overstated by more than an order of
 # magnitude, and the high end was flattered too. The shape is the policy; the
 # take rate is the policy seen through the sampler.
-SHAPE_RE = re.compile(r"^\[EVAL\]\s+P (war|econ):(.+?)\s+([\d.]+)\s+\(n=(\d+)\)\s*$")
-TAKE_SECTION_RE = re.compile(r"--\s+(econ|war) action:")
-TAKE_RE = re.compile(
-    r"^\[EVAL\]\s{4,}(.+?)\s+(\d+)/(\d+)\s+\(\s*([\d.]+)%\)"
-    r"\s+(\d+)/(\d+)\s+\(\s*([\d.]+)%\)\s*$")
+# "[EVAL]  P war:" then the action, shortest that lets the rest match.
+SHAPE_RE = (("[EVAL]", SPACE, "P ", ("war", "econ"), ":"),
+            (SPACE, DNUM, SPACE, "(n=", INT, ")", END))
+TAKE_SECTION_RE = ("--", SPACE, ("econ", "war"), " action:")
+TAKE_RE = (4, (SPACE, INT, "/", INT, SPACE, "(", SPACE0, DNUM, "%)",
+               SPACE, INT, "/", INT, SPACE, "(", SPACE0, DNUM, "%)", END))
+
+
+def shape_row(line):
+    """[war|econ, action, probability, n] from a "P war:action" row, or None."""
+    head = fields(line, SHAPE_RE[0])
+    if not head:
+        return None
+    got = key_then(line, len(head[0]), SHAPE_RE[1])
+    return None if got is None else [head[1]] + got
 
 
 def parse(text):
@@ -245,54 +362,54 @@ def parse(text):
     takes = {}
     shapes = {}
     for ln in text.splitlines():
-        m = SHAPE_RE.match(ln.rstrip())
+        m = shape_row(ln.rstrip())
         if m:
-            shapes[f"shape {m.group(1)}:{m.group(2).strip()}"] = float(m.group(3))
+            shapes[f"shape {m[0]}:{m[1].strip()}"] = float(m[2])
             continue
-        m = TAKE_SECTION_RE.search(ln)
+        m = find_fields(ln, TAKE_SECTION_RE)
         if m:
-            section = m.group(1)
+            section = m[1]
             continue
-        m = TAKE_RE.match(ln.rstrip())
+        m = eval_row(ln.rstrip(), *TAKE_RE)
         if m and section:
-            key = f"take {section}:{m.group(1).strip()}"
-            # Printed "offered/chosen", so groups 2 and 5 are the denominators.
-            off, cho = int(m.group(2)), int(m.group(3))
-            roff, rcho = int(m.group(5)), int(m.group(6))
+            key = f"take {section}:{m[0].strip()}"
+            # Printed "offered/chosen", so fields 1 and 4 are the denominators.
+            off, cho = int(m[1]), int(m[2])
+            roff, rcho = int(m[4]), int(m[5])
             a = takes.setdefault(key, [0, 0, 0, 0])
             a[0] += off; a[1] += cho; a[2] += roff; a[3] += rcho
             continue
-        m = CALLS_RE.search(ln)
+        m = find_fields(ln, CALLS_RE)
         if m:
-            ca += int(m.group(1)); ci += int(m.group(2))
-            ra += int(m.group(3)); ri += int(m.group(4))
-        m = AGREE_RE.search(ln)
+            ca += int(m[1]); ci += int(m[2])
+            ra += int(m[3]); ri += int(m[4])
+        m = find_fields(ln, AGREE_RE)
         if m:
-            ya += int(m.group(1)); yi += int(m.group(2))
-            za += int(m.group(3)); zi += int(m.group(4))
-        m = TRAIN_RE.search(ln)
+            ya += int(m[1]); yi += int(m[2])
+            za += int(m[3]); zi += int(m[4])
+        m = find_fields(ln, TRAIN_RE)
         if m:
             for i, mod in enumerate(("econ", "politics", "war", "navy")):
-                out[f"updates {mod}"] = (float(m.group(i + 1)), 0.0)
+                out[f"updates {mod}"] = (float(m[i + 1]), 0.0)
             continue
-        m = WORLD_RE.match(ln.rstrip())
+        m = fields(ln.rstrip(), WORLD_RE)
         if m:
             # Filed as an ordinary metric so it inherits the seed aggregation
             # and the bootstrap interval for free: "world 1939 ADVANTAGE" then
             # gets error bars across seeds exactly as the headline does.
-            out[f"world {m.group(1)} ADVANTAGE"] = (float(m.group(5)), 1.0)
-        m = ADV_RE.search(ln)
+            out[f"world {m[1]} ADVANTAGE"] = (float(m[5]), 1.0)
+        m = find_fields(ln, ADV_RE)
         if m:
-            adv.append(float(m.group(1)))
-        m = LAND_RE.search(ln)
+            adv.append(float(m[1]))
+        m = find_fields(ln, LAND_RE)
         if m:
-            land.append(float(m.group(1)))
-        m = ROW_RE.match(ln.rstrip())
+            land.append(float(m[1]))
+        m = eval_row(ln.rstrip(), *ROW_RE)
         if m:
-            key = m.group(1).strip()
+            key = m[0].strip()
             if "/" in key or key.endswith("%)"):
                 continue
-            a, b = float(m.group(2)), float(m.group(3))
+            a, b = float(m[1]), float(m[2])
             prev = out.get(key, (0.0, 0.0))
             out[key] = (prev[0] + a, prev[1] + b)
     if adv:

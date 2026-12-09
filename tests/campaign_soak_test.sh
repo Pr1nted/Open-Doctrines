@@ -36,7 +36,7 @@ ok "the server opens a session"
 
 client dev-alice --claim-index 0 --submit --seconds 100000 > "$work/alice.log" 2>&1 &
 pids+=("$!")
-for _ in $(seq 1 100); do grep -q "^ROSTER me=[1-9]" "$work/alice.log" && break; sleep 0.1; done
+wait_for_line "$work/alice.log" 'ROSTER me=[1-9]*' 100
 client dev-bob --claim-index 1 --submit --seconds 100000 > "$work/bob.log" 2>&1 &
 pids+=("$!")
 
@@ -56,7 +56,13 @@ while :; do
         tail -20 "$work/server.log"
         break
     fi
-    t="$(grep -c 'turn [0-9]* resolved' "$work/server.log")"
+    # Lines saying "turn <digits> resolved" anywhere.
+    t="$(awk '{ s = $0
+                while ((i = index(s, "turn ")) > 0) {
+                    s = substr(s, i + 5); n = 0
+                    while (n < length(s) && index("0123456789", substr(s, n + 1, 1))) n++
+                    if (index(substr(s, n + 1), " resolved") == 1) { c++; next }
+                } } END { print c + 0 }' "$work/server.log")"
     if [ "$t" = "$last_turn" ]; then
         stall=$((stall + 1))
         if [ "$stall" -ge 120 ]; then bad "turns keep advancing" "stuck at turn $t for 2 minutes"; break; fi
@@ -70,8 +76,8 @@ while :; do
     if [ $((t / 10)) -gt "$drive_by" ]; then
         drive_by=$((t / 10))
         client "visitor-$t" --seconds 30 --until SNAPSHOT > "$work/visitor.log" 2>&1
-        b="$(sed -n 's/^SNAPSHOT turn=[0-9]* bytes=\([0-9]*\).*/\1/p' "$work/visitor.log" | tail -1)"
-        bt="$(sed -n 's/^SNAPSHOT turn=\([0-9]*\) .*/\1/p' "$work/visitor.log" | tail -1)"
+        b="$(lines_like 'SNAPSHOT turn=* bytes=*' "$work/visitor.log" | field bytes | tail -1)"
+        bt="$(lines_like 'SNAPSHOT turn=* *' "$work/visitor.log" | field turn | tail -1)"
         [ -n "$b" ] && [ "$b" -gt "$max_snapshot" ] && max_snapshot="$b"
         # PER TURN PLAYED, NOT PER SAMPLE. The visitor waits up to 30 s for its
         # world while the two players keep resolving turns in well under a
@@ -87,7 +93,7 @@ while :; do
         samples+=("$t:$rss")
         [ "$warm" = 0 ] && [ "$t" -ge 20 ] && warm="$rss"
         size=$(( $(wc -c < "$save") / 1024 ))
-        peers="$(sed -n 's/.*peers=\([0-9]*\).*/\1/p' "$work/bob.log" | tail -1)"
+        peers="$(value_after "peers=" < "$work/bob.log" | leading_digits | tail -1)"
         [ -n "$peers" ] && [ "$peers" -gt "$max_peers" ] && max_peers="$peers"
         printf '    turn %4d  rss %4s MB  save %6d KB  snapshot %7s B  roster %s\n' \
                "$t" "$rss" "$size" "${b:-?}" "${peers:-?}"
@@ -125,7 +131,7 @@ check "a late joiner's world stays well under the relay's 8 MB (${max_projected}
       "[ '$max_projected' -gt 0 ] && [ '$max_projected' -lt 4194304 ]"
 check "the roster did not keep every passer-by (max $max_peers)" \
       "[ '$max_peers' -le 40 ]"
-check "no turn was reported unsaved" "! grep -q 'appendTurn failed' '$work/server.log'"
+check "no turn was reported unsaved" "! grep -qF 'appendTurn failed' '$work/server.log'"
 echo "    $last_turn turns in ${elapsed}s"
 
 od_stop_server "$server_pid" "$work/commands.txt"; wait "$server_pid"; rc=$?

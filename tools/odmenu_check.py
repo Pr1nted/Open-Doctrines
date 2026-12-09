@@ -27,7 +27,6 @@ import argparse
 import glob
 import json
 import os
-import re
 import sys
 import zipfile
 
@@ -51,9 +50,10 @@ def read_theme(path):
     doc = json.loads(files["theme.json"])
     screens = doc.get("screens", {}) if isinstance(doc.get("screens"), dict) else {}
     for name, text in files.items():
-        m = re.fullmatch(r"screens/(.+)\.json", name)
-        if m:
-            screens[m.group(1)] = json.loads(text)
+        sid = name[len("screens/"):-len(".json")]
+        if (name.startswith("screens/") and name.endswith(".json")
+                and len(name) > len("screens/.json") and "\n" not in sid):
+            screens[sid] = json.loads(text)
     doc["screens"] = screens
     return doc
 
@@ -117,11 +117,22 @@ def ids_of(doc):
     return out
 
 
+POINT_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.:-")
+
+
 def tutorial_targets():
     targets = set()
     for f in glob.glob(os.path.join(ROOT, "data", "dialog", "en", "*.oddlg")):
-        for m in re.finditer(r"\bpoint=([A-Za-z0-9_.:-]+)", open(f, encoding="utf-8").read()):
-            targets.add(m.group(1))
+        text = open(f, encoding="utf-8").read()
+        i = text.find("point=")
+        while i >= 0:
+            j = k = i + len("point=")
+            if i == 0 or not (text[i - 1].isalnum() or text[i - 1] == "_"):
+                while k < len(text) and text[k] in POINT_CHARS:
+                    k += 1
+            if k > j:
+                targets.add(text[j:k])
+            i = text.find("point=", max(k, i + 1))
     return targets
 
 

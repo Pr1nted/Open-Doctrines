@@ -74,6 +74,9 @@ import {
 import { randomId } from "./util/crypto.js";
 import { hmacId } from "./util/crypto.js";
 import {
+    asciiLower, B64URL, charsBetween, DIGITS, LOWER, stripControls, trimEnd,
+} from "./util/encoding.js";
+import {
     browse, countOwned, getListing, GUIDELINES_VERSION, listOwned, LIMITS as MOD_LIMITS,
     MODMAKER_THRESHOLD, parseDraft, publicListing, publish, reviewed, tagsFrom,
     withdraw,
@@ -124,7 +127,7 @@ export default {
     async fetch(request: Request, env: Env): Promise<Response> {
         if (request.method === "OPTIONS") return preflight();
         const url = new URL(request.url);
-        const path = url.pathname.replace(/\/+$/, "") || "/";
+        const path = trimEnd(url.pathname, "/") || "/";
 
         try {
             return await route(request, env, url, path);
@@ -135,6 +138,39 @@ export default {
         }
     },
 };
+
+// ------------------------------------------------------- path shapes ----
+//
+// One segment of a route: a literal it must equal, or a test it must pass.
+type Segment = string | ((segment: string) => boolean);
+
+/**
+ * Match `path` against `/seg/seg/...`, segment for segment, with nothing left
+ * over. On a match: [path, ...the segments that a TEST matched], so a route's
+ * captures are [1], [2], ... in order. Otherwise null. No segment can contain
+ * a "/", which is what `[^/]` said in the patterns these replaced.
+ */
+function matchRoute(path: string, ...pattern: Segment[]): string[] | null {
+    if (!path.startsWith("/")) return null;
+    const parts = path.slice(1).split("/");
+    if (parts.length !== pattern.length) return null;
+    const captured = [path];
+    for (let i = 0; i < parts.length; i++) {
+        const want = pattern[i]!;
+        const part = parts[i]!;
+        if (typeof want === "string") {
+            if (part !== want) return null;
+        } else {
+            if (!want(part)) return null;
+            captured.push(part);
+        }
+    }
+    return captured;
+}
+
+const anySegment = (s: string) => s !== "";
+const modIdSegment = (s: string) => charsBetween(s, LOWER + DIGITS + "._-", 3, 128);
+const turnSegment = (s: string) => charsBetween(s, DIGITS, 1, 9);
 
 async function route(request: Request, env: Env, url: URL, path: string): Promise<Response> {
     const post = request.method === "POST";
@@ -298,7 +334,7 @@ async function route(request: Request, env: Env, url: URL, path: string): Promis
 
     // The page behind a Join button in Discord: a button can only open a URL,
     // and the game's own opendoctrines:// scheme is not one Discord accepts.
-    const lfgJoinMatch = /^\/join\/([^/]+)$/.exec(path);
+    const lfgJoinMatch = matchRoute(path, "join", anySegment);
     if (get && lfgJoinMatch) return joinPage(env, lfgJoinMatch[1]!, url.searchParams.get("at"));
     if (post && path === "/admin/announcement") return adminAnnouncement(request, env);
 
@@ -343,7 +379,7 @@ async function route(request: Request, env: Env, url: URL, path: string): Promis
     // itself never travels through either of these in the clear on a stream --
     // see live/viewerlink.ts for why the code cannot do this job itself.
     if (post && path === "/viewer-link") return viewerLinkCreate(request, env);
-    const joinMatch = /^\/j\/([a-z0-9]{10})$/.exec(path);
+    const joinMatch = matchRoute(path, "j", (s) => charsBetween(s, LOWER + DIGITS, 10, 10));
     if (joinMatch && get) return viewerLinkOpen(env, joinMatch[1]!);
     if (get  && path === "/moderation/announcements") return announcementList(request, env);
     if (post && path === "/moderation/announcement") return announcementEdit(request, env);
@@ -394,7 +430,8 @@ async function route(request: Request, env: Env, url: URL, path: string): Promis
     // `isSessionCode` rather than a shape spelled out here: a code we could not
     // have issued must be refused BEFORE `idFromName`, because reaching the
     // binding is what creates the Durable Object. See lobby/session.ts.
-    const sessionMatch = /^\/session\/([^/]+)(\/ws)?$/.exec(path);
+    const sessionWsMatch = matchRoute(path, "session", anySegment, "ws");
+    const sessionMatch = sessionWsMatch ?? matchRoute(path, "session", anySegment);
     if (sessionMatch && isSessionCode(sessionMatch[1]!)) {
         const code = sessionMatch[1]!;
         const stub = env.LOBBY.get(env.LOBBY.idFromName(code));
@@ -407,7 +444,7 @@ async function route(request: Request, env: Env, url: URL, path: string): Promis
         // closed everyone with 4404 and deleted the session, five seconds
         // after it opened. A host could never connect as one, so the relay had
         // never carried a game.
-        if (sessionMatch[2]) {
+        if (sessionWsMatch) {
             return stub.fetch(new Request("https://lobby/ws" + url.search, request));
         }
         if (get) return withCors(await stub.fetch(new Request("https://lobby/info")));
@@ -416,13 +453,13 @@ async function route(request: Request, env: Env, url: URL, path: string): Promis
     // Following a mod's download link. The ONLY reason this redirect exists
     // rather than the page linking straight to the author's host is that a
     // download nobody passes through is a download nobody can count.
-    const modGetMatch = /^\/mods\/([a-z0-9._-]{3,128})\/get$/.exec(path);
+    const modGetMatch = matchRoute(path, "mods", modIdSegment, "get");
     if (get && modGetMatch) return modDownload(request, env, modGetMatch[1]!);
 
-    const modWithdrawMatch = /^\/mods\/([a-z0-9._-]{3,128})\/withdraw$/.exec(path);
+    const modWithdrawMatch = matchRoute(path, "mods", modIdSegment, "withdraw");
     if (post && modWithdrawMatch) return modWithdraw(request, env, modWithdrawMatch[1]!);
 
-    const modOneMatch = /^\/mods\/([a-z0-9._-]{3,128})$/.exec(path);
+    const modOneMatch = matchRoute(path, "mods", modIdSegment);
     if (get && modOneMatch) return modOne(env, modOneMatch[1]!);
 
     // ------------------------------------------------------- long form ----
@@ -447,7 +484,7 @@ async function route(request: Request, env: Env, url: URL, path: string): Promis
     // code, so an observer holding the code can tell WHETHER a given player has
     // submitted for a turn. In a game where the host announces who is still to
     // move, that is not a secret.
-    const turnMatch = /^\/session\/([^/]+)\/turn\/(\d{1,9})$/.exec(path);
+    const turnMatch = matchRoute(path, "session", anySegment, "turn", turnSegment);
     if (turnMatch && isSessionCode(turnMatch[1]!)) {
         const stub = env.LOBBY.get(env.LOBBY.idFromName(turnMatch[1]!));
         return withCors(await stub.fetch(
@@ -460,14 +497,15 @@ async function route(request: Request, env: Env, url: URL, path: string): Promis
     // a path and is about to become part of a storage key.
     // Who has been reaching for other people's orders. The host asks; LobbyDO
     // refuses everybody else. See handlePeeks.
-    const peeksMatch = /^\/session\/([^/]+)\/peeks$/.exec(path);
+    const peeksMatch = matchRoute(path, "session", anySegment, "peeks");
     if (peeksMatch && isSessionCode(peeksMatch[1]!)) {
         const stub = env.LOBBY.get(env.LOBBY.idFromName(peeksMatch[1]!));
         return withCors(await stub.fetch(new Request("https://lobby/peeks", request)));
     }
 
     const ordersMatch =
-        /^\/session\/([^/]+)\/orders\/(\d{1,9})\/([A-Za-z0-9_-]{1,64})$/.exec(path);
+        matchRoute(path, "session", anySegment, "orders", turnSegment,
+            (s) => charsBetween(s, B64URL, 1, 64));
     if (ordersMatch && isSessionCode(ordersMatch[1]!)) {
         const stub = env.LOBBY.get(env.LOBBY.idFromName(ordersMatch[1]!));
         return withCors(await stub.fetch(new Request(
@@ -534,15 +572,17 @@ async function authDevice(request: Request, env: Env): Promise<Response> {
 // signature problem, and is it mobile or desktop? Visible in `wrangler tail`.
 function auditVerifyFail(request: Request, reason: string, expiredBy?: number, ttl?: number): void {
     const ua = request.headers.get("user-agent") ?? "";
-    const os = /Android/i.test(ua) ? "android"
-             : /iPhone|iPad|iPod/i.test(ua) ? "ios"
-             : /Windows/i.test(ua) ? "windows"
-             : /Macintosh|Mac OS/i.test(ua) ? "macos"
-             : /Linux/i.test(ua) ? "linux" : "unknown";
+    const low = asciiLower(ua);
+    const has = (...words: string[]) => words.some((w) => low.includes(w));
+    const os = has("android") ? "android"
+             : has("iphone", "ipad", "ipod") ? "ios"
+             : has("windows") ? "windows"
+             : has("macintosh", "mac os") ? "macos"
+             : has("linux") ? "linux" : "unknown";
     console.log(JSON.stringify({
         audit: "auth_verify_fail",
         reason,
-        mobile: /Mobi|Android|iPhone|iPad|iPod/i.test(ua),
+        mobile: has("mobi", "android", "iphone", "ipad", "ipod"),
         os,
         ...(reason === "expired" ? { expiredBySec: expiredBy, ttlSec: ttl } : {}),
         ...(ua === "" ? { noUa: true } : {}),
@@ -950,9 +990,7 @@ async function tournamentSet(request: Request, env: Env): Promise<Response> {
     // reach everybody.
     const clean = (v: unknown, max: number) =>
         typeof v === "string"
-            // eslint-disable-next-line no-control-regex
-            ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
-               .trim().slice(0, max)
+            ? stripControls(v).trim().slice(0, max)
             : "";
     const events = (body.events as Record<string, unknown>[]).slice(0, 25).map((e) => ({
         title: clean(e.title, 120),
@@ -960,7 +998,7 @@ async function tournamentSet(request: Request, env: Env): Promise<Response> {
         status: ["planned", "open", "running", "done"].includes(String(e.status))
             ? String(e.status) : "planned",
         detail: clean(e.detail, 1000),
-        link: /^https:\/\//.test(String(e.link ?? "")) ? clean(e.link, 300) : "",
+        link: String(e.link ?? "").startsWith("https://") ? clean(e.link, 300) : "",
     })).filter((e) => e.title);
 
     await env.OD_ACCOUNTS.put("tournaments", JSON.stringify(events));
@@ -1097,7 +1135,7 @@ async function viewerLinkOpen(env: Env, token: string): Promise<Response> {
     // download to somebody who has not got the game, and put the code where
     // they can type it if the scheme handler is not registered.
     const escape = (v: string) =>
-        v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        v.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
     const body = r.ok
         ? `<h1>Join the game</h1>
            <p><a class="go" href="opendoctrines://join/${escape(r.code)}">Open OpenDoctrines</a></p>
@@ -1534,7 +1572,7 @@ async function sessionCreate(request: Request, env: Env): Promise<Response> {
     };
 
     const hostPsid = await psidFor(env, account.id, credential.srv);
-    const wsBase = env.ISSUER.replace(/^http/, "ws");
+    const wsBase = env.ISSUER.startsWith("http") ? "ws" + env.ISSUER.slice(4) : env.ISSUER;
     const opened = (code: string, descriptor: string, reopen: Record<string, unknown>) => json({
         code,
         descriptor,
@@ -1657,8 +1695,12 @@ function htmlPage(title: string, message: string): Response {
     // Deliberately plain and self-contained: no fonts, no scripts, no
     // analytics. This page is shown mid-login and has no business talking to
     // anyone else.
-    const escape = (s: string) => s.replace(/[<>&"]/g, (c) =>
-        ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[c]!));
+    const entity: Record<string, string> = { "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" };
+    const escape = (s: string) => {
+        let out = "";
+        for (let i = 0; i < s.length; i++) out += entity[s[i]!] ?? s[i]!;
+        return out;
+    };
     return new Response(
         `<!doctype html><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">

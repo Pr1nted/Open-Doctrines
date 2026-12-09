@@ -197,7 +197,7 @@ cmd_wait() {
         fi
         if [ -f "$d/qemu.pid" ] && ! kill -0 "$(cat "$d/qemu.pid")" 2>/dev/null; then
             printf '\033[31m  %s died. Last of its console:\033[0m\n' "$name" >&2
-            tail -20 "$d/console.log" 2>/dev/null | sed 's/\r//' | sed 's/^/    /' >&2
+            tail -20 "$d/console.log" 2>/dev/null | tr -d '\r' | awk '{print "    " $0}' >&2
             return 1
         fi
         sleep 5; t=$((t + 5))
@@ -205,7 +205,7 @@ cmd_wait() {
     # THE WHOLE POINT OF THE CONSOLE FILE. A timeout with no explanation is
     # what UTM gave, and what sent an evening after the wrong cause.
     printf '\033[31m  %s did not answer ssh in %ss. Last of its console:\033[0m\n' "$name" "$secs" >&2
-    tail -25 "$d/console.log" 2>/dev/null | sed 's/\r//' | sed 's/^/    /' >&2
+    tail -25 "$d/console.log" 2>/dev/null | tr -d '\r' | awk '{print "    " $0}' >&2
     return 1
 }
 

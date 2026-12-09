@@ -19,12 +19,33 @@ A token counts as real if ANY source or tool file mentions it: harness gates
 like OD_BENCH_SEEDS live in tools/*.py, not in src/ -- journal 527's first pass
 reported 18 phantoms because it scanned src/ alone.
 """
-import glob, os, re, sys
+import glob, os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Prose placeholders, not instruments: "OD_X=0 switches X OFF", "e.g. OD_SOMETHING_OFF".
 PLACEHOLDERS = {"OD_X", "OD_SOMETHING_OFF"}
-TOKEN = re.compile(r"\bOD_[A-Z0-9]+(?:_[A-Z0-9]+)*\b")
+_UPPER_DIGITS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+
+
+def tokens(text):
+    """Every OD_NAME in text, in order: a whole word that is OD_ followed by
+    upper-case/digit runs joined by single underscores (OD_FOO, OD_FOO_2)."""
+    found = []
+    i, n = 0, len(text)
+    while i < n:
+        if not (text[i].isalnum() or text[i] == "_"):
+            i += 1
+            continue
+        j = i
+        while j < n and (text[j].isalnum() or text[j] == "_"):
+            j += 1
+        word = text[i:j]
+        if word.startswith("OD_"):
+            parts = word[3:].split("_")
+            if all(p and all(c in _UPPER_DIGITS for c in p) for p in parts):
+                found.append(word)
+        i = j
+    return found
 
 # The accessor every gate in the codebase reads through; the canary below.
 CANARY = "OD_ENV"
@@ -42,7 +63,7 @@ def main() -> int:
         print("check_ai_instruments: docs/ai/LOOP.md missing")
         return 1
     with open(loop, encoding="utf-8", errors="replace") as fh:
-        named = {t for t in TOKEN.findall(fh.read())
+        named = {t for t in tokens(fh.read())
                  if not t.endswith("_") and t not in PLACEHOLDERS}
     # Trailing-underscore tokens are wrapped or globbed prefixes, not names.
     #
@@ -82,7 +103,7 @@ def main() -> int:
                       f"docs pattern from HAYSTACK.")
                 return 1
             with open(path, encoding="utf-8", errors="replace") as fh:
-                present |= set(TOKEN.findall(fh.read()))
+                present |= set(tokens(fh.read()))
             read += 1
     # A CANARY, because `read == 0` is too weak. The Windows bug read NO files,
     # which that catches -- but reading a wrong SUBSET passes it and still

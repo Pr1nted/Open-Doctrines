@@ -36,14 +36,24 @@ echo '{"accountAgreed": true}' > "$work/data/config.json"
 
 OD_EXILE=1 OD_EXILE_TRACE=1 "$srv" --train-ai 1 1 0 777 --data "$work/data/" \
     < /dev/null > "$work/server.log" 2>&1
-line="$(grep -m1 'EXILE-TRACE\] turn 0:' "$work/server.log")"
+line="$(grep -m1 -F 'EXILE-TRACE] turn 0:' "$work/server.log")"
 if [ -z "$line" ]; then
     echo "  the server generated and played a world                         FAILED"
     tail -20 "$work/server.log"
     exit 1
 fi
-linked="$(echo "$line" | sed -n 's/.*: \([0-9]*\) provinces with neighbours.*/\1/p')"
-owned="$(echo "$line" | sed -n 's/.*, \([0-9]*\) homes.*/\1/p')"
+# The digits between <prefix> and <suffix>, at their last such pair on the line.
+number_between() {   # <prefix> <suffix>
+    P="$1" T="$2" awk '{ p = ENVIRON["P"]; t = ENVIRON["T"]; v = ""; ok = 0; from = 0
+        while ((i = index(substr($0, from + 1), t)) > 0) {
+            from += i; j = from
+            while (j > 1 && index("0123456789", substr($0, j - 1, 1))) j--
+            if (j > length(p) && substr($0, j - length(p), length(p)) == p) { v = substr($0, j, from - j); ok = 1 }
+        }
+        if (ok) print v }'
+}
+linked="$(echo "$line" | number_between ': ' ' provinces with neighbours')"
+owned="$(echo "$line" | number_between ', ' ' homes')"
 echo "  generated world: $linked provinces with neighbours, $owned owned at the start"
 if [ -n "$linked" ] && [ -n "$owned" ] && [ "$owned" -gt 0 ] && [ $((linked * 2)) -ge "$owned" ]; then
     echo "  a generated world is connected                                   ok"

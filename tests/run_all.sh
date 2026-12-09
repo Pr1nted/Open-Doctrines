@@ -65,7 +65,7 @@ cmake --build "$build" --config Release --target ModArchiveTest ModRuntimeTest M
     # nobody had built the tests on reported itself as the word "build failed"
     # and nothing else -- one line, no file, no reason.
     echo "build failed:"
-    grep -iE 'error|fatal' "$build/test-targets-build.log" | head -20
+    grep -Fi -e 'error' -e 'fatal' "$build/test-targets-build.log" | head -20
     echo "  (full log: $build/test-targets-build.log)"
     exit 1
 }
@@ -526,6 +526,8 @@ check "server raylib stubs vs raylib.h" \
 # Fails if a tool was added without a description or a group, so the
 # index cannot quietly fall behind the directory.
 check "tool index" $PY "$root/tools/help.py" --check
+# Regex is banned (CONTRIBUTING.md); a kept one carries the marker comment.
+check "no regex" $PY "$root/tools/check_no_regex.py"
 # The updater's asset names, the release workflows' artifacts and the download
 # page's buttons are three hand-kept lists of platforms; this keeps them one.
 check "release names: updater vs workflows vs page" $PY "$root/tools/check_release_names.py"
@@ -776,7 +778,7 @@ while IFS= read -r m; do
     # this silently -- which is what a wrongly named import looks like.
     revoked_ok=1
     for capname in UI Content; do
-        grep -q "\"$capname\"" "$(dirname "$m")/MANIFEST.json" 2>/dev/null || continue
+        grep -Fq "\"$capname\"" "$(dirname "$m")/MANIFEST.json" 2>/dev/null || continue
         if "$bin/odmod-check" "$m" --revoke "$capname" >/dev/null 2>&1; then
             echo "FAIL  $rel (loaded with $capname revoked -- capability not enforced)"
             fail=1; revoked_ok=0; break

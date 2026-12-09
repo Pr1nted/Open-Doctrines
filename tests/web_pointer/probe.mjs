@@ -27,6 +27,29 @@ const VIEW = { width: 1280, height: 720 };
 const POINTS = [[80, 300], [300, 600], [1000, 400], [200, 150], [900, 650]];
 const TOL = 1.5;
 
+// "got=X,Y dpi=D ui=U" out of a [POINTER] line: [whole, X, Y, D, U] as
+// strings, from the first "got=" that fits, or null. X and Y are runs of
+// [-0-9.], D and U runs of [0-9.].
+function pointerFields(line) {
+    const run = (at, chars) => { let i = at; while (i < line.length && chars.includes(line[i])) i++; return i; };
+    const SIGNED = "-0123456789.", PLAIN = "0123456789.";
+    for (let at = line.indexOf("got="); at !== -1; at = line.indexOf("got=", at + 1)) {
+        const fields = [];
+        let i = at + 4;
+        // Each field's characters, and the text that must follow it.
+        for (const [chars, sep] of [[SIGNED, ","], [SIGNED, " dpi="], [PLAIN, " ui="], [PLAIN, ""]]) {
+            const end = run(i, chars);
+            if (end === i) break;
+            fields.push(line.slice(i, end));
+            i = end;
+            if (sep && !line.startsWith(sep, i)) break;
+            i += sep.length;
+        }
+        if (fields.length === 4) return [line.slice(at, i), ...fields];
+    }
+    return null;
+}
+
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm",
                 ".data": "application/octet-stream", ".png": "image/png", ".json": "application/json" };
 const server = createServer(async (req, res) => {
@@ -81,7 +104,7 @@ for (const dpr of DPRS) {
         for (let i = 0; i < 3 && !lines.length; i++) await click(x, y);
         checks++;
         if (!lines.length) { console.log(`  FAIL dpr ${dpr} (${x},${y}): no [POINTER] line`); failures++; continue; }
-        const m = lines[lines.length - 1].match(/got=([-\d.]+),([-\d.]+) dpi=([\d.]+) ui=([\d.]+)/);
+        const m = pointerFields(lines[lines.length - 1]);
         const ex = (x - geo.left) * geo.w / geo.cssW, ey = (y - geo.top) * geo.h / geo.cssH;
         const gx = +m[1] * +m[4], gy = +m[2] * +m[4];
         const ok = Math.abs(gx - ex) <= TOL && Math.abs(gy - ey) <= TOL;

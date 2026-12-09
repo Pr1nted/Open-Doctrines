@@ -25,6 +25,7 @@
 // directly.
 
 import type { Env } from "../env.js";
+import { ALNUM, anyChar, LOWER, UPPER } from "../util/encoding.js";
 
 export const NICK_MIN = 3;
 export const NICK_MAX = 24;
@@ -75,7 +76,10 @@ const SEPARATORS = new Set([" ", "_", "-", "."]);
  * (NFD then drop combining marks) so "Ádmin" is not a way around "admin".
  */
 export function canonicalize(input: string): string {
+    // \p{M} is the runtime's own table of combining marks; a hand-kept range
+    // list would let through whatever marks Unicode adds after it was written.
     const folded = input.normalize("NFKC").normalize("NFD")
+        // can't change regex here, still hate it though
         .replace(/\p{M}+/gu, "");
     let out = "";
     for (const ch of folded) {
@@ -156,7 +160,7 @@ export function checkShape(input: string): NickCheck {
     if (points.length > NICK_MAX) return reject(canonical, normalized, "too_long");
 
     for (const ch of points) {
-        const isAlnum = /[A-Za-z0-9]/.test(ch);
+        const isAlnum = ch.length === 1 && ALNUM.includes(ch);
         if (!isAlnum && !SEPARATORS.has(ch)) return reject(canonical, normalized, "charset");
     }
     const first = points[0]!;
@@ -169,7 +173,7 @@ export function checkShape(input: string): NickCheck {
             return reject(canonical, normalized, "separator");
         }
     }
-    if (!/[A-Za-z]/.test(canonical)) return reject(canonical, normalized, "no_letter");
+    if (!anyChar(canonical, UPPER + LOWER)) return reject(canonical, normalized, "no_letter");
 
     return { ok: true, canonical, normalized };
 }

@@ -24,7 +24,6 @@ falls below what the file plainly contains, this fails and says so rather than
 passing on nothing.
 """
 import os
-import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -36,15 +35,156 @@ RENDER = os.path.join(ROOT, "src", "Game_Research.cpp")
 MIN_NODES = 70
 
 
+class _Fail(Exception):
+    pass
+
+
+class _Cursor:
+    """Reads one call's arguments left to right; any mismatch raises _Fail."""
+
+    def __init__(self, text, i):
+        self.t, self.i = text, i
+
+    def ws(self):
+        while self.i < len(self.t) and self.t[self.i].isspace():
+            self.i += 1
+        return self
+
+    def lit(self, s):
+        if not self.t.startswith(s, self.i):
+            raise _Fail
+        self.i += len(s)
+        return self
+
+    def plain(self):
+        """`"..."` with no quote inside and at least one character: the text."""
+        self.lit('"')
+        end = self.t.find('"', self.i)
+        if end <= self.i:
+            raise _Fail
+        v, self.i = self.t[self.i:end], end + 1
+        return v
+
+    def escaped(self):
+        """`"..."` with backslash escapes, possibly empty."""
+        self.lit('"')
+        t, i = self.t, self.i
+        while i < len(t) and t[i] != '"':
+            i += 2 if t[i] == "\\" else 1
+        if i >= len(t):
+            raise _Fail
+        self.i = i + 1
+
+    def braces(self):
+        """`{...}` with no closing brace inside."""
+        self.lit("{")
+        end = self.t.find("}", self.i)
+        if end < 0:
+            raise _Fail
+        self.i = end + 1
+
+    def int(self):
+        """-?<digits>"""
+        start = self.i
+        if self.t.startswith("-", self.i):
+            self.i += 1
+        d = self.i
+        while self.i < len(self.t) and self.t[self.i].isdecimal():
+            self.i += 1
+        if self.i == d:
+            raise _Fail
+        return int(self.t[start:self.i])
+
+    def word(self):
+        start = self.i
+        while self.i < len(self.t) and (self.t[self.i].isalnum() or self.t[self.i] == "_"):
+            self.i += 1
+        if self.i == start:
+            raise _Fail
+        return self.t[start:self.i]
+
+
+def _calls(txt, lead, parse):
+    """parse(cursor) after every `lead`, never overlapping an earlier hit."""
+    out, i = [], 0
+    while True:
+        i = txt.find(lead, i)
+        if i < 0:
+            return out
+        c = _Cursor(txt, i + len(lead))
+        try:
+            out.append(parse(c))
+            i = c.i
+        except _Fail:
+            i += 1
+
+
+def _add_args(c):
+    # add("id", "name", "desc" ["more desc" ...], "cat", "subcat", {deps}, cost, x, y)
+    nid = c.ws().plain()
+    c.ws().lit(",").ws().escaped()
+    c.ws().lit(",").ws().escaped()
+    c.ws()
+    while c.t.startswith('"', c.i):
+        c.escaped()
+        c.ws()
+    c.lit(",").ws()
+    cat = c.plain()
+    c.ws().lit(",").ws()
+    sub = c.plain()
+    c.ws().lit(",").ws().braces()
+    c.ws().lit(",").ws().int()
+    c.ws().lit(",").ws()
+    x = c.int()
+    c.ws().lit(",").ws()
+    y = c.int()
+    c.ws().lit(")")
+    return (nid, cat, sub, x, y)
+
+
+def _mon_args(c):
+    # mon(odmon::Kind::K, "subcat", {deps}, cost, x, y)
+    kind = c.ws().lit("odmon::Kind::").word()
+    c.ws().lit(",").ws()
+    sub = c.plain()
+    c.ws().lit(",").ws().braces()
+    c.ws().lit(",").ws().int()
+    c.ws().lit(",").ws()
+    x = c.int()
+    c.ws().lit(",").ws()
+    y = c.int()
+    c.ws().lit(")")
+    return (kind, "monuments", sub, x, y)
+
+
+def _const_int(txt, name):
+    """The digits of the first `const int <name> = <digits>`, or None."""
+    lead = "const int " + name
+    i = 0
+    while True:
+        i = txt.find(lead, i)
+        if i < 0:
+            return None
+        c = _Cursor(txt, i + len(lead))
+        i += 1
+        try:
+            c.ws().lit("=").ws()
+            if c.t.startswith("-", c.i):
+                raise _Fail
+            return c.int()
+        except _Fail:
+            continue
+
+
 def node_box():
     """baseNodeW / baseNodeH, read from the drawing rather than assumed."""
     txt = open(RENDER, encoding="utf-8").read()
-    w = re.search(r"const int baseNodeW\s*=\s*(\d+)", txt)
-    h = re.search(r"const int baseNodeH\s*=\s*(\d+)", txt)
-    if not w or not h:
+    w = _const_int(txt, "baseNodeW")
+    h = _const_int(txt, "baseNodeH")
+    if w is None or h is None:
         print("FAIL  could not read baseNodeW/baseNodeH from Game_Research.cpp")
         sys.exit(1)
-    return int(w.group(1)), int(h.group(1))
+    return w, h
 
 
 def nodes():
@@ -52,19 +192,10 @@ def nodes():
     txt = open(SRC, encoding="utf-8").read()
     out = []
     # add("id", "name", "desc", "cat", "subcat", {deps}, cost, x, y)
-    pat = re.compile(
-        r'add\(\s*"([^"]+)"\s*,\s*"(?:[^"\\]|\\.)*"\s*,\s*(?:"(?:[^"\\]|\\.)*"\s*)+,\s*'
-        r'"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*\{[^}]*\}\s*,\s*-?\d+\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*\)',
-        re.S)
-    for m in pat.finditer(txt):
-        out.append((m.group(1), m.group(2), m.group(3), int(m.group(4)), int(m.group(5))))
+    out += _calls(txt, "add(", _add_args)
     # The monuments helper names its node from the catalogue, so its id is not
     # a literal -- the Kind is, and it is unique, which is all this needs.
-    monpat = re.compile(
-        r'mon\(\s*odmon::Kind::(\w+)\s*,\s*"([^"]+)"\s*,\s*\{[^}]*\}\s*,\s*-?\d+\s*,'
-        r'\s*(-?\d+)\s*,\s*(-?\d+)\s*\)', re.S)
-    for m in monpat.finditer(txt):
-        out.append((m.group(1), "monuments", m.group(2), int(m.group(3)), int(m.group(4))))
+    out += _calls(txt, "mon(", _mon_args)
     return out
 
 

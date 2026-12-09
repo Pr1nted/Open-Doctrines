@@ -11,7 +11,7 @@ echo "Fast-scanning '$SEARCH_DIR' for text files (ignoring IDE/Build folders)...
 # 1. Use grep -R to rapidly find ONLY text files in one single process.
 # 2. --null separates file names safely (handles spaces).
 # 3. Exclude CLion, CMake, Git, and standard build folders.
-grep -RIl --null \
+grep -RIlF --null \
     --exclude-dir=".git" \
     --exclude-dir=".idea" \
     --exclude-dir="cmake-build-debug" \

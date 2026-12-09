@@ -21,7 +21,7 @@ try() {   # try <label> <script...>
         tail -1 /tmp/sdkbuild.$$
         built="$built $label"
     else
-        echo "  build failed:"; tail -8 /tmp/sdkbuild.$$ | sed 's/^/    /'
+        echo "  build failed:"; tail -8 /tmp/sdkbuild.$$ | awk '{print "    " $0}'
         skipped="$skipped $label"
     fi
     rm -f /tmp/sdkbuild.$$

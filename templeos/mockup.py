@@ -10,7 +10,7 @@ TempleOS is 640x480 with an 8x8 font: 80 columns by 60 rows, 16 fixed colours,
 white ground. This renders at 2x (1280x960) because that is how anyone looks at
 it in an emulator anyway.
 """
-import re, sys, pathlib
+import sys, pathlib
 from PIL import Image, ImageDraw, ImageFont
 
 COLS, ROWS, CELL = 80, 60, 16          # 2x of TempleOS's 8x8
@@ -27,22 +27,201 @@ C = {
 
 # ── read the real capture ────────────────────────────────────────────────────
 
+def _digits_end(s, i):
+    """End of the run of digits starting at i (i itself if there is none)."""
+    while i < len(s) and s[i].isdecimal():
+        i += 1
+    return i
+
+
+def find_items(s):
+    """Every `L:N name` menu item, as (L, N, name) strings, left to right.
+
+    L is one of e/p/w/n and N is digits. The name runs to the first point where
+    two whitespace characters are followed by the next `L:` and a digit, or
+    where only whitespace is left; it never crosses a newline.
+    """
+    out, i = [], 0
+    while i < len(s):
+        n_end = _digits_end(s, i + 2)
+        if (s[i] in "epwn" and s.startswith(":", i + 1) and n_end > i + 2
+                and s.startswith(" ", n_end)):
+            start = n_end + 1
+            p = start + 1
+            while p <= len(s) and s[p - 1] != "\n":
+                if ((s[p:p + 2].isspace() and len(s[p:p + 2]) == 2
+                     and s[p + 2:p + 3] in ("e", "p", "w", "n")
+                     and s.startswith(":", p + 3) and s[p + 4:p + 5].isdecimal())
+                        or not s[p:].strip()):
+                    break
+                p += 1
+            if p <= len(s) and s[p - 1] != "\n":
+                out.append((s[i], s[i + 2:n_end], s[start:p]))
+                i = p
+                continue
+        i += 1
+    return out
+
+
+def _ws_end(s, i):
+    while i < len(s) and s[i].isspace():
+        i += 1
+    return i
+
+
+def _line_part(s):
+    """s up to its first newline: what a pattern's .* can reach."""
+    return s.split("\n", 1)[0]
+
+
+def _line_end(s, i):
+    """Index of the first newline at or after i, or len(s)."""
+    n = s.find("\n", i)
+    return len(s) if n == -1 else n
+
+
+def _signed_end(s, i, dots):
+    """End of an optionally negative run of digits (and dots if `dots`), or -1."""
+    j = i + 1 if s.startswith("-", i) else i
+    k = j
+    while k < len(s) and (s[k].isdecimal() or (dots and s[k] == ".")):
+        k += 1
+    return k if k > j else -1
+
+
+def parse_turn(ln):
+    """[AGENT] ===== turn N/M  Country Name (ISO) -> (N, M, country, ISO)."""
+    head = "[AGENT] ===== turn "
+    if not ln.startswith(head):
+        return None
+    a = len(head)
+    b = _digits_end(ln, a)
+    if b == a or not ln.startswith("/", b):
+        return None
+    c = _digits_end(ln, b + 1)
+    w = _ws_end(ln, c)
+    if c == b + 1 or w == c:
+        return None
+    line = ln[:_line_end(ln, w)]
+    # The country runs to the LAST " (ISO)" that fits; failing that, one
+    # space of the gap can serve as the " " before "(", leaving it empty.
+    q = line.rfind(" (")
+    while q != -1 and q >= w - 1:
+        r = _skip_word(line, q + 2)
+        if r > q + 2 and line.startswith(")", r):
+            if q >= w:
+                return ln[a:b], ln[b + 1:c], line[w:q], line[q + 2:r]
+            if w - 1 > c:
+                return ln[a:b], ln[b + 1:c], "", line[q + 2:r]
+        q = line.rfind(" (", 0, q)
+    return None
+
+
+def _skip_word(s, i):
+    while i < len(s) and (s[i].isalnum() or s[i] == "_"):
+        i += 1
+    return i
+
+
+def parse_land(ln):
+    """[AGENT] land N/M (P%... army A  treasury T -> (N, M, P, A, T)."""
+    head = "[AGENT] land "
+    if not ln.startswith(head):
+        return None
+    a = len(head)
+    b = _digits_end(ln, a)
+    if b == a or not ln.startswith("/", b):
+        return None
+    c = _digits_end(ln, b + 1)
+    if c == b + 1 or not ln.startswith(" (", c):
+        return None
+    d = c + 2
+    while d < len(ln) and (ln[d].isdecimal() or ln[d] == "."):
+        d += 1
+    if d == c + 2 or not ln.startswith("%", d):
+        return None
+    # The LAST "army " on the line that the tail parses after; the gap before
+    # "treasury" is any whitespace, so the tail itself may run onto later lines.
+    lim = _line_end(ln, d + 1)
+    q = ln.rfind("army ", d + 1, lim)
+    while q != -1:
+        r = _signed_end(ln, q + 5, False)
+        if r != -1:
+            t = _ws_end(ln, r)
+            if t > r and ln.startswith("treasury ", t):
+                u = _signed_end(ln, t + 9, True)
+                if u != -1:
+                    return ln[a:b], ln[b + 1:c], ln[c + 2:d], ln[q + 5:r], ln[t + 9:u]
+        q = ln.rfind("army ", d + 1, q + 4)
+    return None
+
+
+def parse_gross(ln):
+    """[AGENT] gross G net N  (breakdown) -> (G, N, breakdown)."""
+    head = "[AGENT] gross "
+    if not ln.startswith(head):
+        return None
+    a = len(head)
+    b = _signed_end(ln, a, True)
+    if b == -1 or not ln.startswith(" net ", b):
+        return None
+    c = _signed_end(ln, b + 5, True)
+    if c == -1:
+        return None
+    w = _ws_end(ln, c)
+    if w == c or not ln.startswith("(", w):
+        return None
+    close = ln.rfind(")", w + 1, _line_end(ln, w + 1))
+    if close == -1:
+        return None
+    return ln[a:b], ln[b + 5:c], ln[w + 1:close]
+
+
+def parse_menu(ln):
+    """[AGENT] economy|politics|war|navy  items -> (menu, items)."""
+    for name in ("economy", "politics", "war", "navy"):
+        head = "[AGENT] " + name
+        if ln.startswith(head):
+            w = _ws_end(ln, len(head))
+            if w == len(head):
+                return None
+            return name, _line_part(ln[w:])
+    return None
+
+
+def parse_budget(ln):
+    """[AGENT] budget e:N p:N w:N n:N -> the four digit strings."""
+    head = "[AGENT] budget"
+    if not ln.startswith(head):
+        return None
+    i, got = len(head), []
+    for letter in "epwn":
+        if not ln.startswith(" " + letter + ":", i):
+            return None
+        j = _digits_end(ln, i + 3)
+        if j == i + 3:
+            return None
+        got.append(ln[i + 3:j])
+        i = j
+    return tuple(got)
+
+
 def parse(path):
     txt = pathlib.Path(path).read_text(errors="replace").splitlines()
     g = {"menus": {}}
     for ln in txt:
-        if m := re.match(r"\[AGENT\] ===== turn (\d+)/(\d+)\s+(.*) \((\w+)\)", ln):
-            g["turn"], g["turns"], g["country"], g["iso"] = m[1], m[2], m[3], m[4]
-        elif m := re.match(r"\[AGENT\] land (\d+)/(\d+) \(([\d.]+)%.*army (-?\d+)\s+treasury (-?[\d.]+)", ln):
-            g.update(mine=m[1], owned=m[2], share=m[3], army=int(m[4]), treas=m[5])
-        elif m := re.match(r"\[AGENT\] gross (-?[\d.]+) net (-?[\d.]+)\s+\((.*)\)", ln):
-            g.update(gross=m[1], net=m[2], breakdown=m[3])
-        elif m := re.match(r"\[AGENT\] at war with: (.*)", ln):
-            g["war"] = m[1].strip()
-        elif m := re.match(r"\[AGENT\] (economy|politics|war|navy)\s+(.*)", ln):
-            g["menus"][m[1]] = re.findall(r"([epwn]):(\d+) (.+?)(?=\s{2}[epwn]:\d|\s*$)", m[2])
-        elif m := re.match(r"\[AGENT\] budget e:(\d+) p:(\d+) w:(\d+) n:(\d+)", ln):
-            g["budget"] = dict(zip("epwn", m.groups()))
+        if m := parse_turn(ln):
+            g["turn"], g["turns"], g["country"], g["iso"] = m
+        elif m := parse_land(ln):
+            g.update(mine=m[0], owned=m[1], share=m[2], army=int(m[3]), treas=m[4])
+        elif m := parse_gross(ln):
+            g.update(gross=m[0], net=m[1], breakdown=m[2])
+        elif ln.startswith("[AGENT] at war with: "):
+            g["war"] = _line_part(ln[len("[AGENT] at war with: "):]).strip()
+        elif m := parse_menu(ln):
+            g["menus"][m[0]] = find_items(m[1])
+        elif m := parse_budget(ln):
+            g["budget"] = dict(zip("epwn", m))
     return g
 
 # ── a character grid, because that is all the OS has ─────────────────────────

@@ -41,7 +41,10 @@ jobs:
           if ! git clone --depth 1 \
                "https://x-access-token:${TAP_TOKEN}@github.com/Pr1nted/homebrew-tap.git" tap 2>err.log; then
             echo "The token did not clone Pr1nted/homebrew-tap."
-            sed -e "s|${TAP_TOKEN}|***|g" err.log
+            # The token, wherever it appears, as ***.
+            awk '{ t = ENVIRON["TAP_TOKEN"]; s = $0; o = ""
+                   while (t != "" && (i = index(s, t)) > 0) { o = o substr(s, 1, i - 1) "***"; s = substr(s, i + length(t)) }
+                   print o s }' err.log
             echo
             echo "Likely causes, in order:"
             echo "  - the token expired (fine-grained PATs do)"
@@ -56,7 +59,7 @@ jobs:
           fi
 
           echo "Token reaches the tap. Cask currently names:"
-          grep -E '^  version ' tap/Casks/opendoctrines.rb
+          awk 'index($0, "  version ") == 1 { print; f = 1 } END { exit !f }' tap/Casks/opendoctrines.rb
 
           # Write access is not provable by a clone -- a read-only token clones
           # a public repo perfectly well. This is what distinguishes them.

@@ -6,7 +6,7 @@ SVG files at data/flags/{iso}.svg, and updates flag_actual.image to point to the
 
 Symbol SVGs from data/symbols/ are embedded inline.
 """
-import json, os, sys, re
+import json, os, sys
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 COUNTRIES_JSON = os.path.join(DATA_DIR, "countries.json")
@@ -22,11 +22,21 @@ def load_symbol(svg_name):
             with open(path) as f:
                 content = f.read()
             # Extract inner svg content (strip outer <svg> wrapper, keep viewBox)
-            m = re.search(r'<svg[^>]*>(.*)</svg>', content, re.DOTALL)
-            inner = m.group(1) if m else content
+            inner = content
+            open_at = content.find("<svg")
+            if open_at != -1:
+                gt = content.find(">", open_at + 4)
+                close_at = content.rfind("</svg>")
+                if gt != -1 and close_at > gt:
+                    inner = content[gt + 1:close_at]
             # Extract viewBox for sizing reference
-            vb = re.search(r'viewBox="([^"]*)"', content)
-            SVG_CACHE[svg_name] = (inner, vb.group(1) if vb else "0 0 100 100")
+            vb = "0 0 100 100"
+            at = content.find('viewBox="')
+            if at != -1:
+                end = content.find('"', at + len('viewBox="'))
+                if end != -1:
+                    vb = content[at + len('viewBox="'):end]
+            SVG_CACHE[svg_name] = (inner, vb)
         else:
             SVG_CACHE[svg_name] = ("", "0 0 100 100")
     return SVG_CACHE[svg_name]

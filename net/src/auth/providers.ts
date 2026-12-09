@@ -29,6 +29,8 @@
 // The consent screen a player sees is correspondingly short, which is the
 // visible half of the same decision.
 
+import { charsBetween, DIGITS } from "../util/encoding.js";
+
 export const PROVIDER_IDS =
     ["google", "discord", "github", "itch", "twitch", "youtube", "kick", "steam"] as const;
 export type ProviderId = typeof PROVIDER_IDS[number];
@@ -130,7 +132,7 @@ export const PROVIDERS: Record<ProviderId, ProviderConfig> = {
         // 2015-01-01. So the creation date comes free with the id, needing no
         // extra request and no extra scope.
         accountCreatedAt: (u) => {
-            if (typeof u.id !== "string" || !/^\d{1,20}$/.test(u.id)) return null;
+            if (typeof u.id !== "string" || !charsBetween(u.id, DIGITS, 1, 20)) return null;
             const ms = (BigInt(u.id) >> 22n) + 1420070400000n;
             const value = Number(ms);
             return Number.isFinite(value) && value > 0 ? value : null;
@@ -345,8 +347,10 @@ export const PROVIDERS: Record<ProviderId, ProviderConfig> = {
         subjectOf: (u) => {
             const claimed = u["openid.claimed_id"];
             if (typeof claimed !== "string") return null;
-            const m = /^https:\/\/steamcommunity\.com\/openid\/id\/([0-9]{17})$/.exec(claimed);
-            return m?.[1] ?? null;
+            const prefix = "https://steamcommunity.com/openid/id/";
+            if (!claimed.startsWith(prefix)) return null;
+            const id = claimed.slice(prefix.length);
+            return charsBetween(id, DIGITS, 17, 17) ? id : null;
         },
         // Nothing to suggest: the assertion has no name in it.
         suggestedName: () => null,

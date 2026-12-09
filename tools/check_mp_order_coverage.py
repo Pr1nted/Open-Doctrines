@@ -48,7 +48,7 @@ decision here turns the build red, so it cannot be forgotten quietly.
 """
 
 import os
-import re
+import string
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -70,6 +70,162 @@ OFF_WIRE = {
         "src/Game_MpChoices.cpp",
         "diplomacy choices wire -- carried with its ceasefire action"),
 }
+
+
+NAME_CHARS = frozenset(string.ascii_letters + string.digits + "_")
+
+
+def _ws(s, i):
+    while i < len(s) and s[i].isspace():
+        i += 1
+    return i
+
+
+def _name_end(s, i):
+    while i < len(s) and s[i] in NAME_CHARS:
+        i += 1
+    return i
+
+
+def _word(c):
+    return c.isalnum() or c == "_"
+
+
+def _finds(s, leads, i):
+    """The first index >= i where any of leads starts, and that lead."""
+    best = (-1, None)
+    for lead in leads:
+        k = s.find(lead, i)
+        if k >= 0 and (best[0] < 0 or k < best[0]):
+            best = (k, lead)
+    return best
+
+
+def _stop(s, i):
+    """Index of the first ';', '{' or '}' at or after i (len(s) if none)."""
+    while i < len(s) and s[i] not in ";{}":
+        i += 1
+    return i
+
+
+def _declared(src, kinds, after_close):
+    """Member names declared as `<kind> <...> <after_close>`, left to right.
+    after_close(src, k, stop) parses what follows the template's closing `>`
+    (k just past it; stop is the statement's first ';{}') and returns
+    (name, end) or None. The closing `>` is the LAST one in the statement that
+    lets that parse succeed."""
+    out, i = [], 0
+    while True:
+        i, kind = _finds(src, kinds, i)
+        if i < 0:
+            return out
+        j = _ws(src, i + len(kind))
+        i += 1
+        if not src.startswith("<", j):
+            continue
+        stop = _stop(src, j + 1)
+        if stop == len(src) or src[stop] != ";":
+            continue
+        gt = src.rfind(">", j + 1, stop)
+        while gt >= 0:
+            hit = after_close(src, gt + 1, stop)
+            if hit is not None:
+                out.append(hit[0])
+                i = hit[1]
+                break
+            gt = src.rfind(">", j + 1, gt)
+
+
+def _pending_after(src, k, stop):
+    """`[&] m_pending<name>` (followed by no word character), then anything up to ';'."""
+    k = _ws(src, k)
+    if src.startswith("&", k):
+        k = _ws(src, k + 1)
+    if not src.startswith("m_pending", k):
+        return None
+    e = _name_end(src, k + len("m_pending"))
+    if e < len(src) and _word(src[e]):
+        return None
+    return src[k:e], stop + 1
+
+
+def _member_after(src, k, stop):
+    """`<whitespace> m_<name> ;`, the ';' being the statement's."""
+    j = _ws(src, k)
+    if j == k or not src.startswith("m_", j):
+        return None
+    e = _name_end(src, j + 2)
+    if e == j + 2 or _ws(src, e) != stop:
+        return None
+    return src[j:e], stop + 1
+
+
+def _keys_after(body, lead, tail, ws=False):
+    """Every `<lead>[ws]"pending<name>"<tail>` in body: the pending<name>."""
+    out, i = [], 0
+    while True:
+        i = body.find(lead, i)
+        if i < 0:
+            return out
+        k = i + len(lead)
+        i += 1
+        if ws:
+            k = _ws(body, k)
+        if not body.startswith('"pending', k):
+            continue
+        e = _name_end(body, k + len('"pending'))
+        if body.startswith('"' + tail, e):
+            out.append(body[k + 1:e])
+            i = e + 1 + len(tail)
+
+
+def wire_emits(body):
+    """The keys of every `j["pending..."]` in body, in source order."""
+    return _keys_after(body, 'j[', "]")
+
+
+def wire_reads(body):
+    """The keys of every `each( "pending..."` in body, in source order."""
+    return _keys_after(body, "each(", "", ws=True)
+
+
+def has_word(src, word):
+    """Whether word occurs in src with no word character either side."""
+    i = 0
+    while True:
+        i = src.find(word, i)
+        if i < 0:
+            return False
+        e = i + len(word)
+        if (i == 0 or not _word(src[i - 1])) and (e == len(src) or not _word(src[e])):
+            return True
+        i += 1
+
+
+def range_fors(body):
+    """(range member, index just past the ')') for every `for (... : m_x)`,
+    the ':' being the first one in the parentheses that names a member."""
+    out, i = [], 0
+    while True:
+        i = body.find("for", i)
+        if i < 0:
+            return out
+        j = _ws(body, i + 3)
+        i += 1
+        if not body.startswith("(", j):
+            continue
+        stop = _stop(body, j + 1)
+        c = body.find(":", j + 1, stop)
+        while c >= 0:
+            k = _ws(body, c + 1)
+            if body.startswith("m_", k):
+                e = _name_end(body, k + 2)
+                close = _ws(body, e)
+                if e > k + 2 and body.startswith(")", close):
+                    out.append((body[k:e], close + 1))
+                    i = close + 1
+                    break
+            c = body.find(":", c + 1, stop)
 
 
 def strip_cxx(src: str) -> str:
@@ -98,12 +254,17 @@ def read_stripped(path: str) -> str:
         return strip_cxx(f.read())
 
 
-def function_body(src: str, signature_re: str) -> str:
-    """The brace-matched body of the one function whose opening matches."""
-    m = re.search(signature_re, src)
-    if not m:
-        return ""
-    brace = src.index("{", m.start())
+def function_body(src: str, name: str) -> str:
+    """The brace-matched body of the one function whose opening is `name (`."""
+    start = 0
+    while True:
+        start = src.find(name, start)
+        if start < 0:
+            return ""
+        if src.startswith("(", _ws(src, start + len(name))):
+            break
+        start += 1
+    brace = src.index("{", start)
     depth, i, n = 0, brace, len(src)
     while i < n:
         if src[i] == "{":
@@ -145,25 +306,19 @@ def pending_members(game_h: str):
     where the real container lives in WorldState and Game.h holds an alias of the
     same name. The optional `&` and ` = ...` initializer are what distinguish the
     two; the member name, which is all the coverage check reads, is identical."""
-    rx = re.compile(
-        r"(?:std::vector|std::unordered_map)\s*<[^;{}]*>\s*&?\s*"
-        r"(m_pending[A-Za-z0-9_]*)\b[^;{}]*;")
-    return [m.group(1) for m in rx.finditer(game_h)]
+    return _declared(game_h, ("std::vector", "std::unordered_map"), _pending_after)
 
 
 def unordered_members(game_h: str):
     """Every member declared std::unordered_map / std::unordered_set -- the
     containers whose iteration order is not stable across machines."""
-    rx = re.compile(
-        r"std::(?:unordered_map|unordered_set)\s*<[^;{}]*>\s+(m_[A-Za-z0-9_]+)\s*;")
-    return set(m.group(1) for m in rx.finditer(game_h))
+    return set(_declared(game_h, ("std::unordered_map", "std::unordered_set"), _member_after))
 
 
-def ordered_keys(body: str, pattern: str):
-    """Keys matched by `pattern` in source order, de-duplicated to first use."""
+def ordered_keys(body: str, find):
+    """Keys find(body) returns, in source order, de-duplicated to first use."""
     seen, out = set(), []
-    for m in re.finditer(pattern, body):
-        k = m.group(1)
+    for k in find(body):
         if k not in seen:
             seen.add(k)
             out.append(k)
@@ -174,9 +329,8 @@ def unordered_iteration(fname: str, body: str, unordered, problems):
     """Flag a `for (... : m_someUnorderedMember)` that emits to `j[...]` from its
     own body. Collecting into a local (no `j[` in the body) is the safe
     collect-then-sort step and is left alone."""
-    for m in re.finditer(r"for\s*\(\s*[^;{}]*?:\s*(m_[A-Za-z0-9_]+)\s*\)", body):
-        rng = m.group(1)
-        if rng in unordered and 'j["' in loop_body(body, m.end()):
+    for rng, end in range_fors(body):
+        if rng in unordered and 'j["' in loop_body(body, end):
             problems.append(
                 f"{fname} iterates {rng} (an unordered container) and emits to "
                 f"the payload from that loop -- its order is hash order, which "
@@ -196,9 +350,9 @@ def main() -> int:
               "declaration shape changed and this checker reads nothing")
         return 1
 
-    serialize = function_body(mp, r"Game::mpSerializeOrders\s*\(")
-    apply = function_body(mp, r"Game::mpApplyOrders\s*\(")
-    serialize_choices = function_body(choices, r"Game::mpSerializeChoices\s*\(")
+    serialize = function_body(mp, "Game::mpSerializeOrders")
+    apply = function_body(mp, "Game::mpApplyOrders")
+    serialize_choices = function_body(choices, "Game::mpSerializeChoices")
     if not serialize or not apply:
         print("FAIL  could not find mpSerializeOrders/mpApplyOrders bodies in "
               "Game_Multiplayer.cpp -- the wire moved and this checker is blind")
@@ -212,7 +366,14 @@ def main() -> int:
         return f'j["{key}"]' in serialize
 
     def read(key):      # each("key", ...) somewhere in the applier
-        return re.search(r'each\(\s*"' + re.escape(key) + r'"', apply) is not None
+        i = 0
+        while True:
+            i = apply.find("each(", i)
+            if i < 0:
+                return False
+            i += len("each(")
+            if apply.startswith('"' + key + '"', _ws(apply, i)):
+                return True
 
     problems = []
     on_wire = 0
@@ -230,7 +391,7 @@ def main() -> int:
             else:
                 path = os.path.join(ROOT, rel)
                 found = os.path.exists(path) and \
-                    re.search(r"\b" + re.escape(member) + r"\b", read_stripped(path))
+                    has_word(read_stripped(path), member)
                 if not found:
                     problems.append(
                         f"{member} is exempted as travelling through {rel}, but "
@@ -257,8 +418,8 @@ def main() -> int:
 
     # Reverse: a pending* key on the wire must still name a real member.
     known_keys = {m[2:] for m in members}
-    wire_keys = set(re.findall(r'j\["(pending[A-Za-z0-9_]*)"\]', serialize))
-    wire_keys |= set(re.findall(r'each\(\s*"(pending[A-Za-z0-9_]*)"', apply))
+    wire_keys = set(wire_emits(serialize))
+    wire_keys |= set(wire_reads(apply))
     for key in sorted(wire_keys):
         if key not in known_keys:
             problems.append(
@@ -277,8 +438,8 @@ def main() -> int:
     unordered_iteration("mpSerializeChoices", serialize_choices, unordered, problems)
 
     # (4) mpApplyOrders reads the order keys in the same sequence they are sent.
-    emit_seq = ordered_keys(serialize, r'j\["(pending[A-Za-z0-9_]*)"\]')
-    apply_seq = ordered_keys(apply, r'each\(\s*"(pending[A-Za-z0-9_]*)"')
+    emit_seq = ordered_keys(serialize, wire_emits)
+    apply_seq = ordered_keys(apply, wire_reads)
     emit_filtered = [k for k in emit_seq if k in set(apply_seq)]
     if emit_filtered != apply_seq:
         problems.append(

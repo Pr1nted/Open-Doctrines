@@ -31,7 +31,6 @@ from __future__ import annotations
 import argparse
 import json
 import pathlib
-import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -96,6 +95,118 @@ ACTIONS_SKIPPED = {
 }
 
 
+def _skip_space(s: str, j: int) -> int:
+    while j < len(s) and s[j].isspace():
+        j += 1
+    return j
+
+
+def strip_line_comments(text: str) -> str:
+    """text with every // and the rest of its line removed (the newline stays)."""
+    out, done = [], 0
+    i = text.find("//")
+    while i >= 0:
+        out.append(text[done:i])
+        nl = text.find("\n", i)
+        done = len(text) if nl < 0 else nl
+        i = text.find("//", done)
+    return "".join(out) + text[done:]
+
+
+def quoted(text: str) -> list[str]:
+    """Every non-empty "..." in text, left to right."""
+    out = []
+    i = text.find('"')
+    while i >= 0:
+        j = text.find('"', i + 1)
+        if j < 0:
+            break
+        if j == i + 1:          # "" is not a name; its closing quote may open one
+            i = j
+            continue
+        out.append(text[i + 1:j])
+        i = text.find('"', j + 1)
+    return out
+
+
+def array_body(src: str, name: str) -> str | None:
+    """What is between the braces of the first `name[...] = { ... };`."""
+    i = src.find(name + "[")
+    while i >= 0:
+        close = src.find("]", i + len(name) + 1)
+        if close < 0:
+            return None
+        j = _skip_space(src, close + 1)
+        if src[j:j + 1] == "=":
+            j = _skip_space(src, j + 1)
+            if src[j:j + 1] == "{":
+                end = src.find("};", j + 1)
+                if end >= 0:
+                    return src[j + 1:end]
+        i = src.find(name + "[", i + 1)
+    return None
+
+
+def indexed_assignments(src: str, name: str) -> list[str]:
+    """The string in every `name[N] = "..."`."""
+    out = []
+    head = name + "["
+    i = src.find(head)
+    while i >= 0:
+        nxt = i + 1
+        j = k = i + len(head)
+        while k < len(src) and src[k].isdecimal():
+            k += 1
+        if k > j and src[k:k + 1] == "]":
+            j = _skip_space(src, k + 1)
+            if src[j:j + 1] == "=":
+                j = _skip_space(src, j + 1)
+                close = src.find('"', j + 1) if src[j:j + 1] == '"' else -1
+                if close > j + 1:
+                    out.append(src[j + 1:close])
+                    nxt = close + 1
+        i = src.find(head, nxt)
+    return out
+
+
+def count_calls(src: str, call: str, then: str) -> int:
+    """How many times `call(` is followed, after any spaces, by `then`."""
+    n = 0
+    i = src.find(call + "(")
+    while i >= 0:
+        j = _skip_space(src, i + len(call) + 1)
+        if src.startswith(then, j):
+            n += 1
+            i = src.find(call + "(", j + len(then))
+        else:
+            i = src.find(call + "(", i + 1)
+    return n
+
+
+def constexpr_value(src: str, name: str) -> str | None:
+    """The number in the first `constexpr TYPE name = 1.5f;`, as written."""
+    i = src.find("constexpr")
+    while i >= 0:
+        a = i + len("constexpr")
+        b = _skip_space(src, a)
+        c = b
+        while c < len(src) and (src[c].isalnum() or src[c] == "_"):
+            c += 1
+        d = _skip_space(src, c)
+        if a < b < c < d and src.startswith(name, d):
+            j = _skip_space(src, d + len(name))
+            if src[j:j + 1] == "=":
+                j = k = _skip_space(src, j + 1)
+                while k < len(src) and src[k] in "0123456789.":
+                    k += 1
+                e = k + 1 if src[k:k + 1] == "f" else k
+                e = _skip_space(src, e)
+                if k > j and src[e:e + 1] == ";":
+                    return src[j:k]
+        i = src.find("constexpr", i + 1)
+    return None
+
+
 def bare_dollars() -> list[str]:
     """Every bare currency sign in the HolyC sources.
 
@@ -122,14 +233,14 @@ def bare_dollars() -> list[str]:
 def cpp_actions() -> list[str]:
     """Every action the desktop game names, as menu/name."""
     src = AITRAIN.read_text(errors="replace")
-    src = re.sub(r"//[^\n]*", "", src)
+    src = strip_line_comments(src)
     out = []
     for menu, arr in ACTION_ARRAYS.items():
-        m = re.search(re.escape(arr) + r"\[[^\]]*\]\s*=\s*\{(.*?)\};", src, re.S)
-        if not m:
+        body = array_body(src, arr)
+        if body is None:
             raise SystemExit(f"{arr}[] not found in Game_AITrain.cpp -- the "
                              f"action list has moved and this tool must follow")
-        for name in re.findall(r'"([^"]+)"', m[1]):
+        for name in quoted(body):
             out.append(f"{menu}/{name}")
     return out
 
@@ -137,26 +248,41 @@ def cpp_actions() -> list[str]:
 def client_actions() -> set:
     """What the HolyC client claims, one assignment per line."""
     src = CLIENT.read_text(errors="replace")
-    return set(re.findall(r'g_act_ids\[\d+\]\s*=\s*"([^"]+)"', src))
+    return set(indexed_assignments(src, "g_act_ids"))
 
 
 def cpp_views() -> list[str]:
     src = RENDER.read_text(errors="replace")
-    m = re.search(r"kViewName\[\]\s*=\s*\{(.*?)\};", src, re.S)
-    if not m:
+    body = view_names_body(src)
+    if body is None:
         raise SystemExit("kViewName[] not found in Game_Render.cpp -- the "
                          "view list has moved and this tool must follow it")
-    return re.findall(r'"([^"]+)"', m[1])
+    return quoted(body)
+
+
+def view_names_body(src: str) -> str | None:
+    """What is between the braces of `kViewName[] = { ... };`."""
+    i = src.find("kViewName[]")
+    while i >= 0:
+        j = _skip_space(src, i + len("kViewName[]"))
+        if src[j:j + 1] == "=":
+            j = _skip_space(src, j + 1)
+            if src[j:j + 1] == "{":
+                end = src.find("};", j + 1)
+                if end >= 0:
+                    return src[j + 1:end]
+        i = src.find("kViewName[]", i + 1)
+    return None
 
 
 def cpp_constants() -> dict[str, float]:
     src = GAMEH.read_text(errors="replace")
     out = {}
     for _, cpp, _ in CONSTANTS:
-        m = re.search(r"constexpr\s+\w+\s+" + cpp + r"\s*=\s*([0-9.]+)f?\s*;", src)
-        if not m:
+        value = constexpr_value(src, cpp)
+        if value is None:
             raise SystemExit(f"{cpp} not found in Game.h")
-        out[cpp] = float(m[1])
+        out[cpp] = float(value)
     return out
 
 
@@ -166,7 +292,7 @@ def client_views() -> set[str]:
     # Read as one assignment per line, not as a brace initialiser: HolyC does
     # not accept those for arrays of pointers, so the client cannot write the
     # list in the shape a C programmer would reach for first.
-    return set(re.findall(r'g_view_ids\[\d+\]\s*=\s*"([^"]+)"', src))
+    return set(indexed_assignments(src, "g_view_ids"))
 
 
 def game_version() -> str:
@@ -243,16 +369,15 @@ def main() -> int:
                 problems.append("templeos/game.odd is not a data file")
             else:
                 baked = _s.unpack("<H", blob[6:8])[0]
-                src = re.sub(r"//[^\n]*", "",
-                             RESEARCH.read_text(errors="replace"))
+                src = strip_line_comments(RESEARCH.read_text(errors="replace"))
                 # add() plus the monument helper. The eleven monuments go
                 # through `mon(odmon::Kind::X, ...)` so their ids come from the
                 # catalogue rather than being typed twice -- see
                 # buildResearchNodes. Counting only add() made the baked table
                 # look eleven nodes too FAT, which reads as a stale bake and is
                 # the opposite of the truth.
-                want = (len(re.findall(r'add\(\s*"', src)) +
-                        len(re.findall(r'mon\(\s*odmon::Kind::', src)))
+                want = (count_calls(src, "add", '"') +
+                        count_calls(src, "mon", "odmon::Kind::"))
                 if baked != want:
                     problems.append(
                         f"the research tree has {want} nodes and "

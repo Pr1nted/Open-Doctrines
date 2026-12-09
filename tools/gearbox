@@ -50,7 +50,7 @@ find_wasm_clang() {
              /usr/local/Cellar/emscripten/*/libexec/llvm/bin/$pp \
              /opt/homebrew/opt/llvm/bin/$pp /usr/lib/llvm-*/bin/$pp; do
         [ -n "$c" ] && [ -x "$c" ] || continue
-        if "$c" --print-targets 2>/dev/null | grep -qi wasm32; then echo "$c"; return 0; fi
+        if "$c" --print-targets 2>/dev/null | grep -qFi wasm32; then echo "$c"; return 0; fi
     done
     return 1
 }
@@ -144,7 +144,11 @@ JSON
         cp -R "$root/sdk/templates/ide/.vscode" "$root/sdk/templates/ide/.run" "$d/" 2>/dev/null || true
         # Point the tasks at this checkout so Build works with no further setup.
         if [ -f "$d/.vscode/settings.json" ]; then
-            sed -i.bak "s|CHANGE_ME|$root|" "$d/.vscode/settings.json" && rm -f "$d/.vscode/settings.json.bak"
+            # The first CHANGE_ME on each line becomes this checkout's path.
+            R="$root" awk '{ i = index($0, "CHANGE_ME")
+                             if (i) $0 = substr($0, 1, i - 1) ENVIRON["R"] substr($0, i + 9)
+                             print }' "$d/.vscode/settings.json" > "$d/.vscode/settings.json.tmp" &&
+                mv "$d/.vscode/settings.json.tmp" "$d/.vscode/settings.json"
         fi
     fi
 
@@ -193,7 +197,7 @@ cmd_build() {
     # load time where it looks like the game's fault.
     python3 "$root/tools/wasm_imports.py" "$d/mod.wasm" >/dev/null || {
         echo; echo "This module imports something outside the Gearbox ABI and will be refused."
-        python3 "$root/tools/wasm_imports.py" "$d/mod.wasm" | sed 's/^/  /'
+        python3 "$root/tools/wasm_imports.py" "$d/mod.wasm" | awk '{ print "  " $0 }'
         exit 1; }
 
     "$root/tools/pack_odmod.sh" "$d" "$d/$(basename "$d").odmod" || exit 1
@@ -220,5 +224,8 @@ case "${1:-}" in
     build)   shift; cmd_build "$@" ;;
     install) shift; cmd_install "$@" ;;
     dev)     shift; cmd_build "${1:-$PWD}" && cmd_install "${1:-$PWD}" ;;
-    *) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    *) sed -n '2,17p' "$0" | awk '{ if (substr($0, 1, 1) == "#") $0 = substr($0, 2)
+                                    else { print; next }
+                                    if (substr($0, 1, 1) == " ") $0 = substr($0, 2)
+                                    print }'; exit 2 ;;
 esac

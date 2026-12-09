@@ -41,7 +41,7 @@ import {
 } from "./grant.js";
 import type { Decision } from "./AchievementsDO.js";
 import { sha256 } from "../util/crypto.js";
-import { utf8 } from "../util/encoding.js";
+import { charsBetween, HEX_LOWER, utf8 } from "../util/encoding.js";
 
 /** Claims per request. A client with more pending sends several requests. */
 export const MAX_CLAIMS = 24;
@@ -63,7 +63,7 @@ async function call<T>(env: Env, accountId: string, path: string, body?: unknown
 }
 
 function isHexWord(s: unknown): s is string {
-    return typeof s === "string" && /^[0-9a-f]{1,16}$/.test(s);
+    return typeof s === "string" && charsBetween(s, HEX_LOWER, 1, 16);
 }
 
 function sealIsKnown(env: Env, seal: string): boolean {

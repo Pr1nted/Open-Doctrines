@@ -29,7 +29,16 @@ export function keepaliveDue(when: Date, every = KEEPALIVE_EVERY_MINUTES): boole
  */
 export function keepaliveTargets(raw: string | undefined): string[] {
     const out: string[] = [];
-    for (const part of (raw ?? "").split(/[\s,]+/)) {
+    // Split on every comma and every character trim() would strip -- the set
+    // a regex's \s names. Runs of them leave empty parts, skipped below.
+    const parts: string[] = [];
+    let current = "";
+    for (const ch of raw ?? "") {
+        if (ch === "," || ch.trim() === "") { parts.push(current); current = ""; }
+        else current += ch;
+    }
+    parts.push(current);
+    for (const part of parts) {
         if (!part) continue;
         let url: URL;
         try { url = new URL(part); } catch { continue; }

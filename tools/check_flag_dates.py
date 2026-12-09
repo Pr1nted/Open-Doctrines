@@ -35,7 +35,6 @@ tools/data/scenario_flags.json and an entry to tools/attach_scenario_flags.py.
 import argparse
 import json
 import os
-import re
 import sys
 import zipfile
 
@@ -44,22 +43,62 @@ ROOT = os.path.dirname(TOOLS_DIR)
 MAPS_DIR = os.path.join(ROOT, "data", "STDmaps")
 FLAGS_JSON = os.path.join(ROOT, "data", "licenses", "flags.json")
 
-# "(1897–1974)", "(1964-1980)", "(1935–1945)", "(2013–2021)", "(1928-present)"
-RANGE = re.compile(r"\((\d{4})\s*[-–—]\s*(\d{4}|present)\)")
-# "(1949)" alone, or "since 1949"
-SINGLE = re.compile(r"\((\d{4})\)")
+def year_at(s, i):
+    """The four digits at s[i], or None."""
+    y = s[i:i + 4]
+    return y if len(y) == 4 and y.isdecimal() else None
+
+
+def first_year(s):
+    """The first four digits in a row anywhere in s, or None."""
+    for i in range(len(s) - 3):
+        if year_at(s, i):
+            return s[i:i + 4]
+    return None
+
+
+def year_range(s):
+    """(lo, hi) of the first "(1897–1974)" / "(1964 - 1980)" / "(1928-present)"
+    in s, hi as text ("present" kept), or None."""
+    i = s.find("(")
+    while i >= 0:
+        lo = year_at(s, i + 1)
+        if lo:
+            j = i + 5
+            while j < len(s) and s[j].isspace():
+                j += 1
+            if s[j:j + 1] in ("-", "–", "—"):
+                j += 1
+                while j < len(s) and s[j].isspace():
+                    j += 1
+                hi = year_at(s, j) or ("present" if s.startswith("present", j) else None)
+                if hi and s[j + len(hi):j + len(hi) + 1] == ")":
+                    return lo, hi
+        i = s.find("(", i + 1)
+    return None
+
+
+def single_year(s):
+    """The year of the first "(1949)" in s, or None."""
+    i = s.find("(")
+    while i >= 0:
+        y = year_at(s, i + 1)
+        if y and s[i + 5:i + 6] == ")":
+            return y
+        i = s.find("(", i + 1)
+    return None
 
 
 def span(filename):
     """(first_year, last_year) the file's own name claims, or None."""
-    m = RANGE.search(filename or "")
+    m = year_range(filename or "")
     if m:
-        lo = int(m.group(1))
-        hi = 9999 if m.group(2) == "present" else int(m.group(2))
+        lo = int(m[0])
+        hi = 9999 if m[1] == "present" else int(m[1])
         return lo, hi
-    m = SINGLE.search(filename or "")
-    if m:
-        return int(m.group(1)), 9999
+    y = single_year(filename or "")
+    if y:
+        return int(y), 9999
     return None
 
 
@@ -85,10 +124,10 @@ def main():
         with zipfile.ZipFile(os.path.join(MAPS_DIR, fn)) as z:
             meta = json.loads(z.read("metadata.json"))
             countries = json.loads(z.read("countries.json"))
-        m = re.search(r"(\d{4})", meta.get("map_date", ""))
-        if not m:
+        y = first_year(meta.get("map_date", ""))
+        if not y:
             continue
-        year = int(m.group(1))
+        year = int(y)
 
         bad, undated, drawn = [], [], []
         for c in countries.values():

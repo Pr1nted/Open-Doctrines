@@ -63,7 +63,6 @@ notices.
 import argparse
 import json
 import os
-import re
 import sys
 import zipfile
 
@@ -111,11 +110,33 @@ def canon(s):
     refusal scan below, so nothing here can launder a "-NC" into an accepted
     form by tidying it away.
     """
-    s = re.sub(r"\(.*?\)", " ", s or "")
+    s = s or ""
+    # Each "(" up to the first ")" on the same line becomes a space.
+    out, done = [], 0
+    i = s.find("(")
+    while i >= 0:
+        close = s.find(")", i + 1)
+        newline = s.find("\n", i + 1)
+        if close >= 0 and (newline < 0 or close < newline):
+            out.append(s[done:i] + " ")
+            done = close + 1
+            i = s.find("(", done)
+        else:
+            i = s.find("(", i + 1)
+    s = "".join(out) + s[done:]
     s = s.lower().replace("_", "-")
-    s = re.sub(r"[^a-z0-9.\- ]+", " ", s)
+    # Every run of characters outside a-z 0-9 . - and space becomes one space.
+    kept, in_run = [], False
+    for c in s:
+        if c in "abcdefghijklmnopqrstuvwxyz0123456789.- ":
+            kept.append(c)
+            in_run = False
+        elif not in_run:
+            kept.append(" ")
+            in_run = True
+    s = "".join(kept)
     s = s.replace("-", " ")
-    return re.sub(r"\s+", " ", s).strip()
+    return " ".join(s.split())
 
 # Words that mean "not for sale" however they are dressed up. Matched
 # case-insensitively against a licence string, so a new entry that says

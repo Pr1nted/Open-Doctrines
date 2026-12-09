@@ -19,6 +19,7 @@
 // an explicit purge.
 
 import type { Env } from "../env.js";
+import { ALNUM, B64URL, charsBetween, onlyChars } from "../util/encoding.js";
 
 /** One announcement, exactly as the game will read it. */
 export interface Announcement {
@@ -56,7 +57,7 @@ export function validate(a: Announcement): Valid | Invalid {
         return { ok: false, reason: `id must be 1-${LIMITS.id} characters` };
     // The id is a key, not prose: it ends up in a KV record and in the game's
     // "already seen" bookkeeping.
-    if (!/^[A-Za-z0-9._-]+$/.test(a.id))
+    if (!onlyChars(a.id, ALNUM + "._-"))
         return { ok: false, reason: "id may use letters, digits, dot, dash and underscore" };
 
     const title = a.title ?? "";
@@ -77,7 +78,7 @@ export function validate(a: Announcement): Valid | Invalid {
         if (!a.buttonAction || !(ACTIONS as readonly string[]).includes(a.buttonAction))
             return { ok: false, reason: `buttonAction must be one of ${ACTIONS.join(", ")}` };
         if (a.buttonAction === "join") {
-            if (!a.buttonParam || !/^[A-Za-z0-9_-]{1,32}$/.test(a.buttonParam))
+            if (!a.buttonParam || !charsBetween(a.buttonParam, B64URL, 1, 32))
                 return { ok: false, reason: "a join button needs buttonParam to be an invite code" };
         } else if (a.buttonParam) {
             return { ok: false, reason: `${a.buttonAction} takes no buttonParam` };

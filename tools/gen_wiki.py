@@ -26,7 +26,6 @@ file listing. It is not published -- the wiki's front page is Home.
 
 import json
 import os
-import re
 import sys
 
 # EVERY open() IN THIS FILE NAMES ITS ENCODING, and that is not decoration.
@@ -84,8 +83,52 @@ def unlink_md(body):
     Relative links only: anything with a scheme or a slash in it is a link out
     of the wiki and must survive untouched. Kept here rather than in
     publish_wiki.py so the two halves of the rule cannot drift apart."""
-    return re.sub(r"\]\((?!https?://|/)([A-Za-z0-9._-]+)\.md(#[^)]*)?\)",
-                  lambda m: f"]({m.group(1)}{m.group(2) or ''})", body)
+    name_chars = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-")
+    out, done = [], 0
+    i = body.find("](")
+    while i >= 0:
+        j = i + 2
+        end = -1
+        if not body.startswith(("http://", "https://", "/"), j):
+            k = j
+            while k < len(body) and body[k] in name_chars:
+                k += 1
+            # [name].md then ")" or "#anchor)": the .md has to end the name
+            # run, because neither "#" nor ")" can be part of a name.
+            if k - j > 3 and body.endswith(".md", j, k):
+                if body[k:k + 1] == ")":
+                    end = k + 1
+                elif body[k:k + 1] == "#":
+                    close = body.find(")", k)
+                    if close >= 0:
+                        end = close + 1
+        if end < 0:
+            i = body.find("](", i + 1)
+            continue
+        out.append(body[done:i])
+        out.append("](" + body[j:k - 3] + body[k:end - 1] + ")")
+        done = end
+        i = body.find("](", end)
+    out.append(body[done:])
+    return "".join(out)
+
+
+def relative_link_targets(text):
+    """The target of every relative link "](target" -- not http(s), not
+    rooted, not an anchor -- up to its ")", "#" or whitespace."""
+    targets = []
+    i = text.find("](")
+    while i >= 0:
+        j = k = i + 2
+        if not text.startswith(("http://", "https://", "/", "#"), j):
+            while k < len(text) and text[k] not in ")#" and not text[k].isspace():
+                k += 1
+        if k > j:
+            targets.append(text[j:k])
+            i = text.find("](", k)
+        else:
+            i = text.find("](", i + 1)
+    return targets
 
 
 
@@ -441,8 +484,8 @@ mod that traps because of it is a bug in the mod.
         for name in sorted(os.listdir(OUT)):
             if not name.endswith(".md"):
                 continue
-            for target in re.findall(r"\]\((?!https?://|/|#)([^)\s#]+)",
-                                     open(os.path.join(OUT, name), encoding="utf-8").read()):
+            for target in relative_link_targets(
+                    open(os.path.join(OUT, name), encoding="utf-8").read()):
                 if not os.path.exists(os.path.join(OUT, target)):
                     broken.append(f"{name} -> {target}")
         if broken:

@@ -32,7 +32,6 @@ carries on -- a missing itch key is not a reason to fail a release.
 
 import argparse
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -384,6 +383,36 @@ def sdk_version():
     return int(c["GEARBOX_MAJOR"]), int(c["GEARBOX_MINOR"])
 
 
+def constant_values(src, name):
+    """[(start, end)] of the digits in every `name = 123` in src."""
+    spans = []
+    i = src.find(name)
+    while i >= 0:
+        j = i + len(name)
+        while j < len(src) and src[j].isspace():
+            j += 1
+        nxt = i + 1
+        if src[j:j + 1] == "=":
+            j += 1
+            while j < len(src) and src[j].isspace():
+                j += 1
+            k = j
+            while k < len(src) and src[k].isdecimal():
+                k += 1
+            if k > j:
+                spans.append((j, k))
+                nxt = k
+        i = src.find(name, nxt)
+    return spans
+
+
+def set_constant(src, name, value):
+    """src with every `name = 123` set to value."""
+    for a, b in reversed(constant_values(src, name)):
+        src = src[:a] + str(value) + src[b:]
+    return src
+
+
 def set_sdk_version(major, minor, dry_run):
     """The Gearbox version appears in three places that must agree: abi.json's
     constants, the ABI's own "gearbox" field, and the host's compatibility
@@ -418,11 +447,11 @@ def set_sdk_version(major, minor, dry_run):
             continue
         with open(mp) as f:
             src = f.read()
-        if not re.search(r"kHostGearboxMinor\s*=\s*\d+", src):
+        if not constant_values(src, "kHostGearboxMinor"):
             continue
         hit = True
-        src2 = re.sub(r"(kHostGearboxMajor\s*=\s*)\d+", rf"\g<1>{major}", src)
-        src2 = re.sub(r"(kHostGearboxMinor\s*=\s*)\d+", rf"\g<1>{minor}", src2)
+        src2 = set_constant(src, "kHostGearboxMajor", major)
+        src2 = set_constant(src2, "kHostGearboxMinor", minor)
         if src2 != src:
             if not dry_run:
                 with open(mp, "w") as f:

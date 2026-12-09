@@ -6,6 +6,41 @@ import sys
 import urllib.request
 import urllib.parse
 
+def _skip_ws(s, i):
+    while i < len(s) and s[i].isspace():
+        i += 1
+    return i
+
+
+def _iso3166code(text):
+    """The two-letter code in '"pageprops": {... "iso3166code": "XX"', or None.
+
+    Searches "pageprops" objects in order; inside one it takes the last
+    "iso3166code" key before the object's first closing brace.
+    """
+    start = text.find('"pageprops"')
+    while start != -1:
+        i = _skip_ws(text, start + len('"pageprops"'))
+        if text.startswith(":", i):
+            i = _skip_ws(text, i + 1)
+            if text.startswith("{", i):
+                close = text.find("}", i + 1)
+                region = text[i + 1:] if close == -1 else text[i + 1:close]
+                k = region.rfind('"iso3166code"')
+                while k != -1:
+                    j = _skip_ws(region, k + len('"iso3166code"'))
+                    if region.startswith(":", j):
+                        j = _skip_ws(region, j + 1)
+                        code = region[j + 1:j + 3]
+                        if (region.startswith('"', j) and region.startswith('"', j + 3)
+                                and len(code) == 2
+                                and all("A" <= c <= "Z" for c in code)):
+                            return code
+                    k = region.rfind('"iso3166code"', 0, k)
+        start = text.find('"pageprops"', start + 1)
+    return None
+
+
 COUNTRIES_JSON = sys.argv[1] if len(sys.argv) > 1 else "data/countries.json"
 
 with open(COUNTRIES_JSON) as f:
@@ -34,10 +69,9 @@ for iso3 in sorted(isos):
         resp = urllib.request.urlopen(req, timeout=5)
         text = resp.read().decode()
         # Parse the response
-        import re
-        match = re.search(r'"pageprops"\s*:\s*{[^}]*"iso3166code"\s*:\s*"([A-Z]{2})"', text)
-        if match:
-            mapping[iso3] = match.group(1).lower()
+        code = _iso3166code(text)
+        if code:
+            mapping[iso3] = code.lower()
         else:
             mapping[iso3] = None
     except:

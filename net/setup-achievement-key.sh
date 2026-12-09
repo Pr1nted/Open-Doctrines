@@ -28,7 +28,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 mode="${1:-create}"
-if [[ "$mode" == "create" ]] && npx wrangler secret list 2>/dev/null | grep -q '"ACHIEVEMENT_PRIVATE_KEY"'; then
+if [[ "$mode" == "create" ]] && npx wrangler secret list 2>/dev/null | grep -Fq '"ACHIEVEMENT_PRIVATE_KEY"'; then
     echo "ACHIEVEMENT_PRIVATE_KEY already exists. It is meant to be permanent."
     echo "Use --rotate only if it leaked, and keep the old public key in OD_ACHIEVEMENT_KEYS."
     exit 1

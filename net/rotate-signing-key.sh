@@ -55,10 +55,10 @@ echo
 # PAIRWISE_KEY unset while the signing key worked -- a half-configured Worker
 # that fails later and further from the cause.
 EXISTING="$(wr secret list 2>/dev/null || echo '[]')"
-if ! printf '%s' "$EXISTING" | grep -q 'IDENT_KEY'; then
+if ! printf '%s' "$EXISTING" | grep -Fq 'IDENT_KEY'; then
     die "IDENT_KEY is not set, so this deployment has never been set up. Run setup.sh."
 fi
-if ! printf '%s' "$EXISTING" | grep -q 'ED25519_PRIVATE_KEY'; then
+if ! printf '%s' "$EXISTING" | grep -Fq 'ED25519_PRIVATE_KEY'; then
     die "ED25519_PRIVATE_KEY is not set. Run setup.sh."
 fi
 info "Found an existing deployment. IDENT_KEY and PAIRWISE_KEY will not be touched."

@@ -54,9 +54,11 @@ const HOST_DELAY = hostDelayArg >= 0 ? Number(args[hostDelayArg + 1]) : 0;
 const slowHost = () =>
     HOST_DELAY ? new Promise((r) => setTimeout(r, HOST_DELAY)) : Promise.resolve();
 
-const b64url = (bytes) =>
-    Buffer.from(bytes).toString("base64")
-        .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const b64url = (bytes) => {
+    let s = Buffer.from(bytes).toString("base64").replaceAll("+", "-").replaceAll("/", "_");
+    while (s.endsWith("=")) s = s.slice(0, -1);
+    return s;
+};
 
 // The key everything is signed with, and the key that gets published. Normally
 // the same one; under --wrong-key deliberately not.
@@ -135,8 +137,13 @@ const server = createServer(async (req, res) => {
     //
     // With no dev token the old behaviour is kept exactly: an incrementing
     // pseudonym per ticket, which is what the connectivity test expects.
-    const bearer = String(req.headers["authorization"] || "")
-        .replace(/^Bearer\s+/i, "");
+    // "Bearer" in any case, then at least one whitespace character, comes off.
+    let bearer = String(req.headers["authorization"] || "");
+    if (bearer.slice(0, 6).toLowerCase() === "bearer" && bearer.length > 6 && bearer[6].trim() === "") {
+        let i = 6;
+        while (i < bearer.length && bearer[i].trim() === "") i++;
+        bearer = bearer.slice(i);
+    }
     const devName = bearer.startsWith("dev-") ? bearer.slice(4) : "";
     const devPsid = devName ? `psid_dev_${devName}`.padEnd(24, "_") : "";
     const devLabel = devName
@@ -386,7 +393,12 @@ function wsSend(conn, opcode, payload) {
 
 server.on("upgrade", async (req, socket) => {
     const url = new URL(req.url, "http://localhost");
-    const m = url.pathname.match(/^\/session\/([A-Za-z0-9-]+)\/ws$/);
+    // /session/<code>/ws, the code one or more of [A-Za-z0-9-].
+    const CODE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-";
+    const parts = url.pathname.split("/");
+    const m = parts.length === 4 && parts[0] === "" && parts[1] === "session" && parts[3] === "ws"
+        && parts[2] !== "" && parts[2].split("").every((c) => CODE_CHARS.includes(c))
+        ? [url.pathname, parts[2]] : null;
     const key = req.headers["sec-websocket-key"];
     if (!m || !key) { socket.destroy(); return; }
     const role = url.searchParams.get("role") === "host" ? "host" : "player";
@@ -423,7 +435,7 @@ server.on("upgrade", async (req, socket) => {
         try {
             const ticket = JSON.parse(text).ticket || "";
             const claims = JSON.parse(Buffer.from(ticket.split(".")[1]
-                .replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8"));
+                .replaceAll("-", "+").replaceAll("_", "/"), "base64").toString("utf8"));
             if (claims.psid) who = { psid: claims.psid, name: claims.name || who.name };
         } catch { /* keep the made-up one */ }
         if (room.host) {

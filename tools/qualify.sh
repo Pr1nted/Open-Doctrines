@@ -311,7 +311,7 @@ sim_log="$build/qualify-sim.log"
 OD_DATA_DIR="$sim_out" ${runner[@]+"${runner[@]}"} "$game" \
     --simulate "$root/data/STDmaps/1939.odmap" 5 "Qualify" > "$sim_log" 2>&1
 sim_rc=$?
-grep -E '^\[SIM\]' "$sim_log" || true
+awk 'index($0, "[SIM]") == 1' "$sim_log" || true
 # "This machine has no display" and "this build is broken" are different
 # answers and must not be reported as the same one. Telling them apart is
 # subtle enough to live in its own file, with its own test:
@@ -335,12 +335,12 @@ skip)
     note "          The build and every other check above still ran; only"
     note "          'does it play' is unproven on this runner."
     echo "  --- what the game said ---"
-    grep -E 'GLFW|could not open a window' "$sim_log" | head -4 | sed 's/^/  /'
+    grep -F -e 'GLFW' -e 'could not open a window' "$sim_log" | head -4 | awk '{print "  " $0}'
     ;;
 fail)
     bad "play a real game ($gate_why)"
     echo "  --- last 25 lines of $sim_log ---"
-    tail -25 "$sim_log" | sed 's/^/  /'
+    tail -25 "$sim_log" | awk '{print "  " $0}'
     ;;
 ok)
     if [ -f "$sim_out/saves/Qualify.odsv" ]; then
@@ -425,8 +425,8 @@ PYEOF
         cp "$sim_out/saves/Qualify.odsv" "$root/data/saves/Qualify.odsv" 2>/dev/null || true
         load_log="$build/qualify-load.log"
         if "$srv" --data "$root/data" --load "Qualify.odsv" --check > "$load_log" 2>&1 &&
-           grep -q "replayed successfully" "$load_log"; then
-            replayed=$(grep -oE 'Save has [0-9]+ turn' "$load_log" | grep -oE '[0-9]+' | head -1)
+           grep -Fq "replayed successfully" "$load_log"; then
+            replayed=$(awk '{ s = $0; while ((i = index(s, "Save has ")) > 0) { s = substr(s, i + 9); n = 0; while (n < length(s) && index("0123456789", substr(s, n + 1, 1))) n++; if (n && substr(s, n + 1, 5) == " turn") { print substr(s, 1, n); exit } } }' "$load_log")
             if [ "${replayed:-0}" = "$claimed" ]; then
                 note "ok -- written with $claimed turns, reopened with $replayed"
             else
@@ -434,7 +434,7 @@ PYEOF
             fi
         else
             bad "load a save back (the save this run wrote would not reopen)"
-            tail -20 "$load_log" | sed 's/^/  /'
+            tail -20 "$load_log" | awk '{print "  " $0}'
         fi
         rm -f "$root/data/saves/Qualify.odsv"
     fi

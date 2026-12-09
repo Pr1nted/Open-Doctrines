@@ -60,7 +60,6 @@ import argparse
 import io
 import json
 import os
-import re
 import sys
 import zipfile
 
@@ -101,10 +100,23 @@ def min_water_body():
     """
     src = os.path.join(ROOT, "src", "Game_TurnLogic.cpp")
     with open(src, encoding="utf-8") as f:
-        m = re.search(r"MIN_WATER_BODY\s*=\s*(\d+)", f.read())
-    if not m:
-        sys.exit(f"MIN_WATER_BODY not found in {src} -- has isProvinceCoastal moved?")
-    return int(m.group(1))
+        text = f.read()
+    i = text.find("MIN_WATER_BODY")
+    while i >= 0:
+        j = i + len("MIN_WATER_BODY")
+        while j < len(text) and text[j].isspace():
+            j += 1
+        if text[j:j + 1] == "=":
+            j += 1
+            while j < len(text) and text[j].isspace():
+                j += 1
+            k = j
+            while k < len(text) and text[k].isdecimal():
+                k += 1
+            if k > j:
+                return int(text[j:k])
+        i = text.find("MIN_WATER_BODY", i + 1)
+    sys.exit(f"MIN_WATER_BODY not found in {src} -- has isProvinceCoastal moved?")
 
 
 # ── connected components ────────────────────────────────────────────

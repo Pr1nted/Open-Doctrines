@@ -65,7 +65,6 @@ LOCALE_SOURCE = "src/i18n/Locale.cpp"
 def endonym_codepoints(root):
     """Every codepoint in the endonyms in src/i18n/Locale.cpp."""
     import os
-    import re
     path = os.path.join(root, LOCALE_SOURCE)
     try:
         text = open(path, encoding="utf-8").read()
@@ -76,10 +75,35 @@ def endonym_codepoints(root):
               file=sys.stderr)
         return []
     out = set()
-    for row in re.finditer(r'\{\s*"[a-z]{2}"\s*,\s*"([^"]*)"', text):
-        for ch in row.group(1):
+    for name in _endonyms(text):
+        for ch in name:
             out.add(ord(ch))
     return sorted(out)
+
+
+def _endonyms(text):
+    """The second string of every '{ "xx", "..."' row, in order."""
+    def ws(i):
+        while i < len(text) and text[i].isspace():
+            i += 1
+        return i
+    i = text.find("{")
+    while i != -1:
+        j = ws(i + 1)
+        code = text[j + 1:j + 3]
+        if (text.startswith('"', j) and len(code) == 2
+                and all("a" <= c <= "z" for c in code)
+                and text.startswith('"', j + 3)):
+            j = ws(j + 4)
+            if text.startswith(",", j):
+                j = ws(j + 1)
+                if text.startswith('"', j):
+                    end = text.find('"', j + 1)
+                    if end != -1:
+                        yield text[j + 1:end]
+                        i = text.find("{", end + 1)
+                        continue
+        i = text.find("{", i + 1)
 
 
 def main(argv):

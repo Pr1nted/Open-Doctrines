@@ -17,6 +17,68 @@ if(APPLE)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
 endif()
 
+# String tests without regex. Each sets <out> to TRUE or FALSE.
+#   od_contains_any(<out> <string> <needle>...)     any needle anywhere in it
+#   od_starts_with_any(<out> <string> <prefix>...)  it begins with any prefix
+function(od_contains_any out str)
+    foreach(needle IN LISTS ARGN)
+        string(FIND "${str}" "${needle}" at)
+        if(NOT at EQUAL -1)
+            set(${out} TRUE PARENT_SCOPE)
+            return()
+        endif()
+    endforeach()
+    set(${out} FALSE PARENT_SCOPE)
+endfunction()
+function(od_starts_with_any out str)
+    foreach(prefix IN LISTS ARGN)
+        string(FIND "${str}" "${prefix}" at)
+        if(at EQUAL 0)
+            set(${out} TRUE PARENT_SCOPE)
+            return()
+        endif()
+    endforeach()
+    set(${out} FALSE PARENT_SCOPE)
+endfunction()
+# MAJOR.MINOR.PATCH from the front of a version string ("1.3.4b" -> "1.3.4"):
+# three runs of digits joined by dots, anything after the third run ignored.
+# <out> is "" when the string does not start that way.
+function(od_version_numeric str out)
+    set(digits 0 1 2 3 4 5 6 7 8 9)
+    set(parts "")
+    string(LENGTH "${str}" n)
+    set(i 0)
+    foreach(part RANGE 1 3)
+        set(num "")
+        while(i LESS n)
+            string(SUBSTRING "${str}" ${i} 1 c)
+            if(NOT c IN_LIST digits)
+                break()
+            endif()
+            string(APPEND num "${c}")
+            math(EXPR i "${i} + 1")
+        endwhile()
+        if(num STREQUAL "")
+            set(${out} "" PARENT_SCOPE)
+            return()
+        endif()
+        list(APPEND parts "${num}")
+        if(part LESS 3)
+            set(c "")
+            if(i LESS n)
+                string(SUBSTRING "${str}" ${i} 1 c)
+            endif()
+            if(NOT c STREQUAL ".")
+                set(${out} "" PARENT_SCOPE)
+                return()
+            endif()
+            math(EXPR i "${i} + 1")
+        endif()
+    endforeach()
+    list(JOIN parts "." joined)
+    set(${out} "${joined}" PARENT_SCOPE)
+endfunction()
+
 # The version lives in one file, ./VERSION, in the form MAJOR.MINOR.PATCH plus a
 # state letter (a alpha, b beta, r release, s snapshot, optionally followed by a
 # snapshot counter). tools/release.py is the only thing that edits it.
@@ -38,10 +100,10 @@ string(STRIP "${OD_VERSION_RAW}" OD_VERSION_FULL)
 # it wrote, with a correct VERSION file sitting in the tree the whole time.
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
              "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
-if(NOT OD_VERSION_FULL MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)")
+od_version_numeric("${OD_VERSION_FULL}" OD_VERSION_NUMERIC)
+if(OD_VERSION_NUMERIC STREQUAL "")
     message(FATAL_ERROR "VERSION file is malformed: '${OD_VERSION_FULL}'")
 endif()
-set(OD_VERSION_NUMERIC "${CMAKE_MATCH_1}.${CMAKE_MATCH_2}.${CMAKE_MATCH_3}")
 
 project(OpenDoctrines VERSION ${OD_VERSION_NUMERIC})
 
@@ -232,8 +294,9 @@ endif()
 # at all; the first DOSBox-X run died on a movss in a static initialiser. The
 # DOS build is offline and single-player -- it never runs a simulation in step
 # with another machine -- so x87's last-bit differences cost it nothing.
+set(_od_x86_names i386 i486 i586 i686 x86 x86_64 amd64 AMD64)
 if(NOT MSVC AND NOT EMSCRIPTEN AND NOT DJGPP AND CMAKE_SIZEOF_VOID_P EQUAL 4 AND
-   CMAKE_SYSTEM_PROCESSOR MATCHES "^(i[3-6]86|x86|x86_64|amd64|AMD64)$")
+   CMAKE_SYSTEM_PROCESSOR IN_LIST _od_x86_names)
     add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:-msse2> $<$<COMPILE_LANGUAGE:C,CXX>:-mfpmath=sse>)
 endif()
 
@@ -245,7 +308,8 @@ endif()
 # kernel can refuse to start such a binary at all. The assembler flag adds the
 # note to every .s it builds. Apple's assembler has no such flag and no such
 # problem; MSVC does not use GNU sections.
-if(CMAKE_SYSTEM_NAME MATCHES "Linux|BSD|DragonFly" AND NOT EMSCRIPTEN)
+od_contains_any(_od_sys_gnu_ld "${CMAKE_SYSTEM_NAME}" Linux BSD DragonFly)
+if(_od_sys_gnu_ld AND NOT EMSCRIPTEN)
     add_compile_options($<$<COMPILE_LANGUAGE:ASM>:-Wa,--noexecstack>)
 endif()
 
@@ -274,8 +338,9 @@ endif()
 # __stack_chk_guard), so every object compiles and the final link fails.
 # Nor on RISC OS: UnixLib has no runtime for it either (the first GCCSDK link
 # failed on the same two symbols).
+od_contains_any(_od_cc_riscos "${CMAKE_C_COMPILER}" riscos)
 if(NOT MSVC AND NOT EMSCRIPTEN AND NOT DJGPP AND
-   NOT (CMAKE_SYSTEM_NAME STREQUAL "RISCOS" OR CMAKE_C_COMPILER MATCHES "riscos"))
+   NOT (CMAKE_SYSTEM_NAME STREQUAL "RISCOS" OR _od_cc_riscos))
     add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:-fstack-protector-strong>)
     add_compile_options($<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<NOT:$<CONFIG:Debug>>>:-U_FORTIFY_SOURCE>)
     add_compile_options($<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<NOT:$<CONFIG:Debug>>>:-D_FORTIFY_SOURCE=2>)
@@ -296,7 +361,8 @@ set(od_atomic_probe "
 #include <cstdint>
 std::atomic<bool> b; std::atomic<std::uint8_t> c; std::atomic<std::int64_t> i;
 int main() { b.exchange(true); c.fetch_add(1); return (int)i.fetch_add(1); }")
-if(CMAKE_SYSTEM_NAME MATCHES "^Nintendo")
+od_starts_with_any(_od_sys_nintendo "${CMAKE_SYSTEM_NAME}" Nintendo)
+if(_od_sys_nintendo)
     set(OD_ATOMIC_INLINE TRUE)
 else()
     check_cxx_source_compiles("${od_atomic_probe}" OD_ATOMIC_INLINE)
@@ -511,7 +577,8 @@ endif()
 # application slot holds; 1/2 peaks near 230). Single-threaded: UnixLib's
 # threads are switched on a timer, under one RISC OS task. Network, mods,
 # HarfBuzz and audio off for now.
-if(CMAKE_SYSTEM_NAME STREQUAL "RISCOS" OR CMAKE_C_COMPILER MATCHES "riscos")
+od_contains_any(_od_cc_riscos "${CMAKE_C_COMPILER}" riscos)
+if(CMAKE_SYSTEM_NAME STREQUAL "RISCOS" OR _od_cc_riscos)
     set(od_riscos_default ON)
 else()
     set(od_riscos_default OFF)
@@ -730,7 +797,8 @@ set(OD_WEB_MAXIMUM_MEMORY "4GB" CACHE STRING
     # devkitPro's newlib makes uint32_t an unsigned long, so rlsw's GLuint
     # pointers and the unsigned int pointers rlgl hands them differ in type
     # though not in size (both 32 bits); GCC 14 made that an error.
-    if(CMAKE_SYSTEM_NAME MATCHES "^Nintendo" AND TARGET raylib)
+    od_starts_with_any(_od_sys_nintendo "${CMAKE_SYSTEM_NAME}" Nintendo)
+    if(_od_sys_nintendo AND TARGET raylib)
         target_compile_options(raylib PRIVATE -Wno-error=incompatible-pointer-types)
     endif()
     if(CMAKE_SYSTEM_NAME STREQUAL "SerenityOS" AND TARGET raylib)
@@ -1112,9 +1180,12 @@ else()
         # pointer size is the compiler's own answer, so it decides; the names are
         # the ones a native 32-bit `uname -m` gives (i686, armv7l).
         if(CMAKE_SIZEOF_VOID_P EQUAL 4)
-            if(ODSEAL_ARCH MATCHES "^(x86_64|amd64|i[3-6]86|x86)$")
+            set(_od_x86_names x86_64 amd64 i386 i486 i586 i686 x86)
+            set(_od_arm_names aarch64 arm64 armhf arm)
+            od_starts_with_any(_od_armv78 "${ODSEAL_ARCH}" armv7 armv8)
+            if(ODSEAL_ARCH IN_LIST _od_x86_names)
                 set(ODSEAL_ARCH "i686")
-            elseif(ODSEAL_ARCH MATCHES "^(aarch64|arm64|armv[78].*|armhf|arm)$")
+            elseif(ODSEAL_ARCH IN_LIST _od_arm_names OR _od_armv78)
                 set(ODSEAL_ARCH "armv7l")
             endif()
         endif()
@@ -1124,7 +1195,13 @@ else()
         # all three say aarch64 for 64-bit Arm. So x86-64 is amd64 on every
         # BSD, which is what the existing freebsd-amd64 and openbsd-amd64
         # archives are called, and Arm is aarch64 whichever way it was asked.
-        if(ODSEAL_OS MATCHES "bsd$")
+        set(_od_os_tail "")
+        string(LENGTH "${ODSEAL_OS}" _od_os_len)
+        if(_od_os_len GREATER_EQUAL 3)
+            math(EXPR _od_os_len "${_od_os_len} - 3")
+            string(SUBSTRING "${ODSEAL_OS}" ${_od_os_len} 3 _od_os_tail)
+        endif()
+        if(_od_os_tail STREQUAL "bsd")
             if(ODSEAL_ARCH STREQUAL "x86_64")
                 set(ODSEAL_ARCH "amd64")
             elseif(ODSEAL_ARCH STREQUAL "arm64")
@@ -1139,7 +1216,8 @@ else()
         # says SunOS, is not.
         if(ODSEAL_OS STREQUAL "sunos")
             set(ODSEAL_OS "illumos")
-            if(CMAKE_SIZEOF_VOID_P EQUAL 8 AND ODSEAL_ARCH MATCHES "^(i[3-6]86|i86pc|x86_64|amd64)$")
+            set(_od_x86_names i386 i486 i586 i686 i86pc x86_64 amd64)
+            if(CMAKE_SIZEOF_VOID_P EQUAL 8 AND ODSEAL_ARCH IN_LIST _od_x86_names)
                 set(ODSEAL_ARCH "amd64")
             endif()
         endif()
@@ -1192,7 +1270,8 @@ endif()
 # directory that does not say why. The release builds pass OFF explicitly
 # anyway; this is so a source build on those systems works without knowing
 # that. README.md says the same under each system's section.
-if(CMAKE_SYSTEM_NAME MATCHES "OpenBSD|NetBSD|SunOS|Haiku|SerenityOS" OR VITA)
+od_contains_any(_od_sys_no_wamr "${CMAKE_SYSTEM_NAME}" OpenBSD NetBSD SunOS Haiku SerenityOS)
+if(_od_sys_no_wamr OR VITA)
     set(od_mods_default OFF)
 else()
     set(od_mods_default ON)
@@ -1260,7 +1339,8 @@ if(OD_ENABLE_MODS)
         #
         # Nothing else would have found this: the mod tests had never run on a
         # BSD. CI builds mods for FreeBSD and runs none of them.
-        if(CMAKE_SYSTEM_NAME MATCHES "BSD|DragonFly")
+        od_contains_any(_od_sys_bsd "${CMAKE_SYSTEM_NAME}" BSD DragonFly)
+        if(_od_sys_bsd)
             set(WAMR_DISABLE_STACK_HW_BOUND_CHECK 1)
         endif()
         # LLVM emits memory.copy/memory.fill by default, so a mod built with a
@@ -1321,19 +1401,25 @@ if(OD_ENABLE_MODS)
         # x64 and Win32 are spellings only the Visual Studio generators use, so
         # they have to be matched here or -A x64 falls through to the default and
         # the whole exercise silently does nothing.
+        string(SUBSTRING "${od_wamr_arch}" 0 3 _od_wamr_head)
+        string(TOLOWER "${_od_wamr_head}" _od_wamr_head)
+        od_starts_with_any(_od_wamr_aarch64 "${od_wamr_arch}" aarch64)
+        od_contains_any(_od_wamr_arm64 "${od_wamr_arch}" arm64 aarch64 ARM64)
+        od_starts_with_any(_od_wamr_riscv64 "${od_wamr_arch}" riscv64)
+        od_contains_any(_od_wamr_x64 "${od_wamr_arch}" x86_64 AMD64 amd64 x64 X64)
         if(CMAKE_SIZEOF_VOID_P EQUAL 4)
-            if(od_wamr_arch MATCHES "^([Aa][Rr][Mm]|aarch64)")
+            if(_od_wamr_head STREQUAL "arm" OR _od_wamr_aarch64)
                 # armhf: hard-float VFP calling convention -> invokeNative_arm_vfp.s
                 set(WAMR_BUILD_TARGET "ARMV7_VFP")
             else()
                 set(WAMR_BUILD_TARGET "X86_32")
             endif()
-        elseif(od_wamr_arch MATCHES "arm64|aarch64|ARM64")
+        elseif(_od_wamr_arm64)
             set(WAMR_BUILD_TARGET "AARCH64")
-        elseif(od_wamr_arch MATCHES "^riscv64")
+        elseif(_od_wamr_riscv64)
             # lp64d: the double-float ABI every riscv64 Linux distribution uses.
             set(WAMR_BUILD_TARGET "RISCV64_LP64D")
-        elseif(od_wamr_arch MATCHES "x86_64|AMD64|amd64|x64|X64")
+        elseif(_od_wamr_x64)
             set(WAMR_BUILD_TARGET "X86_64")
         else()
             set(WAMR_BUILD_TARGET "X86_64")
@@ -1799,7 +1885,8 @@ if(DJGPP OR VITA OR NINTENDO_3DS OR NINTENDO_WII OR OD_RISCOS
    OR CMAKE_SYSTEM_NAME STREQUAL "SerenityOS")
     set(_od_ld_defs "${libdeflate_SOURCE_DIR}/common_defs.h")
     file(READ "${_od_ld_defs}" _od_ld)
-    if(NOT _od_ld MATCHES "OD_LIBDEFLATE_PORTABLE")
+    string(FIND "${_od_ld}" "OD_LIBDEFLATE_PORTABLE" _od_ld_patched)
+    if(_od_ld_patched EQUAL -1)
         string(FIND "${_od_ld}" "#undef ARCH_RISCV\n#ifdef _MSC_VER" _od_ld_at)
         if(_od_ld_at EQUAL -1)
             message(FATAL_ERROR "libdeflate: common_defs.h changed; the portable-build patch no longer applies")
@@ -2677,7 +2764,8 @@ if(ANDROID)
         # asserts every manifest entry exists in the APK.
         get_filename_component(od_leaf "${f}" NAME)
         string(FIND "${f}" "/." od_hidden_dir)
-        if(od_leaf MATCHES "^\\." OR NOT od_hidden_dir EQUAL -1)
+        string(FIND "${od_leaf}" "." od_leaf_dot)
+        if(od_leaf_dot EQUAL 0 OR NOT od_hidden_dir EQUAL -1)
             file(REMOVE "${OD_ANDROID_ASSETS}/${f}")
         else()
             string(APPEND OD_ASSET_MANIFEST "${f}\n")
@@ -4916,7 +5004,8 @@ endif()
 get_property(_od_all_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
 foreach(_t IN LISTS _od_all_targets)
     get_target_property(_srcs ${_t} SOURCES)
-    if(_srcs AND "${_srcs}" MATCHES "SaveManager\\.cpp")
+    od_contains_any(_od_has_savemanager "${_srcs}" SaveManager.cpp)
+    if(_srcs AND _od_has_savemanager)
         set_property(TARGET ${_t} APPEND PROPERTY LINK_LIBRARIES libdeflate_static)
     endif()
 endforeach()

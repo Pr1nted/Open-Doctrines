@@ -109,6 +109,16 @@ The codebase explains *why* rather than *what*, particularly where a decision
 looks odd; if you find yourself deleting a comment that explains a trade-off,
 read it first, because it is probably load-bearing.
 
+**No regex**, in any language: no Python `re`, no JS/TS regex literals or
+`RegExp`, no `grep` without `-F`, no `sed s///`, no awk `~`, no CMake
+`MATCHES`/`REGEX`, no PowerShell `-match`/`-replace`/`-split`. Use string
+methods, `grep -F`, globs or a small loop. Where nothing else will do, the line
+or the line above must carry, in that language's comment syntax:
+
+    // can't change regex here, still hate it though
+
+`python3 tools/check_no_regex.py` checks this, and CI runs it.
+
 ## Conduct
 
 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).

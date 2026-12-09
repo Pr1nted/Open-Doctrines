@@ -37,9 +37,9 @@ docker run --rm ${CHROMEOS_DOCKER_ARGS:-} -v "$dir:/pkg:ro" "$image" sh -euc '
   apt-get install -y -qq "/pkg/'"$name"'" >/dev/null
   echo "installed in Debian $(cat /etc/debian_version) ($(dpkg --print-architecture))"
 
-  exe=$(dpkg -L opendoctrines | grep -E "/OpenDoctrines$" | head -1)
+  exe=$(dpkg -L opendoctrines | while IFS= read -r p; do case "$p" in (*/OpenDoctrines) echo "$p" ;; esac; done | head -1)
   [ -n "$exe" ] && [ -x "$exe" ] || { echo "no OpenDoctrines executable in the package"; exit 1; }
-  missing=$(ldd "$exe" | grep "not found" || true)
+  missing=$(ldd "$exe" | grep -F "not found" || true)
   if [ -n "$missing" ]; then
     echo "libraries the program needs and bookworm did not provide:"
     echo "$missing"
@@ -49,9 +49,9 @@ docker run --rm ${CHROMEOS_DOCKER_ARGS:-} -v "$dir:/pkg:ro" "$image" sh -euc '
 
   # What ChromeOS puts in the launcher: a .desktop file under
   # /usr/share/applications that names a command that exists.
-  desktop=$(dpkg -L opendoctrines | grep -E "^/usr/share/applications/.*\.desktop$" | head -1)
+  desktop=$(dpkg -L opendoctrines | while IFS= read -r p; do case "$p" in (/usr/share/applications/*.desktop) echo "$p" ;; esac; done | head -1)
   [ -n "$desktop" ] || { echo "no desktop entry -- ChromeOS would list nothing"; exit 1; }
-  cmd=$(sed -n "s/^Exec=\([^ ]*\).*/\1/p" "$desktop" | head -1)
+  cmd=$(while IFS= read -r l || [ -n "$l" ]; do case "$l" in (Exec=*) l=${l#Exec=}; echo "${l%% *}" ;; esac; done < "$desktop" | head -1)
   command -v "$cmd" >/dev/null || [ -x "$cmd" ] || { echo "desktop entry runs $cmd, which is not installed"; exit 1; }
   echo "launcher entry: $desktop -> $cmd"
 
@@ -59,7 +59,7 @@ docker run --rm ${CHROMEOS_DOCKER_ARGS:-} -v "$dir:/pkg:ro" "$image" sh -euc '
   # on Mesa software GL under Xvfb -- what a Chromebook without GPU
   # acceleration for Linux gives the container. Found from the package list,
   # not assumed, so a data folder that moved is a failure here.
-  map=$(dpkg -L opendoctrines | grep -E "/STDmaps/1939\.odmap$" | head -1)
+  map=$(dpkg -L opendoctrines | while IFS= read -r p; do case "$p" in (*/STDmaps/1939.odmap) echo "$p" ;; esac; done | head -1)
   [ -n "$map" ] || { echo "the package has no 1939 scenario"; exit 1; }
   apt-get install -y -qq xvfb xauth libgl1-mesa-dri >/dev/null
   mkdir -p /tmp/play && cd /tmp/play
@@ -68,8 +68,8 @@ docker run --rm ${CHROMEOS_DOCKER_ARGS:-} -v "$dir:/pkg:ro" "$image" sh -euc '
     "$cmd" --simulate "$map" 3 ChromeOSCheck > play.log 2>&1
   rc=$?
   set -e
-  grep -aE "^\[SIM\]" play.log || true
-  if [ "$rc" -ne 0 ] || ! grep -qa "^\[SIM\] turn 3/3" play.log; then
+  grep -aF "[SIM]" play.log | while IFS= read -r l; do case "$l" in ("[SIM]"*) echo "$l" ;; esac; done || true
+  if [ "$rc" -ne 0 ] || ! grep -aF "[SIM] turn 3/3" play.log | cut -c1-14 | grep -Fqx "[SIM] turn 3/3"; then
     echo "the installed game did not play three turns (exit $rc):"
     tail -30 play.log
     exit 1

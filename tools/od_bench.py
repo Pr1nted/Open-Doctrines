@@ -85,7 +85,6 @@ import argparse
 import hashlib
 import json
 import os
-import re
 import math
 import statistics
 import subprocess
@@ -120,6 +119,75 @@ def save_label(label, entry):
         with os.fdopen(fd, "w") as f:
             json.dump(current, f, indent=1)
         os.replace(tmp, RESULTS)
+
+
+# ── reading tagged log lines ────────────────────────────────────────
+# A line is described as a sequence of parts: a str is literal text, a
+# tuple of str is "one of these" (captured), and a field reader below takes
+# the longest run of its characters (captured, except SPACE). fields()
+# returns [whole match, captured...] -- so m[1] is the first field -- or None.
+
+def _run(ok, least=1):
+    def read(s, j):
+        k = j
+        while k < len(s) and ok(s[k]):
+            k += 1
+        return k if k - j >= least else -1
+    return read
+
+
+INT = _run(str.isdecimal)                                   # 12
+NUM = _run(lambda c: c in "0123456789.")                    # 1.25
+WORD = _run(lambda c: c.isalnum() or c == "_")              # consumer
+TOKEN = _run(lambda c: not c.isspace())                     # any non-space run
+TOKEN0 = _run(lambda c: not c.isspace(), 0)                 # ... possibly empty
+SPACE = _run(str.isspace)                                   # not captured
+
+
+def SIGNED(s, j):                                           # -3, 12
+    if s.startswith("-", j) and s[j + 1:j + 2].isdecimal():
+        j += 1
+    return INT(s, j)
+
+
+def fields(line, parts, j=0):
+    """Match parts at line[j:]; [whole, captured...] or None."""
+    start, got = j, [None]
+    for part in parts:
+        if isinstance(part, str):
+            if not line.startswith(part, j):
+                return None
+            j += len(part)
+        elif isinstance(part, tuple):
+            for alt in part:
+                if line.startswith(alt, j):
+                    got.append(alt)
+                    j += len(alt)
+                    break
+            else:
+                return None
+        else:
+            k = part(line, j)
+            if k < 0:
+                return None
+            if part is not SPACE:
+                got.append(line[j:k])
+            j = k
+    got[0] = line[start:j]
+    return got
+
+
+def find_fields(text, parts):
+    """fields() at the first place in text it matches; parts[0] must be str."""
+    i = text.find(parts[0])
+    while i >= 0:
+        m = fields(text, parts, i)
+        if m:
+            return m
+        i = text.find(parts[0], i + 1)
+    return None
+
+
 # Where the latest rating is left for anything that wants to show it without
 # running a bench of its own -- the training HUD reads this. One line, plain
 # text, so a C++ reader needs no parser: "RATING SEATS SEEDS EPOCH".
@@ -128,7 +196,7 @@ def save_label(label, entry):
 # the number is, and "14m ago" is the readable form of that. A reader that only
 # has an ISO string has to parse a date to work out the one thing it wants.
 SCORE_FILE = os.path.join(ROOT, "data", "ai", "bench_score.txt")
-SCORE = re.compile(r"^\[BENCH\] seat (\S+)\s+score ([0-9.]+)")
+SCORE = ("[BENCH] seat ", TOKEN, SPACE, "score ", NUM)
 # Phase 1 of the community roadmap (2026-09): one line per surviving country
 # at the end of a run, "[CAPACITY] cid=6 used=199 total=650 overcap=3".
 # used = built industry levels, total = per-province capacity summed,
@@ -137,7 +205,7 @@ SCORE = re.compile(r"^\[BENCH\] seat (\S+)\s+score ([0-9.]+)")
 # CAP_RUNS and summarised at the end; the seat's own country is not
 # identifiable here (the line carries a cid, the seat an iso), so the
 # readout is the WORLD's utilisation on that seat's map.
-CAPACITY = re.compile(r"^\[CAPACITY\] cid=(\d+) used=(\d+) total=(\d+) overcap=(\d+)")
+CAPACITY = ("[CAPACITY] cid=", INT, " used=", INT, " total=", INT, " overcap=", INT)
 CAP_RUNS = []   # one dict per seat-run: {"used", "total", "overcap", "countries"}
 
 # Phase 2 (goods economy), silent unless OD_GOODS is on:
@@ -146,26 +214,27 @@ CAP_RUNS = []   # one dict per seat-run: {"used", "total", "overcap", "countries
 # ls = consumer supply over demand (1.0 = fed). Per seat-run: mean ls over the
 # countries printed, idle share of all factories, and per-good sums. Keyed by
 # good id, so a two-good or four-good world differs in rows only.
-LIVING = re.compile(r"^\[LIVING\] cid=(\d+) ls=([0-9.]+) idle=(\d+) factories=(\d+) sold=([0-9.]+)")
-GOODS  = re.compile(r"^\[GOODS\] cid=(\d+) good=(\w+) produced=([0-9.]+) consumed=([0-9.]+) demand=([0-9.]+) stock=([0-9.]+)")
+LIVING = ("[LIVING] cid=", INT, " ls=", NUM, " idle=", INT, " factories=", INT, " sold=", NUM)
+GOODS  = ("[GOODS] cid=", INT, " good=", WORD, " produced=", NUM, " consumed=", NUM,
+          " demand=", NUM, " stock=", NUM)
 GOODS_RUNS = []
 
 # People and armies at the end of a seat-run: "[POP] world pop=N army=N" (one
 # per run) after per-country lines. The world's population was found to grow
 # ~52x over 120 turns (2026-09-04); this is the readout that keeps it visible.
-POP_WORLD = re.compile(r"^\[POP\] world pop=(\d+) army=(\d+)")
+POP_WORLD = ("[POP] world pop=", INT, " army=", INT)
 POP_RUNS = []
 
 # Phase 6 combat width: "[WIDTH] assaults=N bound=N (P%)" once per run.
-WIDTH = re.compile(r"^\[WIDTH\] assaults=(\d+) bound=(\d+)")
+WIDTH = ("[WIDTH] assaults=", INT, " bound=", INT)
 WIDTH_RUNS = []
 
 
 def note_width(out):
     for line in out.splitlines():
-        m = WIDTH.match(line)
+        m = fields(line, WIDTH)
         if m:
-            WIDTH_RUNS.append({"assaults": int(m.group(1)), "bound": int(m.group(2))}); return
+            WIDTH_RUNS.append({"assaults": int(m[1]), "bound": int(m[2])}); return
 
 
 def width_summary():
@@ -183,9 +252,9 @@ def print_width():
 
 def note_pop(out):
     for line in out.splitlines():
-        m = POP_WORLD.match(line)
+        m = fields(line, POP_WORLD)
         if m:
-            POP_RUNS.append({"pop": int(m.group(1)), "army": int(m.group(2))})
+            POP_RUNS.append({"pop": int(m[1]), "army": int(m[2])})
             return
 
 
@@ -207,15 +276,15 @@ def print_pop():
 def note_goods(out):
     ls = []; idle = fac = 0; sold = 0.0; goods = {}
     for line in out.splitlines():
-        m = LIVING.match(line)
+        m = fields(line, LIVING)
         if m:
-            ls.append(float(m.group(2))); idle += int(m.group(3)); fac += int(m.group(4)); sold += float(m.group(5))
+            ls.append(float(m[2])); idle += int(m[3]); fac += int(m[4]); sold += float(m[5])
             continue
-        m = GOODS.match(line)
+        m = fields(line, GOODS)
         if m:
-            g = goods.setdefault(m.group(2), {"produced": 0.0, "consumed": 0.0, "demand": 0.0, "stock": 0.0})
-            g["produced"] += float(m.group(3)); g["consumed"] += float(m.group(4))
-            g["demand"] += float(m.group(5)); g["stock"] += float(m.group(6))
+            g = goods.setdefault(m[2], {"produced": 0.0, "consumed": 0.0, "demand": 0.0, "stock": 0.0})
+            g["produced"] += float(m[3]); g["consumed"] += float(m[4])
+            g["demand"] += float(m[5]); g["stock"] += float(m[6])
     if ls or goods:
         GOODS_RUNS.append({"countries": len(ls), "ls_mean": sum(ls) / len(ls) if ls else None,
                            "idle": idle, "factories": fac, "sold": sold, "goods": goods})
@@ -305,10 +374,10 @@ def print_goods():
 def note_capacity(out):
     used = total = overcap = n = 0
     for line in out.splitlines():
-        m = CAPACITY.match(line)
+        m = fields(line, CAPACITY)
         if m:
-            used += int(m.group(2)); total += int(m.group(3))
-            overcap += int(m.group(4)); n += 1
+            used += int(m[2]); total += int(m[3])
+            overcap += int(m[4]); n += 1
     if n:
         CAP_RUNS.append({"used": used, "total": total, "overcap": overcap, "countries": n})
 
@@ -508,7 +577,7 @@ def binary_path(explicit):
     return find_binary()
 
 
-AI_VERSION_RE = re.compile(r"\[EVAL\] ai\s+(\S+ [0-9.]+)")
+AI_VERSION_RE = ("[EVAL] ai", SPACE, TOKEN, " ", NUM)    # "[EVAL] ai  ParrotZero 4.1"
 
 
 def note_ai_version(out):
@@ -518,9 +587,9 @@ def note_ai_version(out):
     questions: a seat number is only comparable with another taken by the
     same ParrotZero version. See src/ai/AIVersion.h.
     """
-    m = AI_VERSION_RE.search(out)
+    m = find_fields(out, AI_VERSION_RE)
     if m:
-        AI_VERSION.add(m.group(1))
+        AI_VERSION.add(m[1] + " " + m[2])
 
 
 _pending_per_seed = []
@@ -556,9 +625,9 @@ def run_seat(binary, mapname, iso, world, model, seed):
     note_pop(out)
     note_width(out)
     for line in out.splitlines():
-        m = SCORE.match(line)
+        m = fields(line, SCORE)
         if m:
-            return float(m.group(2))
+            return float(m[2])
     print(f"  {mapname}:{iso}: no [BENCH] line in {len(out.splitlines())} lines")
     return None
 

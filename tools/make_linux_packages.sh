@@ -84,7 +84,7 @@ esac
 # Raspberry Pi packages) links libGLESv2 and needs EGL beside it. Taken from
 # the ELF's own NEEDED list, not from a flag passed in, so a package cannot
 # declare one GL while the program inside it asks for the other.
-if readelf -d "$TREE/OpenDoctrines" 2>/dev/null | grep -q 'Shared library: \[libGLESv2'; then
+if readelf -d "$TREE/OpenDoctrines" 2>/dev/null | grep -Fq 'Shared library: [libGLESv2'; then
     GL_DEPENDS=(--depends libgles2 --depends libegl1)
 else
     GL_DEPENDS=(--depends libgl1 --depends libopengl0)

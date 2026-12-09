@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import argparse
 import pathlib
-import re
 import struct
 import sys
 
@@ -32,18 +31,66 @@ DIVISOR = 1
 FIRST = 32
 
 
+def _array_body(src: str, name: str):
+    """The text between `name = {` and the first `};` after it, or None."""
+    at = src.find(name)
+    while at != -1:
+        i = at + len(name)
+        while i < len(src) and src[i].isspace():
+            i += 1
+        if src.startswith("=", i):
+            i += 1
+            while i < len(src) and src[i].isspace():
+                i += 1
+            if src.startswith("{", i):
+                end = src.find("};", i + 1)
+                if end != -1:
+                    return src[i + 1:end]
+        at = src.find(name, at + 1)
+    return None
+
+
+def _hex_words(body: str):
+    """Every 0x followed by eight hex digits: those eight digits."""
+    out, i = [], body.find("0x")
+    while i != -1:
+        word = body[i + 2:i + 10]
+        if len(word) == 8 and all(c in "0123456789abcdefABCDEF" for c in word):
+            out.append(word)
+            i = body.find("0x", i + 10)
+        else:
+            i = body.find("0x", i + 1)
+    return out
+
+
+def _ints(body: str):
+    """Every optionally negative run of digits, in order."""
+    out, i = [], 0
+    while i < len(body):
+        j = i + 1 if body[i] == "-" else i
+        k = j
+        while k < len(body) and body[k].isdecimal():
+            k += 1
+        if k > j:
+            out.append(body[i:k])
+            i = k
+        else:
+            i += 1
+    return out
+
+
 def parse(src: str):
-    m = re.search(r"defaultFontData\[512\]\s*=\s*\{(.*?)\};", src, re.S)
-    if not m:
+    body = _array_body(src, "defaultFontData[512]")
+    if body is None:
         raise SystemExit("could not find defaultFontData in that file")
-    data = [int(x, 16) for x in re.findall(r"0x([0-9a-fA-F]{8})", m[1])]
+    data = [int(x, 16) for x in _hex_words(body)]
     if len(data) != 512:
         raise SystemExit(f"expected 512 words, found {len(data)}")
 
-    m = re.search(r"charsWidth\[224\]\s*=\s*\{(.*?)\};", src, re.S)
-    if not m:
+    body = _array_body(src, "charsWidth[224]")
+    if body is None:
         raise SystemExit("could not find charsWidth in that file")
-    widths = [int(x) for x in re.findall(r"-?\d+", m[1])]
+    widths = [int(x) for x in _ints(body)]
     if len(widths) != 224:
         raise SystemExit(f"expected 224 widths, found {len(widths)}")
     return data, widths

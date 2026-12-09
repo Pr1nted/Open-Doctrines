@@ -42,7 +42,6 @@ import argparse
 import json
 import math
 import os
-import re
 import sys
 import time
 import urllib.parse
@@ -59,12 +58,25 @@ TOL = 0.02
 def as_date(s, dm=(1, 1)):
     if not s:
         return None
-    m = re.match(r"^(-?\d{1,4})(?:-(\d{2}))?(?:-(\d{2}))?", str(s))
-    if not m:
+    s = str(s)
+    i = 1 if s.startswith("-") else 0
+    j = i
+    while j < len(s) and j - i < 4 and s[j].isdecimal():
+        j += 1
+    if j == i:
         return None
-    return (int(m.group(1)),
-            int(m.group(2)) if m.group(2) else dm[0],
-            int(m.group(3)) if m.group(3) else dm[1])
+    year = int(s[:j])
+    parts = []
+    for _ in range(2):
+        two = s[j + 1:j + 3]
+        if s.startswith("-", j) and len(two) == 2 and two.isdecimal():
+            parts.append(int(two))
+            j += 3
+        else:
+            break
+    return (year,
+            parts[0] if len(parts) > 0 else dm[0],
+            parts[1] if len(parts) > 1 else dm[1])
 
 
 def outline_for(date, name):

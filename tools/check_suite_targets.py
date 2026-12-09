@@ -21,8 +21,53 @@ Gearbox 1.3 release on 2026-09-20.
 A test that is run but not built is worse than a missing test, because it
 reports as passing.
 """
-import re
 import sys
+
+
+def test_name_at(src, j):
+    """The test target name (FooTest: upper-case first, word characters,
+    ending in Test) whose word starts at src[j], and where that word ends."""
+    k = j
+    while k < len(src) and (src[k].isalnum() or src[k] == "_"):
+        k += 1
+    word = src[j:k]
+    ok = len(word) >= 5 and "A" <= word[0] <= "Z" and word.endswith("Test")
+    return (word if ok else None), k
+
+
+def test_names(src):
+    """Every whole word in src that is a test target name."""
+    names, i = [], 0
+    while i < len(src):
+        if src[i].isalnum() or src[i] == "_":
+            name, i = test_name_at(src, i)
+            if name:
+                names.append(name)
+        else:
+            i += 1
+    return names
+
+
+def names_after(src, tag, need_space, closer):
+    """Test names that directly follow each tag (after at least one space if
+    need_space) and are followed by closer (None: by the end of the word)."""
+    names = []
+    i = src.find(tag)
+    while i >= 0:
+        j = i + len(tag)
+        while need_space and j < len(src) and src[j].isspace():
+            j += 1
+        name, k = None, j
+        if j > i + len(tag) or not need_space:
+            name, k = test_name_at(src, j)
+            if name and closer and src[k:k + len(closer)] != closer:
+                name = None
+        if name:
+            names.append(name)
+            i = src.find(tag, k + len(closer or ""))
+        else:
+            i = src.find(tag, i + 1)
+    return names
 
 
 def main():
@@ -40,12 +85,12 @@ def main():
         print("  FAILED   could not find the --target list in " + path)
         return 1
 
-    built = set(re.findall(r"\b([A-Z]\w*Test)\b", src[start:end]))
+    built = set(test_names(src[start:end]))
     # A test that cannot build everywhere (POSIX-only, say) is built on its
     # own line inside its platform guard: `--target Socks5Test` alone. That
     # is a build too.
-    built |= set(re.findall(r"--target\s+([A-Z]\w*Test)\b", src))
-    run = set(re.findall(r'"\$bin/([A-Z]\w*Test)"', src))
+    built |= set(names_after(src, "--target", True, None))
+    run = set(names_after(src, '"$bin/', False, '"'))
 
     missing = sorted(run - built)
     if missing:

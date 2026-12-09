@@ -441,18 +441,33 @@ if (HAVE.length) {
 (function () {
   var ua = navigator.userAgent || "";
   var p = (navigator.userAgentData && navigator.userAgentData.platform) || "";
-  var os = /Android/i.test(ua) ? "android"
-         : /Win/i.test(p) || /Windows/i.test(ua) ? "windows"
-         : /CrOS/.test(ua) || /Chrome ?OS/i.test(p) ? "chromeos"
-         : /mac/i.test(p) || /Mac OS X/i.test(ua) ? "macos"
-         : /FreeBSD/i.test(p + ua) ? "freebsd"
-         : /OpenBSD/i.test(p + ua) ? "openbsd"
-         : /NetBSD/i.test(p + ua) ? "netbsd"
-         : /SunOS|illumos/i.test(p + ua) ? "illumos"
-         : /Haiku/i.test(p + ua) ? "haiku"
-         : /SerenityOS/i.test(p + ua) ? "serenity"
-         : /PlayStation Vita/i.test(ua) ? "vita"
-         : /Linux|X11/i.test(p + ua) ? "linux" : null;
+  /* Case-blind for A-Z only, which is what a regex's i flag does. */
+  function low(s) {
+    var out = "";
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      out += c >= 65 && c <= 90 ? String.fromCharCode(c + 32) : s.charAt(i);
+    }
+    return out;
+  }
+  /* Whether s holds any of the words, case-blind; the words are lowercase. */
+  function has(s) {
+    var l = low(s);
+    for (var i = 1; i < arguments.length; i++) if (l.indexOf(arguments[i]) !== -1) return true;
+    return false;
+  }
+  var os = has(ua, "android") ? "android"
+         : has(p, "win") || has(ua, "windows") ? "windows"
+         : ua.indexOf("CrOS") !== -1 || has(p, "chromeos", "chrome os") ? "chromeos"
+         : has(p, "mac") || has(ua, "mac os x") ? "macos"
+         : has(p + ua, "freebsd") ? "freebsd"
+         : has(p + ua, "openbsd") ? "openbsd"
+         : has(p + ua, "netbsd") ? "netbsd"
+         : has(p + ua, "sunos", "illumos") ? "illumos"
+         : has(p + ua, "haiku") ? "haiku"
+         : has(p + ua, "serenityos") ? "serenity"
+         : has(ua, "playstation vita") ? "vita"
+         : has(p + ua, "linux", "x11") ? "linux" : null;
   if (!os) return;
   document.querySelectorAll('#launcher a.get[data-os="' + os + '"]').forEach(function (a) { a.classList.add("mine"); });
   var card = document.querySelector('.dl[data-os="' + os + '"]');

@@ -27,7 +27,8 @@
 // immediately and is what you want while setting this up. Without it the
 // command is global and Discord takes up to an hour to roll it out.
 
-const worker = (process.env.OD_WORKER ?? "").replace(/\/+$/, "");
+let worker = process.env.OD_WORKER ?? "";
+while (worker.endsWith("/")) worker = worker.slice(0, -1);
 const appId = process.env.DISCORD_APP_ID;
 const token = process.env.DISCORD_BOT_TOKEN;
 const guild = process.env.DISCORD_GUILD_ID;

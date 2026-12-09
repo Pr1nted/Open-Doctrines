@@ -135,7 +135,7 @@ run_rc=$?
 step "what the guest said"
 result="$("$utmctl" file pull "$vm" "$guest_dir\\result.txt" 2>/dev/null)"
 if [ -n "$result" ]; then
-    printf '%s\n' "$result" | sed 's/^/  /'
+    printf '%s\n' "$result" | awk '{print "  " $0}'
 else
     note "(no result file came back)"
 fi
@@ -148,7 +148,7 @@ if [ "$started_here" -eq 1 ]; then
 fi
 
 printf '\n'
-if printf '%s' "$result" | grep -q "RESULT: PASS"; then
+if printf '%s' "$result" | grep -Fq "RESULT: PASS"; then
     printf '\033[32mthe Windows installer installs, appears and uninstalls cleanly\033[0m\n'
     exit 0
 fi

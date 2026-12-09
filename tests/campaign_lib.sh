@@ -48,8 +48,8 @@ campaign_setup() {
 
     node "$campaign_root/tests/mock_issuer.mjs" --port 0 > "$work/issuer.log" 2>&1 &
     pids+=("$!")
-    for _ in $(seq 1 50); do grep -q "ready on" "$work/issuer.log" && break; sleep 0.1; done
-    issuer="$(sed -n 's/.*ready on \(http[^ ]*\).*/\1/p' "$work/issuer.log" | head -1)"
+    for _ in $(seq 1 50); do grep -Fq "ready on" "$work/issuer.log" && break; sleep 0.1; done
+    issuer="$(value_after "ready on " < "$work/issuer.log" | awk 'index($0, "http") == 1' | head -1)"
     [ -n "$issuer" ] || { echo "the stand-in issuer did not start"; cat "$work/issuer.log"; exit 1; }
 
     printf '{"accountIssuer": "%s", "accountAgreed": true}\n' "$issuer" > "$work/data/config.json"
@@ -69,12 +69,32 @@ campaign_setup() {
 
 campaign_config() {
     python3 - "$cfg" "$@" <<'EOF'
-import re, sys
+import sys
+
+def set_value(s, key, text):
+    """Each `"key": <value>` -- the value running to the next comma or newline,
+    at least one character of it -- becomes `"key": text`. Returns (s, count)."""
+    needle = '"%s": ' % key
+    out, i, n = [], 0, 0
+    while True:
+        j = s.find(needle, i)
+        if j < 0:
+            break
+        end = j + len(needle)
+        while end < len(s) and s[end] not in ",\n":
+            end += 1
+        if end == j + len(needle):        # no value here: keep looking
+            out.append(s[i:j + 1]); i = j + 1
+            continue
+        out.append(s[i:j]); out.append(needle + text); i = end; n += 1
+    out.append(s[i:])
+    return "".join(out), n
+
 p = sys.argv[1]
 s = open(p).read()
 for kv in sys.argv[2:]:
     key, value = kv.split("=", 1)
-    s, n = re.subn(r'"%s": [^,\n]+' % re.escape(key), '"%s": %s' % (key, value), s)
+    s, n = set_value(s, key, value)
     if n != 1:
         sys.exit("no setting %s in %s" % (key, p))
 open(p, "w").write(s)
@@ -100,11 +120,51 @@ start_server() {
     server_pid=$!
     pids+=("$server_pid")
     for _ in $(seq 1 "$OD_SERVER_OPEN_TRIES"); do
-        grep -q "session open" "$1" && return 0
+        grep -Fq "session open" "$1" && return 0
         kill -0 "$server_pid" 2>/dev/null || return 1
         sleep 0.1
     done
     return 1
+}
+
+# Reading the logs, with no regex anywhere.
+#
+# A PATTERN HERE IS A SHELL GLOB MATCHED AGAINST THE WHOLE LINE, as in `case`:
+# 'TURNSTATE turn=[1-9]*' is a line that starts "TURNSTATE turn=" and a digit
+# 1-9, and '*turn 2 resolved*' is one that contains it anywhere. A literal
+# [ * ? or \ is written \[ \* \? \\.
+#
+# grep -F narrows the file to lines holding the pattern's literal head first,
+# so a long server log is not walked line by line in bash on every poll.
+lines_like() {   # <glob> [file...]: the matching lines, without file names
+    local pat="$1" head l f; shift
+    [ $# -gt 0 ] || set -- -          # no file: standard input
+    head="${pat%%[][*?\\]*}"
+    for f in "$@"; do
+        grep -aF -- "$head" "$f" 2>/dev/null | while IFS= read -r l || [ -n "$l" ]; do
+            case "$l" in $pat) printf '%s\n' "$l" ;; esac
+        done
+    done
+}
+has_line()    { [ -n "$(lines_like "$@" | head -1)" ]; }       # <glob> [file...]
+count_lines() { lines_like "$@" | wc -l | tr -d ' '; }         # <glob> [file...]
+
+# For each line of stdin holding TEXT, what follows its LAST occurrence, up to
+# the next space. Lines without it print nothing.
+value_after() {   # <text>
+    T="$1" awk '{
+        t = ENVIRON["T"]; s = $0; at = 0; from = 0
+        while ((i = index(substr(s, from + 1), t)) > 0) { at = from + i; from = at }
+        if (at) { v = substr(s, at + length(t)); sp = index(v, " ")
+                  if (sp) v = substr(v, 1, sp - 1); print v }
+    }'
+}
+# The value of a " key=value" token, from each line of stdin that has one.
+field() { value_after " $1="; }   # <key>
+# The run of digits each line of stdin starts with (possibly empty).
+leading_digits() {
+    awk '{ n = 0; while (n < length($0) && index("0123456789", substr($0, n + 1, 1))) n++
+           print substr($0, 1, n) }'
 }
 
 # Wait, bounded, for a line to appear in a log. Returns 0 the moment it does.
@@ -118,10 +178,10 @@ start_server() {
 # decides whether that is a failed check or a condition it can carry on
 # without. With a pid, it also gives up the moment that process is gone, so a
 # client that died does not cost the whole ceiling.
-wait_for_line() {   # <file> <extended-regex> [tries] [pid]
+wait_for_line() {   # <file> <whole-line glob, as lines_like> [tries] [pid]
     local tries="${3:-100}"
     for _ in $(seq 1 "$tries"); do
-        grep -qE "$2" "$1" 2>/dev/null && return 0
+        has_line "$2" "$1" && return 0
         [ -n "${4:-}" ] && { kill -0 "$4" 2>/dev/null || return 1; }
         sleep 0.1
     done

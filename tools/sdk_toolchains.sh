@@ -65,9 +65,9 @@ clean)
            "$root/sdk/swift/.build" "$root/sdk/zig/.zig-cache" "$root/sdk/zig/zig-out"
     find "$root/sdk" -name ".zig-cache" -o -name "zig-out" | while read -r d; do rm -rf "$d"; done
     # A Swift SDK, if one was installed, lives outside this directory.
-    if command -v swift >/dev/null 2>&1 && swift sdk list 2>/dev/null | grep -q wasm; then
+    if command -v swift >/dev/null 2>&1 && swift sdk list 2>/dev/null | grep -Fq wasm; then
         echo "note: a SwiftWasm SDK is installed in your home directory. Remove with:"
-        swift sdk list 2>/dev/null | sed 's/^/      swift sdk remove /'
+        swift sdk list 2>/dev/null | awk '{print "      swift sdk remove " $0}'
     fi
     echo "done. Built .odmod files were left in place; delete them with:"
     echo "      find sdk -name '*.odmod' -delete"
@@ -76,7 +76,7 @@ clean)
 
 install) ;;
 *)
-    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,20p' "$0" | awk '{ s = $0; if (substr(s, 1, 1) == "#") { s = substr(s, 2); if (substr(s, 1, 1) == " ") s = substr(s, 2) } print s }'
     exit 2
     ;;
 esac
@@ -155,7 +155,7 @@ if [ -x "$TC/go/bin/go" ]; then
     if [ "$have" = "$GO_PIN" ]; then echo "  already installed"; ok=$((ok+1));
     else echo "  $have installed, want $GO_PIN -- remove $TC/go to change it"; ok=$((ok+1)); fi
 else
-    GOOS_N=$(echo "$OS" | sed 's/macos/darwin/')
+    GOOS_N="${OS/macos/darwin}"
     GURL="https://go.dev/dl/${GO_PIN}.${GOOS_N}-${GOARCH}.tar.gz"
     curl -sSL "$GURL" -o go.tgz && tar xf go.tgz && rm go.tgz && good \
       || fail "download/extract $GURL"

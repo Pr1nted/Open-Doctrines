@@ -134,7 +134,7 @@ if ($tools) {
     }
     Start-Sleep -Seconds 5
     $svc = Get-Service | Where-Object {
-        $_.Name -match 'spice|vdagent|qemu' } | ForEach-Object { "$($_.Name)=$($_.Status)" }
+        $_.Name -like '*spice*' -or $_.Name -like '*vdagent*' -or $_.Name -like '*qemu*' } | ForEach-Object { "$($_.Name)=$($_.Status)" }
     if ($svc) { Say "  services: $($svc -join ', ')" }
     else      { Say "  services: none appeared (expected if x64 emulation refused them)" }
 } else {

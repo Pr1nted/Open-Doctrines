@@ -58,7 +58,6 @@ import argparse
 import json
 import os
 import random
-import re
 import signal
 import socket
 import subprocess
@@ -68,6 +67,62 @@ import time
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def number_after(text, lead, tail="", anchored=False):
+    """The digits right after the first `lead` that has digits and then `tail`
+    behind it, or None. anchored: lead must open the text."""
+    i = 0
+    while True:
+        i = text.find(lead, i)
+        if i < 0 or (anchored and i != 0):
+            return None
+        d = e = i + len(lead)
+        while e < len(text) and text[e].isdecimal():
+            e += 1
+        if e > d and text.startswith(tail, e):
+            return text[d:e]
+        i += 1
+
+
+def snapshot_bytes(text):
+    """The size in the first `SNAPSHOT turn=<n> bytes=<size>`, or None."""
+    lead, mid = "SNAPSHOT turn=", " bytes="
+    i = 0
+    while True:
+        i = text.find(lead, i)
+        if i < 0:
+            return None
+        d = e = i + len(lead)
+        while e < len(text) and text[e].isdecimal():
+            e += 1
+        if e > d and text.startswith(mid, e):
+            size = number_after(text[e + len(mid):], "", anchored=True)
+            if size is not None:
+                return size
+        i += 1
+
+
+def set_setting(text, key, value):
+    """Every `"key": <value up to a comma or newline>` given value instead:
+    (new text, how many were replaced)."""
+    lead = '"%s": ' % key
+    out, i, n = [], 0, 0
+    while True:
+        j = text.find(lead, i)
+        if j < 0:
+            break
+        e = j + len(lead)
+        while e < len(text) and text[e] not in ",\n":
+            e += 1
+        if e == j + len(lead):
+            out.append(text[i:j + 1])
+            i = j + 1
+            continue
+        out.append(text[i:j] + lead + value)
+        i, n = e, n + 1
+    out.append(text[i:])
+    return "".join(out), n
 
 
 def now():
@@ -177,7 +232,7 @@ class Week:
         with open(self.cfg) as f:
             s = f.read()
         for k, v in kv.items():
-            s, n = re.subn(r'"%s": [^,\n]+' % re.escape(k), '"%s": %s' % (k, v), s)
+            s, n = set_setting(s, k, v)
             if n != 1:
                 raise SystemExit("no setting %s" % k)
         with open(self.cfg, "w") as f:
@@ -188,10 +243,10 @@ class Week:
         self.issuer_proc = subprocess.Popen(["node", os.path.join(ROOT, "tests", "mock_issuer.mjs"),
                                              "--port", "0"], stdout=subprocess.PIPE, stderr=log, text=True)
         line = self.issuer_proc.stdout.readline()
-        m = re.search(r"(http://localhost:\d+)", line)
-        if not m:
+        port = number_after(line, "http://localhost:")
+        if port is None:
             raise SystemExit("the stand-in issuer did not start: " + line)
-        self.issuer = m.group(1)
+        self.issuer = "http://localhost:" + port
         # A new issuer each leg, on a new port: the config and the account
         # follow it, as they would a real service that moved.
         with open(os.path.join(self.data, "config.json"), "w") as f:
@@ -260,9 +315,9 @@ class Week:
     def watch_log(self):
         text = self.read_new_log()
         for line in text.splitlines():
-            m = re.search(r"turn (\d+) resolved", line)
-            if m:
-                n = int(m.group(1))
+            m = number_after(line, "turn ", " resolved")
+            if m is not None:
+                n = int(m)
                 last = self.notes["last_turn"]
                 if last and n != last + 1:
                     self.violation("turn %d resolved after turn %d" % (n, last))
@@ -277,9 +332,9 @@ class Week:
                 times.append(t)
                 del times[:-500]
                 self.notes["last_turn"] = n
-            m = re.search(r"Resumed the campaign at turn (\d+)", line)
-            if m:
-                k = int(m.group(1))
+            m = number_after(line, "Resumed the campaign at turn ")
+            if m is not None:
+                k = int(m)
                 if self.notes["last_turn"] and k != self.notes["last_turn"] + 1:
                     self.violation("resumed at turn %d, but turn %d was the last resolved"
                                    % (k, self.notes["last_turn"]))
@@ -342,9 +397,9 @@ class Week:
                             if name in self.notes["countries"]:
                                 self.notes["rejoins"] += 1
                         trying_since = None
-                    m = re.match(r"ROSTER me=(\d+)", line)
-                    if m and int(m.group(1)) != 0:
-                        cid = int(m.group(1))
+                    m = number_after(line, "ROSTER me=", anchored=True)
+                    if m is not None and int(m) != 0:
+                        cid = int(m)
                         with self.lock:
                             mine = self.notes["countries"].get(name)
                             if mine is None:
@@ -383,9 +438,9 @@ class Week:
             n += 1
             p = self.client("visitor-%d-%d" % (int(now()), n), ["--until", "SNAPSHOT"], 120)
             out, _ = p.communicate()
-            m = re.search(r"SNAPSHOT turn=\d+ bytes=(\d+)", out or "")
-            if m:
-                size = int(m.group(1))
+            m = snapshot_bytes(out or "")
+            if m is not None:
+                size = int(m)
                 with self.lock:
                     self.notes["visitors"] += 1
                     self.notes["max_snapshot"] = max(self.notes["max_snapshot"], size)

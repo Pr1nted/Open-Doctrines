@@ -69,6 +69,22 @@ var OD_GA_ID = "G-6DXCXHCNRL";   /* Empty string = analytics off entirely. */
    *
    * It is installed only after consent, so declining leaves the page with no
    * listener rather than a listener that decides not to send. */
+  /* A link to a build: ends in one of these, any case (A-Z only, as a regex's
+   * i flag folds them). */
+  var DOWNLOAD_ENDINGS = [".zip", ".apk", ".exe", ".dmg", ".appimage", ".tar.gz"];
+  function isDownload(href) {
+    var l = "";
+    for (var i = 0; i < href.length; i++) {
+      var c = href.charCodeAt(i);
+      l += c >= 65 && c <= 90 ? String.fromCharCode(c + 32) : href.charAt(i);
+    }
+    for (var j = 0; j < DOWNLOAD_ENDINGS.length; j++) {
+      var end = DOWNLOAD_ENDINGS[j];
+      if (l.length >= end.length && l.lastIndexOf(end) === l.length - end.length) return true;
+    }
+    return false;
+  }
+
   function countClicks() {
     document.addEventListener("click", function (e) {
       var a = e.target.closest && e.target.closest("a[href]");
@@ -76,8 +92,8 @@ var OD_GA_ID = "G-6DXCXHCNRL";   /* Empty string = analytics off entirely. */
       var href = a.getAttribute("href") || "";
       var name = null;
 
-      if (/^\/play\/?$/.test(href)) name = "play_opened";
-      else if (/\.(zip|apk|exe|dmg|AppImage|tar\.gz)$/i.test(href)) name = "download_started";
+      if (href === "/play" || href === "/play/") name = "play_opened";
+      else if (isDownload(href)) name = "download_started";
       else if (href.indexOf("itch.io/open-doctrines") !== -1) name = "itch_opened";
       else if (href.indexOf("discord.gg/") !== -1) name = "discord_opened";
       else if (href.indexOf("github.com/Pr1nted/Open-Doctrines") !== -1) name = "source_opened";

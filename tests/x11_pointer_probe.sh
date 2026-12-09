@@ -70,7 +70,7 @@ for leg in $LEGS; do
         xdotool mousemove --window "$WIN" "$1" "$2"; sleep 0.15
         xdotool mousedown 1; sleep 0.2; xdotool mouseup 1; sleep 0.3
     }
-    n_lines() { grep -ac '^\[POINTER\]' "$LOG"; }
+    n_lines() { grep -aF '[POINTER]' "$LOG" | cut -c1-9 | grep -Fxc '[POINTER]'; }
 
     # Wait for the main loop: click a harmless spot until it answers.
     t0=$SECONDS
@@ -85,8 +85,9 @@ for leg in $LEGS; do
     eval "$(xdotool getwindowgeometry --shell "$WIN")"
 
     # The leg must be what it says it is, or it proves nothing.
-    dpi=$(grep -am1 '^\[DPI\]' "$LOG")
-    got_scale=$(echo "$dpi" | sed -n 's/.*scale=\([0-9.]*\),.*/\1/p')
+    dpi=$(grep -aF '[DPI]' "$LOG" | awk 'index($0, "[DPI]") == 1 { print; exit }')
+    # The digits and dots between the last "scale=" and a comma.
+    got_scale=$(echo "$dpi" | awk '{ s = $0; hit = 0; while ((i = index(s, "scale=")) > 0) { s = substr(s, i + 6); n = 0; while (n < length(s) && index("0123456789.", substr(s, n + 1, 1))) n++; if (substr(s, n + 1, 1) == ",") { r = substr(s, 1, n); hit = 1 } } if (hit) print r }')
     checks=$((checks+1))
     if awk -v a="$got_scale" -v b="$SCALE" 'BEGIN { exit !(a - b < 0.01 && b - a < 0.01) }'; then
         echo "  ok   $NAME: content scale $got_scale, window ${WIDTH}x${HEIGHT}  $dpi"
@@ -95,7 +96,7 @@ for leg in $LEGS; do
         fail=$((fail+1))
     fi
     if [ "$DESK" = gamescope ]; then
-        ui=$(grep -a '^\[POINTER\]' "$LOG" | tail -1 | sed -n 's/.* ui=\([0-9.]*\).*/\1/p')
+        ui=$(grep -aF '[POINTER]' "$LOG" | awk 'index($0, "[POINTER]") == 1' | tail -1 | awk '{ s = $0; hit = 0; while ((i = index(s, " ui=")) > 0) { s = substr(s, i + 4); hit = 1 } if (hit) { n = 0; while (n < length(s) && index("0123456789.", substr(s, n + 1, 1))) n++; print substr(s, 1, n) } }')
         checks=$((checks+1))
         if awk -v u="$ui" 'BEGIN { exit !(u > 1.05) }'; then
             echo "  ok   $NAME: fullscreen ${WIDTH}x${HEIGHT}, ui scale $ui"
@@ -114,7 +115,7 @@ for leg in $LEGS; do
         if [ "$(n_lines)" -le "$before" ]; then
             echo "  FAIL $NAME win ($px,$py): no [POINTER] line"; fail=$((fail+1)); continue
         fi
-        line=$(grep -a '^\[POINTER\]' "$LOG" | tail -1)
+        line=$(grep -aF '[POINTER]' "$LOG" | awk 'index($0, "[POINTER]") == 1' | tail -1)
         verdict=$(echo "$line" | awk -v px="$px" -v py="$py" -v ww="$WIDTH" -v wh="$HEIGHT" -v tol="$TOL" '{
             for (i = 1; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] }
             split(v["got"], g, ","); split(v["render"], s, "x")

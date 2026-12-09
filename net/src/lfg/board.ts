@@ -41,6 +41,7 @@
 
 import { isSessionCode } from "../lobby/session.js";
 import { canonicalize, normalize, type Blocklist } from "../accounts/nickname.js";
+import { ALNUM, asciiLower, charsBetween, DIGITS, LOWER, onlyChars } from "../util/encoding.js";
 
 export const KINDS = ["hosting", "looking"] as const;
 export type Kind = (typeof KINDS)[number];
@@ -127,16 +128,55 @@ export interface ListingInput {
 export type Rejected = { ok: false; reason: string };
 export type Accepted = { ok: true; value: Listing };
 
-const URL_LIKE = /(https?:\/\/|www\.|discord\.gg\/|\b[a-z0-9-]+\.(com|net|org|io|gg|dev|xyz|ru|me)\b)/i;
+const URL_SCHEMES = ["http://", "https://", "www.", "discord.gg/"];
+const URL_TLDS = ["com", "net", "org", "io", "gg", "dev", "xyz", "ru", "me"];
+const HOST_CHARS = LOWER + DIGITS + "-";
+const isWordChar = (c: string | undefined) => c !== undefined && (ALNUM.includes(c) || c === "_");
+
+/**
+ * Anything that reads as a link, in any case: a scheme or `www.` or a Discord
+ * invite anywhere, or a word `name.tld` for one of URL_TLDS. "A word" as a
+ * regex's \b means it: the name may be any tail of a run of [a-z0-9-] that
+ * starts at a word boundary, and the tld must not run on into more letters,
+ * digits or underscores -- `x.community` is not `x.com`.
+ */
+function URL_LIKE(text: string): boolean {
+    const s = asciiLower(text);
+    if (URL_SCHEMES.some((scheme) => s.includes(scheme))) return true;
+    for (let dot = s.indexOf("."); dot >= 0; dot = s.indexOf(".", dot + 1)) {
+        const tldEnds = URL_TLDS.some((tld) =>
+            s.startsWith(tld, dot + 1) && !isWordChar(s[dot + 1 + tld.length]));
+        if (!tldEnds) continue;
+        for (let start = dot - 1; start >= 0 && HOST_CHARS.includes(s[start]!); start--) {
+            if (isWordChar(s[start - 1]) !== isWordChar(s[start])) return true;
+        }
+    }
+    return false;
+}
+
+/** One DNS label: [a-z0-9], optionally [a-z0-9-]* then [a-z0-9], any case. */
+function isLabel(label: string): boolean {
+    return label.length > 0 && onlyChars(label, ALNUM + "-")
+        && ALNUM.includes(label[0]!) && ALNUM.includes(label[label.length - 1]!);
+}
 
 /**
  * A host, and at most a port. Deliberately not a URL: see the header.
+ *
+ * Two or more labels joined by dots, then optionally ":" and one to five
+ * digits.
  *
  * Note that this is checked INSTEAD of URL_LIKE, not as well as it -- a real
  * tunnel hostname ends in `.com` and would fail that test. What keeps the
  * field from being a link is that nothing but a hostname fits the shape.
  */
-const ADDRESS = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(:[0-9]{1,5})?$/i;
+function ADDRESS(value: string): boolean {
+    const colon = value.indexOf(":");
+    const host = colon < 0 ? value : value.slice(0, colon);
+    if (colon >= 0 && !charsBetween(value.slice(colon + 1), DIGITS, 1, 5)) return false;
+    const labels = host.split(".");
+    return labels.length >= 2 && labels.every(isLabel);
+}
 
 /**
  * THE WHOLE RULE, in one function, because the regex alone is not it.
@@ -149,7 +189,7 @@ const ADDRESS = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)
  */
 export function isHostAddress(value: string): boolean {
     if (!value || value.length > LIMITS.address) return false;
-    if (!ADDRESS.test(value)) return false;
+    if (!ADDRESS(value)) return false;
     const [, portText] = value.split(":");
     if (portText === undefined) return true;
     const port = Number(portText);
@@ -157,6 +197,9 @@ export function isHostAddress(value: string): boolean {
 }
 
 /** Letters, digits, spaces and a few separators. No markup, no mentions. */
+// Every Unicode letter and digit: the runtime's own Unicode tables, which no
+// hand-written range list would keep up with.
+// can't change regex here, still hate it though
 const PLAIN = /^[\p{L}\p{N} .,!?'()\/+:;-]*$/u;
 
 function short(value: unknown, max: number): string {
@@ -284,7 +327,7 @@ export function validate(
     if (note) {
         if (note.length > LIMITS.note) return { ok: false, reason: `The note is at most ${LIMITS.note} characters.` };
         // "Promote Open Doctrines servers ONLY", enforced rather than judged.
-        if (URL_LIKE.test(note)) {
+        if (URL_LIKE(note)) {
             return {
                 ok: false,
                 reason: "Listings carry an invite code, not links. Anything that looks like a link is refused.",

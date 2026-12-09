@@ -24,7 +24,6 @@ import argparse
 import json
 import pathlib
 import os
-import re
 import struct
 import sys
 import zipfile
@@ -111,6 +110,93 @@ def fixed(s: str, n: int) -> bytes:
     return s.encode("ascii", "replace")[: n - 1].ljust(n, b"\0")
 
 
+def _strip_comments(body: str) -> str:
+    """C++ source without // and /* */ comments (string contents not exempt)."""
+    body = "\n".join(line.split("//", 1)[0] for line in body.split("\n"))
+    out, i = [], 0
+    while True:
+        a = body.find("/*", i)
+        if a == -1:
+            break
+        b = body.find("*/", a + 2)
+        if b == -1:
+            break
+        out.append(body[i:a])
+        i = b + 2
+    out.append(body[i:])
+    return "".join(out)
+
+
+def _skip_ws(s: str, i: int) -> int:
+    while i < len(s) and s[i].isspace():
+        i += 1
+    return i
+
+
+def _match_seq(s: str, i: int, spec):
+    """Match `spec` at s[i:]. Returns (captures, end) or None.
+
+    Tokens: "ws" skips whitespace; ("lit", text) must follow; "word" captures
+    one or more identifier characters; "digits" captures one or more digits;
+    "str" captures the contents of a "..." string; "brace" the contents of a
+    {...} with no nested closing brace.
+    """
+    caps = []
+    for tok in spec:
+        if tok == "ws":
+            i = _skip_ws(s, i)
+        elif tok in ("word", "digits"):
+            j = i
+            while j < len(s) and (s[j].isdecimal() if tok == "digits"
+                                  else s[j].isalnum() or s[j] == "_"):
+                j += 1
+            if j == i:
+                return None
+            caps.append(s[i:j])
+            i = j
+        elif tok in ("str", "brace"):
+            open_, close = ('"', '"') if tok == "str" else ("{", "}")
+            if not s.startswith(open_, i):
+                return None
+            j = s.find(close, i + 1)
+            if j == -1:
+                return None
+            caps.append(s[i + 1:j])
+            i = j + 1
+        else:
+            if not s.startswith(tok[1], i):
+                return None
+            i += len(tok[1])
+    return caps, i
+
+
+def _find_all(s: str, head: str, spec):
+    """Captures of every non-overlapping `head` + `spec`, left to right."""
+    i = s.find(head)
+    while i != -1:
+        r = _match_seq(s, i + len(head), spec)
+        if r:
+            yield r[0]
+            i = s.find(head, r[1])
+        else:
+            i = s.find(head, i + 1)
+
+
+def _quoted(s: str):
+    """Every non-empty "..." string, in order."""
+    out, i = [], s.find('"')
+    while i != -1:
+        j = s.find('"', i + 1)
+        if j == -1:
+            break
+        if j == i + 1:
+            i = j                 # "" is not one; its closing quote may open one
+            continue
+        out.append(s[i + 1:j])
+        i = s.find('"', j + 1)
+    return out
+
+
 def parse_research(src: str):
     """Every add(...) call in buildResearchNodes, in order.
 
@@ -128,8 +214,7 @@ def parse_research(src: str):
     # only tolerates whitespace there silently drops it. Eighty-five nodes
     # where the source has eighty-six is exactly the kind of near-miss nobody
     # notices.
-    body = re.sub(r"//[^\n]*", "", body)
-    body = re.sub(r"/\*.*?\*/", "", body, flags=re.S)
+    body = _strip_comments(body)
 
     nodes = []
     # ── THE MONUMENT NODES GO THROUGH A HELPER, NOT THROUGH add() ──
@@ -153,27 +238,31 @@ def parse_research(src: str):
         for switch, table in ((mon_src.split("const char* kindKey")[1], mon_keys),
                               (mon_src.split("const char* kindName")[1], mon_names)):
             switch = switch.split("}")[0]
-            for kind, value in re.findall(r'case Kind::(\w+):\s*return "([^"]*)"', switch):
+            for kind, value in _find_all(switch, "case Kind::",
+                                         ["word", ("lit", ":"), "ws",
+                                          ("lit", "return "), "str"]):
                 table[kind] = value
     except (OSError, IndexError):
         pass
 
-    for m in re.finditer(
-            r'mon\(\s*odmon::Kind::(\w+)\s*,\s*"([^"]*)"\s*,\s*\{([^}]*)\}\s*,\s*(\d+)',
-            body, re.S):
+    mon_spec = ["ws", ("lit", "odmon::Kind::"), "word", "ws", ("lit", ","), "ws", "str",
+                "ws", ("lit", ","), "ws", "brace", "ws", ("lit", ","), "ws", "digits"]
+    for caps in _find_all(body, "mon(", mon_spec):
+        m = [None] + caps
         kind = m[1]
         key = mon_keys.get(kind)
         if not key:
             continue          # a kind this parser cannot name is not invented
         nodes.append({"id": "mon_" + key, "name": mon_names.get(kind, kind),
                       "cat": "monuments", "sub": m[2],
-                      "deps": re.findall(r'"([^"]+)"', m[3]), "cost": int(m[4])})
+                      "deps": _quoted(m[3]), "cost": int(m[4])})
 
-    pat = re.compile(
-        r'add\(\s*"([^"]*)"\s*,\s*"([^"]*)"\s*,\s*"[^"]*"\s*,\s*'
-        r'"([^"]*)"\s*,\s*"([^"]*)"\s*,\s*\{([^}]*)\}\s*,\s*(\d+)', re.S)
-    for m in pat.finditer(body):
-        deps = re.findall(r'"([^"]+)"', m[5])
+    sep = ["ws", ("lit", ","), "ws"]
+    add_spec = ["ws", "str", *sep, "str", *sep, "str", *sep, "str", *sep, "str", *sep,
+                "brace", *sep, "digits"]
+    for caps in _find_all(body, "add(", add_spec):
+        m = [None, caps[0], caps[1], caps[3], caps[4], caps[5], caps[6]]
+        deps = _quoted(m[5])
         # The SUBcategory matters as much as the category: the naval ladder is
         # category "army", subcategory "navy", so "focus navy" finds nothing
         # if only the category is carried across.

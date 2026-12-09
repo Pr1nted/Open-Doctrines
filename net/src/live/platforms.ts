@@ -16,6 +16,8 @@
 // worse (everybody is). Both are one missing field away, so the readers are
 // pure and every shape is pinned in test/live.test.ts.
 
+import { B64URL, onlyChars } from "../util/encoding.js";
+
 /** What a platform said, once it has been understood. */
 export interface Live {
     live: boolean;
@@ -113,9 +115,10 @@ export function readFor(platform: Platform, body: unknown): Live {
  */
 export function safeChannel(raw: string): string | null {
     if (typeof raw !== "string") return null;
-    const v = raw.trim().replace(/^#/, "");
+    const trimmed = raw.trim();
+    const v = trimmed.startsWith("#") ? trimmed.slice(1) : trimmed;
     if (!v || v.length > 64) return null;
     // YouTube channel ids carry dashes and underscores; Twitch and Kick logins
     // are letters, digits and underscore.
-    return /^[A-Za-z0-9_-]+$/.test(v) ? v : null;
+    return onlyChars(v, B64URL) ? v : null;
 }

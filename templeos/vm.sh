@@ -93,7 +93,7 @@ start() {
         $disp \
         -monitor unix:"$MON",server,nowait \
         -pidfile "$PIDF" \
-        $bg 2>&1 | sed 's/^/qemu: /' &
+        $bg 2>&1 | awk '{print "qemu: " $0}' &
     sleep 2
     running || die "qemu did not start"
     echo "started (pid $(cat "$PIDF")), booting from $( [ "$bootdev" = d ] && echo CD || echo disk )"
@@ -124,7 +124,7 @@ payload)
     hdiutil makehybrid -iso -joliet -default-volume-name ODPAYLOAD \
         -o "$PAYLOAD" "$VM/.payload" >/dev/null || die "makehybrid failed"
     echo "$PAYLOAD  ($(ls -la "$PAYLOAD" | awk '{printf "%.0f KB", $5/1024}'))"
-    ls "$VM/.payload" | sed 's/^/  /'
+    ls "$VM/.payload" | awk '{print "  " $0}'
     ;;
 push)
     # THE BRIDGE, as one command. TempleOS installs onto FAT32 (confirmed by
@@ -462,7 +462,7 @@ status)
     else echo "not running"; fi
     ;;
 *)
-    sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,22p' "$0" | awk '{ s = $0; if (substr(s, 1, 1) == "#") { s = substr(s, 2); if (substr(s, 1, 1) == " ") s = substr(s, 2) } print s }'
     exit 1
     ;;
 esac

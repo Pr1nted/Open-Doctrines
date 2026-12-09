@@ -33,7 +33,7 @@ git fetch -q "$remote"
 if [ "${1:-}" = "--status" ]; then
     if git rev-parse -q --verify "$remote/$branch" >/dev/null; then
         git log -1 --format='tournament runs %h  %s  (%cr)' "$remote/$branch"
-        git describe --tags --contains "$remote/$branch" 2>/dev/null | sed 's/^/  in release: /' || true
+        git describe --tags --contains "$remote/$branch" 2>/dev/null | awk '{print "  in release: " $0}' || true
         echo "  main is $(git rev-list --count "$remote/$branch..$remote/main") commit(s) ahead of it"
     else
         echo "no $branch branch on $remote yet"
@@ -46,7 +46,7 @@ rollback=0
 ref="${1:-}"
 [ -n "$ref" ] || die "name a tag or commit (see the top of this file)"
 sha="$(git rev-parse -q --verify "$ref^{commit}")" || die "no such tag or commit: $ref"
-git branch -r --contains "$sha" | grep -q . || die "$ref is not on $remote; push it first"
+git branch -r --contains "$sha" | grep -Fvxq '' || die "$ref is not on $remote; push it first"
 
 if git rev-parse -q --verify "$remote/$branch" >/dev/null; then
     cur="$(git rev-parse "$remote/$branch")"
@@ -56,7 +56,7 @@ if git rev-parse -q --verify "$remote/$branch" >/dev/null; then
     That would take something off the server. If that is the point, use --rollback."
     fi
     echo "tournament: $(git log -1 --format='%h %s' "$cur")"
-    git log --oneline "$cur..$sha" | sed 's/^/  + /' | head -20
+    git log --oneline "$cur..$sha" | awk '{print "  + " $0}' | head -20
 fi
 echo "      -> $(git log -1 --format='%h %s' "$sha")"
 read -r -p "Deploy this to the tournament server? [y/N] " ok

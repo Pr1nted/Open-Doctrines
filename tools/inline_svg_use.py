@@ -10,7 +10,7 @@ Usage:
     python3 tools/inline_svg_use.py --path data/flags/  # custom path
 """
 
-import os, sys, re, copy
+import os, sys, copy
 import xml.etree.ElementTree as ET
 
 # Pre-rewrite copies go here, under the build output, never inside data/. See
@@ -40,6 +40,60 @@ def xlink_q(attr):
     return f"{{{XLINK_NS}}}{attr}"
 
 
+NAME_START = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_")
+NAME_CHARS = NAME_START | frozenset("0123456789.-")
+
+
+def remove_metadata(text):
+    """text without its <metadata ...>...</metadata> blocks."""
+    out, done = [], 0
+    i = text.find("<metadata")
+    while i >= 0:
+        gt = text.find(">", i + len("<metadata"))
+        end = text.find("</metadata>", gt + 1) if gt >= 0 else -1
+        if end < 0:
+            break
+        out.append(text[done:i])
+        done = end + len("</metadata>")
+        i = text.find("<metadata", done)
+    return "".join(out) + text[done:]
+
+
+def clark_attr_end(text, b):
+    """End of a {uri}name="value" attribute whose "{" is at text[b], or -1."""
+    close = text.find("}", b + 1)
+    if close <= b + 1:
+        return -1
+    k = close + 1
+    if k >= len(text) or text[k] not in NAME_START:
+        return -1
+    k += 1
+    while k < len(text) and text[k] in NAME_CHARS:
+        k += 1
+    if not text.startswith('="', k):
+        return -1
+    q = text.find('"', k + 2)
+    return q + 1 if q >= 0 else -1
+
+
+def remove_clark_attrs(text):
+    """text without its {uri}name="value" attributes, and the spaces before them."""
+    out, done = [], 0
+    b = text.find("{")
+    while b >= 0:
+        end = clark_attr_end(text, b)
+        if end < 0:
+            b = text.find("{", b + 1)
+            continue
+        start = b
+        while start > done and text[start - 1].isspace():
+            start -= 1
+        out.append(text[done:start])
+        done = end
+        b = text.find("{", done)
+    return "".join(out) + text[done:]
+
+
 def preprocess_svg_text(text):
     """Clean up SVG text before XML parsing.
 
@@ -47,10 +101,10 @@ def preprocess_svg_text(text):
     2. Add xmlns:xlink if xlink:href is used but not declared
     """
     # Remove metadata blocks (including multiline)
-    text = re.sub(r'<metadata[^>]*>.*?</metadata>', '', text, flags=re.DOTALL)
+    text = remove_metadata(text)
     # Remove any remaining Clark-notation attributes ({uri}attr) which indicate
     # broken serialisation — they appear in some corrupted SVGs
-    text = re.sub(r'\s*\{[^}]+\}[a-zA-Z_][a-zA-Z0-9_.-]*="[^"]*"', '', text)
+    text = remove_clark_attrs(text)
     # Restore missing namespace declarations
     if 'xmlns="http://www.w3.org/2000/svg"' not in text and 'xmlns:svg' not in text:
         if 'xmlns:xlink="http://www.w3.org/1999/xlink"' in text:
@@ -66,16 +120,37 @@ def preprocess_svg_text(text):
     return text
 
 
+def transform_calls(s):
+    """(name, arguments) for each name(arguments) in a transform attribute."""
+    calls = []
+    i = 0
+    while i < len(s):
+        if not (s[i].isalnum() or s[i] == "_"):
+            i += 1
+            continue
+        k = i
+        while k < len(s) and (s[k].isalnum() or s[k] == "_"):
+            k += 1
+        j = k
+        while j < len(s) and s[j].isspace():
+            j += 1
+        close = s.find(")", j + 1) if s[j:j + 1] == "(" else -1
+        if close >= 0:
+            calls.append((s[i:k], s[j + 1:close]))
+            i = close + 1
+        else:
+            i = k
+    return calls
+
+
 def parse_transform(transform_str):
     if not transform_str:
         return []
     transforms = []
-    pattern = r"(\w+)\s*\(([^)]*)\)"
-    for m in re.finditer(pattern, transform_str):
-        op = m.group(1)
-        args_str = m.group(2).strip()
+    for op, args_str in transform_calls(transform_str):
+        args_str = args_str.strip()
         args = []
-        for part in re.split(r"[\s,]+", args_str):
+        for part in args_str.replace(",", " ").split():
             part = part.strip()
             if part:
                 try:

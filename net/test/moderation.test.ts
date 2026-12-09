@@ -16,6 +16,17 @@ import {
 import { normalize } from "../src/accounts/nickname.js";
 import { clearKv, setupEnv } from "./helpers.js";
 
+/** Discord's `<t:SECONDS:STYLE>` markup in `text`; any style when none is given. */
+function hasTimestamp(text: string, style?: string): boolean {
+    for (let at = text.indexOf("<t:"); at >= 0; at = text.indexOf("<t:", at + 1)) {
+        let end = at + 3;
+        while (end < text.length && text[end]! >= "0" && text[end]! <= "9") end++;
+        if (end === at + 3) continue;
+        if (style === undefined || text.startsWith(`:${style}>`, end)) return true;
+    }
+    return false;
+}
+
 let env: Env;
 
 /** A stand-in account, written straight to the store the way the service does. */
@@ -348,8 +359,8 @@ describe("announcing it", () => {
         expect(String(body.content)).toContain("Troublemaker");
         // The absolute time AND the relative one, both rendered in the
         // reader's own timezone by Discord.
-        expect(String(body.content)).toMatch(/<t:\d+:f>/);
-        expect(String(body.content)).toMatch(/<t:\d+:R>/);
+        expect(hasTimestamp(String(body.content), "f")).toBe(true);
+        expect(hasTimestamp(String(body.content), "R")).toBe(true);
         expect(body.allowed_mentions).toEqual({ parse: [] });
     });
 
@@ -394,7 +405,7 @@ describe("announcing it", () => {
 
         await announce(env, await actioned("ban"));
         expect(String(body.content)).toContain("Banned");
-        expect(String(body.content)).not.toMatch(/<t:\d+/);   // no "until" at all
+        expect(hasTimestamp(String(body.content))).toBe(false);   // no "until" at all
     });
 
     it("says nothing at all about a dismissal", async () => {

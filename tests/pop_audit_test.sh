@@ -55,20 +55,20 @@ for seat in 1914:FRA 1939:GER modern:CHN; do
         "$PYBIN" "$root/tools/odlock.py" -- "$srv" --eval-ai 1 "$turns" 4242 2 \
         --scenarios --bench-seat "$seat" > "$log" 2>&1
     rc=$?
-    fails=$(grep -ac '^\[POPAUDIT\] FAIL' "$log")
-    surges=$(grep -ac '^\[POPAUDIT\] SURGE' "$log")
-    last=$(grep -a "^\[POPAUDIT\] turn $want:" "$log" | tail -1)
+    fails=$(grep -aF '[POPAUDIT] FAIL' "$log" | cut -c1-15 | grep -Fxc '[POPAUDIT] FAIL')
+    surges=$(grep -aF '[POPAUDIT] SURGE' "$log" | cut -c1-16 | grep -Fxc '[POPAUDIT] SURGE')
+    last=$(grep -aF "[POPAUDIT] turn $want:" "$log" | awk -v p="[POPAUDIT] turn $want:" 'index($0, p) == 1' | tail -1)
     if [ "$rc" -ne 0 ]; then
         echo "  $seat: the server exited $rc  (log: $log)"; fail=1
     elif [ -z "$last" ]; then
         echo "  $seat: no turn-$want summary -- the audit did not run to the end  (log: $log)"; fail=1
     elif [ "$fails" -ne 0 ]; then
         echo "  $seat: $fails invariant failure(s):"
-        grep -a '^\[POPAUDIT\] FAIL' "$log" | head -5 | sed 's/^/    /'
+        grep -aF '[POPAUDIT] FAIL' "$log" | awk 'index($0, "[POPAUDIT] FAIL") == 1' | head -5 | awk '{print "    " $0}'
         fail=1
-    elif ! grep -aq '^\[MONAUDIT\] ok' "$log"; then
+    elif ! grep -aF '[MONAUDIT] ok' "$log" | cut -c1-13 | grep -Fqx '[MONAUDIT] ok'; then
         echo "  $seat: a monument's move order did not survive a save and a turn:"
-        grep -a '^\[MONAUDIT\]' "$log" | head -2 | sed 's/^/    /'
+        grep -aF '[MONAUDIT]' "$log" | awk 'index($0, "[MONAUDIT]") == 1' | head -2 | awk '{print "    " $0}'
         fail=1
     else
         echo "  $seat: $turns turns, every invariant held ($surges refugee surge(s))"

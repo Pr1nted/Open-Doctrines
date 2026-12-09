@@ -25,7 +25,6 @@ Run the self-check with:  python3 tools/odver.py --selftest
 """
 
 import os
-import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -38,7 +37,26 @@ STATES = {"alpha": "a", "a": "a",
 
 STATE_NAMES = {"a": "alpha", "b": "beta", "r": "release", "s": "snapshot"}
 
-_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)([abrs])(\d*)$")
+
+
+def _split_version(text):
+    """(major, minor, patch, state, counter) as strings for MAJOR.MINOR.PATCH
+    + one of a/b/r/s + optional digits, or None. Counter is "" when absent."""
+    parts = text.split(".")
+    if len(parts) != 3:
+        return None
+    major, minor, rest = parts
+    if not (major.isdecimal() and minor.isdecimal()):
+        return None
+    k = 0
+    while k < len(rest) and rest[k].isdecimal():
+        k += 1
+    if k == 0 or k >= len(rest) or rest[k] not in "abrs":
+        return None
+    counter = rest[k + 1:]
+    if counter and not counter.isdecimal():
+        return None
+    return major, minor, rest[:k], rest[k], counter
 
 
 class Version:
@@ -50,12 +68,12 @@ class Version:
 
     @classmethod
     def parse(cls, text):
-        m = _RE.match(text.strip())
+        m = _split_version(text.strip())
         if not m:
             raise ValueError(
                 f"malformed version {text.strip()!r}; expected MAJOR.MINOR.PATCH"
                 f" plus one of a/b/r/s, e.g. 1.0.2a or 1.0.2s3")
-        major, minor, patch, state, counter = m.groups()
+        major, minor, patch, state, counter = m
         if state == "s" and counter == "":
             # "1.0.2s" with no number means the zeroth, so the next is 1.
             counter = 0

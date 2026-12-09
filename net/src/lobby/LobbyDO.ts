@@ -37,6 +37,7 @@ import { audRelay, type TicketClaims } from "../auth/token.js";
 import { psidFor } from "../auth/ticket.js";
 import type { SessionDescriptorClaims } from "./session.js";
 import { randomId } from "../util/crypto.js";
+import { B64URL, onlyChars } from "../util/encoding.js";
 
 // --------------------------------------------------------------- envelope ----
 //
@@ -223,7 +224,7 @@ async function readBlobBody(request: Request, turn: number): Promise<string | nu
     if (parsed.od !== 1) return null;
     if (parsed.turn !== turn) return null;
     if (typeof parsed.data !== "string") return null;
-    if (!/^[A-Za-z0-9_-]*$/.test(parsed.data)) return null;
+    if (!onlyChars(parsed.data, B64URL)) return null;
 
     return JSON.stringify({ od: 1, turn, data: parsed.data });
 }
@@ -602,7 +603,7 @@ export class LobbyDO extends DurableObject<Env> {
         try {
             const parts = descriptor.split(".");
             return JSON.parse(atob(
-                parts[1]!.replace(/-/g, "+").replace(/_/g, "/"),
+                parts[1]!.replaceAll("-", "+").replaceAll("_", "/"),
             )) as SessionDescriptorClaims;
         } catch {
             return null;

@@ -31,7 +31,23 @@ UPPER="$(printf '%s' "$PROVIDER" | tr '[:lower:]' '[:upper:]')"
 
 wrangler() { npx --no-install wrangler "$@"; }
 
-ISSUER="$(grep -E '^ISSUER' wrangler.toml | sed 's/.*= *"\(.*\)"/\1/')"
+# The string in `key = "value"` lines: from the quote after the last "=" that
+# one opens, to the last quote, and whatever follows that. A line with no such
+# pair is passed through whole.
+toml_value() {
+    awk '{
+        s = $0; at = 0
+        for (p = 1; p <= length(s); p++) if (substr(s, p, 1) == "=") {
+            q = p + 1; while (substr(s, q, 1) == " ") q++
+            if (substr(s, q, 1) == "\"" && index(substr(s, q + 1), "\"")) at = q
+        }
+        if (!at) { print; next }
+        for (k = at + 1; k <= length(s); k++) if (substr(s, k, 1) == "\"") last = k
+        print substr(s, at + 1, last - at - 1) substr(s, last + 1)
+    }'
+}
+
+ISSUER="$(awk 'index($0, "ISSUER") == 1 { print; f = 1 } END { exit !f }' wrangler.toml | toml_value)"
 [ -n "$ISSUER" ] || die "no ISSUER in wrangler.toml"
 
 bold "Adding $PROVIDER to $ISSUER"
@@ -62,7 +78,7 @@ if [ "$PROVIDER" = "itch" ]; then
     info "Uploaded (${#CID} chars)."
     printf '  Waiting for the service to offer it'
     for _ in $(seq 1 20); do
-        if curl -s -m 8 "$ISSUER/" 2>/dev/null | grep -q '"id":"itch"'; then
+        if curl -s -m 8 "$ISSUER/" 2>/dev/null | grep -Fq '"id":"itch"'; then
             echo; bold "  itch.io is live."
             info "It appears under Account as a provider to link."
             exit 0
@@ -96,7 +112,7 @@ info "Uploaded."
 # Secrets apply without a redeploy, but the edge takes a moment to pick them up.
 printf '  Waiting for the service to offer it'
 for _ in $(seq 1 20); do
-    if curl -s -m 8 "$ISSUER/" 2>/dev/null | grep -q "\"id\":\"$PROVIDER\""; then
+    if curl -s -m 8 "$ISSUER/" 2>/dev/null | grep -Fq "\"id\":\"$PROVIDER\""; then
         echo
         bold "  $PROVIDER is live."
         info "Open the game > Account and it will be on the sign-in list."

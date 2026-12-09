@@ -25,6 +25,25 @@ PROBLEM_MARKERS = [
 ]
 
 
+def _viewbox_value(content: str):
+    """The value of the first non-empty viewBox = "..." attribute, or None."""
+    def ws(i):
+        while i < len(content) and content[i].isspace():
+            i += 1
+        return i
+    at = content.find("viewBox")
+    while at != -1:
+        i = ws(at + len("viewBox"))
+        if content.startswith("=", i):
+            i = ws(i + 1)
+            if content.startswith('"', i):
+                end = content.find('"', i + 1)
+                if end > i + 1:
+                    return content[i + 1:end]
+        at = content.find("viewBox", at + 1)
+    return None
+
+
 def has_problematic_features(svg_path: str) -> bool:
     """Check if SVG has features that nanosvg can't handle (legacy detection)."""
     try:
@@ -36,10 +55,9 @@ def has_problematic_features(svg_path: str) -> bool:
         if marker in content:
             return True
     if "viewBox" in content:
-        import re
-        vb_match = re.search(r'viewBox\s*=\s*"([^"]+)"', content)
-        if vb_match:
-            parts = vb_match.group(1).split()
+        vb_value = _viewbox_value(content)
+        if vb_value is not None:
+            parts = vb_value.split()
             if len(parts) == 4:
                 try:
                     x, y = float(parts[0]), float(parts[1])

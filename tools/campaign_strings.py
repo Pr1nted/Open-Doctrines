@@ -24,27 +24,82 @@ import argparse
 import glob
 import json
 import os
-import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CAMPAIGNS = os.path.join(ROOT, "tools", "data", "campaigns")
 
 # The statements whose text the player reads. `print` is a log line, not shown.
-QUOTED = re.compile(r'"((?:[^"\\]|\\.)*)"')
-STMT = re.compile(r'^\s*(objective|meter|win|lose|message)\b(.*)$')
-PLACEHOLDER = re.compile(r"\{[^{}]+\}")
+KEYWORDS = ("objective", "meter", "win", "lose", "message")
+
+
+def quoted(text):
+    """The insides of every "..." in text, left to right, escapes kept as
+    written. A backslash takes the next character with it (not a newline); a
+    string that never closes is skipped and the search resumes after its quote."""
+    out, i = [], text.find('"')
+    while i >= 0:
+        j = i + 1
+        while j < len(text) and text[j] != '"':
+            if text[j] == "\\":
+                if j + 1 >= len(text) or text[j + 1] == "\n":
+                    break
+                j += 2
+            else:
+                j += 1
+        if j < len(text) and text[j] == '"':
+            out.append(text[i + 1:j])
+            i = text.find('"', j + 1)
+        else:
+            i = text.find('"', i + 1)
+    return out
+
+
+def statement(line):
+    """(keyword, rest) when the line opens with a player-facing keyword as a
+    whole word, rest running to the end of the line without its newline."""
+    i = 0
+    while i < len(line) and line[i].isspace():
+        i += 1
+    for kw in KEYWORDS:
+        if line.startswith(kw, i):
+            j = i + len(kw)
+            if j < len(line) and (line[j].isalnum() or line[j] == "_"):
+                continue
+            rest = line[j:]
+            nl = rest.find("\n")
+            if nl >= 0:
+                if nl != len(rest) - 1:     # more after the newline: no match
+                    return None
+                rest = rest[:nl]
+            return kw, rest
+    return None
+
+
+def placeholders(text):
+    """Every {name} in text: a brace, one or more non-brace characters, a brace."""
+    out, i = [], text.find("{")
+    while i >= 0:
+        j = i + 1
+        while j < len(text) and text[j] not in "{}":
+            j += 1
+        if j < len(text) and text[j] == "}" and j > i + 1:
+            out.append(text[i:j + 1])
+            i = text.find("{", j + 1)
+        else:
+            i = text.find("{", i + 1)
+    return out
 
 
 def script_strings(path):
     out = []
     with open(path, encoding="utf-8") as fh:
         for line in fh:
-            m = STMT.match(line)
+            m = statement(line)
             if not m:
                 continue
-            kw, rest = m.groups()
-            q = QUOTED.findall(rest)
+            kw, rest = m
+            q = quoted(rest)
             if kw == "objective":
                 # objective KEY "text"; objective KEY done|failed|remove
                 out += q[:1]
@@ -99,7 +154,7 @@ def check(cid):
         missing = [s for s in want if not have.get(s)]
         stale = [s for s in have if s not in want and not s.startswith("_")]
         broken = [s for s in want if have.get(s) and
-                  sorted(PLACEHOLDER.findall(s)) != sorted(PLACEHOLDER.findall(have[s]))]
+                  sorted(placeholders(s)) != sorted(placeholders(have[s]))]
         if missing or stale or broken:
             problems += 1
             print(f"{cid}/{code}: {len(missing)} missing, {len(stale)} stale, {len(broken)} broken placeholders")

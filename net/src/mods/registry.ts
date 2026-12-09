@@ -26,6 +26,7 @@
 
 import type { Env } from "../env.js";
 import type { Account } from "../accounts/store.js";
+import { ALNUM, charsBetween, DIGITS, HEX_LOWER, onlyChars, stripControls } from "../util/encoding.js";
 
 /** Bumped when the guidelines change in a way that needs agreeing to again. */
 export const GUIDELINES_VERSION = "2026-09-15";
@@ -48,7 +49,7 @@ export const MODMAKER_THRESHOLD = 5;
 
 // --------------------------------------------------------------- the id ----
 //
-// ONE list, and the matcher is BUILT from it rather than written out beside it.
+// ONE list, and the check reads it rather than restating it beside it.
 // The rule is ModPackage.cpp's, and it has to stay ModPackage.cpp's: a listing
 // id that the game would refuse to load is a listing nobody can install.
 //
@@ -56,22 +57,34 @@ export const MODMAKER_THRESHOLD = 5;
 // namespace and the trust-pinning key in the game, so on a case-insensitive
 // filesystem `com.a.Mod` and `com.a.mod` are two identities sharing one store.
 export const ID_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789._-";
-const ID_CLASS = `[${ID_CHARS.replace(/[.\-\]\\]/g, "\\$&")}]`;
-const ID_RE = new RegExp(`^${ID_CLASS}{3,128}$`);
-
 export function isModId(v: string): boolean {
-    if (!ID_RE.test(v)) return false;
+    if (!charsBetween(v, ID_CHARS, 3, 128)) return false;
     if (!v.includes(".")) return false;              // reverse-DNS, so: a dot
     if (v.startsWith(".") || v.endsWith(".")) return false;
     return true;
 }
 
 /** semver, as MANIFEST.json means it. */
-const VERSION_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
-export const isVersion = (v: string) => VERSION_RE.test(v) && v.length <= 64;
+/**
+ * MAJOR.MINOR.PATCH, digits only, then an optional `-pre-release` and an
+ * optional `+build`, each one or more of [0-9A-Za-z.-]. Neither tail can
+ * hold a "+" and the core cannot hold a "-", so the first "+" starts the build
+ * and the first "-" the pre-release.
+ */
+function isSemver(v: string): boolean {
+    const TAIL = ALNUM + ".-";
+    const plus = v.indexOf("+");
+    const head = plus < 0 ? v : v.slice(0, plus);
+    if (plus >= 0 && !charsBetween(v.slice(plus + 1), TAIL, 1, Infinity)) return false;
+    const dash = head.indexOf("-");
+    const core = dash < 0 ? head : head.slice(0, dash);
+    if (dash >= 0 && !charsBetween(head.slice(dash + 1), TAIL, 1, Infinity)) return false;
+    const numbers = core.split(".");
+    return numbers.length === 3 && numbers.every((n) => charsBetween(n, DIGITS, 1, Infinity));
+}
+export const isVersion = (v: string) => isSemver(v) && v.length <= 64;
 
-const SHA256_RE = /^[0-9a-f]{64}$/;
-export const isSha256 = (v: string) => SHA256_RE.test(v);
+export const isSha256 = (v: string) => v.length === 64 && onlyChars(v, HEX_LOWER);
 
 /**
  * The same URL rule the GAME applies before it will fetch an updateUrl, in
@@ -252,12 +265,6 @@ const browseKey = (created: number, id: string) =>
 
 // ------------------------------------------------------------ validation ----
 
-// Written as escapes, never as the characters themselves. Typed literally
-// this class collapsed three times into the range space-to-hyphen, which
-// strips spaces and punctuation out of every name and summary it touches.
-// eslint-disable-next-line no-control-regex
-const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
-
 /**
  * Strip control characters and clip. Same treatment tournamentSet gives its
  * input, and for the same reason: this is served to everybody who opens browse,
@@ -265,7 +272,7 @@ const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
  */
 function clean(v: unknown, max: number): string {
     return typeof v === "string"
-        ? v.replace(CONTROL, "").trim().slice(0, max)
+        ? stripControls(v).trim().slice(0, max)
         : "";
 }
 
@@ -360,7 +367,8 @@ export function parseDraft(body: unknown): Draft | Rejected {
     const side = SIDES.includes(b.side as Side) ? (b.side as Side) : "both";
 
     const gearbox = clean(b.gearbox, 8);
-    if (!/^\d+\.\d+$/.test(gearbox)) {
+    const gearboxParts = gearbox.split(".");
+    if (gearboxParts.length !== 2 || !gearboxParts.every((n) => charsBetween(n, DIGITS, 1, Infinity))) {
         return no("bad_gearbox", "gearbox is MAJOR.MINOR, like 1.2.");
     }
 

@@ -56,7 +56,7 @@ mkfifo "$fifo" || exit 1
           --data "$data" > "$out" 2>&1 &
 pid=$!
 for _ in $(seq 1 120); do
-    grep -q '^\[AGENT\] waiting$' "$out" 2>/dev/null && break
+    grep -Fqx '[AGENT] waiting' "$out" 2>/dev/null && break
     kill -0 "$pid" 2>/dev/null || break
     sleep 1
 done
@@ -65,7 +65,7 @@ wait "$pid" 2>/dev/null
 
 fi   # end of "run the door ourselves"
 
-if ! grep -q '^\[AGENT\] waiting$' "$out"; then
+if ! grep -Fqx '[AGENT] waiting' "$out"; then
     echo "the door never reached '[AGENT] waiting' in 120s"
     echo "--- last 15 lines ---"
     tail -15 "$out"
@@ -75,6 +75,9 @@ fi
 fail=0
 # want <description> <extended-regex>
 want() {
+    # These patterns ARE the protocol's format spec, written once per line
+    # kind below; a hand scanner for each would be a second spec to drift.
+    # can't change regex here, still hate it though
     if grep -Eq "$2" "$out"; then
         return 0
     fi
@@ -107,7 +110,25 @@ want "the prompt clients block on" '^\[AGENT\] waiting$'
 # exactly that: a single space cannot work, because names contain spaces
 # ("declare war", "focus bldg"). One space here would silently merge two
 # actions into one for every reader.
-if ! grep -E '^\[AGENT\] economy ' "$out" | grep -Eq 'e:[0-9]+ [^ ]+.*  e:[0-9]+ '; then
+# An economy line with "e:<digits> <non-space>", and after that, "  e:<digits> ".
+if ! awk '
+    function dig(c) { return c != "" && index("0123456789", c) > 0 }
+    function later(t,    j, m) {
+        while ((j = index(t, "  e:")) > 0) {
+            t = substr(t, j + 4); m = 0; while (dig(substr(t, m + 1, 1))) m++
+            if (m && substr(t, m + 1, 1) == " ") return 1
+        }
+        return 0
+    }
+    index($0, "[AGENT] economy ") == 1 {
+        s = $0
+        while ((i = index(s, "e:")) > 0) {
+            s = substr(s, i + 2); n = 0; while (dig(substr(s, n + 1, 1))) n++
+            c = substr(s, n + 2, 1)
+            if (n && substr(s, n + 1, 1) == " " && c != "" && c != " " && later(substr(s, n + 3))) { f = 1; exit }
+        }
+    }
+    END { exit !f }' "$out"; then
     echo "MISSING: two-space separator between menu items"
     echo "         clients split on it; names contain single spaces"
     fail=1
@@ -116,7 +137,8 @@ fi
 # ── AND THE MENU MUST NOT BE EMPTY ──
 #
 # A door that offers nothing is a door that looks healthy and cannot be played.
-econ=$(grep -E '^\[AGENT\] economy ' "$out" | grep -oE 'e:[0-9]+' | wc -l | tr -d ' ')
+# How many "e:<digits>" the economy lines carry.
+econ=$(awk 'index($0, "[AGENT] economy ") == 1 { s = $0; while ((i = index(s, "e:")) > 0) { s = substr(s, i + 2); c = substr(s, 1, 1); if (c != "" && index("0123456789", c)) n++ } } END { print n + 0 }' "$out")
 if [ "${econ:-0}" -lt 2 ]; then
     echo "MISSING: a playable economy menu (found ${econ:-0} actions)"
     fail=1

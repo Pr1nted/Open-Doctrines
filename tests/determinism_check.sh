@@ -132,7 +132,7 @@ while [ "$i" -le "$runs" ]; do
         echo "        caffeinate cannot wake a display that is already asleep."
         exit 0
     fi
-    grep -a '^\[DET\]' "$tmp/raw$i.txt" > "$tmp/run$i.txt" || true
+    grep -aF '[DET]' "$tmp/raw$i.txt" | awk 'index($0, "[DET]") == 1' > "$tmp/run$i.txt" || true
     i=$((i + 1))
 done
 

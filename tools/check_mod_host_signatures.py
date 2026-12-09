@@ -29,7 +29,6 @@ signature.
 """
 
 import os
-import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -86,19 +85,161 @@ def type_to_letter(decl: str, table):
     return table[base]
 
 
+IDENT_START = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_")
+SIG_LETTERS = frozenset("iIfF")
+
+
+def is_word(c):
+    return c.isalnum() or c == "_"
+
+
+def skip_space(src, j):
+    while j < len(src) and src[j].isspace():
+        j += 1
+    return j
+
+
+def ident_at(src, j):
+    """End of the identifier starting at src[j], or -1 if none starts there."""
+    if j >= len(src) or src[j] not in IDENT_START:
+        return -1
+    k = j + 1
+    while k < len(src) and is_word(src[k]):
+        k += 1
+    return k
+
+
+def quoted_at(src, j):
+    """(contents, end) of the non-empty "..." at src[j], or None."""
+    if src[j:j + 1] != '"':
+        return None
+    close = src.find('"', j + 1)
+    if close <= j + 1:
+        return None
+    return src[j + 1:close], close + 1
+
+
+def treaty_thunks(src):
+    """The function name in every OD_TREATY_THUNK(name ...)."""
+    names = []
+    tag = "OD_TREATY_THUNK"
+    i = src.find(tag)
+    while i >= 0:
+        nxt = i + 1
+        j = skip_space(src, i + len(tag))
+        if src[j:j + 1] == "(":
+            j = skip_space(src, j + 1)
+            k = ident_at(src, j)
+            if k > 0:
+                names.append(src[j:k])
+                nxt = k
+        i = src.find(tag, nxt)
+    return names
+
+
+def exec_env_decls(src):
+    """(ret_decl, name, start) for every `<ret> name(ExecEnv e` in src.
+
+    <ret> is everything from the first word of the run of word characters,
+    ':', '*' and whitespace that ends at the name, so it may span lines; start
+    is where it begins. Unstripped."""
+    found = []
+    n = len(src)
+
+    def in_run(c):
+        return is_word(c) or c in ":*" or c.isspace()
+
+    i = 0
+    while i < n:
+        if src[i] not in IDENT_START or (i > 0 and is_word(src[i - 1])):
+            i += 1
+            continue
+        p = d = i
+        while d < n and in_run(src[d]):
+            d += 1
+        # The run can only end at the '(' of the call; the name is the word
+        # just before it, and the return type is the rest of the run.
+        hit = None
+        if d < n and src[d] == "(":
+            name_end = d
+            while name_end > p and src[name_end - 1].isspace():
+                name_end -= 1
+            q = name_end
+            while q > p and is_word(src[q - 1]):
+                q -= 1
+            if p < q < name_end and src[q] in IDENT_START:
+                j = skip_space(src, d + 1)
+                if src.startswith("ExecEnv", j):
+                    k = skip_space(src, j + len("ExecEnv"))
+                    end = k + 1
+                    if (k > j + len("ExecEnv") and src[k:k + 1] == "e"
+                            and (end >= n or not is_word(src[end]))):
+                        hit = (src[p:q], src[q:name_end], p, end)
+        if hit:
+            found.append(hit[:3])
+            i = hit[3]
+        else:
+            i = d
+    return found
+
+
+def table_row_at(src, i):
+    """(module, name, sig, fn) for a registration row opening at src[i]:
+    { "module", "name", "(sig)r", [(void*)] fn, -- or None."""
+    if src[i:i + 1] != "{":
+        return None
+    j = skip_space(src, i + 1)
+    fields = []
+    for _ in range(2):
+        q = quoted_at(src, j)
+        if not q:
+            return None
+        fields.append(q[0])
+        j = skip_space(src, q[1])
+        if src[j:j + 1] != ",":
+            return None
+        j = skip_space(src, j + 1)
+    q = quoted_at(src, j)
+    if not q:
+        return None
+    sig = q[0]
+    close = sig.find(")")
+    if (not sig.startswith("(") or close < 0
+            or any(c not in SIG_LETTERS for c in sig[1:close])
+            or len(sig) - close > 2
+            or any(c not in SIG_LETTERS for c in sig[close + 1:])):
+        return None
+    j = skip_space(src, q[1])
+    if src[j:j + 1] != ",":
+        return None
+    j = skip_space(src, j + 1)
+    if src.startswith("(void", j):           # an optional (void *) cast
+        k = skip_space(src, j + len("(void"))
+        if src[k:k + 1] == "*":
+            k = skip_space(src, k + 1)
+            if src[k:k + 1] == ")":
+                j = skip_space(src, k + 1)
+    k = ident_at(src, j)
+    if k < 0:
+        return None
+    fn = src[j:k]
+    k = skip_space(src, k)
+    if src[k:k + 1] != ",":
+        return None
+    return (fields[0], fields[1], sig, fn), k + 1
+
+
 def parse_functions(src: str):
     """fnname -> (arg_letters, ret_letter) for every `<ret> name(ExecEnv e...)`."""
     funcs = {}
-    # Macro-generated natives the regex below cannot see. OD_TREATY_THUNK expands
+    # Macro-generated natives the scan below cannot see. OD_TREATY_THUNK expands
     # to `uint32_t fn(ExecEnv e, uint32_t a, uint32_t b) { ... }`, i.e. "(ii)i".
-    for m in re.finditer(r"OD_TREATY_THUNK\s*\(\s*([A-Za-z_]\w*)", src):
-        funcs[m.group(1)] = ("ii", "i")
-    for m in re.finditer(r"\b([A-Za-z_][\w:\s\*]*?)\b([A-Za-z_]\w*)\s*\(\s*ExecEnv\s+e\b",
-                         src):
-        ret_decl = m.group(1).strip()
-        name = m.group(2)
+    for thunk in treaty_thunks(src):
+        funcs[thunk] = ("ii", "i")
+    for ret_decl, name, start in exec_env_decls(src):
+        ret_decl = ret_decl.strip()
         # Grab the full parameter list by paren-matching from the '('.
-        paren = src.index("(", m.start())
+        paren = src.index("(", start)
         depth, i, n = 0, paren, len(src)
         while i < n:
             if src[i] == "(":
@@ -134,11 +275,14 @@ def parse_functions(src: str):
 
 def parse_table(src: str):
     """Yield (module, name, sig, fn) for each registration row."""
-    row = re.compile(
-        r'\{\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*"(\([iIfF]*\)[iIfF]?)"\s*,'
-        r'\s*(?:\(void\s*\*\)\s*)?([A-Za-z_]\w*)\s*,')
-    for m in row.finditer(src):
-        yield m.group(1), m.group(2), m.group(3), m.group(4)
+    i = src.find("{")
+    while i >= 0:
+        hit = table_row_at(src, i)
+        if hit:
+            yield hit[0]
+            i = src.find("{", hit[1])
+        else:
+            i = src.find("{", i + 1)
 
 
 def main() -> int:
@@ -154,8 +298,8 @@ def main() -> int:
     problems = []
     checked = 0
     for module, name, sig, fn in rows:
-        m = re.match(r"\(([iIfF]*)\)([iIfF]?)", sig)
-        sig_args, sig_ret = m.group(1), m.group(2)
+        close = sig.index(")")
+        sig_args, sig_ret = sig[1:close], sig[close + 1:]
         if fn not in funcs:
             problems.append(f"{module}.{name}: row names {fn}(), which has no "
                             f"ExecEnv definition this checker can read")

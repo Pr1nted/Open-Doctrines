@@ -32,11 +32,34 @@ What may differ freely: the prose, and nothing else.
 """
 
 import os
-import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIALOG = os.path.join(ROOT, "data", "dialog")
+
+
+def choice_target(line):
+    """The single word after the first "->" that ends the line, or None."""
+    k = line.find("->")
+    while k >= 0:
+        target = line[k + 2:].strip()
+        if target and not any(c.isspace() for c in target):
+            return target
+        k = line.find("->", k + 1)
+    return None
+
+
+def speaker_keys(raw):
+    """What is inside each {key=...} on the line."""
+    keys = []
+    i = raw.find("{key=")
+    while i >= 0:
+        j = raw.find("}", i + 5)
+        if j < 0:
+            break
+        keys.append(raw[i + 5:j])
+        i = raw.find("{key=", j + 1)
+    return keys
 
 
 def skeleton(text):
@@ -52,11 +75,11 @@ def skeleton(text):
             directives.append(line)
         elif line.startswith(">"):
             # "> Label -> target"; the label is prose, the target is not.
-            m = re.search(r"->\s*(\S+)\s*$", line)
-            choices.append(m.group(1) if m else "(no target)")
+            target = choice_target(line)
+            choices.append(target if target is not None else "(no target)")
         elif line.startswith("@"):
             speakers.append(line)
-            keys.extend(re.findall(r"\{key=([^}]*)\}", raw))
+            keys.extend(speaker_keys(raw))
     return {"pages": pages, "directives": directives,
             "choices": choices, "keys": keys, "speakers": speakers}
 

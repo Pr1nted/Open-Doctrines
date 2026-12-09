@@ -30,7 +30,7 @@ function FindWasmClang([string]$exe) {
                 "$env:EMSDK\upstream\bin\$exe.exe")
     foreach ($c in $cands) {
         if (-not $c -or -not (Test-Path $c)) { continue }
-        if ((& $c --print-targets 2>$null | Out-String) -match "wasm32") { return $c }
+        if ((& $c --print-targets 2>$null | Out-String).IndexOf("wasm32", [StringComparison]::OrdinalIgnoreCase) -ge 0) { return $c }
     }
     return $null
 }
@@ -139,7 +139,7 @@ switch ($Cmd) {
         if ($LASTEXITCODE -ne 0) { exit 1 }
       }
       "rust" { Push-Location $d; & (Join-Path $tc "cargo\bin\cargo.exe") build --release --target wasm32-unknown-unknown; Pop-Location
-               Get-ChildItem $d -Recurse -Filter *.wasm | Where-Object { $_.FullName -match "release" } |
+               Get-ChildItem $d -Recurse -Filter *.wasm | Where-Object { $_.FullName -like "*release*" } |
                  Select-Object -First 1 | ForEach-Object { Copy-Item $_.FullName $wasm -Force } }
       "zig"  { Push-Location $d; & (Join-Path $tc "zig\zig.exe") build-exe -target wasm32-freestanding -fno-entry `
                  -O ReleaseSmall --export=mod_load "-femit-bin=$wasm" (Get-ChildItem $d -Filter *.zig | ForEach-Object { $_.FullName }); Pop-Location }

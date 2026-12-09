@@ -25,7 +25,6 @@ translator is how you end up with a translated "%s/%d" and a crash.
 
 import json
 import os
-import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -92,7 +91,51 @@ RULE_HEADERS = ("AirParts.h", "AirMissions.h", "Monuments.cpp")
 
 # Part of a file, for the same reason: everything between these two lines. For
 # text that is built into a table or returned, and translated where it is drawn.
-REGION = re.compile(r"//\s*i18n-begin\b.*?//\s*i18n-end\b", re.S)
+REGION_BEGIN, REGION_END = "i18n-begin", "i18n-end"
+
+
+def is_word(c):
+    return c.isalnum() or c == "_"
+
+
+def skip_space(s, j):
+    while j < len(s) and s[j].isspace():
+        j += 1
+    return j
+
+
+def marker_end(text, i, word):
+    """If text[i:] is `//`, spaces, then word as a whole word: where it ends."""
+    if not text.startswith("//", i):
+        return -1
+    j = skip_space(text, i + 2)
+    k = j + len(word)
+    if text.startswith(word, j) and (k >= len(text) or not is_word(text[k])):
+        return k
+    return -1
+
+
+def regions(text):
+    """(start, text) of every // i18n-begin ... // i18n-end region, markers
+    included, each ending at the first end marker after its begin."""
+    found = []
+    i = text.find("//")
+    while i >= 0:
+        j = marker_end(text, i, REGION_BEGIN)
+        end = -1
+        if j >= 0:
+            e = text.find("//", j)
+            while e >= 0:
+                end = marker_end(text, e, REGION_END)
+                if end >= 0:
+                    break
+                e = text.find("//", e + 1)
+        if end >= 0:
+            found.append((i, text[i:end]))
+            i = text.find("//", end)
+        else:
+            i = text.find("//", i + 1)
+    return found
 
 # A literal that is one of these is not prose.
 # THINGS THAT LOOK LIKE PROSE AND ARE NOT.
@@ -103,23 +146,79 @@ REGION = re.compile(r"//\s*i18n-begin\b.*?//\s*i18n-end\b", re.S)
 # scripting keyword, "GBR" is a country code and "MIT" is a licence. None of
 # them is ever drawn, but a key invites a translation, and a translated id is a
 # tutorial that cannot find what it is pointing at.
+LOWER = frozenset("abcdefghijklmnopqrstuvwxyz")
+UPPER = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+DIGITS = frozenset("0123456789")
+LETTERS = LOWER | UPPER
+
+
+def _line(s):
+    """s as a whole-line shape test sees it: one trailing newline allowed."""
+    return s[:-1] if s.endswith("\n") else s
+
+
+def _joined(s, sep, chars, first=None):
+    """Two or more non-empty runs of chars joined by sep; the very first
+    character also in first, if given."""
+    parts = s.split(sep)
+    return (len(parts) >= 2 and all(p and all(c in chars for c in p) for p in parts)
+            and (first is None or s[0] in first))
+
+
+def _dotted(s):                      # tab.economy, view.army
+    s = _line(s)
+    return _joined(s, ".", LOWER | DIGITS | {"_"}, LOWER)
+
+
+def _camel(s):                       # waitUntil, camelCase
+    s = _line(s)
+    return (s[:1] in LOWER and all(c in LETTERS for c in s)
+            and any(c in UPPER for c in s))
+
+
+def _kebab(s):                       # opendoctrines-turn-seal
+    return _joined(_line(s), "-", LOWER | DIGITS)
+
+
+def _screaming(s):                   # OD_DEV_VIEW, GEARBOX_MODS_DIR
+    return _joined(_line(s), "_", UPPER | DIGITS, UPPER)
+
+
+def _path(s):                        # STDmaps/1939.odmap
+    s = _line(s)
+    return "/" in s and not any(c.isspace() for c in s)
+
+
+def _extensions(s):                  # .ogg;.mp3;.qoa;.wav
+    s = _line(s)
+    return ";" in s and all(c in LOWER | DIGITS | {".", ";"} for c in s)
+
+
+def _json_object(s):                 # {"turns":[]}
+    return s.startswith("{") and s[skip_space(s, 1):].startswith('"')
+
+
+def _json_array(s):                  # [], [{...
+    return s.startswith("[") and s[skip_space(s, 1):][:1] in ("]", "{", '"')
+
+
 _ID_PATTERNS = (
-    re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+$"),   # tab.economy, view.army
-    re.compile(r"^[a-z]+[A-Z][A-Za-z]*$"),                # waitUntil, camelCase
+    _dotted,
+    _camel,
     # THE SHAPES THE `const char*` RULE BELOW WOULD OTHERWISE SWEEP IN.
-    re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)+$"),            # opendoctrines-turn-seal
+    _kebab,
     # SCREAMING_SNAKE, which is an environment variable or a macro and never a
     # label. The note above already says env-var names are meant to be turned
     # away here; the shape was simply missing, so the first one written -- a
     # development switch -- was offered for translation.
-    re.compile(r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$"),       # OD_DEV_VIEW, GEARBOX_MODS_DIR
-    re.compile(r"^[^\s]*/[^\s]*$"),                       # STDmaps/1939.odmap
-    re.compile(r"^[.;a-z0-9]*;[.;a-z0-9]*$"),             # .ogg;.mp3;.qoa;.wav
+    _screaming,
+    _path,
+    _extensions,
     # JSON, not a sentence -- and matched TIGHTLY. `^[{[]` alone also caught
     # "{month} {year} {era}", the one key whose whole point is that a language
     # may put the parts in another order, and dropped it silently.
-    re.compile(r'^\{\s*"'),                               # {"turns":[]}
-    re.compile(r"^\[\s*[\]{\"]"),                          # [], [{...
+    _json_object,
+    _json_array,
 )
 _NOT_PROSE = {
     # ISO country codes that appear in example/debug tables.
@@ -137,7 +236,7 @@ _NOT_PROSE = {
 def is_identifier(s):
     if s in _NOT_PROSE:
         return True
-    return any(p.match(s) for p in _ID_PATTERNS)
+    return any(p(s) for p in _ID_PATTERNS)
 
 
 def join_wrapped_literals(text):
@@ -175,6 +274,44 @@ def join_wrapped_literals(text):
     return out
 
 
+# Characters a format string, path, key or punctuation run is made of -- word
+# characters aside, which are tested separately.
+_PUNCT_KEY = frozenset("%./\\:_-+#*(){}[]<>|@!?,;'\"= ")
+_FILE_EXTS = ("png", "svg", "ttf", "json", "odmap", "odsv", "ogg", "wav", "txt", "md")
+_FILE_CHARS = LOWER | DIGITS | frozenset("_.-/")
+_SPEC_FLAGS = frozenset("-+0123456789.*")
+
+
+def has_word_pair(s):
+    """True if s has two ASCII letters in a row."""
+    return any(a in LETTERS and b in LETTERS for a, b in zip(s, s[1:]))
+
+
+def strip_specifiers(s):
+    """s with every printf specifier (%d, %-5.2f, %lld, %zu, %%) replaced by a space."""
+    out, i = [], 0
+    while i < len(s):
+        end = -1
+        if s[i] == "%":
+            j = i + 1
+            while j < len(s) and s[j] in _SPEC_FLAGS:
+                j += 1
+            conv = LETTERS | {"%"}
+            if s.startswith("ll", j) and s[j + 2:j + 3] and s[j + 2] in conv:
+                end = j + 3
+            elif s[j:j + 1] in ("z", "h") and s[j + 1:j + 2] and s[j + 1] in conv:
+                end = j + 2
+            elif s[j:j + 1] and s[j] in conv:
+                end = j + 1
+        if end < 0:
+            out.append(s[i])
+            i += 1
+        else:
+            out.append(" ")
+            i = end
+    return "".join(out)
+
+
 def is_prose(s):
     if len(s.strip()) < 2:
         return False
@@ -187,16 +324,17 @@ def is_prose(s):
     if is_identifier(s):
         return False
     # Format specifiers, paths, keys, identifiers, punctuation runs.
-    if re.fullmatch(r"[%\w./\\:_\-+#*(){}\[\]<>|@!?,.;'\"= ]*", s) and not re.search(r"[A-Za-z]{2,}", s):
+    if all(is_word(c) or c in _PUNCT_KEY for c in s) and not has_word_pair(s):
         return False
     if s.startswith(("data/", "./", "/", "http", "res://")):
         return False
-    if re.fullmatch(r"[a-z0-9_.\-/]+\.(png|svg|ttf|json|odmap|odsv|ogg|wav|txt|md)", s):
+    if any(s.endswith("." + ext) and len(s) > len(ext) + 1
+           and all(c in _FILE_CHARS for c in s[:-len(ext) - 1]) for ext in _FILE_EXTS):
         return False
     # A bare identifier with no space is usually a key, not a sentence -- but
     # single words ARE drawn all over the interface ("Economy", "Back"), so the
     # test is the shape of the word rather than the absence of a space.
-    if re.fullmatch(r"[a-z][a-z0-9_]*", s):
+    if s[:1] in LOWER and all(c in LOWER or c in DIGITS or c == "_" for c in s):
         return False
     # A FORMAT STRING IS TRANSLATABLE, and has to be: "%s accepted your offer
     # of %s" is the whole point of restructuring the glued-together sentences.
@@ -210,7 +348,7 @@ def is_prose(s):
         # calls a word -- and a bare specifier became a key for twenty
         # translators to stare at. This is the same pattern tools/i18n_sync.py
         # lints with, and they have to agree.
-        bare = re.sub(r"%[-+0-9.*]*(?:ll|z|h)?[a-zA-Z%]", " ", s)
+        bare = strip_specifiers(s)
         # TWO LETTERS COUNT AS A WORD.
         #
         # This asked for three, and three quietly dropped "by %s" -- the line
@@ -223,14 +361,13 @@ def is_prose(s):
         # Lowering it was checked against the whole tree rather than assumed
         # safe: those four strings and "by %s" are the ONLY things the change
         # admits, and no unit abbreviation came with them.
-        words = re.findall(r"[A-Za-z]{2,}", bare)
         # One real word is enough. Requiring two quietly threw away "Republic
         # of %s" and "Northern %s" -- the patterns a breakaway state's name is
         # built from. What is being excluded here is a string with NO word in
         # it at all: "%s/%s", a bare specifier with punctuation around it.
-        if not words:
+        if not has_word_pair(bare):
             return False
-    return bool(re.search(r"[A-Za-z]", s))
+    return any(c in LETTERS for c in s)
 
 
 # C++ escapes, resolved. The KEY has to be the string the program actually
@@ -254,9 +391,289 @@ def unescape(lit):
     return "".join(out)
 
 
+def literal_end(text, i):
+    """Index just past the C string literal whose opening quote is text[i],
+    or -1. A backslash escapes any character but a newline."""
+    if text[i:i + 1] != '"':
+        return -1
+    j = i + 1
+    while j < len(text):
+        if text[j] == '"':
+            return j + 1
+        if text[j] == "\\":
+            if j + 1 >= len(text) or text[j + 1] == "\n":
+                return -1
+            j += 2
+        else:
+            j += 1
+    return -1
+
+
+def raw_literals(text):
+    """(start, end) of every C string literal in text, quotes included."""
+    spans = []
+    i = text.find('"')
+    while i >= 0:
+        end = literal_end(text, i)
+        if end >= 0:
+            spans.append((i, end))
+            i = text.find('"', end)
+        else:
+            i = text.find('"', i + 1)
+    return spans
+
+
 def literals_in(line):
     """Every double-quoted literal on a line, as the program will hold it."""
-    return [unescape(m) for m in re.findall(r'"((?:[^"\\]|\\.)*)"', line)]
+    return [unescape(line[a + 1:b - 1]) for a, b in raw_literals(line)]
+
+
+def word_start(text, i):
+    """True if a word may begin at text[i]: nothing word-like before it."""
+    return i == 0 or not is_word(text[i - 1])
+
+
+def call_open(text, i, names):
+    """If a word at text[i] is one of names followed by `(`: (name, index
+    after the paren), trying names in order. Spaces before the paren are
+    allowed. Otherwise None."""
+    if not word_start(text, i):
+        return None
+    for name in names:
+        if text.startswith(name, i):
+            j = skip_space(text, i + len(name))
+            if text[j:j + 1] == "(":
+                return name, j + 1
+    return None
+
+
+def has_drawing_call(line):
+    """True if line calls any of DRAWING_CALLS."""
+    for name in DRAWING_CALLS:
+        i = line.find(name)
+        while i >= 0:
+            if call_open(line, i, (name,)):
+                return True
+            i = line.find(name, i + 1)
+    return False
+
+
+def bare_t_keys(line):
+    """The key in every T("lowercasekey") on the line, three letters or more."""
+    keys = []
+    i = line.find('T("')
+    while i >= 0:
+        k = i + 3
+        while k < len(line) and line[k] in LOWER:
+            k += 1
+        if word_start(line, i) and k - i - 3 >= 3 and line.startswith('")', k):
+            keys.append(line[i + 3:k])
+            i = line.find('T("', k + 2)
+        else:
+            i = line.find('T("', i + 1)
+    return keys
+
+
+def mask_calls(text, names):
+    """text with every NAME("literal") call, NAME one of names, replaced by
+    a space."""
+    firsts = {n[0] for n in names}
+    out, done = [], 0
+    i = 0
+    while i < len(text):
+        end = -1
+        hit = call_open(text, i, names) if text[i] in firsts else None
+        if hit:
+            a = skip_space(text, hit[1])
+            b = literal_end(text, a)
+            if b >= 0:
+                c = skip_space(text, b)
+                if text[c:c + 1] == ")":
+                    end = c + 1
+        if end < 0:
+            i += 1
+            continue
+        out.append(text[done:i] + " ")
+        done = i = end
+    out.append(text[done:])
+    return "".join(out)
+
+
+def _const_char_star(text, j):
+    """After `const char *` (spaces as C allows) at text[j]: the index after
+    the `*`, or -1."""
+    if not text.startswith("const", j):
+        return -1
+    k = skip_space(text, j + len("const"))
+    if k == j + len("const") or not text.startswith("char", k):
+        return -1
+    k = skip_space(text, k + len("char"))
+    return k + 1 if text[k:k + 1] == "*" else -1
+
+
+def _declared_names(text, j):
+    """Where the declared name can start after `const char *` at text[j]: past
+    an optional `const `, and also right here, in the order C reads them."""
+    j = skip_space(text, j)
+    starts = []
+    if text.startswith("const", j):
+        k = skip_space(text, j + len("const"))
+        if k > j + len("const"):
+            starts.append(k)
+    starts.append(j)
+    return starts
+
+
+def label_tables(text):
+    """(start, body) for every `const char* [const] name[] = { body };`."""
+    found = []
+    i = text.find("const")
+    while i >= 0:
+        hit = None
+        star = _const_char_star(text, i) if word_start(text, i) else -1
+        if star >= 0:
+            for n in _declared_names(text, star):
+                k = n
+                while k < len(text) and is_word(text[k]):
+                    k += 1
+                if k == n:
+                    continue
+                k = skip_space(text, k)
+                if text[k:k + 1] != "[":
+                    continue
+                k = skip_space(text, k + 1)
+                if text[k:k + 1] != "]":
+                    continue
+                k = skip_space(text, k + 1)
+                if text[k:k + 1] != "=":
+                    continue
+                k = skip_space(text, k + 1)
+                if text[k:k + 1] != "{":
+                    continue
+                # The body holds no ';' and ends at the '}' that only spaces
+                # separate from the first ';'.
+                semi = text.find(";", k + 1)
+                if semi < 0:
+                    continue
+                close = semi - 1
+                while close > k and text[close].isspace():
+                    close -= 1
+                if close > k and text[close] == "}":
+                    hit = (i, text[k + 1:close]), semi + 1
+                    break
+        if hit:
+            found.append(hit[0])
+            i = text.find("const", hit[1])
+        else:
+            i = text.find("const", i + 1)
+    return found
+
+
+def label_variables(text):
+    """(start, rhs) for every `const char* [const] name = rhs;` that opens a
+    line (after spaces or tabs, and an optional `static`). start is the
+    newline before it, or 0 for the first line; rhs runs to the first ';'."""
+    found = []
+    i = 0
+    while i < len(text):
+        if i == 0:
+            heads = [0] + ([1] if text.startswith("\n") else [])
+        elif text[i] == "\n":
+            heads = [i + 1]
+        else:
+            i = text.find("\n", i)
+            if i < 0:
+                break
+            continue
+        hit = None
+        for j in heads:
+            while j < len(text) and text[j] in " \t":
+                j += 1
+            starts = [j]
+            if text.startswith("static", j):
+                k = skip_space(text, j + len("static"))
+                if k > j + len("static"):
+                    starts.insert(0, k)
+            for s in starts:
+                star = _const_char_star(text, s)
+                if star < 0:
+                    continue
+                for n in _declared_names(text, star):
+                    k = n
+                    while k < len(text) and is_word(text[k]):
+                        k += 1
+                    if k == n:
+                        continue
+                    k = skip_space(text, k)
+                    if text[k:k + 1] != "=":
+                        continue
+                    k = skip_space(text, k + 1)
+                    semi = text.find(";", k)
+                    if semi >= 0:
+                        hit = (i, text[k:semi]), semi + 1
+                        break
+                if hit:
+                    break
+            if hit:
+                break
+        if hit:
+            found.append(hit[0])
+            i = hit[1]
+        else:
+            i += 1
+    return found
+
+
+def research_nodes(text):
+    """(start, name literal, sentence literal) -- quotes included -- for every
+    add/intel/air/part("id", "name", "sentence" call."""
+    found = []
+    i = 0
+    while i < len(text):
+        hit = None
+        name = None
+        if text[i] in "aip" and word_start(text, i):
+            # The paren straight after the name: no space allowed here.
+            name = next((n for n in ("add", "intel", "air", "part")
+                         if text.startswith(n + "(", i)), None)
+        if name:
+            k = skip_space(text, i + len(name) + 1)
+            lits = []
+            for n in range(3):
+                end = literal_end(text, k)
+                if end < 0:
+                    break
+                lits.append(text[k:end])
+                k = end
+                if n < 2:
+                    k = skip_space(text, k)
+                    if text[k:k + 1] != ",":
+                        break
+                    k = skip_space(text, k + 1)
+            if len(lits) == 3:
+                hit = (i, lits[1], lits[2]), k
+        if hit:
+            found.append(hit[0])
+            i = hit[1]
+        else:
+            i += 1
+    return found
+
+
+def named_table(text, table):
+    """(start, body) of the first `table ... = { body };`, or None."""
+    i = text.find(table)
+    while i >= 0:
+        eq = text.find("=", i + len(table))
+        if eq < 0:
+            return None
+        k = skip_space(text, eq + 1)
+        if text[k:k + 1] == "{":
+            end = text.find("};", k + 1)
+            if end >= 0:
+                return i, text[k + 1:end]
+        i = text.find(table, i + 1)
+    return None
 
 
 # The category headings on the achievements screen. Kept beside the catalog's
@@ -342,7 +759,6 @@ def data_strings():
 
 def collect():
     found = {}          # string -> [where]
-    call_re = re.compile(r"\b(" + "|".join(DRAWING_CALLS) + r")\s*\(")
     for dirpath, _dirs, files in os.walk(SRC):
         for fn in sorted(files):
             if not fn.endswith((".cpp", ".h")):
@@ -389,20 +805,20 @@ def collect():
                 stripped = line.lstrip()
                 if stripped.startswith(("//", "*", "/*")):
                     continue
-                if not call_re.search(line):
+                if not has_drawing_call(line):
                     continue
                 for lit in literals_in(line):
                     if is_prose(lit):
                         found.setdefault(lit, []).append(f"{rel}:{n}")
                 # A bare lower-case word is usually a key. Inside T() it is not:
                 # "none" and "idle" were wrapped and never collected.
-                for lit in re.findall(r'\bT\("([a-z]{3,})"\)', line):
+                for lit in bare_t_keys(line):
                     found.setdefault(lit, []).append(f"{rel}:{n}")
 
             # Marked regions: see REGION.
-            for m in REGION.finditer(text):
-                n0 = text[:m.start()].count("\n") + 1
-                for n, line in enumerate(join_wrapped_literals(m.group(0)), n0):
+            for start, region in regions(text):
+                n0 = text[:start].count("\n") + 1
+                for n, line in enumerate(join_wrapped_literals(region), n0):
                     if not line.lstrip().startswith("//"):
                         for lit in literals_in(line):
                             if is_prose(lit):
@@ -440,14 +856,11 @@ def collect():
             # says so, and it has to be written down rather than inferred:
             # nothing about the shape of the table distinguishes vocabulary
             # from labels.
-            for m in re.finditer(
-                    r'\bconst\s+char\s*\*\s*(?:const\s+)?\w+\s*\[\s*\]\s*=\s*\{([^;]*?)\}\s*;',
-                    text, re.S):
-                n = text[:m.start()].count("\n") + 1
-                if "i18n-ignore" in "\n".join(text[:m.start()].split("\n")[-3:]):
+            for start, body in label_tables(text):
+                n = text[:start].count("\n") + 1
+                if "i18n-ignore" in "\n".join(text[:start].split("\n")[-3:]):
                     continue
-                for lm in re.finditer(r'"((?:[^"\\]|\\.)*)"', m.group(1)):
-                    lit = unescape(lm.group(1))
+                for lit in literals_in(body):
                     if is_prose(lit):
                         found.setdefault(lit, []).append(f"{rel}:{n}")
 
@@ -479,10 +892,7 @@ def collect():
             # it. Two of those got in -- '\n\nThey declare it ' and 'rejected
             # entry "' -- both halves of a sentence built with +, neither
             # translatable on its own.
-            for m in re.finditer(
-                    r'(?:^|\n)[ \t]*(?:static\s+)?const\s+char\s*\*\s*'
-                    r'(?:const\s+)?\w+\s*=\s*([^;]*?);',
-                    text, re.S):
+            for start, rhs in label_variables(text):
                 # MASK the T()/tr() calls rather than skipping the whole
                 # declaration. Skipping it was wrong the moment one branch of a
                 # ternary was already wrapped and the other was not:
@@ -494,22 +904,21 @@ def collect():
                 # left en.json when the second was wrapped. What is already
                 # inside a T() is collected by the scan above; what is beside it
                 # still has to be collected here.
-                rhs = re.sub(r'\b(?:T|tr)\s*\(\s*"(?:[^"\\]|\\.)*"\s*\)', " ", m.group(1))
+                rhs = mask_calls(rhs, ("T", "tr"))
                 # An environment variable's NAME, which is the one other thing
                 # that reaches this rule looking like a label. Masked by the
                 # call it sits in rather than by its shape: excluding every
                 # SCREAMING_CASE literal also excluded "AD", "BC", "ON", "OFF"
                 # and "ALWAYS", and the date on every screen went back to
                 # English because of it.
-                rhs = re.sub(r'\bgetenv\s*\(\s*"(?:[^"\\]|\\.)*"\s*\)', " ", rhs)
-                n = text[:m.start()].count("\n") + 1
+                rhs = mask_calls(rhs, ("getenv",))
+                n = text[:start].count("\n") + 1
                 # `i18n-ignore` above the declaration, same as for the tables:
                 # the no-window message is four adjacent literals that C++ joins
                 # into one paragraph, and it is printed before a font exists.
-                if "i18n-ignore" in "\n".join(text[:m.start()].split("\n")[-3:]):
+                if "i18n-ignore" in "\n".join(text[:start].split("\n")[-3:]):
                     continue
-                for lm in re.finditer(r'"((?:[^"\\]|\\.)*)"', rhs):
-                    lit = unescape(lm.group(1))
+                for lit in literals_in(rhs):
                     if is_prose(lit):
                         found.setdefault(lit, []).append(f"{rel}:{n}")
 
@@ -522,11 +931,9 @@ def collect():
                 # for the air force's: the same three leading arguments, so
                 # the same pattern. Missing air() and part() left all 35 air
                 # nodes English in every language for the whole of Phase 6.
-                for m in re.finditer(r'\b(?:add|intel|air|part)\(\s*"(?:[^"\\]|\\.)*"\s*,\s*'
-                                     r'("(?:[^"\\]|\\.)*")\s*,\s*'
-                                     r'("(?:[^"\\]|\\.)*")', text):
-                    n = text[:m.start()].count("\n") + 1
-                    for lit in (unescape(m.group(1)[1:-1]), unescape(m.group(2)[1:-1])):
+                for start, name, sentence in research_nodes(text):
+                    n = text[:start].count("\n") + 1
+                    for lit in (unescape(name[1:-1]), unescape(sentence[1:-1])):
                         if is_prose(lit):
                             found.setdefault(lit, []).append(f"{rel}:{n}")
 
@@ -552,11 +959,11 @@ def collect():
             for table in LABEL_TABLES:
                 # Up to the closing "};", not the first "}": a table whose
                 # rows are themselves braced would otherwise yield row one.
-                m = re.search(re.escape(table) + r"[^=]*=\s*\{(.*?)\};", text, re.S)
+                m = named_table(text, table)
                 if not m:
                     continue
-                n = text[:m.start()].count("\n") + 1
-                for lit in literals_in(m.group(1)):
+                n = text[:m[0]].count("\n") + 1
+                for lit in literals_in(m[1]):
                     if is_prose(lit):
                         found.setdefault(lit, []).append(f"{rel}:{n}")
     return found

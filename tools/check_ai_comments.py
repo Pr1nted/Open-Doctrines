@@ -24,17 +24,103 @@ This check is the cheap half of that. It flags two things:
 It cannot check prose, and it is not meant to: the goal is to stop the next
 reader treating a stranded number as a finding. Run by tests/run_all.sh.
 """
-import pathlib, re, sys
+import pathlib, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent
 ver = (root / "src/ai/AIVersion.h").read_text(encoding="utf-8", errors="replace")
 
 
+def _isw(c):
+    return c.isalnum() or c == "_"
+
+
+def _skip_ws(s, i):
+    while i < len(s) and s[i].isspace():
+        i += 1
+    return i
+
+
+def _digits(s, i, ascii_only=False):
+    """End of the run of digits starting at i (i itself when there is none)."""
+    while i < len(s) and (s[i] in "0123456789" if ascii_only else s[i].isdecimal()):
+        i += 1
+    return i
+
+
 def field(name):
-    m = re.search(rf"{name}\s*=\s*(\d+)", ver)
-    if not m:
-        sys.exit(f"check_ai_comments: could not read {name} from AIVersion.h")
-    return int(m.group(1))
+    # <name>, optional spaces, "=", optional spaces, digits -- first such place.
+    pos = ver.find(name)
+    while pos >= 0:
+        i = _skip_ws(ver, pos + len(name))
+        if i < len(ver) and ver[i] == "=":
+            a = _skip_ws(ver, i + 1)
+            b = _digits(ver, a)
+            if b > a:
+                return int(ver[a:b])
+        pos = ver.find(name, pos + 1)
+    sys.exit(f"check_ai_comments: could not read {name} from AIVersion.h")
+
+
+def parrot_versions(comment):
+    """Every "ParrotZero <major>.<minor>" in the comment, as int pairs."""
+    out, pos = [], comment.find("ParrotZero")
+    while pos >= 0:
+        i = pos + len("ParrotZero")
+        a = _skip_ws(comment, i)
+        b = _digits(comment, a)
+        if a > i and b > a and b < len(comment) and comment[b] == ".":
+            d = _digits(comment, b + 1)
+            if d > b + 1:
+                out.append((int(comment[a:b]), int(comment[b + 1:d])))
+                pos = comment.find("ParrotZero", d)
+                continue
+        pos = comment.find("ParrotZero", pos + 1)
+    return out
+
+
+def since_claim(comment):
+    """The <value> of a comment opening "<value> since ParrotZero", or None."""
+    a = _skip_ws(comment, 0)
+    b = _digits(comment, a, ascii_only=True)
+    if b == a:
+        return None
+    if b < len(comment) and comment[b] == ".":
+        d = _digits(comment, b + 1, ascii_only=True)
+        if d > b + 1:
+            b = d
+    c = _skip_ws(comment, b)
+    if c == b or not comment.startswith("since ParrotZero", c):
+        return None
+    return comment[a:b]
+
+
+def constexpr_value(line):
+    """(name, value) of "constexpr <type> <name> = <number>[f];", or None."""
+    pos = line.find("constexpr")
+    while pos >= 0:
+        i = pos + len("constexpr")
+        a = _skip_ws(line, i)
+        b = a
+        while b < len(line) and _isw(line[b]):
+            b += 1
+        c = _skip_ws(line, b)
+        d = c
+        while d < len(line) and _isw(line[d]):
+            d += 1
+        if a > i and b > a and c > b and d > c:
+            e = _skip_ws(line, d)
+            if e < len(line) and line[e] == "=":
+                f = _skip_ws(line, e + 1)
+                g = f
+                while g < len(line) and line[g] in "0123456789.":
+                    g += 1
+                if g > f:
+                    h = g + 1 if line.startswith("f", g) else g
+                    h = _skip_ws(line, h)
+                    if line.startswith(";", h):
+                        return line[c:d], line[f:g]
+        pos = line.find("constexpr", pos + 1)
+    return None
 
 
 cur = (field("ARCH"), field("RULES"))
@@ -63,8 +149,7 @@ for path in sorted((root / "src/ai").glob("*.h")) + sorted((root / "src/ai").glo
         comment = line.split("//", 1)[1]
 
         # 1. a version this tree is not
-        for m in re.finditer(r"ParrotZero\s+(\d+)\.(\d+)", comment):
-            cited = (int(m.group(1)), int(m.group(2)))
+        for cited in parrot_versions(comment):
             if cited > cur and not acknowledged(lines, i - 1):
                 problems.append(
                     (path, i, f"cites ParrotZero {cited[0]}.{cited[1]} but AIVersion.h "
@@ -72,16 +157,15 @@ for path in sorted((root / "src/ai").glob("*.h")) + sorted((root / "src/ai").glo
                      line.strip()[:100]))
 
         # 2. "<value> since ParrotZero <v>" against the constant below it
-        m = re.match(r"\s*([0-9]+(?:\.[0-9]+)?)\s+since ParrotZero", comment)
-        if m:
-            claimed = m.group(1)
+        claimed = since_claim(comment)
+        if claimed is not None:
             for j in range(i, min(i + 40, len(lines))):
-                c = re.search(r"constexpr\s+\w+\s+(\w+)\s*=\s*([0-9.]+)f?\s*;", lines[j])
+                c = constexpr_value(lines[j])
                 if c:
-                    actual = c.group(2).rstrip(".")
+                    actual = c[1].rstrip(".")
                     if float(claimed) != float(actual) and not acknowledged(lines, i - 1):
                         problems.append(
-                            (path, i, f"claims the value is {claimed} but {c.group(1)} "
+                            (path, i, f"claims the value is {claimed} but {c[0]} "
                                       f"is {actual}", line.strip()[:100]))
                     break
 

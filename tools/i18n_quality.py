@@ -16,7 +16,6 @@ visible to a native reader in the first minute.
 
 import json
 import os
-import re
 import sys
 import unicodedata as ud
 
@@ -163,18 +162,65 @@ def check_ellipsis(en, langs, err):
                 err.append(f"{c}: broken ellipsis in {v!r}")
 
 
+ASCII_LETTERS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
+TAG_CHARS = frozenset("abcdefghijklmnopqrstuvwxyz_")
+
+
+def tags(s):
+    """Every {name} tag in s whose name is lowercase letters and underscores."""
+    out, i = [], 0
+    while True:
+        i = s.find("{", i)
+        if i < 0:
+            return out
+        e = i + 1
+        while e < len(s) and s[e] in TAG_CHARS:
+            e += 1
+        if e > i + 1 and e < len(s) and s[e] == "}":
+            out.append(s[i:e + 1])
+            i = e + 1
+        else:
+            i += 1
+
+
+def _word_char(c):
+    return c.isalnum() or c == "_"
+
+
+def has_word(s, word):
+    """Whether word occurs in s with no word character on either side."""
+    i = 0
+    while True:
+        i = s.find(word, i)
+        if i < 0:
+            return False
+        e = i + len(word)
+        if (i == 0 or not _word_char(s[i - 1])) and (e == len(s) or not _word_char(s[e])):
+            return True
+        i += 1
+
+
+def three_letters(s):
+    """Whether s has three ASCII letters in a row."""
+    run = 0
+    for c in s:
+        run = run + 1 if c in ASCII_LETTERS else 0
+        if run == 3:
+            return True
+    return False
+
+
 def check_placeholders(en, langs, err):
     """Named placeholders and line breaks, which --lint does not cover.
 
     It checks printf specifiers; {month}-style tags and \\n are just as load
     bearing and just as easy to drop.
     """
-    tag = re.compile(r"\{[a-z_]+\}")
     for c in CODES:
         for k, v in langs[c].items():
             if not v:
                 continue
-            if set(tag.findall(k)) != set(tag.findall(v)):
+            if set(tags(k)) != set(tags(v)):
                 err.append(f"{c}: placeholder tags differ\n      en: {k!r}\n      {c}: {v!r}")
             if k.count("\\n") != v.count("\\n"):
                 err.append(f"{c}: line breaks differ\n      en: {k!r}\n      {c}: {v!r}")
@@ -221,7 +267,7 @@ def warn_terminology(en, langs, warn):
                 continue
             s = stem(want.lstrip("ال") if c == "ar" else want)
             for k, v in d.items():
-                if not v or k == t or not re.search(rf"\b{t}\b", k):
+                if not v or k == t or not has_word(k, t):
                     continue
                 hay = ud.normalize("NFD", v.lower())
                 hay = "".join(ch for ch in hay if not ud.combining(ch))
@@ -239,7 +285,7 @@ def warn_identical(en, langs, warn):
     """
     for c in CODES:
         n = [k for k, v in langs[c].items()
-             if v == k and len(k) > 4 and re.search(r"[A-Za-z]{3}", k)]
+             if v == k and len(k) > 4 and three_letters(k)]
         if n:
             warn.append(f"{c}: {len(n)} value(s) identical to the English: {n[:6]}")
 

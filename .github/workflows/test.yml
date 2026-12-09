@@ -111,6 +111,8 @@ jobs:
         run: python3 tools/help.py --check
       - name: Release names agree
         run: python3 tools/check_release_names.py
+      - name: No regex
+        run: python3 tools/check_no_regex.py
       - id: p
         name: Which tiers
         run: python3 tools/ci_plan.py
@@ -344,7 +346,7 @@ jobs:
           echo "$libs"
           for bad in raylib libGL libGLX libEGL libX11 libXrandr libXi libXcursor \
                      libXinerama libwayland libxkbcommon libasound OpenGL.framework; do
-            if printf '%s' "$libs" | grep -qi -- "$bad"; then
+            if printf '%s' "$libs" | grep -qiF -- "$bad"; then
               echo "FAIL: the dedicated server links $bad -- it is meant to run headless"
               exit 1
             fi
@@ -416,18 +418,29 @@ jobs:
           probe() {
             env "$@" OD_DPI_PROBE=1 OD_DATA_DIR="$data" timeout 40 \
               xvfb-run -a -s "-screen 0 1280x800x24" stdbuf -oL "$game" 2>&1 \
-              | grep -m1 '^\[WINDOW\]' || true
+              | awk 'index($0, "[WINDOW]") == 1 { print; exit }' || true
           }
           desk=$(probe XDG_CURRENT_DESKTOP=KDE)
           gs=$(probe XDG_CURRENT_DESKTOP=gamescope)
           echo "desktop:   $desk"
           echo "game mode: $gs"
-          w=$(echo "$desk" | sed -n 's/^\[WINDOW\] \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
+          # "[WINDOW] <w>x<h> ..." -> "<w> <h>"; nothing when the line is not that.
+          w=""
+          case $desk in
+            "[WINDOW] "*)
+              rest=${desk#"[WINDOW] "}
+              ww=${rest%%[!0-9]*}; rest=${rest#"$ww"}
+              case $rest in
+                x*) rest=${rest#x}; w="$ww ${rest%%[!0-9]*}" ;;
+              esac ;;
+          esac
           set -- $w
           [ -n "$1" ] && [ "$1" -le 1280 ] && [ "$2" -le 800 ] \
             || { echo "::error::the desktop window does not fit a 1280x800 screen: $desk"; exit 1; }
-          echo "$gs" | grep -q '^\[WINDOW\] 1280x800 .*fullscreen=1 gamescope=1' \
-            || { echo "::error::under gamescope the game is not fullscreen at 1280x800: $gs"; exit 1; }
+          case $gs in
+            "[WINDOW] 1280x800 "*"fullscreen=1 gamescope=1"*) ;;
+            *) echo "::error::under gamescope the game is not fullscreen at 1280x800: $gs"; exit 1 ;;
+          esac
 
       # A CLICK LANDS UNDER THE CURSOR, ON X11, AT SCALE 1 AND 1.5.
       #
@@ -525,22 +538,22 @@ jobs:
               --simulate "$DATA/STDmaps/1939.odmap" 3 PkgCheck > pkg.log 2>&1
           rc=$?
           set -e
-          grep -aE '^\[SIM\]|could not find its data folder' pkg.log || true
+          awk 'index($0, "[SIM]") == 1 || index($0, "could not find its data folder")' pkg.log || true
 
           # A machine that cannot draw is not a broken package -- same rule, and
           # the same list of ways each platform words it, as qualify.sh.
-          if grep -qaE 'suitable pixel format|does not appear to support OpenGL|could not open a window|Failed to initialize GLFW|GLX' pkg.log; then
+          if grep -qaF -e 'suitable pixel format' -e 'does not appear to support OpenGL' -e 'could not open a window' -e 'Failed to initialize GLFW' -e 'GLX' pkg.log; then
             echo "::notice title=packaged run skipped::no usable display on this runner"
             exit 0
           fi
-          if grep -qa 'could not find its data folder' pkg.log; then
+          if grep -qaF 'could not find its data folder' pkg.log; then
             echo "THE PACKAGED COPY COULD NOT FIND ITS OWN DATA."
             tail -30 pkg.log; exit 1
           fi
           if [ "$rc" -ne 0 ]; then
             echo "The packaged copy exited $rc."; tail -30 pkg.log; exit 1
           fi
-          grep -qa '^\[SIM\] turn 3/3' pkg.log || {
+          awk 'index($0, "[SIM] turn 3/3") == 1 { f = 1 } END { exit !f }' pkg.log || {
             echo "The packaged copy did not play three turns."; tail -30 pkg.log; exit 1; }
           echo "OK: the packaged copy found its own data and played 1939."
 
@@ -749,7 +762,7 @@ jobs:
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DOD_GLES=ON
           cmake --build build --target OpenDoctrines -j 4
-          readelf -d build/OpenDoctrines | grep -q 'libGLESv2' \
+          readelf -d build/OpenDoctrines | grep -qF 'libGLESv2' \
             || { echo "::error::the OD_GLES build does not link OpenGL ES"; exit 1; }
       - name: Package
         run: |
@@ -786,7 +799,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/dos-cwd" && cd "$RUNNER_TEMP/dos-cwd"
           "$GITHUB_WORKSPACE/build/OpenDoctrines" --simulate "$GITHUB_WORKSPACE/data/STDmaps/1939.odmap" 3 DosCheck | tee sim.log
-          grep -q '^\[SIM\] turn 3/3' sim.log
+          awk 'index($0, "[SIM] turn 3/3") == 1 { f = 1 } END { exit !f }' sim.log
       # The small-memory platforms load worlds at 1/4 resolution
       # (src/map/RasterScale.h). It has to play, keep every province, and fit:
       # the full world peaks near 700 MB, this under 200.
@@ -945,18 +958,18 @@ jobs:
           SO=build-android/libopendoctrines.so
           test -s "$SO" || { echo "missing: $SO"; exit 1; }
           READELF="$(ls "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/llvm-readelf | head -1)"
-          "$READELF" --dyn-syms "$SO" | grep -q ANativeActivity_onCreate || {
+          "$READELF" --dyn-syms "$SO" | grep -qF ANativeActivity_onCreate || {
             echo "ANativeActivity_onCreate is not exported -- the app cannot start"; exit 1; }
-          "$READELF" --dyn-syms "$SO" | grep -q android_main || {
+          "$READELF" --dyn-syms "$SO" | grep -qF android_main || {
             echo "android_main is not exported"; exit 1; }
           # raylib must have built its ANDROID backend. If PLATFORM=Android is
           # lost, it compiles the desktop GLFW path instead: everything links,
           # and nothing renders on a phone.
-          if "$READELF" --dyn-syms "$SO" | grep -qi glfw; then
+          if "$READELF" --dyn-syms "$SO" | grep -qiF glfw; then
             echo "GLFW symbols present -- raylib built the DESKTOP backend"; exit 1
           fi
           for lib in libEGL.so libGLESv2.so libandroid.so liblog.so; do
-            "$READELF" -d "$SO" | grep -q "$lib" || { echo "not linked against $lib"; exit 1; }
+            "$READELF" -d "$SO" | grep -qF "$lib" || { echo "not linked against $lib"; exit 1; }
           done
 
       # The library, and (from one ABI -- they are identical) the assets the
@@ -989,7 +1002,7 @@ jobs:
             -DOD_ENABLE_MODS=OFF -DOD_ENABLE_NET=OFF -DOD_ENABLE_GDTL=ON
           cmake --build build-gdtl-android --target GdtlTest -j 4
           file build-gdtl-android/GdtlTest
-          file build-gdtl-android/GdtlTest | grep -q "ARM aarch64" || {
+          file build-gdtl-android/GdtlTest | grep -qF "ARM aarch64" || {
             echo "that is not an Android binary"; exit 1; }
 
   android:
@@ -1191,7 +1204,7 @@ jobs:
       - name: The Activity prologue was stamped
         run: |
           set -e
-          grep -q "odDiscordGate" build-web/index.html \
+          grep -qF "odDiscordGate" build-web/index.html \
             || { echo "the Discord Activity prologue is missing from the page"; exit 1; }
           if grep -qF "__OD_ACCOUNT_ISSUER__" build-web/index.html || \
              grep -qF "__OD_DISCORD_APP_ID__" build-web/index.html; then

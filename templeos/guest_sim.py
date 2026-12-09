@@ -22,14 +22,93 @@ import argparse
 import os
 import pathlib
 import random
-import re
 import sys
 import time
 
-ITEM_RE = re.compile(r"([epwn]):(\d+) (.+?)(?=\s{2}[epwn]:\d|\s*$)")
-MENU_RE = re.compile(r"^\[AGENT\] (economy|politics|war|navy)\s+(.*)$")
-BUDGET_RE = re.compile(r"^\[AGENT\] budget e:(\d+) p:(\d+) w:(\d+) n:(\d+)")
-HEAD_RE = re.compile(r"#\s*turn\s+(\d+)")
+def _digits_end(s, i):
+    """End of the run of digits starting at i (i itself if there is none)."""
+    while i < len(s) and s[i].isdecimal():
+        i += 1
+    return i
+
+
+def find_items(s):
+    """Every `L:N name` menu item, as (L, N, name) strings, left to right.
+
+    L is one of e/p/w/n and N is digits. The name runs to the first point where
+    two whitespace characters are followed by the next `L:` and a digit, or
+    where only whitespace is left; it never crosses a newline.
+    """
+    out, i = [], 0
+    while i < len(s):
+        n_end = _digits_end(s, i + 2)
+        if (s[i] in "epwn" and s.startswith(":", i + 1) and n_end > i + 2
+                and s.startswith(" ", n_end)):
+            start = n_end + 1
+            p = start + 1
+            while p <= len(s) and s[p - 1] != "\n":
+                if ((s[p:p + 2].isspace() and len(s[p:p + 2]) == 2
+                     and s[p + 2:p + 3] in ("e", "p", "w", "n")
+                     and s.startswith(":", p + 3) and s[p + 4:p + 5].isdecimal())
+                        or not s[p:].strip()):
+                    break
+                p += 1
+            if p <= len(s) and s[p - 1] != "\n":
+                out.append((s[i], s[i + 2:n_end], s[start:p]))
+                i = p
+                continue
+        i += 1
+    return out
+
+
+def match_menu(line):
+    """("economy" etc., the rest) for "[AGENT] <menu> <items>", or None."""
+    for name in ("economy", "politics", "war", "navy"):
+        head = "[AGENT] " + name
+        if line.startswith(head):
+            i = j = len(head)
+            while j < len(line) and line[j].isspace():
+                j += 1
+            rest = line[j:]
+            if rest.endswith("\n"):
+                rest = rest[:-1]
+            if j > i and "\n" not in rest:
+                return name, rest
+            return None
+    return None
+
+
+def match_budget(line):
+    """The four digit strings of "[AGENT] budget e:N p:N w:N n:N", or None."""
+    head = "[AGENT] budget"
+    if not line.startswith(head):
+        return None
+    i, got = len(head), []
+    for letter in "epwn":
+        if not line.startswith(" " + letter + ":", i):
+            return None
+        j = _digits_end(line, i + 3)
+        if j == i + 3:
+            return None
+        got.append(line[i + 3:j])
+        i = j
+    return tuple(got)
+
+
+def match_head(head):
+    """The digits of "#  turn  N", or None."""
+    if not head.startswith("#"):
+        return None
+    i = 1
+    while i < len(head) and head[i].isspace():
+        i += 1
+    if not head.startswith("turn", i):
+        return None
+    i = j = i + 4
+    while j < len(head) and head[j].isspace():
+        j += 1
+    k = _digits_end(head, j)
+    return head[j:k] if j > i and k > j else None
 
 LETTER = {"economy": "e", "politics": "p", "war": "w", "navy": "n"}
 
@@ -46,16 +125,16 @@ def read_turn(path: pathlib.Path):
     except (FileNotFoundError, PermissionError):
         return None
     head, _, body = text.partition("\n")
-    m = HEAD_RE.match(head.strip())
+    m = match_head(head.strip())
     if not m or "[AGENT] waiting" not in body:
         return None
     menus, budget = {}, {"e": 3, "p": 3, "w": 3, "n": 3}
     for line in body.splitlines():
-        if mm := MENU_RE.match(line):
-            menus[mm[1]] = [(int(n), name.strip()) for _, n, name in ITEM_RE.findall(mm[2])]
-        elif bm := BUDGET_RE.match(line):
-            budget = dict(zip("epwn", (int(x) for x in bm.groups())))
-    return int(m[1]), menus, budget
+        if mm := match_menu(line):
+            menus[mm[0]] = [(int(n), name.strip()) for _, n, name in find_items(mm[1])]
+        elif bm := match_budget(line):
+            budget = dict(zip("epwn", (int(x) for x in bm)))
+    return int(m), menus, budget
 
 
 def choose(menus, budget, rng) -> str:

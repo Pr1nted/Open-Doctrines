@@ -36,7 +36,6 @@ program that drew it.
 """
 import argparse
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -63,13 +62,65 @@ def find_krita():
              "background layer hidden")
 
 
+def is_word(c):
+    return c.isalnum() or c == "_"
+
+
+def layer_spans(doc):
+    """(start, end) of every <layer ...> or <layer .../> tag, in order."""
+    spans = []
+    i = doc.find("<layer")
+    while i >= 0:
+        after = i + len("<layer")
+        end = -1
+        if after >= len(doc) or not is_word(doc[after]):
+            end = doc.find(">", after)
+        if end >= 0:
+            spans.append((i, end + 1))
+            i = doc.find("<layer", end + 1)
+        else:
+            i = doc.find("<layer", i + 1)
+    return spans
+
+
+def attr_spans(tag, attr):
+    """(start, end, value) of every whole-word attr="value" in tag."""
+    found = []
+    head = attr + '="'
+    i = tag.find(head)
+    while i >= 0:
+        close = -1
+        if i == 0 or not is_word(tag[i - 1]):
+            close = tag.find('"', i + len(head))
+        if close >= 0:
+            found.append((i, close + 1, tag[i + len(head):close]))
+            i = tag.find(head, close + 1)
+        else:
+            i = tag.find(head, i + 1)
+    return found
+
+
+def layer_name(tag):
+    named = attr_spans(tag, "name")
+    if not named:
+        raise ValueError("a <layer> tag with no name: " + tag)
+    return named[0][2]
+
+
+def hide_tag(tag):
+    """tag with every visible="..." set to visible="0"."""
+    for a, b, _ in reversed(attr_spans(tag, "visible")):
+        tag = tag[:a] + 'visible="0"' + tag[b:]
+    return tag
+
+
 def read_layers(src):
     """Every <layer> tag in document order, with its span and its name."""
     zin = zipfile.ZipFile(src)
     doc = zin.read("maindoc.xml").decode()
     zin.close()
-    spans = [m.span() for m in re.finditer(r"<layer\b[^>]*?/?>", doc)]
-    names = [re.search(r'\bname="([^"]*)"', doc[a:b]).group(1) for a, b in spans]
+    spans = layer_spans(doc)
+    names = [layer_name(doc[a:b]) for a, b in spans]
     return doc, spans, names
 
 
@@ -94,7 +145,7 @@ def hide_layers(src, dst, wanted):
     out = doc
     for i in sorted(idx, reverse=True):
         a, b = spans[i]
-        out = out[:a] + re.sub(r'\bvisible="[^"]*"', 'visible="0"', doc[a:b]) + out[b:]
+        out = out[:a] + hide_tag(doc[a:b]) + out[b:]
 
     # Read the archive ONCE, up front. ZipFile.writestr(zinfo, ...) MUTATES
     # the ZipInfo it is given -- it stamps a header_offset for the new archive

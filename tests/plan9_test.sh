@@ -57,7 +57,7 @@ elif cc -std=c99 -O2 -Wall -Wextra -Werror -include "$root/plan9/od9fmt.h" "${fm
         "$root/plan9/od9fmt.c" "$out/gen/od_world_data.c" -o "$out/od_fmt_host" > "$out/fmt.log" 2>&1; then
     "$PY" "$root/tools/freertos_play.py" "$root/tests/freertos/play.txt" -- "$out/od_fmt_host" > "$out/fmt.txt"
     if diff -u "$exp" "$out/fmt.txt" > "$out/fmt.diff"; then
-        echo "ok    od9fmt: $(grep -c '^> ' "$out/fmt.txt") commands, transcript as expected"
+        echo "ok    od9fmt: $(awk 'index($0, "> ") == 1 { n++ } END { print n + 0 }' "$out/fmt.txt") commands, transcript as expected"
     else
         echo "FAILED: the core prints a different game through od9fmt:"
         head -40 "$out/fmt.diff"
@@ -74,7 +74,7 @@ if [ "${1:-}" = --9front ]; then
     if "$PY" "$root/tools/plan9_9front.py" --iso "$iso" --work "$out/guest" \
             --transcript "$out/9front.txt"; then
         if diff -u "$exp" "$out/9front.txt" > "$out/9front.diff"; then
-            echo "ok    9front: $(grep -c '^> ' "$out/9front.txt") commands, transcript as expected"
+            echo "ok    9front: $(awk 'index($0, "> ") == 1 { n++ } END { print n + 0 }' "$out/9front.txt") commands, transcript as expected"
         else
             echo "FAILED: 9front played a different game:"
             head -40 "$out/9front.diff"

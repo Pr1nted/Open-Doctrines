@@ -83,10 +83,17 @@ rm -rf "$BUILD/res-compiled"; mkdir -p "$BUILD/res-compiled"
 # major*10000 + minor*100 + patch, so 1.1.2 -> 10102. Monotonic as long as
 # minor and patch stay under 100, and it is checked below rather than assumed.
 VERSION_FULL="$(tr -d '[:space:]' < VERSION)"
-if ! [[ "$VERSION_FULL" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+) ]]; then
+# <digits>.<digits>.<digits>, and whatever follows the patch number ("1.3.3b").
+V_MAJOR="${VERSION_FULL%%.*}"; v_rest="${VERSION_FULL#*.}"
+V_MINOR="${v_rest%%.*}"; v_rest="${v_rest#*.}"
+V_PATCH="${v_rest%%[!0-9]*}"
+case "$VERSION_FULL" in *.*.*) v_ok=1 ;; *) v_ok=0 ;; esac
+case "$V_MAJOR" in ''|*[!0-9]*) v_ok=0 ;; esac
+case "$V_MINOR" in ''|*[!0-9]*) v_ok=0 ;; esac
+[ -n "$V_PATCH" ] || v_ok=0
+if [ "$v_ok" -ne 1 ]; then
     echo "VERSION file is malformed: '$VERSION_FULL'" >&2; exit 1
 fi
-V_MAJOR="${BASH_REMATCH[1]}"; V_MINOR="${BASH_REMATCH[2]}"; V_PATCH="${BASH_REMATCH[3]}"
 if [ "$V_MINOR" -ge 100 ] || [ "$V_PATCH" -ge 100 ]; then
     echo "version $VERSION_FULL cannot be encoded: minor and patch must stay under 100" >&2
     exit 1
@@ -98,10 +105,12 @@ echo "==> version $VERSION_FULL (android versionCode $VERSION_CODE)"
 # nobody has to remember to edit it, and a stale literal cannot come back.
 MANIFEST="$BUILD/AndroidManifest.xml"
 mkdir -p "$BUILD"
-sed -e "s/__OD_VERSION_CODE__/$VERSION_CODE/" \
-    -e "s/__OD_VERSION_NAME__/$VERSION_FULL/" \
-    android/AndroidManifest.xml > "$MANIFEST"
-if grep -q "__OD_VERSION" "$MANIFEST"; then
+# The first of each placeholder on a line, as sed's s/// did.
+awk -v code="$VERSION_CODE" -v name="$VERSION_FULL" '{
+    i = index($0, "__OD_VERSION_CODE__"); if (i) $0 = substr($0, 1, i - 1) code substr($0, i + 19)
+    i = index($0, "__OD_VERSION_NAME__"); if (i) $0 = substr($0, 1, i - 1) name substr($0, i + 19)
+    print }' android/AndroidManifest.xml > "$MANIFEST"
+if grep -Fq "__OD_VERSION" "$MANIFEST"; then
     echo "the manifest still has an unsubstituted placeholder" >&2; exit 1
 fi
 

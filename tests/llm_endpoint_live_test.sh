@@ -55,13 +55,15 @@ ok "the server opens with the model configured"
 client dev-alice --claim-index 0 --mail-to-index 7 \
        --mail-body "We propose a trade agreement between our two countries. What do you say?" \
        --submit --submit-after 1 --seconds 600 --until BOTMAIL > "$work/alice.log" 2>&1
-reply="$(sed -n 's/^BOTMAIL .*body=//p' "$work/alice.log" | head -1)"
+# What follows the last "body=" on the first "BOTMAIL " line that has one.
+reply="$(awk 'index($0, "BOTMAIL ") == 1 { s = substr($0, 9); hit = 0; while ((i = index(s, "body=")) > 0) { s = substr(s, i + 5); hit = 1 } if (hit) { print s; exit } }' "$work/alice.log")"
 check "the model answered, and the reply reached the player" "[ -n \"\$reply\" ]" \
-      "$(grep -E '\[LLM|\[ADVISOR|language model|HTTP [0-9]{3}|refused' "$work/server.log" | tail -6)"
+      "$(awk 'function http3(s,    i, d) { while ((i = index(s, "HTTP ")) > 0) { s = substr(s, i + 5); d = substr(s, 1, 3); if (length(d) == 3 && index("0123456789", substr(d, 1, 1)) && index("0123456789", substr(d, 2, 1)) && index("0123456789", substr(d, 3, 1))) return 1 } return 0 }
+        index($0, "[LLM") || index($0, "[ADVISOR") || index($0, "language model") || index($0, "refused") || http3($0)' "$work/server.log" | tail -6)"
 [ -n "$reply" ] && printf '      reply: %s\n' "$reply"
 check "the key is nowhere in the server's log" "! grep -qF \"\$OD_LLM_KEY\" '$work/server.log'"
 check "nor in the player's" "! grep -qF \"\$OD_LLM_KEY\" '$work/alice.log'"
-grep -E '^\[LLM\]' "$work/server.log" | sed 's/^/      /' | head -5
+awk 'index($0, "[LLM]") == 1' "$work/server.log" | awk '{print "      " $0}' | head -5
 kill -TERM "$server_pid"; wait "$server_pid" 2>/dev/null
 # The config file holds the key by design (as on Render), so it goes. The logs
 # stay, for a failure to be explained -- scrubbed of the key first, though the

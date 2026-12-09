@@ -18,28 +18,28 @@ start_server "$work/r1.log" || { bad "the relayed server opens"; tail -20 "$work
 ok "the relayed server opens"
 relayed dev-alice --claim-index 0 --seconds 60 > "$work/alice1.log" 2>&1 &
 pids+=("$!")
-for _ in $(seq 1 100); do grep -q "^ROSTER me=[1-9]" "$work/alice1.log" && break; sleep 0.1; done
+wait_for_line "$work/alice1.log" 'ROSTER me=[1-9]*' 100
 relayed dev-bob --claim-index 1 --submit --seconds 30 --until ACKED > "$work/bob1.log" 2>&1
-check "players reach it through the relay and the game starts" "grep -q '^TURN 1 ' '$work/bob1.log'"
-bob_cid="$(sed -n 's/^ROSTER me=\([1-9][0-9]*\).*/\1/p' "$work/bob1.log" | head -1)"
-check "Bob's orders are acknowledged" "grep -q '^ACKED 1' '$work/bob1.log'"
+check "players reach it through the relay and the game starts" "has_line 'TURN 1 *' '$work/bob1.log'"
+bob_cid="$(lines_like 'ROSTER me=[1-9]*' "$work/bob1.log" | head -1 | field me)"
+check "Bob's orders are acknowledged" "has_line 'ACKED 1*' '$work/bob1.log'"
 
 kill -9 "$server_pid"; wait "$server_pid" 2>/dev/null
 start_server "$work/r2.log" || { bad "the relayed server comes back"; exit 1; }
-check "it comes back into the game" "grep -q 'Resumed the campaign at turn 1' '$work/r2.log'"
+check "it comes back into the game" "grep -qF 'Resumed the campaign at turn 1' '$work/r2.log'"
 relayed dev-bob --seconds 20 --until TURN > "$work/bob2.log" 2>&1
-check "Bob is a player again, not a spectator" "grep -q '^WELCOMED peer=[0-9]* spectator=0' '$work/bob2.log'"
-check "with his own country" "grep -q '^ROSTER me=$bob_cid ' '$work/bob2.log'" "$(grep ROSTER "$work/bob2.log")"
-check "and his orders still in" "grep -q '^ROSTER me=$bob_cid submitted=1' '$work/bob2.log'"
+check "Bob is a player again, not a spectator" "has_line 'WELCOMED peer=* spectator=0*' '$work/bob2.log'"
+check "with his own country" "has_line 'ROSTER me=$bob_cid *' '$work/bob2.log'" "$(grep -F ROSTER "$work/bob2.log")"
+check "and his orders still in" "has_line 'ROSTER me=$bob_cid submitted=1*' '$work/bob2.log'"
 
 # ── the relay drops the host, and the host comes back by itself ──
 curl -s -X POST "$issuer/relay-drop/TEST-GAME" >/dev/null
-for _ in $(seq 1 300); do grep -q "Relay connection restored" "$work/r2.log" && break; sleep 0.1; done
-check "a dropped relay is redialled, not fatal" "grep -q 'Relay connection restored' '$work/r2.log'" \
-      "$(grep -iE 'relay' "$work/r2.log" | tail -3)"
+for _ in $(seq 1 300); do grep -Fq "Relay connection restored" "$work/r2.log" && break; sleep 0.1; done
+check "a dropped relay is redialled, not fatal" "grep -qF 'Relay connection restored' '$work/r2.log'" \
+      "$(grep -Fi 'relay' "$work/r2.log" | tail -3)"
 check "and the server is still running" "kill -0 $server_pid 2>/dev/null"
 relayed dev-bob --seconds 20 --until TURN > "$work/bob3.log" 2>&1
-check "Bob gets back in through it, to his country" "grep -q '^ROSTER me=$bob_cid ' '$work/bob3.log'" \
+check "Bob gets back in through it, to his country" "has_line 'ROSTER me=$bob_cid *' '$work/bob3.log'" \
       "$(cat "$work/bob3.log" | tail -3)"
 
 od_stop_server "$server_pid" "$work/commands.txt"; wait "$server_pid"; rc=$?

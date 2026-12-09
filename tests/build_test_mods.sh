@@ -22,7 +22,7 @@ find_clang() {
         # wasm-ld: the failure is a posix_spawn of a linker that is not there,
         # which looks like a broken fixture rather than a missing toolchain.
         # So the test is a real compile AND link of an empty module.
-        "$c" --print-targets 2>/dev/null | grep -qi wasm32 || continue
+        "$c" --print-targets 2>/dev/null | grep -Fqi wasm32 || continue
         if printf 'int f(void){return 0;}\n' > "$probe_c" 2>/dev/null &&
            "$c" --target=wasm32 -nostdlib -Wl,--no-entry -o "$probe_wasm" \
                 "$probe_c" >/dev/null 2>&1; then

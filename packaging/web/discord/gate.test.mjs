@@ -120,21 +120,21 @@ test('a missing SDK bundle still starts the game', async () => {
     const { log } = boot({ sdk: 'fail' });
     await settle(); await settle();
     assert.deepEqual(log.deps, ['+od-discord', '-od-discord']);
-    assert.match(log.warns.join(' '), /could not load discord-sdk\.js/);
+    assert.ok(log.warns.join(' ').includes('could not load discord-sdk.js'), log.warns.join(' '));
 });
 
 test('a bundle that loads but exports nothing still starts the game', async () => {
     const { log } = boot({ sdk: 'missing' });
     await settle(); await settle();
     assert.deepEqual(log.deps, ['+od-discord', '-od-discord']);
-    assert.match(log.warns.join(' '), /exported nothing usable/);
+    assert.ok(log.warns.join(' ').includes('exported nothing usable'), log.warns.join(' '));
 });
 
 test('a handshake that rejects still starts the game', async () => {
     const { log } = boot({ ready: () => Promise.reject(new Error('no client')) });
     await settle(); await settle();
     assert.deepEqual(log.deps, ['+od-discord', '-od-discord']);
-    assert.match(log.warns.join(' '), /no client/);
+    assert.ok(log.warns.join(' ').includes('no client'), log.warns.join(' '));
 });
 
 test('a handshake that never answers is released by the timeout', async () => {

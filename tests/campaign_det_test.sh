@@ -22,14 +22,14 @@ export OD_WORLD_SEED=4242 OD_DET_TRACE=1
 start_server "$work/server.log" || { tail -20 "$work/server.log"; exit 1; }
 client dev-alice --claim 0 --claim-index 0 --submit --seconds 100000 > "$work/alice.log" 2>&1 &
 pids+=("$!")
-for _ in $(seq 1 100); do grep -q "^ROSTER me=[1-9]" "$work/alice.log" && break; sleep 0.1; done
+for _ in $(seq 1 100); do awk 'index($0, "ROSTER me=") == 1 && substr($0, 11, 1) != "" && index("123456789", substr($0, 11, 1)) { f = 1; exit } END { exit !f }' "$work/alice.log" && break; sleep 0.1; done
 client dev-bob --claim-index 1 --submit --seconds 100000 > "$work/bob.log" 2>&1 &
 pids+=("$!")
 for _ in $(seq 1 $((turns * 40))); do
-    [ "$(grep -c '^\[DET\]' "$work/server.log")" -ge "$turns" ] && break
+    [ "$(cut -c1-5 "$work/server.log" | grep -Fxc '[DET]')" -ge "$turns" ] && break
     kill -0 "$server_pid" 2>/dev/null || break
     sleep 0.5
 done
 echo "peak rss: $(rss_mb "$server_pid") MB (now)"
-grep '^\[DET\]' "$work/server.log" | head -n "$turns" > "$out"
+awk 'index($0, "[DET]") == 1' "$work/server.log" | head -n "$turns" > "$out"
 echo "$(wc -l < "$out") turns fingerprinted -> $out"

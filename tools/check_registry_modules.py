@@ -29,7 +29,6 @@ not a capability a listing declares.
 
 import json
 import os
-import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -56,11 +55,46 @@ def abi_modules():
 def registry_modules():
     with open(REGISTRY, encoding="utf-8") as f:
         src = f.read()
-    m = re.search(r"const KNOWN_MODULES\s*=\s*\[(.*?)\];", src, re.S)
-    if not m:
+    body = known_modules_body(src)
+    if body is None:
         print(f"FAIL  no KNOWN_MODULES array in {REGISTRY}")
         sys.exit(1)
-    return set(re.findall(r'"([^"]+)"', m.group(1)))
+    return set(quoted(body))
+
+
+def known_modules_body(src):
+    """What is between the brackets of `const KNOWN_MODULES = [ ... ];`."""
+    k = src.find("const KNOWN_MODULES")
+    while k >= 0:
+        j = k + len("const KNOWN_MODULES")
+        while j < len(src) and src[j].isspace():
+            j += 1
+        if src[j:j + 1] == "=":
+            j += 1
+            while j < len(src) and src[j].isspace():
+                j += 1
+            if src[j:j + 1] == "[":
+                end = src.find("];", j + 1)
+                if end >= 0:
+                    return src[j + 1:end]
+        k = src.find("const KNOWN_MODULES", k + 1)
+    return None
+
+
+def quoted(text):
+    """Every non-empty "..." in text, left to right."""
+    out = []
+    i = text.find('"')
+    while i >= 0:
+        j = text.find('"', i + 1)
+        if j < 0:
+            break
+        if j == i + 1:          # "" is not a name; its closing quote may open one
+            i = j
+            continue
+        out.append(text[i + 1:j])
+        i = text.find('"', j + 1)
+    return out
 
 
 def main():

@@ -172,6 +172,41 @@
 })();
 document.addEventListener('contextmenu', function(e) { e.preventDefault(); });
 
+// Whether text holds any of the (lowercase) words, blind to the case of A-Z
+// only -- the folding a regex's i flag does.
+function odMentions(text) {
+  var s = String(text), low = '';
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charCodeAt(i);
+    low += c >= 65 && c <= 90 ? String.fromCharCode(c + 32) : s.charAt(i);
+  }
+  for (var j = 1; j < arguments.length; j++) if (low.indexOf(arguments[j]) !== -1) return true;
+  return false;
+}
+
+// Emscripten's "Downloading data... (12345/67890)": the first "(" with text
+// before it that is followed by N or N.N, "/", N and ")". Returns
+// [loaded, total] as the strings written, or null.
+function odProgressCounts(text) {
+  var s = String(text);
+  function digitsFrom(i) { while (i < s.length && s.charAt(i) >= '0' && s.charAt(i) <= '9') i++; return i; }
+  for (var q = s.indexOf('('); q !== -1; q = s.indexOf('(', q + 1)) {
+    if (q === 0 || s.charAt(q - 1) === '(') continue;
+    var a = q + 1, i = digitsFrom(a);
+    if (i === a) continue;
+    if (s.charAt(i) === '.') {
+      var f = digitsFrom(i + 1);
+      if (f === i + 1) continue;
+      i = f;
+    }
+    if (s.charAt(i) !== '/') continue;
+    var b = i + 1, e = digitsFrom(b);
+    if (e === b || s.charAt(e) !== ')') continue;
+    return [s.slice(a, i), s.slice(b, e)];
+  }
+  return null;
+}
+
 function odFail(why, detail) {
   var box = document.getElementById('od_fail');
   if (!box || box.style.display === 'grid') return;   // first failure wins
@@ -282,7 +317,7 @@ var odActivity = (function () {
   // Activity the page is always served from <app id>.discordsays.com, so a
   // build stamped with the wrong id can be caught rather than failing later
   // as an unexplained handshake error.
-  var fromOrigin = /\.discordsays\.com$/.test(location.hostname)
+  var fromOrigin = location.hostname.endsWith('.discordsays.com')
     ? location.hostname.split('.')[0] : '';
 
   return {
@@ -517,8 +552,8 @@ var Module = {
   // string when there is nothing left outstanding.
   setStatus: function (text) {
     if (odBootGone) return;
-    var m = /([^(]+)\((\d+(\.\d+)?)\/(\d+)\)/.exec(text || '');
-    if (m) { odBootProgress(parseFloat(m[2]), parseFloat(m[4])); return; }
+    var m = odProgressCounts(text || '');
+    if (m) { odBootProgress(parseFloat(m[0]), parseFloat(m[1])); return; }
     var pct = document.getElementById('od_pct');
     if (!pct) return;
     // No byte counts in this one: either the download has finished and the
@@ -546,7 +581,7 @@ var Module = {
   printErr: function(text) {
     // Emscripten reports a refused heap through stderr before it aborts, so
     // this is where the memory case actually announces itself.
-    if (/memory|allocat|OOM|Aborted/i.test(text)) {
+    if (odMentions(text, 'memory', 'allocat', 'oom', 'aborted')) {
       odFail('This browser would not give the game enough memory.', text);
     }
     console.error(text);
@@ -567,7 +602,7 @@ var Module = {
 };
 
 window.addEventListener('error', function(e) {
-  if (e && e.message && /WebAssembly|wasm|memory/i.test(e.message)) {
+  if (e && e.message && odMentions(e.message, 'webassembly', 'wasm', 'memory')) {
     odFail('This browser could not load the game.', e.message);
   }
 });

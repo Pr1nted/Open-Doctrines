@@ -23,7 +23,7 @@ tools/svg_fill.py for why it is the only measurement worth trusting), so they
 need a C++ compiler or a built SymbolFill target. Plain normalising does not.
 """
 
-import os, sys, re
+import os, sys
 import xml.etree.ElementTree as ET
 
 try:
@@ -94,11 +94,20 @@ def convert_mm_to_px(v, unit):
     if unit == "cm": return v * 96.0 / 2.54
     return v
 
+def _attr(svg_tag, name):
+    """The value of the first `name="..."` in the tag, or None."""
+    at = svg_tag.find(name + '="')
+    if at == -1:
+        return None
+    start = at + len(name) + 2
+    end = svg_tag.find('"', start)
+    return None if end == -1 else svg_tag[start:end]
+
 def get_viewbox(svg_tag):
     """Extract viewBox from SVG tag. Returns (vx, vy, vw, vh) or None."""
-    m = re.search(r'viewBox="([^"]*)"', svg_tag)
-    if m:
-        parts = m.group(1).split()
+    vb = _attr(svg_tag, "viewBox")
+    if vb is not None:
+        parts = vb.split()
         if len(parts) == 4:
             try:
                 return tuple(float(p) for p in parts)
@@ -108,11 +117,9 @@ def get_viewbox(svg_tag):
 
 def get_dimensions(svg_tag):
     """Extract width/height from SVG tag, converting units. Returns (w, h) or None."""
-    wm = re.search(r'width="([^"]*)"', svg_tag)
-    hm = re.search(r'height="([^"]*)"', svg_tag)
-    if wm and hm:
-        wv = wm.group(1)
-        hv = hm.group(1)
+    wv = _attr(svg_tag, "width")
+    hv = _attr(svg_tag, "height")
+    if wv is not None and hv is not None:
         w_num = float(strip_units(wv))
         h_num = float(strip_units(hv))
         w_unit = wv[len(strip_units(wv)):]
@@ -302,8 +309,56 @@ def _escape_text(s):
 # Normalising moves the box. This moves the artwork inside it.
 
 # The one transform shape both this script and tools/download_symbols.py emit.
-TRANSFORM_RE = re.compile(r'^\s*translate\(\s*(-?[\d.eE+-]+)\s*[, ]\s*(-?[\d.eE+-]+)\s*\)'
-                          r'\s*scale\(\s*(-?[\d.eE+-]+)\s*\)\s*$')
+def parse_transform(t):
+    """(tx, ty, s) strings from "translate(tx,ty) scale(s)", or None.
+
+    Each number is a run of digits, dots, e, E, + and -; the two translate
+    numbers are separated by a comma or a space, and whitespace is allowed
+    around every part.
+    """
+    def ws(i):
+        while i < len(t) and t[i].isspace():
+            i += 1
+        return i
+
+    def number(i):
+        j = i
+        while j < len(t) and (t[j].isdecimal() or t[j] in ".eE+-"):
+            j += 1
+        return j
+
+    i = ws(0)
+    if not t.startswith("translate(", i):
+        return None
+    i = ws(i + len("translate("))
+    j = number(i)
+    if j == i:
+        return None
+    tx = t[i:j]
+    k = ws(j)
+    if t.startswith(",", k):
+        k = ws(k + 1)
+    elif " " not in t[j:k]:
+        return None
+    i, j = k, number(k)
+    if j == i:
+        return None
+    ty = t[i:j]
+    i = ws(j)
+    if not t.startswith(")", i):
+        return None
+    i = ws(i + 1)
+    if not t.startswith("scale(", i):
+        return None
+    i = ws(i + len("scale("))
+    j = number(i)
+    if j == i:
+        return None
+    s = t[i:j]
+    i = ws(j)
+    if not t.startswith(")", i) or t[i + 1:].strip():
+        return None
+    return tx, ty, s
 
 
 def apply_fit(filepath, bbox, target=svg_fill.TARGET_FILL):
@@ -330,10 +385,10 @@ def apply_fit(filepath, bbox, target=svg_fill.TARGET_FILL):
         content[0].set("transform", f"translate({-k * cx:.6f},{-k * cy:.6f}) scale({k:.6f})")
     elif len(wrapped) == 1 and len(content) == 1:
         g = wrapped[0]
-        m = TRANSFORM_RE.match(g.get("transform"))
+        m = parse_transform(g.get("transform"))
         if not m:
             return False, f"transform is not translate+scale, reframe by hand: {g.get('transform')}"
-        tx, ty, s = float(m.group(1)), float(m.group(2)), float(m.group(3))
+        tx, ty, s = float(m[0]), float(m[1]), float(m[2])
         # translate(-k*c) scale(k) composed onto translate(t) scale(s).
         g.set("transform",
               f"translate({k * (tx - cx):.6f},{k * (ty - cy):.6f}) scale({k * s:.6f})")

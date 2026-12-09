@@ -97,7 +97,7 @@ fi
 # model the campaign already uses alone instead of fetching the default.
 fresh=0
 [ -f "$campaign/server.json" ] || fresh=1
-mem_gb=$(awk '/MemTotal/ {printf "%d", $2 / 1048576}' /proc/meminfo)
+mem_gb=$(awk 'index($0, "MemTotal") {printf "%d", $2 / 1048576}' /proc/meminfo)
 if [ "$fresh" = 0 ] && [[ " $given " != *" llm "* ]]; then
     :
 elif [ -z "$endpoint" ] && [ "$model" != none ]; then
@@ -166,8 +166,26 @@ say "writing $campaign/server.json"
 "$root/tools/host_campaign.sh" install "$campaign" >/dev/null || true   # creates it; does not start
 python3 - "$campaign/server.json" "$campaign/data/config.json" "$name" "$map" "$turn_seconds" \
           "$turn_at" "$max_players" "$endpoint" "$model" "$fresh" "$given" <<'PY'
-import json, re, sys
+import json, sys
 cfg, game, name, mapid, turn, turn_at, maxp, endpoint, model, fresh, given = sys.argv[1:12]
+def set_value(s, key, text):
+    """Each `"key": <value>` -- the value running to the next comma or newline,
+    at least one character of it -- becomes `"key": text`. Returns (s, count)."""
+    needle = '"%s": ' % key
+    out, i, n = [], 0, 0
+    while True:
+        j = s.find(needle, i)
+        if j < 0:
+            break
+        end = j + len(needle)
+        while end < len(s) and s[end] not in ",\n":
+            end += 1
+        if end == j + len(needle):        # no value here: keep looking
+            out.append(s[i:j + 1]); i = j + 1
+            continue
+        out.append(s[i:j]); out.append(needle + text); i = end; n += 1
+    out.append(s[i:])
+    return "".join(out), n
 fresh = fresh == "1"
 given = set(given.split())
 s = open(cfg).read()
@@ -175,7 +193,7 @@ def put(key, value, always=False):
     global s
     if not (fresh or always or key in given):
         return
-    s, n = re.subn(r'"%s": [^,\n]+' % re.escape(key), '"%s": %s' % (key, json.dumps(value)), s)
+    s, n = set_value(s, key, json.dumps(value))
     if n != 1:
         sys.exit("no setting %s in %s" % (key, cfg))
 put("name", name)
@@ -217,7 +235,12 @@ say "waiting for the invite code"
 code=""
 for _ in $(seq 1 180); do
     code="$(journalctl --user -u opendoctrines-campaign --no-pager -o cat 2>/dev/null \
-            | sed -n 's/.*session open\. Join code: \([A-Z0-9-]*\).*/\1/p' | tail -1)"
+            | awk '{ t = "session open. Join code: "; at = 0; from = 0
+                     while ((i = index(substr($0, from + 1), t)) > 0) { at = from + i; from = at }
+                     if (!at) next
+                     v = substr($0, at + length(t)); n = 0
+                     while (n < length(v) && index("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-", substr(v, n + 1, 1))) n++
+                     print substr(v, 1, n) }' | tail -1)"
     [ -n "$code" ] && break
     sleep 2
 done

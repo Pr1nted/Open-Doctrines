@@ -6,7 +6,7 @@ saves to data/flags/{iso}.svg, and updates countries.json with the reference.
 
 Falls back to procedural generation for individual countries if download fails.
 """
-import json, os, sys, time, urllib.request, urllib.error, re
+import json, os, sys, time, urllib.request, urllib.error
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 COUNTRIES_JSON = os.path.join(DATA_DIR, "countries.json")

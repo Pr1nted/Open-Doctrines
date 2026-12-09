@@ -54,7 +54,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --amd64) platform="--platform=linux/amd64" ;;
         --arm64) platform="--platform=linux/arm64" ;;
-        -h|--help) sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,5p' "$0" | awk '{ s = $0; if (substr(s, 1, 1) == "#") { s = substr(s, 2); if (substr(s, 1, 1) == " ") s = substr(s, 2) } print s }'; exit 0 ;;
         *) echo "unknown argument: $1" >&2; exit 2 ;;
     esac
     shift

@@ -75,15 +75,29 @@ if [ "$status" -ge 128 ]; then
 fi
 
 fail=0
-oks=$(grep -cE '^\[SCRIPT\] script_(mechanics|gd5)( \[[^]]*\])?: ok' "$out")
-grep -E '^\[SCRIPT\] script_(mechanics|gd5)( \[[^]]*\])?: ' "$out" | sed -E 's/^\[SCRIPT\] script_(mechanics|gd5)( \[[^]]*\])?: /  /'
-if grep -qE '^\[SCRIPT\] script_(mechanics|gd5)( \[[^]]*\])?: FAIL' "$out"; then fail=1; fi
-if grep -q '^\[SCRIPT\] Failed to load' "$out"; then
+# script_line(s, name): s is "[SCRIPT] <name>: ..." or "[SCRIPT] <name> [tag]: ...",
+# the tag holding no "]". Leaves what follows the ": " in R.
+SCRIPT_AWK='
+function script_line(s, name,    t, j) {
+    t = "[SCRIPT] " name
+    if (index(s, t) != 1) return 0
+    s = substr(s, length(t) + 1)
+    if (substr(s, 1, 2) == " [") {
+        j = index(substr(s, 3), "]")
+        if (j > 0 && substr(s, 3 + j, 2) == ": ") { R = substr(s, 5 + j); return 1 }
+    }
+    if (substr(s, 1, 2) == ": ") { R = substr(s, 3); return 1 }
+    return 0
+}'
+oks=$(awk "$SCRIPT_AWK"' (script_line($0, "script_mechanics") || script_line($0, "script_gd5")) && index(R, "ok") == 1 { n++ } END { print n + 0 }' "$out")
+awk "$SCRIPT_AWK"' (script_line($0, "script_mechanics") || script_line($0, "script_gd5")) { print "  " R }' "$out"
+if awk "$SCRIPT_AWK"' (script_line($0, "script_mechanics") || script_line($0, "script_gd5")) && index(R, "FAIL") == 1 { f = 1 } END { exit !f }' "$out"; then fail=1; fi
+if awk 'index($0, "[SCRIPT] Failed to load") == 1 { f = 1 } END { exit !f }' "$out"; then
     echo "  FAIL  the script reported errors:"
-    grep '^\[SCRIPT\] Failed to load' "$out" | sed 's/^/        /'
+    awk 'index($0, "[SCRIPT] Failed to load") == 1' "$out" | awk '{print "        " $0}'
     fail=1
 fi
-if ! grep -q '^\[SCRIPT\] script_mechanics: done$' "$out"; then
+if ! grep -Fqx '[SCRIPT] script_mechanics: done' "$out"; then
     echo "  FAIL  the script did not run to the end"
     fail=1
 fi

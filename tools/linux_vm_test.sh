@@ -61,7 +61,12 @@ r() { ssh $SSH_OPTS "$HOST" "$@"; }
 echo "host: $HOST"
 arch=$(r 'dpkg --print-architecture' 2>/dev/null) || { echo "cannot reach $HOST"; exit 1; }
 distro=$(r '. /etc/os-release; echo "$PRETTY_NAME"')
-glibc=$(r 'ldd --version | head -1 | grep -oE "[0-9]+\.[0-9]+$"')
+# The "<digits>.<digits>" the first line of ldd --version ends with.
+glibc=$(r 'ldd --version | head -1' | awk '{ s = $0; e = length(s); i = e
+    while (i > 0 && index("0123456789", substr(s, i, 1))) i--
+    if (i == e || i < 2 || substr(s, i, 1) != ".") next
+    j = i - 1; while (j > 0 && index("0123456789", substr(s, j, 1))) j--
+    if (j < i - 1) print substr(s, j + 1) }')
 echo "guest: $distro  ($arch, glibc $glibc)"
 
 sec "getting the tools and the sources there"
@@ -106,7 +111,7 @@ pkgrc=$?
 try $pkgrc "make_linux_packages.sh runs to completion"
 if [ "$pkgrc" != 0 ]; then
     echo "        --- what it said ---"
-    tail -15 "$pkglog" | sed 's/^/        /'
+    tail -15 "$pkglog" | awk '{print "        " $0}'
 fi
 rm -f "$pkglog"
 for k in deb rpm AppImage; do
@@ -147,10 +152,10 @@ state=$(r "dpkg -l opendoctrines 2>/dev/null | tail -1 | cut -c1-2")
 # became `libc6(>=2.34)` under the old sed and would have been reported as a
 # missing package the day one was added.
 unresolved=$(r "installed=\$(dpkg-query -W -f='\${binary:Package}\n' 2>/dev/null \
-                             | sed 's/:.*//' | sort -u)
+                             | cut -d: -f1 | sort -u)
                 for d in \$(dpkg-deb -f $deb Depends | tr ',' '\n' \
-                             | sed 's/(.*//; s/ //g' | grep -v '^\$'); do
-                  printf '%s\n' \"\$installed\" | grep -qx \"\$d\" || echo \"\$d\"
+                             | cut -d'(' -f1 | tr -d ' ' | grep -Fvx ''); do
+                  printf '%s\n' \"\$installed\" | grep -Fqx \"\$d\" || echo \"\$d\"
                 done")
 [ -z "$unresolved" ] && ok "every declared dependency is a real package" \
                      || bad "every declared dependency is a real package" "$unresolved"
@@ -206,7 +211,7 @@ else
 fi
 
 # The README is the only place a player finds out, so it is part of the test.
-if grep -q "fusermount\|libfuse\|  fuse" "$ROOT/README.md" 2>/dev/null; then
+if grep -Fq -e "fusermount" -e "libfuse" -e "  fuse" "$ROOT/README.md" 2>/dev/null; then
     ok "and README.md tells them to install it"
 else
     bad "and README.md tells them to install it" "no mention of fuse in README.md"

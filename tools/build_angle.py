@@ -84,6 +84,29 @@ if VULKAN_LOADER:
     TARGETS.append("third_party/vulkan-loader/src:libvulkan")
 
 
+def is_sdk_version(name):
+    """10.0.N.N -- a Windows 10/11 SDK directory name."""
+    if not name.startswith("10.0."):
+        return False
+    parts = name[len("10.0."):].split(".")
+    return len(parts) == 2 and all(p.isdecimal() for p in parts)
+
+
+def set_sdk_version(text, sdk):
+    """Every line that opens with SDK_VERSION = '1.2.3' gets sdk instead."""
+    head = "SDK_VERSION = '"
+    lines = text.split("\n")
+    for n, line in enumerate(lines):
+        if not line.startswith(head):
+            continue
+        end = len(head)
+        while end < len(line) and line[end] in "0123456789.":
+            end += 1
+        if end > len(head) and line[end:end + 1] == "'":
+            lines[n] = f"SDK_VERSION = '{sdk}'" + line[end + 1:]
+    return "\n".join(lines)
+
+
 def use_installed_windows_sdk(angle):
     """Point Chromium's toolchain at the newest Windows SDK this machine has.
 
@@ -100,9 +123,8 @@ def use_installed_windows_sdk(angle):
     last are chromium/7982 and older; 7977 is Chrome 152's release branch). Move
     the pin past that and the runner needs the newer SDK installed first.
     """
-    import re
     inc = r"C:\Program Files (x86)\Windows Kits\10\Include"
-    found = sorted((d for d in os.listdir(inc) if re.fullmatch(r"10\.0\.\d+\.\d+", d)
+    found = sorted((d for d in os.listdir(inc) if is_sdk_version(d)
                     and os.path.isdir(os.path.join(inc, d, "um"))),
                    key=lambda v: tuple(int(x) for x in v.split(".")))
     if not found:
@@ -111,7 +133,7 @@ def use_installed_windows_sdk(angle):
     for rel in ("build/toolchain/win/setup_toolchain.py", "build/vs_toolchain.py"):
         path = os.path.join(angle, rel)
         text = open(path).read()
-        new = re.sub(r"^SDK_VERSION = '[0-9.]+'", f"SDK_VERSION = '{sdk}'", text, flags=re.M)
+        new = set_sdk_version(text, sdk)
         if new == text and f"SDK_VERSION = '{sdk}'" not in text:
             sys.exit(f"build_angle: no SDK_VERSION line to rewrite in {rel}")
         open(path, "w").write(new)

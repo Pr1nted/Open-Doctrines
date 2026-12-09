@@ -9,7 +9,7 @@ Nothing is drawn by hand, which is the rule the download page set.
 Writes docs/trailer/assets/.  Run it again after changing the palette; it is
 idempotent and overwrites.
 """
-import os, re, subprocess, sys
+import os, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT  = os.path.join(ROOT, "docs/trailer/assets")
@@ -63,7 +63,15 @@ def platform_marks():
     this stops rather than silently relabelling every mark.
     """
     html = open(os.path.join(ROOT, "packaging/web/site/download.html")).read()
-    svgs = re.findall(r"<svg[^>]*>.*?</svg>", html, re.S)
+    svgs = []
+    i = html.find("<svg")
+    while i >= 0:
+        gt = html.find(">", i + 4)
+        end = html.find("</svg>", gt + 1) if gt >= 0 else -1
+        if end < 0:
+            break
+        svgs.append(html[i:end + len("</svg>")])
+        i = html.find("<svg", end + len("</svg>"))
     assert len(svgs) == 9, "download.html has %d icons, expected 9" % len(svgs)
     names = ["windows", "apple", "linux", "haiku", "chromeos", "freebsd", "openbsd", "netbsd", "templeos"]
     for name, svg in zip(names, svgs):
@@ -84,7 +92,15 @@ def browser_mark():
         sys.exit("missing %s -- fetch lucide-static icons/app-window.svg" % src)
     s = open(src).read()
     assert "<svg" in s, "not an SVG: %s" % src
-    s = re.sub(r'stroke="[^"]*"', 'stroke="%s"' % TEXT, s)
+    parts, i = [], 0
+    while True:
+        a = s.find('stroke="', i)
+        b = s.find('"', a + len('stroke="')) if a >= 0 else -1
+        if b < 0:
+            break
+        parts.append(s[i:a] + 'stroke="%s"' % TEXT)
+        i = b + 1
+    s = "".join(parts) + s[i:]
     rsvg(s, os.path.join(OUT, "mark-browser.png"), 256, 256)
 
 if __name__ == "__main__":

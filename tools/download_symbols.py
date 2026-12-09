@@ -50,7 +50,6 @@ PAUSE below is deliberate -- do not remove it to make this faster.
 
 import json
 import os
-import re
 import sys
 import time
 import urllib.parse
@@ -138,9 +137,303 @@ def api(params):
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.load(r)
 
+# ── text scanning ──────────────────────────────────────────────────────────
+#
+# String scanning in place of patterns. Case-insensitive matches compare
+# against fold(), which lowercases one character at a time so every index
+# still lines up with the original text. The four extra characters are the
+# ones that also match an ASCII letter case-insensitively: dotted and dotless
+# I, long s and the Kelvin sign.
+
+_FOLD_EXTRA = {"İ": "i", "ı": "i", "ſ": "s", "K": "k"}
+
+
+def _fold(s):
+    out = []
+    for c in s:
+        low = c.lower()
+        out.append(_FOLD_EXTRA.get(c) or (low if len(low) == 1 else c))
+    return "".join(out)
+
+
+def _is_word(c):
+    return c.isalnum() or c == "_"
+
+
+def _skip_ws(s, i):
+    while i < len(s) and s[i].isspace():
+        i += 1
+    return i
+
+
+def _skip_word(s, i):
+    while i < len(s) and _is_word(s[i]):
+        i += 1
+    return i
+
+
+def _ends_tag(s, i, ws_ok):
+    r"""End of `\s*>` (ws_ok) or `>` at s[i:], else -1."""
+    if ws_ok:
+        i = _skip_ws(s, i)
+    return i + 1 if s.startswith(">", i) else -1
+
+
+def _cut(s, spans):
+    """s with each (start, end) span removed; spans ascend and do not overlap."""
+    out, at = [], 0
+    for a, b in spans:
+        out.append(s[at:a])
+        at = b
+    out.append(s[at:])
+    return "".join(out)
+
+
+def _remove(s, find_at, needle, key=None):
+    """Remove every non-overlapping match. find_at(i) -> end or -1, tried at
+    each occurrence of `needle` in `key` (s, or its fold) from left to right."""
+    key = s if key is None else key
+    spans, i = [], key.find(needle)
+    while i != -1:
+        end = find_at(i)
+        if end != -1:
+            spans.append((i, end))
+            i = key.find(needle, end if end > i else i + 1)
+        else:
+            i = key.find(needle, i + 1)
+    return _cut(s, spans)
+
+
+def _element_end(s, key, i, name):
+    r"""`<name\b.*?</name\s*>` at i (in fold `key`): its end, or -1."""
+    j = i + 1 + len(name)
+    if j < len(s) and _is_word(s[j]):
+        return -1
+    close = "</" + name
+    q = key.find(close, j)
+    while q != -1:
+        end = _ends_tag(s, q + len(close), True)
+        if end != -1:
+            return end
+        q = key.find(close, q + 1)
+    return -1
+
+
+def _self_closing_end(s, j):
+    """`[^>]*/>` at j: its end, or -1."""
+    gt = s.find(">", j)
+    return gt + 1 if gt != -1 and gt - 1 >= j and s[gt - 1] == "/" else -1
+
+
+def _prefixed_name(s, i):
+    r"""`<(\w+):(\w+)\b` at i: (prefix, local, end) or None."""
+    j = _skip_word(s, i + 1)
+    if j == i + 1 or not s.startswith(":", j):
+        return None
+    k = _skip_word(s, j + 1)
+    if k == j + 1:
+        return None
+    return s[i + 1:j], s[j + 1:k], k
+
+
+def _quoted_attr_end(s, i):
+    r"""`\s*=\s*"[^"]*"` at i: its end, or -1."""
+    i = _skip_ws(s, i)
+    if not s.startswith("=", i):
+        return -1
+    i = _skip_ws(s, i + 1)
+    if not s.startswith('"', i):
+        return -1
+    q = s.find('"', i + 1)
+    return -1 if q == -1 else q + 1
+
+
+def _whiten(s, prop, form):
+    """Recolour `prop` white unless its value starts with none (any case).
+
+    form "=":  prop = "x"  -> prop="#fff"
+    form ":":  prop : x    -> prop:#fff, the value running to ; or "
+    """
+    key = _fold(s)
+    out, at, i = [], 0, key.find(prop)
+    while i != -1:
+        j = _skip_ws(s, i + len(prop))
+        end = -1
+        if form == "=" and s.startswith("=", j):
+            k = _skip_ws(s, j + 1)
+            if s.startswith('"', k) and not key.startswith("none", k + 1):
+                q = s.find('"', k + 1)
+                if q != -1:
+                    end = q + 1
+        elif form == ":" and s.startswith(":", j):
+            k = _skip_ws(s, j + 1)
+            ok = k < len(s) and s[k] not in ';"' and not key.startswith("none", k)
+            if not ok and k > j + 1:
+                # The space before the value can be taken as the value's own
+                # first character, so "fill: none" and "fill: ;" match too.
+                k -= 1
+                ok = True
+            if ok:
+                end = k
+                while end < len(s) and s[end] not in ';"':
+                    end += 1
+        if end != -1:
+            out.append(s[at:i])
+            out.append(prop + ('="#fff"' if form == "=" else ":#fff"))
+            at = end
+            i = key.find(prop, end)
+        else:
+            i = key.find(prop, i + 1)
+    out.append(s[at:])
+    return "".join(out)
+
+
+def _tag_end(s, j):
+    """`[^>]*>` at j: its end, or -1."""
+    gt = s.find(">", j)
+    return -1 if gt == -1 else gt + 1
+
+
+def _pi_end(s, i):
+    """`<?xml[^>]*?>` at i: its end, or -1."""
+    gt = s.find(">", i + 5)
+    return gt + 1 if gt != -1 and gt - 1 >= i + 5 and s[gt - 1] == "?" else -1
+
+
+def _script_end(s, key, i):
+    r"""`<script\b.*?</script>` at i (any case): its end, or -1."""
+    if i + 7 < len(s) and _is_word(s[i + 7]):
+        return -1
+    q = key.find("</script>", i + 7)
+    return -1 if q == -1 else q + 9
+
+
+def _comment_end(s, i):
+    """`<!--.*?-->` at i: its end, or -1."""
+    q = s.find("-->", i + 4)
+    return -1 if q == -1 else q + 3
+
+
+def _empty_defs_end(s, i):
+    r"""`<defs\b[^>]*/>` at i: its end, or -1."""
+    if i + 5 < len(s) and _is_word(s[i + 5]):
+        return -1
+    return _self_closing_end(s, i + 5)
+
+
+def _prefixed_empty_end(s, i):
+    r"""`<p:name\b[^>]*?/>` at i: its end, or -1."""
+    n = _prefixed_name(s, i)
+    return -1 if n is None else _self_closing_end(s, n[2])
+
+
+def _prefixed_element_end(s, i):
+    r"""`<p:name\b.*?</p:name\s*>` at i: its end, or -1."""
+    n = _prefixed_name(s, i)
+    if n is None:
+        return -1
+    close = "</" + n[0] + ":" + n[1]
+    q = s.find(close, n[2])
+    while q != -1:
+        end = _ends_tag(s, q + len(close), True)
+        if end != -1:
+            return end
+        q = s.find(close, q + 1)
+    return -1
+
+
+def _remove_ws_led(s, find_at):
+    """Remove every non-overlapping match that starts with a whitespace
+    character. find_at(i) -> end or -1, tried at each one in turn."""
+    spans, i = [], 0
+    while i < len(s):
+        if s[i].isspace():
+            end = find_at(i)
+            if end != -1:
+                spans.append((i, end))
+                i = end
+                continue
+        i += 1
+    return _cut(s, spans)
+
+
+def _on_attr_end(s, key, i):
+    r"""`\son\w+\s*=\s*"[^"]*"` at i (any case): its end, or -1."""
+    if not key.startswith("on", i + 1):
+        return -1
+    j = _skip_word(s, i + 3)
+    return -1 if j == i + 3 else _quoted_attr_end(s, j)
+
+
+def _xmlns_attr_end(s, i):
+    r"""`\sxmlns:\w+\s*=\s*"[^"]*"` at i: its end, or -1."""
+    if not s.startswith("xmlns:", i + 1):
+        return -1
+    j = _skip_word(s, i + 7)
+    return -1 if j == i + 7 else _quoted_attr_end(s, j)
+
+
+def _prefixed_attr_end(s, i):
+    r"""`\s\w+:\w+\s*=\s*"[^"]*"` at i: its end, or -1."""
+    j = _skip_word(s, i + 1)
+    if j == i + 1 or not s.startswith(":", j):
+        return -1
+    k = _skip_word(s, j + 1)
+    return -1 if k == j + 1 else _quoted_attr_end(s, k)
+
+
+def _viewbox(svg):
+    """The first non-empty viewBox = "..." value, or None."""
+    at = svg.find("viewBox")
+    while at != -1:
+        i = _skip_ws(svg, at + len("viewBox"))
+        if svg.startswith("=", i):
+            i = _skip_ws(svg, i + 1)
+            if svg.startswith('"', i):
+                q = svg.find('"', i + 1)
+                if q > i + 1:
+                    return svg[i + 1:q]
+        at = svg.find("viewBox", at + 1)
+    return None
+
+
+def _split_runs(s, seps):
+    """Split at every run of `seps` characters, keeping empty end pieces."""
+    out, cur, i = [], 0, 0
+    while i < len(s):
+        if s[i] in seps:
+            j = i
+            while j < len(s) and s[j] in seps:
+                j += 1
+            out.append(s[cur:i])
+            cur = i = j
+        else:
+            i += 1
+    out.append(s[cur:])
+    return out
+
+
+def _number_attr(svg, name):
+    """The digits-and-dots that open `<space>name = "...`, or None."""
+    at = svg.find(name)
+    while at != -1:
+        if at > 0 and svg[at - 1].isspace():
+            i = _skip_ws(svg, at + len(name))
+            if svg.startswith("=", i):
+                i = _skip_ws(svg, i + 1)
+                if svg.startswith('"', i):
+                    j = i + 1
+                    while j < len(svg) and (svg[j].isdecimal() or svg[j] == "."):
+                        j += 1
+                    if j > i + 1:
+                        return svg[i + 1:j]
+        at = svg.find(name, at + 1)
+    return None
+
 
 def strip_html(v):
-    return re.sub(r"<[^>]*>", "", v or "").strip()
+    v = v or ""
+    return _remove(v, lambda i: _tag_end(v, i + 1), "<").strip()
 
 
 def fetch(title):
@@ -166,28 +459,39 @@ def fetch(title):
 
 def viewport(svg):
     """Source width/height, from the viewBox if it has one."""
-    vb = re.search(r'viewBox\s*=\s*"([^"]+)"', svg)
-    if vb:
-        p = [float(x) for x in re.split(r"[ ,]+", vb.group(1).strip())]
+    vb = _viewbox(svg)
+    if vb is not None:
+        p = [float(x) for x in _split_runs(vb.strip(), " ,")]
         if len(p) == 4:
             return p[0], p[1], p[2], p[3]
-    w = re.search(r'\swidth\s*=\s*"([\d.]+)', svg)
-    h = re.search(r'\sheight\s*=\s*"([\d.]+)', svg)
-    return 0.0, 0.0, float(w.group(1)) if w else BOX, float(h.group(1)) if h else BOX
+    w = _number_attr(svg, "width")
+    h = _number_attr(svg, "height")
+    return 0.0, 0.0, float(w) if w else BOX, float(h) if h else BOX
 
 
 def convert(svg_bytes, name):
     """Commons SVG -> a white, correctly framed game symbol."""
     s = svg_bytes.decode("utf-8", "replace")
-    s = re.sub(r"<\?xml[^>]*\?>", "", s)
-    s = re.sub(r"<!DOCTYPE[^>]*>", "", s, flags=re.I)
-    s = re.sub(r"<script\b.*?</script>", "", s, flags=re.S | re.I)
-    s = re.sub(r"\son\w+\s*=\s*\"[^\"]*\"", "", s, flags=re.I)
-    s = re.sub(r"<!--.*?-->", "", s, flags=re.S)
+    s = _remove(s, lambda i: _pi_end(s, i), "<?xml")
+    k = _fold(s)
+    s = _remove(s, lambda i: _tag_end(s, i + 9), "<!doctype", k)
+    k = _fold(s)
+    s = _remove(s, lambda i: _script_end(s, k, i), "<script", k)
+    k = _fold(s)
+    s = _remove_ws_led(s, lambda i: _on_attr_end(s, k, i))
+    s = _remove(s, lambda i: _comment_end(s, i), "<!--")
 
     minx, miny, w, h = viewport(s)
-    inner = re.sub(r"^.*?<svg[^>]*>", "", s, flags=re.S)
-    inner = re.sub(r"</svg>\s*$", "", inner, flags=re.S).strip()
+    inner = s
+    at = s.find("<svg")
+    if at != -1:
+        gt = s.find(">", at + 4)
+        if gt != -1:
+            inner = s[gt + 1:]
+    end = inner.rfind("</svg>")
+    if end != -1 and not inner[end + 6:].strip():
+        inner = inner[:end]
+    inner = inner.strip()
 
     # Editor cruft, and the reason it cannot simply be carried across: half of
     # Commons is Inkscape output, which uses inkscape: and sodipodi: prefixes
@@ -197,22 +501,25 @@ def convert(svg_bytes, name):
     #
     # <defs> goes too: it holds gradients and symbols for <use>, neither of
     # which nanosvg implements, so it is weight that can only mislead.
-    inner = re.sub(r"<defs\b.*?</defs\s*>", "", inner, flags=re.S | re.I)
-    inner = re.sub(r"<defs\b[^>]*/>", "", inner, flags=re.I)
-    inner = re.sub(r"<metadata\b.*?</metadata\s*>", "", inner, flags=re.S | re.I)
+    k = _fold(inner)
+    inner = _remove(inner, lambda i: _element_end(inner, k, i, "defs"), "<defs", k)
+    k = _fold(inner)
+    inner = _remove(inner, lambda i: _empty_defs_end(inner, i), "<defs", k)
+    k = _fold(inner)
+    inner = _remove(inner, lambda i: _element_end(inner, k, i, "metadata"), "<metadata", k)
     # Prefixed ELEMENTS (<inkscape:foo .../>, <sodipodi:bar>...</sodipodi:bar>).
-    inner = re.sub(r"<(\w+):(\w+)\b[^>]*?/>", "", inner)
-    inner = re.sub(r"<(\w+):(\w+)\b.*?</\1:\2\s*>", "", inner, flags=re.S)
+    inner = _remove(inner, lambda i: _prefixed_empty_end(inner, i), "<")
+    inner = _remove(inner, lambda i: _prefixed_element_end(inner, i), "<")
     # Prefixed ATTRIBUTES, and the xmlns: declarations that bound them.
-    inner = re.sub(r'\sxmlns:\w+\s*=\s*"[^"]*"', "", inner)
-    inner = re.sub(r'\s\w+:\w+\s*=\s*"[^"]*"', "", inner)
+    inner = _remove_ws_led(inner, lambda i: _xmlns_attr_end(inner, i))
+    inner = _remove_ws_led(inner, lambda i: _prefixed_attr_end(inner, i))
 
     # Every colour becomes white. fill="none" is left alone -- it means "do not
     # paint this", which is a shape decision, not a colour.
-    inner = re.sub(r'fill\s*=\s*"(?!none)[^"]*"', 'fill="#fff"', inner, flags=re.I)
-    inner = re.sub(r'stroke\s*=\s*"(?!none)[^"]*"', 'stroke="#fff"', inner, flags=re.I)
-    inner = re.sub(r'fill\s*:\s*(?!none)[^;"]+', 'fill:#fff', inner, flags=re.I)
-    inner = re.sub(r'stroke\s*:\s*(?!none)[^;"]+', 'stroke:#fff', inner, flags=re.I)
+    inner = _whiten(inner, "fill", "=")
+    inner = _whiten(inner, "stroke", "=")
+    inner = _whiten(inner, "fill", ":")
+    inner = _whiten(inner, "stroke", ":")
 
     scale = BOX / max(w, h)                       # fit, never stretch
     tx = -(w * scale) / 2.0 - minx * scale

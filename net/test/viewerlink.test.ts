@@ -25,7 +25,7 @@ describe("the token itself", () => {
         // to somebody squinting at 480p.
         const t = mintToken(new Uint8Array(Array.from({ length: 16 }, (_, i) => i * 7)));
         expect(t).toHaveLength(10);
-        expect(t).not.toMatch(/[lo01]/);
+        expect([...t].filter((c) => "lo01".includes(c))).toEqual([]);
         expect(isToken(t)).toBe(true);
     });
     it("refuses anything that is not one", () => {

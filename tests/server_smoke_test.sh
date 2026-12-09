@@ -141,8 +141,8 @@ run_until_verdict() {                 # run_until_verdict <seconds> <log> <cmd..
 # unsigned machine has ever executed, which is how it came to be unreachable
 # in the first place.
 verdict_of() {                        # verdict_of <log> -> gate|session|broken
-    if grep -qi "sign in and register" "$1"; then echo gate
-    elif grep -q "session open" "$1";     then echo session
+    if grep -Fqi "sign in and register" "$1"; then echo gate
+    elif grep -Fq "session open" "$1";     then echo session
     else echo broken; fi
 }
 
@@ -163,7 +163,7 @@ drop_saves_named_in() {               # drop_saves_named_in <log>
 }
 
 # 1. It runs at all, and says what it is.
-if "$srv" --help 2>&1 | grep -q "dedicated server"; then ok "--help runs and names itself"
+if "$srv" --help 2>&1 | grep -Fq "dedicated server"; then ok "--help runs and names itself"
 else bad "--help runs and names itself"; fi
 
 # 2. A default config is written and is valid JSON-with-comments that the
@@ -173,14 +173,15 @@ cfg="$work/server.json"
 "$srv" --write-config --config "$cfg" >/dev/null 2>&1
 if [ -s "$cfg" ]; then ok "--write-config writes a file"; else bad "--write-config writes a file"; fi
 for key in '"map"' '"port"' '"max-players"' '"tunnel"' '"auto.start-at-players"'; do
-    grep -q "$key" "$cfg" || bad "default config contains $key"
+    grep -Fq "$key" "$cfg" || bad "default config contains $key"
 done
-grep -q '"map"' "$cfg" && ok "default config has the settings it documents"
+grep -Fq '"map"' "$cfg" && ok "default config has the settings it documents"
 
 # The map id must round-trip as TEXT. It is all digits, and a writer that
 # guessed the type from the value wrote it as the number 1914 -- which happens
 # to work, and would turn a map called 007 into 7.
-if grep -q '"map": *"' "$cfg"; then ok "the map id is quoted, not written as a number"
+# '"map":', any spaces, then '"'.
+if awk '{ s = $0; while ((j = index(s, "\"map\":")) > 0) { s = substr(s, j + 6); while (substr(s, 1, 1) == " ") s = substr(s, 2); if (substr(s, 1, 1) == "\"") { f = 1; exit } } } END { exit !f }' "$cfg"; then ok "the map id is quoted, not written as a number"
 else bad "the map id is quoted, not written as a number"; fi
 
 # 3. A BROKEN config is refused, not silently ignored. Falling back to defaults
@@ -199,9 +200,9 @@ fi
 for map in 1914 1939 map; do
     out="$work/check-$map.log"
     if "$srv" --config "$cfg" --data "$root/data/" --map "$map" --check > "$out" 2>&1; then
-        if grep -q "world loaded:" "$out"; then
+        if grep -Fq "world loaded:" "$out"; then
             ok "--check loads $map"
-            note "$(grep -o 'world loaded:.*' "$out" | head -1)"
+            note "$(awk '(i = index($0, "world loaded:")) { print substr($0, i) }' "$out" | head -1)"
         else
             bad "--check loads $map"
             note "exited 0 but never reported a world"
@@ -217,7 +218,7 @@ if "$srv" --config "$cfg" --data "$root/data/" --map "no-such-map" --check \
         > "$work/badmap.log" 2>&1; then
     bad "an unknown map is refused"
 else
-    grep -qi "no map called" "$work/badmap.log" \
+    grep -Fqi "no map called" "$work/badmap.log" \
         && ok "an unknown map is refused, by name" \
         || bad "an unknown map is refused, by name"
 fi
@@ -228,15 +229,42 @@ fi
 #     to every player who tries to join.
 modcfg="$work/mods.json"
 "$srv" --write-config --config "$modcfg" >/dev/null 2>&1
-"$PYBIN" - "$modcfg" <<'EOF' 2>/dev/null || sed -i.bak 's/"mods": *"[^"]*"/"mods": "no-such-mod"/' "$modcfg"
-import re, sys, pathlib
+# Both halves set every '"mods": "<anything>"' to "no-such-mod"; the awk one,
+# for a machine without Python, does the first on each line.
+"$PYBIN" - "$modcfg" <<'EOF' 2>/dev/null || { cp "$modcfg" "$modcfg.bak" && awk '{
+    pre = ""; s = $0
+    while ((j = index(s, "\"mods\":")) > 0) {
+        k = j + 7; while (substr(s, k, 1) == " ") k++
+        if (substr(s, k, 1) == "\"" && (e = index(substr(s, k + 1), "\"")) > 0) {
+            s = substr(s, 1, j - 1) "\"mods\": \"no-such-mod\"" substr(s, k + 1 + e); break
+        }
+        pre = pre substr(s, 1, j); s = substr(s, j + 1)
+    }
+    print pre s }' "$modcfg.bak" > "$modcfg"; }
+import sys, pathlib
 p = pathlib.Path(sys.argv[1]); t = p.read_text()
-p.write_text(re.sub(r'"mods": *"[^"]*"', '"mods": "no-such-mod"', t))
+out, i = [], 0
+while True:
+    j = t.find('"mods":', i)
+    if j < 0:
+        break
+    k = j + 7
+    while k < len(t) and t[k] == ' ':
+        k += 1
+    e = t.find('"', k + 1) if k < len(t) and t[k] == '"' else -1
+    if e >= 0:
+        out.append(t[i:j] + '"mods": "no-such-mod"')
+        i = e + 1
+    else:
+        out.append(t[i:j + 1])
+        i = j + 1
+out.append(t[i:])
+p.write_text("".join(out))
 EOF
 if "$srv" --config "$modcfg" --data "$root/data/" --check > "$work/mods.log" 2>&1; then
     bad "a required mod that is not installed refuses at startup"
 else
-    grep -qi "requires 'no-such-mod'" "$work/mods.log" \
+    grep -Fqi "requires 'no-such-mod'" "$work/mods.log" \
         && ok "a required mod that is not installed refuses at startup" \
         || bad "a required mod that is not installed refuses at startup"
 fi
@@ -351,7 +379,7 @@ drop_saves_named_in "$out"
 out="$work/console.log"
 printf 'help\nstatus\nstop\n' | "$srv" --config "$cfg" --data "$root/data/" \
     --no-tunnel --port 0 > "$out" 2>&1
-if grep -q "step-go" "$out"; then ok "the console prints its command list"
+if grep -Fq "step-go" "$out"; then ok "the console prints its command list"
 else bad "the console prints its command list"; fi
 drop_saves_named_in "$out"
 

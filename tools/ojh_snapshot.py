@@ -18,7 +18,7 @@ them would read as though they had scored zero.
 """
 from __future__ import annotations
 
-import argparse, json, pathlib, re, sys
+import argparse, json, pathlib, sys
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 # The driver name as OJH writes it -> what to call it, and the chart marker.
@@ -34,9 +34,19 @@ GAMES = {
 }
 
 
+def is_matched_run(name: str) -> bool:
+    """matched-YYYYMMDD: the prefix and exactly eight digits, nothing after."""
+    if not name.startswith("matched-"):
+        return False
+    digits = name[len("matched-"):]
+    if digits.endswith("\n"):
+        digits = digits[:-1]
+    return len(digits) == 8 and digits.isdecimal()
+
+
 def newest_run(root: pathlib.Path) -> pathlib.Path:
     runs = [d for d in (root / "results").iterdir()
-            if d.is_dir() and re.match(r"matched-\d{8}$", d.name)]
+            if d.is_dir() and is_matched_run(d.name)]
     if not runs:
         raise SystemExit("no matched-YYYYMMDD run under results/")
     return max(runs, key=lambda d: d.name)

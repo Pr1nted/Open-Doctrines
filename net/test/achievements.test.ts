@@ -74,7 +74,7 @@ describe("a claim becomes a grant only through the service", () => {
         const play = await startPlay();
         const [d] = await claim(play, ["first_steps"]);
         const [prefix, payload, sig] = (d.token as string).split(".");
-        const edited = JSON.parse(atob(payload!.replace(/-/g, "+").replace(/_/g, "/")));
+        const edited = JSON.parse(atob(payload!.replaceAll("-", "+").replaceAll("_", "/")));
         edited.ach = "world_share_50";
         const forged = `${prefix}.${btoa(JSON.stringify(edited)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")}.${sig}`;
         expect(await verifyGrant(env, forged)).toBeNull();
@@ -113,7 +113,7 @@ describe("time is what a forger cannot fake", () => {
         const play = await startPlay();
         const [d] = await claim(play, ["warmonger"]);
         expect(d.token).toBeUndefined();
-        expect(String(d.refused ?? "")).toMatch(/^requires:/);
+        expect(String(d.refused ?? "").startsWith("requires:")).toBe(true);
     });
 
     it("grants at most a budget's worth in one burst", async () => {

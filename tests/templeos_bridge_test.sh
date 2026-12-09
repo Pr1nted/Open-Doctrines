@@ -71,7 +71,7 @@ if [ "$bridge_rc" -ne 0 ]; then
     echo "the bridge exited $bridge_rc"; tail -20 "$dir/bridge.log"; fail=1
 fi
 
-exchanged=$(grep -oE 'bridge: ([0-9]+) turn' "$dir/bridge.log" | grep -oE '[0-9]+' | head -1)
+exchanged=$(awk '{ s = $0; while ((i = index(s, "bridge: ")) > 0) { s = substr(s, i + 8); n = 0; while (n < length(s) && index("0123456789", substr(s, n + 1, 1))) n++; if (n && substr(s, n + 1, 5) == " turn") { print substr(s, 1, n); exit } } }' "$dir/bridge.log")
 if [ "${exchanged:-0}" -lt "$turns" ]; then
     echo "only ${exchanged:-0} of $turns turns were exchanged"
     tail -20 "$dir/bridge.log"; fail=1

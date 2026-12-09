@@ -36,6 +36,31 @@ ROOT="$(cd "$ROOT" && pwd)"
 GUEST="$ROOT/tools/qemu_guest.sh"
 LOGDIR="${OD_PREFLIGHT_LOGS:-$ROOT/build/preflight}"
 
+# awk helpers for the test binaries' summary line, "<n> checks, <m> failed".
+# has_checks_failed(s): s contains "checks, <digits> failed".
+# last_count(s): the last "<digits> checks, <digits> failed" in s, or "".
+PF_CHECKS_AWK='
+function isdig(c) { return c != "" && index("0123456789", c) > 0 }
+function has_checks_failed(s,    i, e) {
+    while ((i = index(s, "checks, ")) > 0) {
+        e = i + 8; while (isdig(substr(s, e, 1))) e++
+        if (e > i + 8 && substr(s, e, 7) == " failed") return 1
+        s = substr(s, i + 8)
+    }
+    return 0
+}
+function last_count(s,    r, i, a, b, e) {
+    r = ""
+    while ((i = index(s, " checks, ")) > 0) {
+        a = i; while (a > 1 && isdig(substr(s, a - 1, 1))) a--
+        b = i + 9; e = b; while (isdig(substr(s, e, 1))) e++
+        if (a < i && e > b && substr(s, e, 7) == " failed") {
+            r = substr(s, a, e + 7 - a); s = substr(s, e + 7)
+        } else s = substr(s, b)
+    }
+    return r
+}'
+
 bold()  { printf '\033[1m%s\033[0m\n' "$*"; }
 green() { printf '\033[32m%s\033[0m\n' "$*"; }
 red()   { printf '\033[31m%s\033[0m\n' "$*"; }
@@ -115,7 +140,7 @@ run_stage() {   # run_stage <name> <description> <command...>
     else
         local dt=$(( $(date +%s) - t0 ))
         red "   FAIL (${dt}s) -- $log"
-        tail -12 "$log" | sed 's/^/     /'
+        tail -12 "$log" | awk '{print "     " $0}'
         record "$name" fail "${dt}s" "$desc"
     fi
     finish_now
@@ -212,7 +237,7 @@ stage_multiplayer() {
 
     node "$ROOT/tests/mock_issuer.mjs" --port "$MOCK_PORT" > "$MP_DIR/issuer.log" 2>&1 &
     local waited=0
-    while ! grep -q "mock-issuer ready" "$MP_DIR/issuer.log" 2>/dev/null; do
+    while ! grep -Fq "mock-issuer ready" "$MP_DIR/issuer.log" 2>/dev/null; do
         sleep 0.2; waited=$((waited+1))
         [ "$waited" -gt 100 ] && { echo "the stand-in account service never came up"; cat "$MP_DIR/issuer.log"; return 1; }
     done
@@ -225,16 +250,16 @@ stage_multiplayer() {
         local log="$1"
         for _ in $(seq 1 90); do
             sleep 1
-            if grep -q "Ctrl-C to stop" "$log" 2>/dev/null; then
+            if grep -Fq "Ctrl-C to stop" "$log" 2>/dev/null; then
                 # tr -d CR: a Windows host writes CRLF, so the code came out
                 # as "TEST-GAME\r" and the client politely asked for a
                 # different game -- reported as "that server is running a
                 # different game to the one you asked for", which is true and
                 # says nothing about the carriage return that caused it.
-                grep -o "join code : .*" "$log" | head -1 | sed "s/join code : //" | tr -d '\r'
+                awk '{ i = index($0, "join code : "); if (i) { print substr($0, i + 12); exit } }' "$log" | tr -d '\r'
                 return 0
             fi
-            grep -q "^FAIL" "$log" 2>/dev/null && break
+            awk 'index($0, "FAIL") == 1 { f = 1; exit } END { exit !f }' "$log" 2>/dev/null && break
         done
         return 1
     }
@@ -370,7 +395,7 @@ stage_multiplayer() {
             "$bin" "$issuer" connect "127.0.0.1:$wport" "$wcode" mac-client || rc=1
         else
             echo "  FAIL  $PF_WIN never came up as a host"
-            tr -d '\r' < "$MP_DIR/win-host.log" | tail -5 | sed 's/^/          /'; rc=1
+            tr -d '\r' < "$MP_DIR/win-host.log" | tail -5 | awk '{print "          " $0}'; rc=1
         fi
         ssh "$PF_WIN" 'taskkill /im NetConnectTest.exe /f' >/dev/null 2>&1 || true
         pkill -f "ssh .*-L $wport:127.0.0.1:$GAME_PORT" 2>/dev/null || true
@@ -444,7 +469,7 @@ stage_saves() {
             echo "  ok    it reads a save written here"
         else
             echo "  FAIL  it reads a save written here"
-            tail -8 "$SV_DIR/$g-verify-mac.log" | sed 's/^/          /'; rc=1
+            tail -8 "$SV_DIR/$g-verify-mac.log" | awk '{print "          " $0}'; rc=1
         fi
 
         # Its save, read here.
@@ -459,13 +484,13 @@ stage_saves() {
                 # are the checks that PASSED, so a tail printed "ok turn 3:
                 # army count" six times and the word FAILURES, and said
                 # nothing about what failed.
-                sed -n "/^FAILURES/,\$p" "$SV_DIR/mac-verify-$g.log" | head -12 | sed "s/^/          /"
-                grep -E "^ *FAIL" "$SV_DIR/mac-verify-$g.log" | head -6 | sed "s/^/          /"
+                awk 'index($0, "FAILURES") == 1 { p = 1 } p' "$SV_DIR/mac-verify-$g.log" | head -12 | awk '{print "          " $0}'
+                awk '{ s = $0; while (substr(s, 1, 1) == " ") s = substr(s, 2); if (index(s, "FAIL") == 1) print }' "$SV_DIR/mac-verify-$g.log" | head -6 | awk '{print "          " $0}'
                 rc=1
             fi
         else
             echo "  FAIL  it emits a save"
-            tail -5 "$SV_DIR/$g-emit.log" | sed 's/^/          /'; rc=1
+            tail -5 "$SV_DIR/$g-emit.log" | awk '{print "          " $0}'; rc=1
         fi
         # The size, every time, pass or fail: a truncated transfer is the one
         # way this fails that looks like a verification failure.
@@ -483,7 +508,7 @@ stage_saves() {
                 echo "  ok    this machine reads a save written there ($(wc -c < "$SV_DIR/windows.odsv" | tr -d ' ') bytes)"
             else
                 echo "  FAIL  this machine reads a save written there"
-                sed -n "/^FAILURES/,\$p" "$SV_DIR/mac-verify-windows.log" | head -8 | sed "s/^/          /"; rc=1
+                awk 'index($0, "FAILURES") == 1 { p = 1 } p' "$SV_DIR/mac-verify-windows.log" | head -8 | awk '{print "          " $0}'; rc=1
             fi
         else
             echo "  FAIL  it emits a save"; rc=1
@@ -495,7 +520,7 @@ stage_saves() {
             echo "  ok    it reads a save written here"
         else
             echo "  FAIL  it reads a save written here"
-            tr -d '\r' < "$SV_DIR/windows-verify-mac.log" | tail -6 | sed 's/^/          /'; rc=1
+            tr -d '\r' < "$SV_DIR/windows-verify-mac.log" | tail -6 | awk '{print "          " $0}'; rc=1
         fi
     else
         echo
@@ -564,10 +589,10 @@ stage_mods() {
             ssh $OD_SSH_OPTS "$OD_SSH_HOST" "rm -rf ~/modmgr_scratch" >/dev/null 2>&1
             if ssh $OD_SSH_OPTS "$OD_SSH_HOST" \
                    "~/src/build/$t $args" > "/tmp/pf-mods-$g-$t.log" 2>&1; then
-                echo "  ok    $t -- $(grep -oE '[0-9]+ checks, [0-9]+ failed' "/tmp/pf-mods-$g-$t.log" | tail -1)"
+                echo "  ok    $t -- $(awk "$PF_CHECKS_AWK"' { m = last_count($0); if (m != "") r = m } END { if (r != "") print r }' "/tmp/pf-mods-$g-$t.log")"
             else
                 echo "  FAIL  $t"
-                grep -E "^ *FAIL|checks, [0-9]+ failed" "/tmp/pf-mods-$g-$t.log" | head -6 | sed 's/^/          /'
+                awk "$PF_CHECKS_AWK"' { s = $0; while (substr(s, 1, 1) == " ") s = substr(s, 2); if (index(s, "FAIL") == 1 || has_checks_failed(s)) print }' "/tmp/pf-mods-$g-$t.log" | head -6 | awk '{print "          " $0}'
                 rc=1
             fi
         done

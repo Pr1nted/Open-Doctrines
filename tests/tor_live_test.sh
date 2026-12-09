@@ -27,12 +27,13 @@ start_server "$work/server.log" || { bad "the server opens a session"; tail -20 
 ok "the server opens a session"
 addr=""
 for _ in $(seq 1 600); do
-    addr="$(sed -n 's/.*address: \(ws:\/\/[a-z2-7]*\.onion\).*/\1/p' "$work/server.log" | head -1)"
+    # "ws://<base32>.onion" after the last "address: " on a line that has one.
+    addr="$(awk '{ s = $0; r = ""; while ((i = index(s, "address: ws://")) > 0) { s = substr(s, i + 9); n = 5; while (n < length(s) && index("abcdefghijklmnopqrstuvwxyz234567", substr(s, n + 1, 1))) n++; if (substr(s, n + 1, 6) == ".onion") r = substr(s, 1, n + 6) } if (r != "") { print r; exit } }' "$work/server.log")"
     [ -n "$addr" ] && break
-    grep -q "tunnel failed" "$work/server.log" && break
+    grep -Fq "tunnel failed" "$work/server.log" && break
     sleep 1
 done
-check "it publishes an onion address" "[ -n '$addr' ]" "$(grep -iE 'tor|tunnel' "$work/server.log" | tail -3)"
+check "it publishes an onion address" "[ -n '$addr' ]" "$(grep -Fi -e tor -e tunnel "$work/server.log" | tail -3)"
 [ -n "$addr" ] || exit 1
 echo "      $addr"
 check "the onion keys are kept with the campaign" "[ -f '$work/data/onion-service/onion/hostname' ]"
@@ -43,8 +44,8 @@ sp=$(( 30000 + RANDOM % 20000 ))
 mkdir -p "$work/playertor"
 "$tor" --SocksPort "$sp" --DataDirectory "$work/playertor" --Log "notice stdout" > "$work/playertor.log" 2>&1 &
 pids+=("$!")
-for _ in $(seq 1 180); do grep -q "Bootstrapped 100%" "$work/playertor.log" && break; sleep 1; done
-check "the player's Tor bootstraps" "grep -q 'Bootstrapped 100%' '$work/playertor.log'"
+for _ in $(seq 1 180); do grep -Fq "Bootstrapped 100%" "$work/playertor.log" && break; sleep 1; done
+check "the player's Tor bootstraps" "grep -Fq 'Bootstrapped 100%' '$work/playertor.log'"
 
 # A freshly published onion can take a while to be findable; try for up to
 # five minutes, as a player pressing Join again would.
@@ -52,13 +53,13 @@ joined=0
 for attempt in $(seq 1 10); do
     "$cli" --issuer "$issuer" --address "$addr" --code TEST-GAME --token dev-bob \
            --tor-port "$sp" --claim-index 0 --submit --seconds 90 --until ACKED > "$work/bob.log" 2>&1
-    grep -q "^ACKED" "$work/bob.log" && { joined=1; break; }
-    echo "      attempt $attempt: $(grep -E 'REJECTED|DISCONNECTED|TIMEOUT' "$work/bob.log" | head -1)"
+    cut -c1-5 "$work/bob.log" | grep -Fqx ACKED && { joined=1; break; }
+    echo "      attempt $attempt: $(grep -F -e REJECTED -e DISCONNECTED -e TIMEOUT "$work/bob.log" | head -1)"
     sleep 20
 done
 check "a player joins the onion through Tor" "[ '$joined' = 1 ]" "$(tail -3 "$work/bob.log")"
 check "and plays: gets a country, a turn, and their orders in" \
-      "grep -q '^ROSTER me=[1-9]' '$work/bob.log' && grep -q '^TURN 1' '$work/bob.log'"
+      "awk 'index(\$0, \"ROSTER me=\") == 1 && substr(\$0, 11, 1) != \"\" && index(\"123456789\", substr(\$0, 11, 1)) { f = 1; exit } END { exit !f }' '$work/bob.log' && cut -c1-6 '$work/bob.log' | grep -Fqx 'TURN 1'"
 
 # ── a player with no Tor running: the game starts the bundled one ──
 # The game is under way by now, so Carol comes in as a spectator; what is
@@ -76,7 +77,7 @@ if [ -z "${skip_auto:-}" ]; then
            --tor-data "$work/carol" --seconds 240 --until SNAPSHOT \
            > "$work/carol.log" 2>&1
     check "with no Tor running, the game starts its own and joins" \
-          "grep -q '^WELCOMED' '$work/carol.log' && grep -q '^SNAPSHOT' '$work/carol.log'" \
+          "cut -c1-8 '$work/carol.log' | grep -Fqx 'WELCOMED' && cut -c1-8 '$work/carol.log' | grep -Fqx 'SNAPSHOT'" \
           "$(tail -3 "$work/carol.log")"
     check "it kept that Tor's state in its own data directory" "[ -f '$work/carol/tor-client/cached-certs' ] || [ -f '$work/carol/tor-client/state' ]"
     sleep 1

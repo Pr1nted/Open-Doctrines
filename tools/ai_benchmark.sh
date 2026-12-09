@@ -98,12 +98,12 @@ stats=$(
   while [ "$i" -lt "$REPEATS" ]; do
     i=$((i + 1))
     o=$("$BIN" --resource-limit 20 --eval-ai "$MAPS" "$TURNS" "$SEED" 2 --vs-random 2>&1)
-    a=$(printf  '%s\n' "$o" | grep -a 'ADVANTAGE'  | awk '{print $3}' | tr -d 'x')
-    l=$(printf  '%s\n' "$o" | grep -a 'land held'  | awk '{print $4}' | tr -d '%')
-    mw=$(printf '%s\n' "$o" | grep -a 'maps won'   | awk '{print $4}')
-    rw=$(printf '%s\n' "$o" | grep -a 'maps won'   | awk '{print $6}')
-    am=$(printf '%s\n' "$o" | grep -a 'amphibious' | awk '{print $3}' | tr -d '%')
-    ca=$(printf '%s\n' "$o" | grep -a 'coalition'  | awk '{print $3}' | tr -d '%')
+    a=$(printf  '%s\n' "$o" | grep -Fa 'ADVANTAGE'  | awk '{print $3}' | tr -d 'x')
+    l=$(printf  '%s\n' "$o" | grep -Fa 'land held'  | awk '{print $4}' | tr -d '%')
+    mw=$(printf '%s\n' "$o" | grep -Fa 'maps won'   | awk '{print $4}')
+    rw=$(printf '%s\n' "$o" | grep -Fa 'maps won'   | awk '{print $6}')
+    am=$(printf '%s\n' "$o" | grep -Fa 'amphibious' | awk '{print $3}' | tr -d '%')
+    ca=$(printf '%s\n' "$o" | grep -Fa 'coalition'  | awk '{print $3}' | tr -d '%')
     [ -n "$a" ] && echo "$a $l $mw $rw $am $ca"
   done
 )

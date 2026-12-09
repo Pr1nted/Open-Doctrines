@@ -216,7 +216,10 @@ jobs:
               command -v $t >/dev/null || { echo "prepare failed: no $t"; exit 1; }
             done
             if ! command -v python3 >/dev/null; then
-              py=$(ls /usr/local/bin/python3.[0-9]* 2>/dev/null | grep -E 'python3\.[0-9]+$' | sort -V | tail -1)
+              # python3.NN only: all digits after the last "python3.".
+              py=$(for p in /usr/local/bin/python3.[0-9]*; do
+                     case ${p##*python3.} in (''|*[!0-9]*) ;; (*) echo "$p" ;; esac
+                   done | sort -V | tail -1)
               [ -n "$py" ] || { echo "prepare failed: no python3 anywhere"; exit 1; }
               ln -sf "$py" /usr/local/bin/python3
             fi
@@ -303,7 +306,7 @@ jobs:
         run: |
           set -e
           issuer="https://opendoctrines-net.opendoctrines.workers.dev"
-          found=$(LC_ALL=C grep -rla "$issuer" "dist/${{ matrix.artifact }}" 2>/dev/null | head -3 || true)
+          found=$(LC_ALL=C grep -rlaF "$issuer" "dist/${{ matrix.artifact }}" 2>/dev/null | head -3 || true)
           if [ -z "$found" ]; then
             echo "::error title=No account service::${{ matrix.artifact }} does not carry $issuer."
             exit 1

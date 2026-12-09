@@ -17,6 +17,17 @@ set -u
 . "$(dirname "$0")/campaign_lib.sh"
 campaign_setup "${1:-$campaign_root/build}" campaignchat
 
+# Every "alice <word>" in the lines on stdin, one per line, in order: the word
+# is the run of lower-case letters after "alice ", and may be empty.
+alice_words() {
+    awk '{ s = $0
+           while ((i = index(s, "alice ")) > 0) {
+               s = substr(s, i + 6); n = 0
+               while (n < length(s) && index("abcdefghijklmnopqrstuvwxyz", substr(s, n + 1, 1))) n++
+               print "alice " substr(s, 1, n); s = substr(s, n + 1)
+           } }'
+}
+
 run_round() {   # <label> <address-or-empty>
     local label="$1" addr="$2"
     echo "=== $label ==="
@@ -55,8 +66,8 @@ run_round() {   # <label> <address-or-empty>
     # are in, because campaign_client chats only once the host has given it a
     # peer id.
     local joined=0
-    wait_for_line "$alog" '^SAID alice one' 300 "$a" &&
-        wait_for_line "$blog" '^SAID bob one' 300 "$b" && joined=1
+    wait_for_line "$alog" 'SAID alice one*' 300 "$a" &&
+        wait_for_line "$blog" 'SAID bob one*' 300 "$b" && joined=1
     check "both players are in before the operator speaks ($label)" "[ $joined = 1 ]" \
           "alice: $(tail -1 "$alog" 2>/dev/null) | bob: $(tail -1 "$blog" 2>/dev/null)"
     printf 'say from the operator\n' >> "$work/commands.txt"
@@ -65,8 +76,8 @@ run_round() {   # <label> <address-or-empty>
     # clock. A ceiling reached here is not reported: the checks below say what
     # is missing, and they say it about the line rather than about the wait.
     for log in "$alog" "$blog"; do
-        wait_for_line "$log" '^CHAT from=[0-9]+ alice four' 300
-        wait_for_line "$log" '^CHAT from=[0-9]+ from the operator' 300
+        wait_for_line "$log" 'CHAT from=[0-9]* alice four*' 300
+        wait_for_line "$log" 'CHAT from=[0-9]* from the operator*' 300
     done
     kill -TERM "$a" "$b" 2>/dev/null
     wait "$a" "$b" 2>/dev/null
@@ -77,23 +88,24 @@ run_round() {   # <label> <address-or-empty>
     # not open) and a line the players missed. The next person to see this red
     # should not have to tell them apart from scratch.
     check "the server said it ($label)" \
-          "grep -q '^\[Server\] from the operator' '$work/server-$label.log'" \
-          "$(grep -iE 'operator|nobody to say that' "$work/server-$label.log" | tail -3)"
+          "has_line '\[Server\] from the operator*' '$work/server-$label.log'" \
+          "$(awk '{ l = tolower($0) } index(l, "operator") || index(l, "nobody to say that")' \
+                 "$work/server-$label.log" | tail -3)"
 
     for who in alice bob; do
         local log="$work/$who-$label.log"
-        local got; got="$(grep '^CHAT from=' "$log" | grep -cv 'from the operator')"
+        local got; got="$(lines_like 'CHAT from=*' "$log" | grep -cvF 'from the operator')"
         check "$who receives all six player lines ($label)" "[ '$got' = 6 ]" \
-              "got $got: $(grep '^CHAT' "$log" | tr '\n' '|')"
+              "got $got: $(lines_like 'CHAT*' "$log" | tr '\n' '|')"
         check "$who receives alice's lines in order ($label)" \
-              "grep '^CHAT' '$log' | grep -o 'alice [a-z]*' | tr '\n' ' ' | grep -q 'alice one alice two alice three alice four'"
-        check "$who hears the operator ($label)" "grep -q '^CHAT from=[0-9]* from the operator' '$log'" \
-              "$(grep '^CHAT' "$log" | tail -3)"
-        check "nobody is told to slow down at this pace ($label)" "! grep -q 'too quickly' '$log'"
+              "lines_like 'CHAT*' '$log' | alice_words | tr '\n' ' ' | grep -qF 'alice one alice two alice three alice four'"
+        check "$who hears the operator ($label)" "has_line 'CHAT from=* from the operator*' '$log'" \
+              "$(lines_like 'CHAT*' "$log" | tail -3)"
+        check "nobody is told to slow down at this pace ($label)" "! grep -qF 'too quickly' '$log'"
     done
     check "the server's log shows the conversation ($label)" \
-          "grep -q '^\[chat\] .*: alice four' '$work/server-$label.log' && grep -q '^\[chat\] .*: bob two' '$work/server-$label.log'" \
-          "$(grep '^\[chat\]' "$work/server-$label.log" | head -3)"
+          "has_line '\[chat\] *: alice four*' '$work/server-$label.log' && has_line '\[chat\] *: bob two*' '$work/server-$label.log'" \
+          "$(lines_like '\[chat\]*' "$work/server-$label.log" | head -3)"
 
     kill -TERM "$server_pid"; wait "$server_pid" 2>/dev/null
 }

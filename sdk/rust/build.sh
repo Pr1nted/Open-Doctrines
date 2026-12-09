@@ -24,7 +24,7 @@ command -v cargo >/dev/null 2>&1 || {
 # The target is a separate download from the toolchain, and its absence is a
 # link error several screens long rather than a clear message. Check for it.
 if command -v rustup >/dev/null 2>&1; then
-    if ! rustup target list --installed 2>/dev/null | grep -qx wasm32-unknown-unknown; then
+    if ! rustup target list --installed 2>/dev/null | grep -Fqx wasm32-unknown-unknown; then
         echo "wasm32-unknown-unknown is not installed. Run:"
         echo "  rustup target add wasm32-unknown-unknown"
         exit 1

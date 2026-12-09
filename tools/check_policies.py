@@ -23,12 +23,56 @@ all of them found the hard way:
 import itertools
 import json
 import os
-import re
 import subprocess
 import sys
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def string_literals(text):
+    """The contents of every "..." C string literal in text, escapes left as
+    written. A backslash escapes any character but a newline."""
+    out = []
+    i = text.find('"')
+    while i >= 0:
+        j = i + 1
+        while j < len(text) and text[j] != '"':
+            if text[j] == "\\":
+                if j + 1 >= len(text) or text[j + 1] == "\n":
+                    j = len(text)       # an escape with nothing to escape
+                    break
+                j += 2
+            else:
+                j += 1
+        if j < len(text):
+            out.append(text[i + 1:j])
+            i = text.find('"', j + 1)
+        else:
+            i = text.find('"', i + 1)
+    return out
+
+
+def number_to_placeholder(line):
+    """line with its first number (12, -3, +0.5, 40%) replaced by %s."""
+    for i, c in enumerate(line):
+        if c.isdecimal():
+            start = i
+        elif c in "+-" and line[i + 1:i + 2].isdecimal():
+            start, i = i, i + 1
+        else:
+            continue
+        end = i
+        while end < len(line) and line[end].isdecimal():
+            end += 1
+        if line[end:end + 1] == "." and line[end + 1:end + 2].isdecimal():
+            end += 1
+            while end < len(line) and line[end].isdecimal():
+                end += 1
+        if line[end:end + 1] == "%":
+            end += 1
+        return line[:start] + "%s" + line[end:]
+    return line
 
 
 def main():
@@ -64,14 +108,24 @@ def main():
     known = set()
     if os.path.exists(forms_src):
         src = open(forms_src, encoding="utf-8").read()
-        m = re.search(r"kTradeoffForms\[\]\s*=\s*\{(.*?)\};", src, re.S)
-        if m:
-            known = set(re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1)))
-    number = re.compile(r"[+-]?\d+(?:\.\d+)?%?")
+        k = src.find("kTradeoffForms[]")
+        while k >= 0:
+            j = k + len("kTradeoffForms[]")
+            while j < len(src) and src[j].isspace():
+                j += 1
+            if src[j:j + 1] == "=":
+                j += 1
+                while j < len(src) and src[j].isspace():
+                    j += 1
+                end = src.find("};", j + 1) if src[j:j + 1] == "{" else -1
+                if end >= 0:
+                    known = set(string_literals(src[j + 1:end]))
+                    break
+            k = src.find("kTradeoffForms[]", k + 1)
     for p_ in policies:
         t = p_.get("tradeoffs", {})
         for line in list(t.get("gains", [])) + list(t.get("costs", [])):
-            form = number.sub("%s", line, count=1)
+            form = number_to_placeholder(line)
             if form not in known:
                 fail("%s: the effect %r has no form in kTradeoffForms "
                      "(add %r to src/Game_Policies.cpp, then re-run "

@@ -102,16 +102,42 @@ cp packaging/web/site/index.html packaging/web/site/classroom.html \
 # marker is missing rather than deploying a page that states nothing.
 ver=$(tr -d '[:space:]' < VERSION)
 python3 - "$out" "$ver" <<'STAMP'
-import pathlib, re, sys
+import pathlib, sys
 out, ver = pathlib.Path(sys.argv[1]), sys.argv[2]
+
+def stamp(s, lead, gap, stop, close, value):
+    """Every `lead`, then `gap` -- whitespace and an opening quote, if any --,
+    then a value running to the first `stop`, which must open `close`: the value
+    becomes `value`. Returns (s, how many)."""
+    out, i, n = [], 0, 0
+    while True:
+        j = s.find(lead, i)
+        if j < 0:
+            break
+        k = j + len(lead)
+        if gap:
+            while k < len(s) and s[k].isspace():
+                k += 1
+            ok = s.startswith('"', k)
+            k += 1
+        else:
+            ok = True
+        e = s.find(stop, k) if ok else -1
+        if e < 0 or not s.startswith(close, e):
+            out.append(s[i:j + 1]); i = j + 1
+            continue
+        out.append(s[i:k] + value + close); i = e + len(close); n += 1
+    out.append(s[i:])
+    return "".join(out), n
+
 marks = {
-    "index.html": (r'("softwareVersion":\s*")[^"]*(")', r"\g<1>" + ver + r"\g<2>"),
-    "press.html": (r"(<dt>Current version</dt><dd><strong>)[^<]*(</strong>)", r"\g<1>" + ver + r"\g<2>"),
+    "index.html": ('"softwareVersion":', True, '"', '"'),
+    "press.html": ("<dt>Current version</dt><dd><strong>", False, "<", "</strong>"),
 }
-for name, (pat, rep) in marks.items():
+for name, (lead, gap, stop, close) in marks.items():
     p = out / name
     s = p.read_text(encoding="utf-8")
-    s2, n = re.subn(pat, rep, s)
+    s2, n = stamp(s, lead, gap, stop, close, ver)
     if n != 1:
         raise SystemExit(f"{name}: expected one version marker, found {n}")
     p.write_text(s2, encoding="utf-8")
@@ -125,15 +151,66 @@ STAMP
 # because it IS the changelog. /releases/latest is no use either -- every game
 # release is flagged pre-release, so it resolves to the TempleOS build.
 python3 - "$out" <<'RELS'
-import json, pathlib, re, sys
+import json, pathlib, sys
 out = pathlib.Path(sys.argv[1])
 text = pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8")
+
+def game_headings(text):
+    """(version, end) for each line "## game <version>" with nothing after the
+    version but whitespace. `end` is where the heading's trailing whitespace
+    stops at a line end -- possibly past blank lines below it."""
+    pos = 0
+    while True:
+        nl = text.find("\n", pos)
+        if text.startswith("## game ", pos):
+            a = pos + len("## game ")
+            v = a
+            while v < len(text) and not text[v].isspace():
+                v += 1
+            p = v
+            while p < len(text) and text[p].isspace():
+                p += 1
+            end = p if p == len(text) else text.rfind("\n", v, p)
+            if v > a and end >= 0:
+                yield text[a:v], end
+        if nl < 0:
+            return
+        pos = nl + 1
+
+def unwrap(s, mark):
+    """`mark`text`mark` -> text, left to right; the text is at least one
+    character and runs to the nearest closing mark."""
+    out, i = [], 0
+    while True:
+        j = s.find(mark, i)
+        if j < 0:
+            break
+        e = s.find(mark, j + len(mark) + 1)
+        if e < 0:
+            break
+        out.append(s[i:j]); out.append(s[j + len(mark):e]); i = e + len(mark)
+    out.append(s[i:])
+    return "".join(out)
+
+def replace_list(s, marker, value):
+    """`marker[ ... ];` -> `marker` + value + `;`, up to the first "];"."""
+    out, i, n = [], 0, 0
+    while True:
+        j = s.find(marker + "[", i)
+        if j < 0:
+            break
+        e = s.find("];", j + len(marker) + 1)
+        if e < 0:
+            break
+        out.append(s[i:j]); out.append(marker + value + ";"); i = e + 2; n += 1
+    out.append(s[i:])
+    return "".join(out), n
+
 # "## game 1.2.2a", then the first non-empty prose line under it. sdk and
 # server headings are skipped: they are not things anybody downloads here.
 rels = []
-for m in re.finditer(r"^## game (\S+)\s*$", text, re.M):
-    ver = m.group(1)
-    body = text[m.end(): m.end() + 1200].lstrip("\n")
+for ver, end in game_headings(text):
+    body = text[end: end + 1200].lstrip("\n")
     # Most releases open straight into a bulleted list, so a prose-only rule
     # left eleven of twelve rows reading "--". Prose first where there is any;
     # otherwise the first bullet's bolded lead, which is written as a sentence
@@ -146,21 +223,23 @@ for m in re.finditer(r"^## game (\S+)\s*$", text, re.M):
         if line.startswith(("#", ">", "|")):
             break
         if line.startswith(("-", "*")):
-            b = re.match(r"[-*]\s+\*\*(.+?)\*\*", line)
-            if b:
-                note = b.group(1).rstrip(".")
+            # "- **Lead sentence.** more": the bolded lead.
+            k = 1
+            while k < len(line) and line[k].isspace():
+                k += 1
+            e = line.find("**", k + 3) if k > 1 and line.startswith("**", k) else -1
+            if e >= 0:
+                note = line[k + 2:e].rstrip(".")
             break
-        note = re.sub(r"\*\*(.+?)\*\*", r"\1", line)
-        note = re.sub(r"`(.+?)`", r"\1", note)
+        note = unwrap(line, "**")
+        note = unwrap(note, "`")
         break
     rels.append({"tag": "v" + ver, "ver": ver, "note": note})
 if not rels:
     raise SystemExit("no '## game <version>' headings in CHANGELOG.md")
 p = out / "download.html"
 s = p.read_text(encoding="utf-8")
-s2, n = re.subn(r"/\*__RELEASES__\*/\[.*?\];",
-                "/*__RELEASES__*/" + json.dumps(rels, ensure_ascii=False) + ";",
-                s, flags=re.S)
+s2, n = replace_list(s, "/*__RELEASES__*/", json.dumps(rels, ensure_ascii=False))
 if n != 1:
     raise SystemExit(f"download.html: expected one release marker, found {n}")
 p.write_text(s2, encoding="utf-8")
@@ -184,13 +263,22 @@ if command -v gh >/dev/null 2>&1; then
     done
 fi
 python3 - "$out" "$assets" <<'ASSETS'
-import json, pathlib, re, sys
+import json, pathlib, sys
 out, raw = pathlib.Path(sys.argv[1]), sys.argv[2]
 names = sorted({l.strip() for l in raw.splitlines() if l.strip()})
 p = out / "download.html"
 s = p.read_text(encoding="utf-8")
-s2, n = re.subn(r"/\*__ASSETS__\*/\[.*?\];",
-                "/*__ASSETS__*/" + json.dumps(names) + ";", s, flags=re.S)
+# `/*__ASSETS__*/[ ... ];`, up to the first "];", becomes the list.
+j = s.find("/*__ASSETS__*/[")
+e = s.find("];", j + len("/*__ASSETS__*/[")) if j >= 0 else -1
+n = 0
+s2 = s
+while j >= 0 and e >= 0:
+    n += 1
+    if n == 1:
+        s2 = s[:j] + "/*__ASSETS__*/" + json.dumps(names) + ";" + s[e + 2:]
+    j = s.find("/*__ASSETS__*/[", e + 2)
+    e = s.find("];", j + len("/*__ASSETS__*/[")) if j >= 0 else -1
 if n != 1:
     raise SystemExit(f"download.html: expected one asset marker, found {n}")
 p.write_text(s2, encoding="utf-8")
@@ -228,7 +316,8 @@ cp docs/img/timelapse-political.gif "$out/img/timelapse.gif"
 # test is the title a real Open Fly deploy serves (Open-Fly/web/index.html),
 # not the status code.
 fly_body=$(curl -fsS --max-time 15 "https://open-fly.pages.dev/" 2>/dev/null || true)
-if printf '%s' "$fly_body" | grep -qi '<title>[[:space:]]*Open Fly'; then
+# "<title>", any whitespace, "Open Fly" -- in any case.
+if printf '%s' "$fly_body" | awk '{ s = tolower($0); while ((i = index(s, "<title>")) > 0) { s = substr(s, i + 7); t = s; while (t != "" && index(" \t\r\f\v", substr(t, 1, 1))) t = substr(t, 2); if (substr(t, 1, 8) == "open fly") { f = 1; exit } } } END { exit !f }'; then
     echo "  open fly: live -- keeping the section"
     # Fail loudly rather than ship the section with a broken still: a missing
     # image here is invisible in testing and obvious to a visitor.
@@ -240,12 +329,34 @@ if printf '%s' "$fly_body" | grep -qi '<title>[[:space:]]*Open Fly'; then
 else
     echo "  open fly: not serving yet -- stripping the section and its nav links"
     python3 - "$out" <<'STRIP'
-import pathlib, re, sys
+import pathlib, sys
 out = pathlib.Path(sys.argv[1])
-pat = re.compile(r"[ \t]*<!-- OPEN-FLY:BEGIN -->.*?<!-- OPEN-FLY:END -->\n?", re.S)
+BEGIN, END = "<!-- OPEN-FLY:BEGIN -->", "<!-- OPEN-FLY:END -->"
+
+def strip_blocks(s):
+    """Each BEGIN ... END block, with the spaces and tabs before it and one
+    newline after it, removed. Returns (s, how many)."""
+    out, i, n = [], 0, 0
+    while True:
+        b = s.find(BEGIN, i)
+        if b < 0:
+            break
+        e = s.find(END, b + len(BEGIN))
+        if e < 0:
+            break
+        a = b
+        while a > i and s[a - 1] in " \t":
+            a -= 1
+        end = e + len(END)
+        if s.startswith("\n", end):
+            end += 1
+        out.append(s[i:a]); i = end; n += 1
+    out.append(s[i:])
+    return "".join(out), n
+
 for p in sorted(out.glob("*.html")):
     s = p.read_text(encoding="utf-8")
-    s2, n = pat.subn("", s)
+    s2, n = strip_blocks(s)
     if n:
         p.write_text(s2, encoding="utf-8")
         print(f"     stripped {n} block(s) from {p.name}")
@@ -449,7 +560,7 @@ probe() {                       # probe <url> [--bytes N] <grep-args...>
         if curl -fsS -o "$tmp" "$url" 2>/dev/null; then
             # -a because a map is binary, and BSD grep silently reports "no
             # match" on binary input rather than an error.
-            if head -c "$window" "$tmp" | grep -qai "$@"; then rm -f "$tmp"; return 0; fi
+            if head -c "$window" "$tmp" | grep -qaiF "$@"; then rm -f "$tmp"; return 0; fi
         fi
         sleep 2
     done

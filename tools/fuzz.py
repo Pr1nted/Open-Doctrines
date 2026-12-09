@@ -42,7 +42,6 @@ that finds a crash and cannot tell you how to see it again has found nothing.
 import argparse
 import os
 import random
-import re
 import shutil
 import subprocess
 import sys
@@ -55,7 +54,20 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # What the game prints once a world exists. Compared between two runs of the
 # same seed: it is the game's own summary of the world it built, so if it
 # differs, generation is not deterministic.
-HASH_RE = re.compile(r"compass hash (\d+)")
+HASH_TAG = "compass hash "
+
+
+def compass_hash(out):
+    """The digits after the first "compass hash " that has any, or None."""
+    i = out.find(HASH_TAG)
+    while i >= 0:
+        j = k = i + len(HASH_TAG)
+        while k < len(out) and out[k].isdecimal():
+            k += 1
+        if k > j:
+            return out[j:k]
+        i = out.find(HASH_TAG, i + 1)
+    return None
 
 
 def scratch_data(tmp: str) -> str:
@@ -96,8 +108,7 @@ def play(binary: str, data: str, seed: int, turns: int, timeout: int):
         # segfault and a clean non-zero exit are different bugs.
         how = f"signal {-p.returncode}" if p.returncode < 0 else f"exit {p.returncode}"
         return f"CRASH ({how})", None, took, cmd
-    m = HASH_RE.search(p.stdout)
-    return "ok", (m.group(1) if m else None), took, cmd
+    return "ok", compass_hash(p.stdout), took, cmd
 
 
 def main() -> int:

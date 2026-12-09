@@ -53,7 +53,6 @@ the half of the file this tool did not look at.
 import argparse
 import json
 import os
-import re
 import subprocess
 import sys
 
@@ -74,9 +73,33 @@ ALLOWED_DEAD = {}
 ALLOWED_DEAD_EFFECTS = {}
 
 
+def _word_end(s, i):
+    """End of the run of identifier characters starting at i."""
+    while i < len(s) and (s[i].isalnum() or s[i] == "_"):
+        i += 1
+    return i
+
+
+def _skip_ws(s, i):
+    while i < len(s) and s[i].isspace():
+        i += 1
+    return i
+
+
 def fields_the_resolver_knows():
     with open(RESOLVER, encoding="utf-8") as f:
-        return sorted(set(re.findall(r'effectField == "(\w+)"', f.read())))
+        src = f.read()
+    key, found = 'effectField == "', set()
+    i = src.find(key)
+    while i >= 0:
+        a = i + len(key)
+        b = _word_end(src, a)
+        if b > a and src.startswith('"', b):
+            found.add(src[a:b])
+            i = src.find(key, b + 1)
+        else:
+            i = src.find(key, i + 1)
+    return sorted(found)
 
 
 def readers(field):
@@ -99,7 +122,17 @@ def sellers(field):
     """How many research nodes and doctrines advertise it."""
     nodes = 0
     with open(RESOLVER, encoding="utf-8") as f:
-        nodes = len(re.findall(rf"\.{field}\s*=", f.read()))
+        src = f.read()
+    # ".<field>", optional spaces, "=" -- one per research node that sets it
+    key = "." + field
+    i = src.find(key)
+    while i >= 0:
+        j = _skip_ws(src, i + len(key))
+        if src.startswith("=", j):
+            nodes += 1
+            i = src.find(key, j + 1)
+        else:
+            i = src.find(key, i + 1)
     doctrines = []
     path = os.path.join(ROOT, "data", "policies.json")
     if os.path.exists(path):
@@ -123,8 +156,24 @@ def effect_block_fields():
     out of the "effects" object."""
     with open(POLICY_PARSER, encoding="utf-8") as f:
         src = f.read()
-    return sorted(set(re.findall(
-        r'policy\.effect\.(\w+)\s*=\s*effects\.value\("(\w+)"', src)))
+    # policy.effect.<member> = effects.value("<key>"
+    found, key, call = set(), "policy.effect.", 'effects.value("'
+    i = src.find(key)
+    while i >= 0:
+        a = i + len(key)
+        b = _word_end(src, a)
+        e = _skip_ws(src, b)
+        if b > a and src.startswith("=", e):
+            c = _skip_ws(src, e + 1)
+            if src.startswith(call, c):
+                d = c + len(call)
+                g = _word_end(src, d)
+                if g > d and src.startswith('"', g):
+                    found.add((src[a:b], src[d:g]))
+                    i = src.find(key, g + 1)
+                    continue
+        i = src.find(key, i + 1)
+    return sorted(found)
 
 
 def effect_readers(member):

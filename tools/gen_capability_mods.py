@@ -40,7 +40,6 @@ here, and it is the one that was empty.
 """
 import json
 import os
-import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -71,12 +70,99 @@ def c_names(header):
         uint32_t gearbox_asset_read(const char* name, ...);
     """
     out = {}
-    pat = re.compile(
-        r'GEARBOX_IMPORT\(\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\)\s*'
-        r'[\r\n]+[^(;]*?([A-Za-z_][A-Za-z0-9_]*)\s*\(')
-    for mod, wire, ident in pat.findall(header):
+    for mod, wire, ident in _imports(header):
         out[(mod, wire)] = ident
     return out
+
+
+_ID_START = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_")
+_ID_CHARS = _ID_START | set("0123456789")
+
+
+def _skip_ws(s, i):
+    while i < len(s) and s[i].isspace():
+        i += 1
+    return i
+
+
+def _quoted_at(s, i):
+    """(text, end) for a non-empty "text" starting at i, else None."""
+    if not s.startswith('"', i):
+        return None
+    j = s.find('"', i + 1)
+    if j <= i + 1:
+        return None
+    return s[i + 1:j], j + 1
+
+
+def _import_at(s, i):
+    """(mod, wire, ident, end) for a declaration whose GEARBOX_IMPORT( ends at i.
+
+    The macro's arguments, a line break before the declaration, and then the
+    first identifier immediately followed by "(" -- with no "(" or ";" between
+    the line break and it -- is the function's C name."""
+    a = _quoted_at(s, _skip_ws(s, i))
+    if not a:
+        return None
+    j = _skip_ws(s, a[1])
+    if not s.startswith(",", j):
+        return None
+    b = _quoted_at(s, _skip_ws(s, j + 1))
+    if not b:
+        return None
+    j = _skip_ws(s, b[1])
+    if not s.startswith(")", j):
+        return None
+    ws_start = j + 1
+    ws_end = _skip_ws(s, ws_start)
+    gap = s[ws_start:ws_end]
+    nl = max(gap.rfind("\r"), gap.rfind("\n"))
+    if nl < 0:
+        return None                    # the declaration must start on a new line
+    p = ws_start + nl + 1
+    k = p
+    while k < len(s) and s[k] not in "(;":
+        k += 1
+    if k >= len(s) or s[k] != "(":
+        return None
+    e = k
+    while e > p and s[e - 1].isspace():
+        e -= 1
+    r = e
+    while r > p and s[r - 1] in _ID_CHARS:
+        r -= 1
+    q = r
+    while q < e and s[q] not in _ID_START:
+        q += 1
+    if q >= e:
+        return None
+    return a[0], b[0], s[q:e], k + 1
+
+
+def _imports(header):
+    found, key = [], "GEARBOX_IMPORT("
+    i = header.find(key)
+    while i >= 0:
+        m = _import_at(header, i + len(key))
+        if m:
+            found.append(m[:3])
+            i = header.find(key, m[3])
+        else:
+            i = header.find(key, i + 1)
+    return found
+
+
+def _slug(name):
+    """Every run of characters outside [a-z0-9] becomes one underscore."""
+    out, in_run = [], False
+    for c in name:
+        if c in "abcdefghijklmnopqrstuvwxyz0123456789":
+            out.append(c)
+            in_run = False
+        elif not in_run:
+            out.append("_")
+            in_run = True
+    return "".join(out)
 
 
 def placeholder(p):
@@ -121,7 +207,7 @@ def main():
     os.makedirs(out, exist_ok=True)
     written, skipped_fns = [], []
     for mod, imps in sorted(by_module.items()):
-        slug = re.sub(r"[^a-z0-9]+", "_", mod.replace("gearbox:", ""))
+        slug = _slug(mod.replace("gearbox:", ""))
         calls, declared = [], 0
         for imp in sorted(imps, key=lambda i: i["name"]):
             if imp["name"] in SKIP:

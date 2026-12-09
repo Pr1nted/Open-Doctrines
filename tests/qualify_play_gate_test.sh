@@ -94,7 +94,7 @@ fi
 # ── the signal is NAMED, because "exited 139" is what hid this for so long ──
 checks=$((checks + 1))
 printf '[SIM] x — 5 turns\n' > "$tmp/sim.log"
-if "$gate" "$tmp/sim.log" 139 | grep -q 'SIGSEGV'; then
+if "$gate" "$tmp/sim.log" 139 | grep -Fq 'SIGSEGV'; then
     printf '  ok    a segfault is reported as SIGSEGV, not as a number\n'
 else
     failed=$((failed + 1)); printf '  FAIL  a segfault is reported as SIGSEGV\n'

@@ -15,8 +15,11 @@ ctx="$(mktemp -d "${TMPDIR:-/tmp}/od-server-ctx.XXXXXX")"
 trap 'rm -rf "$ctx"' EXIT
 cd "$root"
 git ls-files --cached --others --exclude-standard -z |
-    grep -zvE '^(data/(saves|llm|mods|tools|projects|custom_maps)/|data/ai/models/|web/|docs/img/)' |
     while IFS= read -r -d '' f; do
+        case "$f" in
+            data/saves/*|data/llm/*|data/mods/*|data/tools/*|data/projects/*|data/custom_maps/*|data/ai/models/*|web/*|docs/img/*)
+                continue ;;
+        esac
         [ -f "$f" ] || continue                       # deleted in the working tree
         mkdir -p "$ctx/$(dirname "$f")"
         cp -p "$f" "$ctx/$f"

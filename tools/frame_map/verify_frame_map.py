@@ -6,15 +6,45 @@ for its turn, the right number of BLK provinces and the right probe owners.
     python3 tools/frame_map/verify_frame_map.py run.log map.expected.json
 """
 import json
-import re
 import sys
 
 log = open(sys.argv[1]).read()
 e = json.load(open(sys.argv[2]))
 ok = bad = 0
-pat = r"frame (\d+) turn (\d+) flipped (\d+) blk (\d+)(?: probes (\S+))?"
-for m in re.finditer(pat, log):
-    f, t, b, pr = int(m[1]), int(m[2]), int(m[4]), m[5] or ""
+
+
+def framemap_lines(text):
+    """(frame, turn, flipped, blk, probes) for every
+    "frame N turn N flipped N blk N[ probes X]", probes "" when absent."""
+    out, i = [], text.find("frame ")
+    while i >= 0:
+        nums, j = [], i
+        for word in ("frame ", " turn ", " flipped ", " blk "):
+            if not text.startswith(word, j):
+                break
+            a = j = j + len(word)
+            while j < len(text) and text[j].isdecimal():
+                j += 1
+            if j == a:
+                break
+            nums.append(text[a:j])
+        if len(nums) == 4:
+            probes = ""
+            if text.startswith(" probes ", j):
+                a = k = j + len(" probes ")
+                while k < len(text) and not text[k].isspace():
+                    k += 1
+                if k > a:
+                    probes, j = text[a:k], k
+            out.append((*nums, probes))
+            i = text.find("frame ", j)
+        else:
+            i = text.find("frame ", i + 1)
+    return out
+
+
+for m in framemap_lines(log):
+    f, t, b, pr = int(m[0]), int(m[1]), int(m[3]), m[4]
     want_pr = "".join(e["probe_owners"][f]) if e["probes"] else ""
     good = b == e["blk"][f] and pr == want_pr and t % e["frames"] == f
     ok += good

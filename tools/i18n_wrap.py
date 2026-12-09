@@ -19,13 +19,58 @@ twice.
 
 import json
 import os
-import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
 CALLS = ("DrawText", "MeasureText")
+
+
+def is_word(c):
+    return c.isalnum() or c == "_"
+
+
+def literal_end(line, j):
+    """Index just past the C string literal that opens at line[j], or -1."""
+    if line[j:j + 1] != '"':
+        return -1
+    j += 1
+    while j < len(line):
+        if line[j] == '"':
+            return j + 1
+        if line[j] == "\\":
+            if j + 1 >= len(line) or line[j + 1] == "\n":
+                return -1
+            j += 2
+        else:
+            j += 1
+    return -1
+
+
+def replace_calls(line, sub):
+    """Each CALL( "literal" in line, where CALL starts a word, replaced by
+    sub(call, literal, whole_match); scans left to right, no overlaps."""
+    out, done, i = [], 0, 0
+    while i < len(line):
+        end = -1
+        if i == 0 or not is_word(line[i - 1]):
+            for call in CALLS:
+                if line.startswith(call + "(", i):
+                    j = i + len(call) + 1
+                    while j < len(line) and line[j].isspace():
+                        j += 1
+                    end = literal_end(line, j)
+                    if end >= 0:
+                        break
+        if end < 0:
+            i += 1
+            continue
+        out.append(line[done:i])
+        out.append(sub(call, line[j:end], line[i:end]))
+        done = i = end
+    out.append(line[done:])
+    return "".join(out)
 
 
 def main():
@@ -40,7 +85,6 @@ def main():
     # DrawText( "literal"  -- the literal must be the FIRST argument, because
     # that is the one that is drawn. A literal later in the call is a font name
     # or a fallback and none of this applies to it.
-    pat = re.compile(r"\b(" + "|".join(CALLS) + r")\(\s*(\"(?:[^\"\\]|\\.)*\")")
 
     total = 0
     for path in args:
@@ -53,19 +97,18 @@ def main():
                 out_lines.append(line)
                 continue
 
-            def sub(m):
+            def sub(call, lit, whole):
                 nonlocal n
-                lit = m.group(2)
                 try:
                     value = json.loads(lit)
                 except ValueError:
-                    return m.group(0)
+                    return whole
                 if value not in en:
-                    return m.group(0)
+                    return whole
                 n += 1
-                return f"{m.group(1)}(T({lit})"
+                return f"{call}(T({lit})"
 
-            out_lines.append(pat.sub(sub, line))
+            out_lines.append(replace_calls(line, sub))
         if n and not dry:
             open(path, "w", encoding="utf-8").write("\n".join(out_lines))
         print(f"{'would wrap' if dry else 'wrapped'} {n:4d}  {os.path.relpath(path, ROOT)}")
