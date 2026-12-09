@@ -42,6 +42,24 @@ float advanceOf(const Font& f, int codepoint, int fontSize) {
     return advance;
 }
 
+}  // namespace
+
+/// Draw an Arabic combining mark centred over the glyph that occupies
+/// [baseX, baseX + baseAdv). Fonts disagree about where a mark's ink sits
+/// relative to its pen -- Unifont puts it a whole cell to the left, an
+/// outline face at zero -- so it is placed by its ink, not by its metrics.
+void drawMarkOver(const Font& f, int cp, float baseX, float baseAdv, float y,
+                  int fontSize, Color color) {
+    const int gi = GetGlyphIndex(f, cp);
+    if (gi < 0 || gi >= f.glyphCount) return;
+    const float scale = (float)fontSize / (float)f.baseSize;
+    const float ink = f.recs[gi].width * scale;
+    const float x = baseX + (baseAdv - ink) * 0.5f - f.glyphs[gi].offsetX * scale;
+    DrawTextCodepoint(f, cp, {x, y}, (float)fontSize, color);
+}
+
+namespace {
+
 /// Decode one UTF-8 sequence. `size` comes back as the bytes consumed.
 int nextCodepoint(const char* p, int& size) {
     const unsigned char c = (unsigned char)p[0];
@@ -98,11 +116,14 @@ float layoutComplexLine(const std::vector<unsigned>& logical, float x, float y,
                         int fontSize, Color color, bool draw) {
     struct Run { size_t b, e; bool arab; };
     std::vector<Run> runs;
+    // Neutrals go with the letters around them (see rightToLeftFlags): a space
+    // or full stop between two Urdu words is part of the right-to-left run.
+    const std::vector<bool> rtlAt = rightToLeftFlags(logical, odArab::isArabic);
     size_t i = 0;
     while (i < logical.size()) {
-        const bool a = odArab::isArabic(logical[i]);
+        const bool a = rtlAt[i];
         size_t j = i;
-        while (j < logical.size() && odArab::isArabic(logical[j]) == a) ++j;
+        while (j < logical.size() && rtlAt[j] == a) ++j;
         runs.push_back({i, j, a});
         i = j;
     }
@@ -110,8 +131,27 @@ float layoutComplexLine(const std::vector<unsigned>& logical, float x, float y,
     for (size_t r = runs.size(); r-- > 0;) {
         std::vector<unsigned> cps(logical.begin() + runs[r].b, logical.begin() + runs[r].e);
         if (runs[r].arab) {
-            pen += draw ? odArab::draw(cps, pen, y, fontSize, color)
-                        : odArab::measure(cps, fontSize);
+            // The run's own letters go to HarfBuzz; the spaces and punctuation
+            // it absorbed stay in the atlas they were always drawn from, one
+            // by one, in their right-to-left places.
+            size_t e = cps.size();
+            while (e > 0) {
+                const bool letters = odArab::isArabic(cps[e - 1]);
+                size_t b = e;
+                while (b > 0 && odArab::isArabic(cps[b - 1]) == letters) --b;
+                if (letters) {
+                    const std::vector<unsigned> part(cps.begin() + (long)b, cps.begin() + (long)e);
+                    pen += draw ? odArab::draw(part, pen, y, fontSize, color)
+                                : odArab::measure(part, fontSize);
+                } else {
+                    for (size_t k = e; k-- > b;) {
+                        if (draw) DrawTextCodepoint(g_font, (int)cps[k], {pen, y},
+                                                    (float)fontSize, color);
+                        pen += advanceOf(g_font, (int)cps[k], fontSize);
+                    }
+                }
+                e = b;
+            }
         } else {
             for (unsigned cp : cps) {
                 if (draw) DrawTextCodepoint(g_font, (int)cp, {pen, y}, (float)fontSize, color);
@@ -120,6 +160,36 @@ float layoutComplexLine(const std::vector<unsigned>& logical, float x, float y,
         }
     }
     return pen - x;
+}
+
+// One line of logical codepoints, laid out right to left exactly as drawText
+// would lay it out -- the HarfBuzz path for Urdu, the table shaper for Arabic
+// -- but with none of drawText's per-call policy (lookup, text-size scaling,
+// theme). For a caller that has already decided the size and colour of every
+// run itself: the dialogue box, which styles text span by span.
+float rtlLine(const std::vector<unsigned>& logical, float x, float y, int fontSize,
+              Color color, bool draw) {
+    if (g_complexArabic && odArab::available())
+        return layoutComplexLine(logical, x, y, fontSize, color, draw);
+    const std::vector<unsigned> cps =
+        hasArabic(logical) ? reorderForDisplay(shapeArabic(logical)) : logical;
+    float pen = x, lastX = x, lastAdv = 0.0f;
+    for (unsigned cp : cps) {
+        if (cp == '\n') continue;
+        if (isArabicMark(cp)) {
+            if (draw) drawMarkOver(g_font, (int)cp, lastX, lastAdv, y, fontSize, color);
+            continue;
+        }
+        if (draw) DrawTextCodepoint(g_font, (int)cp, {pen, y}, (float)fontSize, color);
+        lastX = pen;
+        lastAdv = advanceOf(g_font, (int)cp, fontSize);
+        pen += lastAdv;
+    }
+    return pen - x;
+}
+
+bool isRtlCodepoint(unsigned cp) {
+    return odArab::isArabic(cp);
 }
 
 // Split a raw string into lines on newlines, decoding each to logical
@@ -433,6 +503,7 @@ void drawText(const char* text, int x, int y, int fontSize, Color color) {
     }
 
     float penX = (float)x;
+    float lastX = penX, lastAdv = 0.0f;   // the glyph a mark sits on
     for (unsigned cp : cps) {
         if (cp == '\n') {
             // The callers that pass newlines are drawing a block of text and
@@ -441,8 +512,16 @@ void drawText(const char* text, int x, int y, int fontSize, Color color) {
             y += fontSize + fontSize / 4;
             continue;
         }
+        // A shadda or a vowel mark takes no room of its own: it was being
+        // given a cell of its own and read as a stray quote mark.
+        if (isArabicMark(cp)) {
+            drawMarkOver(g_font, (int)cp, lastX, lastAdv, (float)y, fontSize, color);
+            continue;
+        }
         DrawTextCodepoint(g_font, (int)cp, {penX, (float)y}, (float)fontSize, color);
-        penX += advanceOf(g_font, (int)cp, fontSize);
+        lastX = penX;
+        lastAdv = advanceOf(g_font, (int)cp, fontSize);
+        penX += lastAdv;
     }
 }
 
@@ -491,7 +570,7 @@ int measureText(const char* text, int fontSize) {
         if (cp == '\n') {
             if (line > widest) widest = line;
             line = 0.0f;
-        } else {
+        } else if (!isArabicMark(cp)) {
             line += advanceOf(g_font, (int)cp, fontSize);
         }
     }

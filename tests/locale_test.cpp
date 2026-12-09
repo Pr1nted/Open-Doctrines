@@ -322,6 +322,25 @@ int main(int argc, char** argv) {
             odText::reorderForDisplay({0x0628, 0x0628, '1', '2', 0x0628});
         ok(mixed.size() == 5 && mixed[1] == '1' && mixed[2] == '2',
            "digits inside an Arabic run keep their own order");
+
+        // A full stop and space between two Arabic words read right to left
+        // with them: the stop stays against the word it ends.
+        const std::vector<unsigned> stop =
+            odText::reorderForDisplay({0x0628, '.', ' ', 0x062A});
+        ok(stop == std::vector<unsigned>({0x062A, ' ', '.', 0x0628}),
+           "punctuation between Arabic words takes their direction");
+
+        // The space before a number belongs to the Arabic side of it.
+        const std::vector<unsigned> year =
+            odText::reorderForDisplay({0x062A, ' ', '2', '0'});
+        ok(year == std::vector<unsigned>({'2', '0', ' ', 0x062A}),
+           "the space between a word and a number stays between them");
+
+        // A shadda follows its letter, so it is drawn over it.
+        const std::vector<unsigned> mark =
+            odText::reorderForDisplay({0x0628, 0x0651, 0x062A});
+        ok(mark == std::vector<unsigned>({0x062A, 0x0628, 0x0651}),
+           "a mark stays after its letter when the run is reversed");
     }
 
     section("the glyphs a language asks for");

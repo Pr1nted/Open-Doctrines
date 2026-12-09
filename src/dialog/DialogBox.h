@@ -194,6 +194,37 @@ private:
     void nextPage();
 
     std::vector<Placed> m_glyphs;
+
+    // ── Right to left (Arabic, Urdu) ──
+    //
+    // A page with Arabic-script text in it is not drawn glyph by glyph: its
+    // letters join, so the glyph drawn depends on its neighbours, and Urdu is
+    // shaped by HarfBuzz into glyphs that have no codepoint at all. Such a page
+    // is cut into SEGMENTS -- a run of one style on one line, in typed order --
+    // and each is handed whole to the shared shaper (odText::rtlLine), placed
+    // right to left from the line's right edge. m_glyphs is still filled, one
+    // per typed codepoint, for the typewriter count and the speaker's mouth.
+    struct RtlSeg {
+        std::vector<unsigned> cps;   ///< typed order, trailing line space trimmed
+        Style style;
+        int   size = 0;
+        int   line = 0;
+        int   first = 0;             ///< indexInPage of cps[0]
+        float x = 0, y = 0;          ///< left edge and top, relative to the origin
+        float width = 0;
+    };
+    bool m_rtl = false;
+    std::vector<RtlSeg> m_rtlSegs;
+    void layoutRtl(const std::vector<int>& cps, const std::vector<Style>& styles,
+                   const std::vector<int>& sizes, const std::vector<int>& spanOf);
+    void drawRtl(Color accent, float originX, float originY, float pageAlpha,
+                 float pageRise) const;
+    /// A whole string (name plate, choice) shaped right to left. Its width;
+    /// drawn with its left edge at x only when `draw`.
+    static float rtlString(const std::string& s, int size, float x, float y,
+                           Color col, bool draw);
+    static bool hasRtl(const std::string& s);
+
     int   m_lineCount = 0;
     float m_textHeight = 0;
 

@@ -124,6 +124,8 @@ bool hasArabic(const std::vector<unsigned>& text) {
     return false;
 }
 
+bool isArabicMark(unsigned cp) { return isTransparent(cp); }
+
 std::vector<unsigned> shapeArabic(const std::vector<unsigned>& in) {
     std::vector<unsigned> out;
     out.reserve(in.size());
@@ -176,22 +178,67 @@ std::vector<unsigned> shapeArabic(const std::vector<unsigned>& in) {
     return out;
 }
 
-std::vector<unsigned> reorderForDisplay(const std::vector<unsigned>& in) {
-    // One level, run by run: an Arabic run is reversed, everything else keeps
-    // its order, and the runs themselves come out back to front. Digits and
-    // Latin embedded in an Arabic sentence therefore still read forwards,
-    // which is the case that actually occurs in this interface -- "%d" in the
-    // middle of a translated label.
-    std::vector<unsigned> out;
+namespace {
+
+// Spaces, punctuation and symbols: no direction of their own.
+bool isNeutral(unsigned cp) {
+    if (cp < 0x80)
+        return !((cp >= '0' && cp <= '9') || (cp >= 'A' && cp <= 'Z') || (cp >= 'a' && cp <= 'z'));
+    return (cp >= 0xA0 && cp <= 0xBF) || cp == 0xD7 || cp == 0xF7 ||
+           (cp >= 0x2000 && cp <= 0x206F) || (cp >= 0x3000 && cp <= 0x303F);
+}
+
+}  // namespace
+
+std::vector<bool> rightToLeftFlags(const std::vector<unsigned>& in, bool (*strongRtl)(unsigned)) {
+    // A NEUTRAL TAKES THE DIRECTION AROUND IT. The space and full stop in
+    // "...المناورات. قل..." sit between two Arabic words, so they read right to
+    // left with them; kept forwards as a "non-Arabic run", the full stop was
+    // drawn on the far side of the space, against the NEXT sentence. Only when
+    // both nearest strong characters are left to right (the space inside
+    // "New York") does a neutral stay forwards. The line itself is right to
+    // left, so its ends count as right to left.
+    const size_t n = in.size();
+    std::vector<int> cls(n);   // 1 right to left, 0 left to right, -1 neutral
+    for (size_t i = 0; i < n; ++i)
+        cls[i] = strongRtl(in[i]) ? 1 : (isNeutral(in[i]) ? -1 : 0);
+    std::vector<int> next(n, 1);
+    int strong = 1;
+    for (size_t i = n; i-- > 0;) {
+        next[i] = strong;
+        if (cls[i] >= 0) strong = cls[i];
+    }
+    std::vector<bool> out(n);
+    strong = 1;
+    for (size_t i = 0; i < n; ++i) {
+        if (cls[i] >= 0) { out[i] = cls[i] == 1; strong = cls[i]; continue; }
+        out[i] = !(strong == 0 && next[i] == 0);
+    }
+    return out;
+}
+
+std::vector<int> displayPermutation(const std::vector<unsigned>& in) {
+    // One level, run by run: a right-to-left run is reversed, a left-to-right
+    // one keeps its order, and the runs themselves come out back to front.
+    // Digits and Latin embedded in an Arabic sentence therefore still read
+    // forwards, which is the case that actually occurs in this interface --
+    // "%d" in the middle of a translated label.
+    //
+    // A MARK STAYS AFTER ITS LETTER. Reversing codepoint by codepoint put a
+    // shadda in front of the letter it belongs to, so it was drawn over the
+    // NEXT letter in reading order, or beside it as a stray quote mark. The
+    // run is reversed letter by letter, each letter carrying its marks.
+    std::vector<int> out;
     out.reserve(in.size());
+    const std::vector<bool> rtlAt = rightToLeftFlags(in, isArabic);
 
     std::vector<std::pair<size_t, size_t>> runs;   // [begin, end)
     std::vector<bool> rtl;
     size_t i = 0;
     while (i < in.size()) {
-        const bool r = isArabic(in[i]);
+        const bool r = rtlAt[i];
         size_t j = i;
-        while (j < in.size() && isArabic(in[j]) == r) ++j;
+        while (j < in.size() && rtlAt[j] == r) ++j;
         runs.emplace_back(i, j);
         rtl.push_back(r);
         i = j;
@@ -200,13 +247,25 @@ std::vector<unsigned> reorderForDisplay(const std::vector<unsigned>& in) {
     for (size_t k = runs.size(); k-- > 0;) {
         const auto [b, e] = runs[k];
         if (rtl[k]) {
-            for (size_t m = e; m-- > b;) out.push_back(in[m]);
+            size_t end = e;
+            while (end > b) {
+                // [start, end) is one letter and the marks that follow it.
+                size_t start = end - 1;
+                while (start > b && isTransparent(in[start])) --start;
+                for (size_t m = start; m < end; ++m) out.push_back((int)m);
+                end = start;
+            }
         } else {
-            // A neutral run between two Arabic runs belongs between them in
-            // reading order; its own contents stay forwards.
-            for (size_t m = b; m < e; ++m) out.push_back(in[m]);
+            for (size_t m = b; m < e; ++m) out.push_back((int)m);
         }
     }
+    return out;
+}
+
+std::vector<unsigned> reorderForDisplay(const std::vector<unsigned>& in) {
+    std::vector<unsigned> out;
+    out.reserve(in.size());
+    for (int k : displayPermutation(in)) out.push_back(in[(size_t)k]);
     return out;
 }
 

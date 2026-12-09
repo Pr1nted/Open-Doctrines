@@ -1,6 +1,7 @@
 #pragma once
 #include "raylib.h"
 #include <string>
+#include <vector>
 
 /**
  * Text that is not English, drawn by code that has never heard of Unicode.
@@ -35,6 +36,17 @@ namespace odText {
 void setFont(Font unicode);
 // Route Arabic-script text through the HarfBuzz shaper (Urdu). Off by default.
 void setComplexArabic(bool on);
+/// One line of logical codepoints drawn right to left (shaped as drawText
+/// shapes it for the active language) with its left edge at x. No lookup, no
+/// text-size scaling, no theme: the caller has resolved those. Returns the
+/// width; draws nothing when `draw` is false.
+float rtlLine(const std::vector<unsigned>& logical, float x, float y, int fontSize,
+              Color color, bool draw);
+/// A codepoint of a right-to-left script (Arabic and the letters Urdu adds).
+bool isRtlCodepoint(unsigned cp);
+/// Draw an Arabic combining mark centred over the glyph at [baseX, baseX+baseAdv).
+void drawMarkOver(const Font& f, int cp, float baseX, float baseAdv, float y,
+                  int fontSize, Color color);
 /// True once a font with more than ASCII in it has been handed over.
 bool ready();
 
