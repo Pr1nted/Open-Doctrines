@@ -43,7 +43,16 @@ if [ -z "$line" ]; then
     # The exit status is the only witness when the log stops dead: on Windows
     # it ended after the [PLATFORM] lines with nothing else said (Dec 2026).
     echo "  (server exit status $rc; last lines of its log follow)"
-    tail -20 "$work/server.log"
+    grep -avF '[PLATFORM]' "$work/server.log" | tail -30
+    # Bash keeps only the low byte of a Windows exit code, and 127 there can be
+    # 0xC000007F as easily as "not found". Ask once more for the whole of it.
+    case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*)
+        PYBIN="$("$root/tools/find_python.sh" 2>/dev/null || echo python)"
+        OD_EXILE=1 "$PYBIN" -c 'import subprocess, sys
+rc = subprocess.call(sys.argv[1:], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+print("  (full exit code: 0x%08X)" % (rc & 0xFFFFFFFF))' \
+            "$srv" --train-ai 1 1 0 777 --data "$work/data/" ;;
+    esac
     exit 1
 fi
 # The digits between <prefix> and <suffix>, at their last such pair on the line.

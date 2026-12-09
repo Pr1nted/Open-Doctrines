@@ -113,6 +113,11 @@ EOF
 # returns the moment the log says "session open", and nothing when it dies,
 # because kill -0 returns at once. The only case that pays is a server that
 # hangs, and three minutes is still a bounded wait for that.
+#
+# armv7 outgrew even that once the modern-day map was in play (Dec 2026): the
+# 1914 campaigns open in ~10 s there, the two on the modern map ran out the
+# three minutes. Ten minutes on armv7 only.
+case "$(uname -m)" in armv6*|armv7*) : "${OD_SERVER_OPEN_TRIES:=6000}" ;; esac
 : "${OD_SERVER_OPEN_TRIES:=1800}"
 
 start_server() {

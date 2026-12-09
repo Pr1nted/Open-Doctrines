@@ -101,7 +101,13 @@ for (const dpr of DPRS) {
     });
     for (const [x, y] of POINTS) {
         lines.length = 0;
-        for (let i = 0; i < 3 && !lines.length; i++) await click(x, y);
+        // Up to three clicks, each given two seconds to be reported, as the
+        // Windows probe does: a screen the previous click opened can hold the
+        // main loop for longer than one click's 600 ms on a CI runner.
+        for (let i = 0; i < 3 && !lines.length; i++) {
+            await click(x, y);
+            for (const t = Date.now(); !lines.length && Date.now() - t < 2000; ) await sleep(100);
+        }
         checks++;
         if (!lines.length) { console.log(`  FAIL dpr ${dpr} (${x},${y}): no [POINTER] line`); failures++; continue; }
         const m = pointerFields(lines[lines.length - 1]);

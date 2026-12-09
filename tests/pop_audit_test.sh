@@ -59,7 +59,8 @@ for seat in 1914:FRA 1939:GER modern:CHN; do
     surges=$(grep -aF '[POPAUDIT] SURGE' "$log" | cut -c1-16 | grep -Fxc '[POPAUDIT] SURGE')
     last=$(grep -aF "[POPAUDIT] turn $want:" "$log" | awk -v p="[POPAUDIT] turn $want:" 'index($0, p) == 1' | tail -1)
     if [ "$rc" -ne 0 ]; then
-        echo "  $seat: the server exited $rc  (log: $log)"; fail=1
+        echo "  $seat: the server exited $rc  (log: $log); its last lines:"; fail=1
+        grep -avF '[PLATFORM]' "$log" | tail -15 | awk '{ print "    " $0 }'
     elif [ -z "$last" ]; then
         echo "  $seat: no turn-$want summary -- the audit did not run to the end  (log: $log)"; fail=1
     elif [ "$fails" -ne 0 ]; then
