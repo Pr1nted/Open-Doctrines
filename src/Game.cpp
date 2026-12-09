@@ -2017,6 +2017,37 @@ bool Game::init(int screenW, int screenH, const char* title) {
     // Called even for English, which needs no file: the glyph list it builds
     // carries every language's own name for the picker, and skipping the call
     // left an English build with no 日本語 in the atlas to offer.
+    // What campaigns say, in their own archives and in the cards of the
+    // Campaigns list, has to be drawable too; see setExtraTextSource.
+    od::i18n::setExtraTextSource([](const std::string& code, const std::string& dataDir) {
+        std::vector<std::string> out;
+        const std::string index = odFile::readAll(dataDir + "STDmaps/campaigns_index.json");
+        if (index.empty()) return out;
+        try {
+            for (const auto& e : nlohmann::json::parse(index)) {
+                if (e.contains("i18n") && e["i18n"].contains(code)) out.push_back(e["i18n"][code].dump());
+                const std::string zipData = odFile::readAll(dataDir + "STDmaps/" + e.value("filename", ""));
+                mz_zip_archive zip{};
+                if (zipData.empty() || !mz_zip_reader_init_mem(&zip, zipData.data(), zipData.size(), 0)) continue;
+                const std::string lang = "lang/" + code + ".json", dlg = "dialog/" + code + "/";
+                for (mz_uint i = 0, n = mz_zip_reader_get_num_files(&zip); i < n; ++i) {
+                    char name[512];
+                    mz_zip_reader_get_filename(&zip, i, name, sizeof name);
+                    const std::string nm = name;
+                    if (nm != lang && nm.compare(0, dlg.size(), dlg) != 0) continue;
+                    size_t sz = 0;
+                    if (void* d = mz_zip_reader_extract_to_heap(&zip, i, &sz, 0)) {
+                        out.emplace_back((const char*)d, sz);
+                        mz_free(d);
+                    }
+                }
+                mz_zip_reader_end(&zip);
+            }
+        } catch (...) {
+            LoadLog() << "[i18n] campaigns_index.json is unreadable; campaign text may lack glyphs" << std::endl;
+        }
+        return out;
+    });
     const std::string want = m_config.language.empty() ? "en" : m_config.language;
     if (!od::i18n::setLanguage(want, m_dataDir)) {
         LoadLog() << "  falling back to English" << std::endl;

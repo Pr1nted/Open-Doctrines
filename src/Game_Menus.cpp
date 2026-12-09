@@ -2747,7 +2747,17 @@ void Game::startCampaign(const CampaignEntry& e) {
 Rectangle Game::campaignCardRect(int i) const {
     const float w = std::min(760.0f, (float)m_screenW - 80.0f);
     const float h = 112.0f, gap = 14.0f;
-    return {std::round((m_screenW - w) * 0.5f), 200.0f + i * (h + gap), w, h};
+    // Scrolled by whole cards (m_campaignFirst), so a card is never cut in half
+    // and nothing has to be clipped in whatever space a theme draws the body.
+    return {std::round((m_screenW - w) * 0.5f), 200.0f + (i - m_campaignFirst) * (h + gap), w, h};
+}
+
+// THE LIST SCROLLS. It used to stop drawing at the bottom of the window, and
+// campaigns are not in the map browser, so at 1600x900 seven of the eleven
+// could not be seen or started at all (Dec 2026).
+int Game::campaignCardsVisible() const {
+    const float h = 112.0f, gap = 14.0f;
+    return std::max(1, (int)((m_screenH - 100.0f - 200.0f + gap) / (h + gap)));
 }
 
 void Game::drawCampaignsMenu() {
@@ -2785,6 +2795,7 @@ void Game::drawCampaignsBody() {
     Vector2 mouse = getMouse();
     for (int i = 0; i < (int)m_campaignEntries.size(); ++i) {
         const CampaignEntry& c = m_campaignEntries[i];
+        if (i < m_campaignFirst) continue;
         const Rectangle r = campaignCardRect(i);
         if (r.y + r.height > m_screenH - 100) break;
         const bool hot = CheckCollisionPointRec(mouse, r);
@@ -2807,29 +2818,42 @@ void Game::drawCampaignsBody() {
                                            od::i18n::properName(c.playerName).c_str());
         DrawText(sub.c_str(), (int)tx, (int)r.y + 42, 15, dim);
 
-        // The description, as many lines as fit.
-        std::string line;
-        float ly = r.y + 64;
-        size_t i0 = 0;
-        const std::string& d = c.description;
-        while (i0 <= d.size() && ly + 15 <= r.y + r.height - 6) {
-            size_t sp = d.find(' ', i0);
-            if (sp == std::string::npos) sp = d.size();
-            const std::string word = d.substr(i0, sp - i0);
-            const std::string trial = line.empty() ? word : line + " " + word;
-            if (!line.empty() && MeasureText(trial.c_str(), 14) > tw) {
-                const bool last = ly + 2 * 17 > r.y + r.height - 6;
-                if (last) line += "...";
-                DrawText(line.c_str(), (int)tx, (int)ly, 14, Color{200, 200, 210, 255});
-                ly += 17;
-                line = word;
-                if (last) { line.clear(); break; }
-            } else {
-                line = trial;
+        // The description, as many lines as fit, the last cut with "...".
+        // wrapText, not a split on spaces: Japanese and Chinese have none, and
+        // their descriptions ran straight off the right of the screen.
+        const std::vector<std::string> lines = wrapText(c.description, 14, (int)tw);
+        const int room = std::max(1, (int)((r.y + r.height - 6 - (r.y + 64)) / 17));
+        for (int k = 0; k < (int)lines.size() && k < room; ++k) {
+            std::string line = lines[k];
+            if (k == room - 1 && k + 1 < (int)lines.size()) {
+                // Room for the ellipsis: drop characters (whole UTF-8 ones) until it fits.
+                while (!line.empty() && MeasureText((line + "...").c_str(), 14) > tw) {
+                    size_t cut = line.size() - 1;
+                    while (cut > 0 && (line[cut] & 0xC0) == 0x80) --cut;
+                    line.erase(cut);
+                }
+                line += "...";
             }
-            i0 = sp + 1;
+            DrawText(line.c_str(), (int)tx, (int)(r.y + 64 + k * 17), 14, Color{200, 200, 210, 255});
         }
-        if (!line.empty()) DrawText(line.c_str(), (int)tx, (int)ly, 14, Color{200, 200, 210, 255});
+    }
+
+    // More above or below: a caret at the list's edge, and "3 / 11" beside it.
+    const int total = (int)m_campaignEntries.size(), shown = campaignCardsVisible();
+    if (total > shown) {
+        const Rectangle top = campaignCardRect(m_campaignFirst);
+        const float cx = top.x + top.width + 22;
+        const float y0 = top.y, y1 = top.y + shown * 126.0f - 14.0f;
+        const Color on = accent, off{70, 70, 90, 255};
+        const bool up = m_campaignFirst > 0, down = m_campaignFirst + shown < total;
+        DrawTriangle({cx, y0}, {cx - 8, y0 + 12}, {cx + 8, y0 + 12}, up ? on : off);
+        DrawTriangle({cx - 8, y1 - 12}, {cx, y1}, {cx + 8, y1 - 12}, down ? on : off);
+        // The thumb: where the visible cards sit in the whole list.
+        const float trackY = y0 + 18, trackH = (y1 - 18) - trackY;
+        DrawRectangle((int)cx - 1, (int)trackY, 2, (int)trackH, off);
+        const float th = std::max(12.0f, trackH * shown / total);
+        const float ty = trackY + (trackH - th) * m_campaignFirst / std::max(1, total - shown);
+        DrawRectangle((int)cx - 3, (int)ty, 6, (int)th, on);
     }
 
     // Back button (bottom-centre, matching the singleplayer submenu).
@@ -2865,8 +2889,20 @@ void Game::updateCampaignsMenu() {
     int backW = MeasureText(backLabel, 22);
     bool backHovered = CheckCollisionPointRec(mouse, { (float)(centerX - backW/2 - 15), (float)(backY - 5), (float)(backW + 30), 34 });
 
+    {
+        const int maxFirst = std::max(0, (int)m_campaignEntries.size() - campaignCardsVisible());
+        int step = 0;
+        const float wheel = GetMouseWheelMove();
+        if (wheel < 0) step = 1; else if (wheel > 0) step = -1;
+        if (IsKeyPressed(KEY_DOWN)) step = 1;
+        if (IsKeyPressed(KEY_UP)) step = -1;
+        if (IsKeyPressed(KEY_PAGE_DOWN)) step = campaignCardsVisible();
+        if (IsKeyPressed(KEY_PAGE_UP)) step = -campaignCardsVisible();
+        m_campaignFirst = std::clamp(m_campaignFirst + step, 0, maxFirst);   // and after a resize
+    }
+
     int card = -1;
-    for (int i = 0; i < (int)m_campaignEntries.size(); ++i) {
+    for (int i = m_campaignFirst; i < (int)m_campaignEntries.size(); ++i) {
         const Rectangle r = campaignCardRect(i);
         if (r.y + r.height > m_screenH - 100) break;
         if (CheckCollisionPointRec(mouse, r)) { card = i; break; }

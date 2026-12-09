@@ -3247,6 +3247,8 @@ public:
     /// Where card i sits on the Campaigns screen; one function, so drawing and
     /// clicking cannot disagree about it.
     Rectangle campaignCardRect(int i) const;
+    int campaignCardsVisible() const;
+    int m_campaignFirst = 0;          // first card shown; the list scrolls by cards
 
     // Where each named piece of the interface was drawn, and on which frame.
     //
@@ -7939,6 +7941,10 @@ private:
     std::vector<std::string> m_mapDialogChoices;
     bool m_mapDialogActive = false;
     bool m_mapDialogDone = true;
+    bool m_mapDialogAsks = false;    // the open map dialogue has a question in it
+    std::string m_reopenMapDialog;   // open in the save; asked again on the first frame
+    std::string campaignSaveSig() const;
+    void patchSavedCampaignState();
     /// True while the load-time re-run of a save's scripts rebuilds turn 0:
     /// no dialogue, no popup, no message -- the player has seen them.
     bool m_scriptReplaying = false;

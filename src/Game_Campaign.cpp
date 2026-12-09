@@ -5,6 +5,7 @@
 // and how the player sees it. docs/design/campaigns-plan.md.
 
 #include "Game.h"
+#include "GameInternals.h"
 #include "ScriptEngine.h"
 #include "Sheet.h"
 #include "i18n/Text.h"
@@ -49,6 +50,7 @@ void Game::resetCampaignState() {
     m_mapDialogActive = false;
     m_mapDialogDone = true;
     m_mapDialogNotify = false;
+    m_reopenMapDialog.clear();
     m_scriptOverlord.clear();
     m_scriptNeutralUntil.clear();
     m_scriptDmz.clear();
@@ -113,6 +115,11 @@ nlohmann::json Game::campaignStateJson() const {
             a.push_back({{"from", x.from}, {"to", x.to}, {"amount", x.amount}, {"until", x.until}});
         j["aid"] = a;
     }
+    // A QUESTION STILL OPEN. Loading used to mark every dialogue done, so the
+    // script waiting on this one took its fall-through branch: Paraguay went to
+    // war without its ultimatum ever being shown. End Turn stays live while a
+    // question is up, so the autosave caught this all the time.
+    if (m_mapDialogActive && !m_dialogScript.empty()) j["openDialog"] = m_dialogScript;
     if (m_scriptOutcome != 0) {
         j["outcome"] = m_scriptOutcome;
         j["outcomeText"] = m_scriptOutcomeText;
@@ -148,6 +155,10 @@ void Game::loadCampaignStateJson(const nlohmann::json& j) {
                                        x.value("until", 0)});
         m_scriptOutcome = j.value("outcome", 0);
         m_scriptOutcomeText = j.value("outcomeText", "");
+        // Asked again on the first frame of play (updateDialogue), not here in
+        // the middle of a load; until then the script sees it unanswered.
+        m_reopenMapDialog = j.value("openDialog", "");
+        if (!m_reopenMapDialog.empty()) m_mapDialogDone = false;
     } catch (...) {
         printf("[SCRIPT] campaign state in this save is unreadable; starting it clean\n");
         resetCampaignState();
@@ -167,30 +178,28 @@ void Game::drawCampaignHud() {
     // Heights first, so the panel is drawn once at its real size.
     std::vector<std::vector<std::string>> wrapped;
     float h = pad + 20.0f;          // title
+    // wrapText breaks between characters where a language has no spaces: the
+    // old space-only wrap left a Japanese objective as one line running out of
+    // the panel, and a long German meter label over its own number (Dec 2026).
     for (const auto& o : m_scriptObjectives) {
-        std::vector<std::string> lines;
-        std::string cur;
-        size_t i = 0;
-        const std::string& s = o.text;
-        while (i <= s.size()) {
-            size_t sp = s.find(' ', i);
-            if (sp == std::string::npos) sp = s.size();
-            const std::string word = s.substr(i, sp - i);
-            const std::string trial = cur.empty() ? word : cur + " " + word;
-            if (!cur.empty() && MeasureText(trial.c_str(), fs) > W - pad * 2 - 22) {
-                lines.push_back(cur);
-                cur = word;
-            } else {
-                cur = trial;
-            }
-            i = sp + 1;
-        }
-        if (!cur.empty()) lines.push_back(cur);
+        std::vector<std::string> lines = wrapText(o.text, fs, (int)(W - pad * 2 - 22));
         if (lines.empty()) lines.push_back("");
         h += rowH + (lines.size() - 1) * (fs + 3);
         wrapped.push_back(std::move(lines));
     }
-    if (!m_scriptMeters.empty()) h += 6.0f + meterH * m_scriptMeters.size();
+    std::vector<std::vector<std::string>> labels;
+    for (const auto& m : m_scriptMeters) {
+        const char* num = TextFormat("%.0f / %.0f", m.value, m.max);
+        std::vector<std::string> lines =
+            wrapText(m.label, small, (int)(W - pad * 2 - MeasureText(num, small) - 10));
+        if (lines.empty()) lines.push_back("");
+        labels.push_back(std::move(lines));
+    }
+    const float labelStep = small + 3.0f;
+    if (!m_scriptMeters.empty()) {
+        h += 6.0f;
+        for (const auto& l : labels) h += meterH + (l.size() - 1) * labelStep;
+    }
     h += pad - 4.0f;
 
     // Top centre: the left is the country panel, the right the sidebar and
@@ -246,11 +255,17 @@ void Game::drawCampaignHud() {
 
     if (!m_scriptMeters.empty()) {
         cy += 6.0f;
-        for (const auto& m : m_scriptMeters) {
+        for (size_t k = 0; k < m_scriptMeters.size(); ++k) {
+            const auto& m = m_scriptMeters[k];
             const float f = (float)std::clamp(m.value / (m.max > 0 ? m.max : 100.0), 0.0, 1.0);
-            DrawText(m.label.c_str(), (int)(x + pad), (int)cy, small, dim);
+            float ly = cy;
+            for (const std::string& line : labels[k]) {
+                DrawText(line.c_str(), (int)(x + pad), (int)ly, small, dim);
+                ly += labelStep;
+            }
             const char* num = TextFormat("%.0f / %.0f", m.value, m.max);
             DrawText(num, (int)(x + W - pad - MeasureText(num, small)), (int)cy, small, ink);
+            cy += (labels[k].size() - 1) * labelStep;
             const Rectangle bar{x + pad, cy + 17, W - pad * 2, 7};
             DrawRectangleRec(bar, track);
             // Low is the dangerous end: a meter is how much help, morale or

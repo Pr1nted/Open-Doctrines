@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -68,6 +69,16 @@ inline bool isRightToLeft(const char* code) {
  * "en" always succeeds and needs no file.
  */
 bool setLanguage(const std::string& code, const std::string& dataDir);
+
+/**
+ * More text the atlas must be able to draw in `code`: the language and
+ * dialogue files maps carry inside their archives. Registered by the game,
+ * which can read archives; this module cannot, and links into tests that do
+ * not have miniz. Called from setLanguage.
+ */
+using ExtraTextSource = std::function<std::vector<std::string>(const std::string& code,
+                                                               const std::string& dataDir)>;
+void setExtraTextSource(ExtraTextSource source);
 
 /// The translation of `english`, or `english` itself.
 const char* tr(const char* english);

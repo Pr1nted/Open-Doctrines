@@ -862,7 +862,11 @@ void Game::processTurn() {
         printf("OJH data 0 %zu\n", packed * (size_t)clients);
         fflush(stdout);
     }
+    // What the save below records of the campaign, to compare after the scripts
+    // tick; see "THE SCRIPTS RUN AFTER THE SAVE" further down.
+    std::string campaignSaved;
     if (!m_currentSavePath.empty()) {
+        campaignSaved = campaignSaveSig();
         // One archive rewrite, not two: appendTurn also writes the state
         // snapshot (pending orders, claims, research, ...) and rebel flags.
         std::vector<std::pair<std::string, std::string>> rebelFiles;
@@ -1027,6 +1031,12 @@ void Game::processTurn() {
         m_scriptEngine->tick();
         if (!m_scriptEngine->getErrors().empty()) m_scriptErrorTimer = 3.0f;
     }
+    // THE SCRIPTS RUN AFTER THE SAVE, so what they did this turn -- a campaign
+    // won, an objective ticked, a flow moved on -- was not in it. Reloading a
+    // won campaign found it unwon and asked its final question again (Dec 2026).
+    // Only the campaign and script entries are patched, with exactly what the
+    // next turn's save would write for them, and only when they moved.
+    if (!campaignSaved.empty() && campaignSaveSig() != campaignSaved) patchSavedCampaignState();
     // ── AND NOW THE MIDDLE OF THE GAME ──
     //
     // The turn has resolved and m_turnOrderLog holds what every country did to
@@ -9300,3 +9310,27 @@ void Game::recordTurnOrders(int countryId) {
         m_turnOrderLog.push_back(std::move(m));
     }
 }
+
+// The campaign half of this turn's save, patched after the scripts tick; see
+// "THE SCRIPTS RUN AFTER THE SAVE" in processTurn.
+std::string Game::campaignSaveSig() const {
+    std::string s = campaignStateJson().dump();
+    if (m_scriptEngine) s += m_scriptEngine->saveState();
+    return s;
+}
+
+void Game::patchSavedCampaignState() {
+    std::string raw = SaveManager::readState(m_currentSavePath);
+    if (raw.empty()) return;
+    try {
+        nlohmann::json j = nlohmann::json::parse(raw);
+        nlohmann::json cj = campaignStateJson();
+        if (cj.empty()) j.erase("campaign"); else j["campaign"] = cj;
+        if (m_scriptEngine) j["script"] = nlohmann::json::parse(m_scriptEngine->saveState());
+        if (!SaveManager::writeState(m_currentSavePath, j.dump()))
+            printf("[SCRIPT] could not record this turn's campaign state in %s\n", m_currentSavePath.c_str());
+    } catch (...) {
+        printf("[SCRIPT] save state unreadable; campaign state not patched\n");
+    }
+}
+

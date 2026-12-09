@@ -532,6 +532,9 @@ const Language& current() {
     return kLanguages[0];
 }
 
+static ExtraTextSource g_extraText;
+void setExtraTextSource(ExtraTextSource source) { g_extraText = std::move(source); }
+
 bool setLanguage(const std::string& code, const std::string& dataDir) {
     bool known = false;
     for (const Language& l : kLanguages) known = known || (code == l.code);
@@ -728,6 +731,18 @@ bool setLanguage(const std::string& code, const std::string& dataDir) {
             // No directory is not an error: a language with no dialogue of its
             // own falls back to the English scripts, which are ASCII.
         }
+
+        // AND THE MAPS' OWN WORDS. A campaign carries its translations inside
+        // its .odmap, and none of that reached the atlas: the Japanese Poland
+        // campaign drew 回? and 一?たりとも, and its card in the Campaigns list
+        // ?の彼方 -- 247 kanji in Japanese, up to 371 in Chinese, that appear
+        // nowhere but in campaign text (Dec 2026).
+        if (g_extraText)
+            for (const std::string& text : g_extraText(code, dataDir)) {
+                collectCodepoints(text, cps);
+                collectCodepoints(text, content);
+                odText::probe(text, seen);
+            }
 
         // The scripts a transliterated name will be written in. Asked for as
         // whole blocks rather than as the characters one particular map needs,

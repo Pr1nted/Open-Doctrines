@@ -447,6 +447,8 @@ bool Game::beginMapDialogue(const std::string& name) {
             m_mapDialogDone = true;
             return true;
         }
+        m_mapDialogAsks = false;
+        for (const dlg::Page& pg : sc.pages) if (!pg.choices.empty()) m_mapDialogAsks = true;
         beginDialogue("");                       // wire the resolvers and reset state
         // The speaker needs somewhere to appear.
         if (ensureCommsBuilt()) m_commsOpen = true;
@@ -1202,6 +1204,12 @@ void Game::updateDialogue(float dt) {
         m_mapDialogNotify = false;
         if (m_scriptEngine) m_scriptEngine->onDialogueClosed();
     }
+    // A question that was open when the game was saved (loadCampaignStateJson).
+    if (!m_reopenMapDialog.empty() && !m_dialogOpen) {
+        const std::string name = std::move(m_reopenMapDialog);
+        m_reopenMapDialog.clear();
+        if (!beginMapDialogue(name)) m_mapDialogDone = true;   // gone from the map: do not hang the script
+    }
     m_pointerT += dt;
     ++m_uiFrame;
     if (!m_dialogOpen) { m_uiTargets.clear(); return; }
@@ -1214,7 +1222,14 @@ void Game::updateDialogue(float dt) {
     // tutorial a dialogue is an interruption and closing it is right; inside
     // one it is the whole thing, so Escape is left alone and goes where it
     // normally goes: the pause menu, which is where "Stop the tutorial" is.
-    if (IsKeyPressed(KEY_ESCAPE) && !m_tutorialMode) { endDialogue(); return; }
+    //
+    // NOR ANSWER A CAMPAIGN'S QUESTION. Closing one with no choice sends its
+    // script down the fall-through branch: in Ukraine that ACCEPTED the demand
+    // to demilitarise the east, in Carthage it complied, and elsewhere it threw
+    // away 30k-200k reinforcements -- all on a key players press to get out of
+    // the way. A question is answered by choosing; Escape pauses instead. A
+    // dialogue that asks nothing still closes, as any interruption does.
+    if (IsKeyPressed(KEY_ESCAPE) && !m_tutorialMode && !(m_mapDialogActive && m_mapDialogAsks)) { endDialogue(); return; }
 
     m_dialog.setBounds(dialogueBounds());
 
