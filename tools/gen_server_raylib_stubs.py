@@ -169,6 +169,40 @@ PATCHED = [
     ('extern "C" void SetFontDefault(Font font) { (void)font; }', "SetFontDefault"),
 ]
 
+# Entry points that must NOT be no-ops even on the server, emitted in their
+# sorted place with a real body. They used to be hand-edited into the generated
+# file, which --check then reported as stale on every run and a regeneration
+# would have silently undone (Dec 2026) -- so they live here.
+REAL = {
+    "MemAlloc": [
+        "// NOT stubs: real allocation, as raylib's own (RL_CALLOC/RL_REALLOC/RL_FREE).",
+        "// ProvinceMap::loadFromPixels allocates its raster with MemAlloc, and the map",
+        "// generator goes through it -- a nullptr here made every generated world on",
+        "// the server load with almost no province raster, so --train-ai on the server",
+        "// played on maps where 4 provinces in 300 had neighbours. Paired with free(),",
+        "// which is what this server's UnloadImage uses.",
+        "void * MemAlloc(unsigned int size) { return calloc(size, 1); }",
+    ],
+    "MemFree": ["void MemFree(void *ptr) { free(ptr); }"],
+    "MemRealloc": ["void * MemRealloc(void *ptr, unsigned int size) { return realloc(ptr, size); }"],
+}
+
+# Patched-in entry points with their own block at the end of the file:
+# tools/patch_raylib_audio_device.py adds these to raudio.c, which the server
+# does not link.
+TAIL = [
+    "// tools/patch_raylib_audio_device.py adds these to raudio.c; with no raudio",
+    "// here they answer \"no device\", which src/Audio.cpp already handles.",
+    'extern "C" void        OdAudioSetBackend(const char*) { }',
+    'extern "C" void        OdAudioSetDevice(const char*) { }',
+    'extern "C" const char* OdAudioBackendName(void) { return ""; }',
+    'extern "C" const char* OdAudioDeviceName(void) { return ""; }',
+    'extern "C" int         OdAudioListDevices(char*, int, int) { return 0; }',
+    'extern "C" int         OdAudioListBackends(char*, int, int) { return 0; }',
+    'extern "C" const char* OdAudioLog(void) { return ""; }',
+    "",
+]
+
 
 def render(decls, skip):
     lines = [
@@ -186,11 +220,16 @@ def render(decls, skip):
         "// Regenerate after a raylib upgrade:  python3 tools/gen_server_raylib_stubs.py",
         "",
         '#include "raylib.h"',
+        "#include <cstdlib>",
         "",
     ]
     n = 0
     for name in sorted(decls):
         if name in skip:
+            continue
+        if name in REAL:
+            lines.extend(REAL[name])
+            n += 1
             continue
         ret, args = decls[name]
         z = zero(ret)
@@ -205,6 +244,7 @@ def render(decls, skip):
     lines.append("")
     lines.append(f"// {n} entry points.")
     lines.append("")
+    lines.extend(TAIL)
     return "\n".join(lines), n
 
 
