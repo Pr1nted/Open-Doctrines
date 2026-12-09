@@ -3539,8 +3539,17 @@ void AISystem::buildFeatures(int cid, std::vector<float>& f) {
     // Degenerate late-game state (populations/treasuries overflowing float)
     // leaks inf/NaN into features; one NaN input turns every logit NaN and
     // poisons weight updates. Zero them at the source.
-    for (float& v : f)
-        if (!std::isfinite(v)) v = 0.0f;
+    // Named once per feature index, so a future source is found rather than
+    // silently absorbed.
+    for (size_t k = 0; k < f.size(); ++k) {
+        if (std::isfinite(f[k])) continue;
+        static std::atomic<bool> reported[FEATURE_COUNT];   // zero-initialised
+        if (k < (size_t)FEATURE_COUNT && !reported[k].exchange(true)) {
+            fprintf(stderr, "[AI] non-finite feature f[%zu] = %f (cid %d, turn %d), zeroed;"
+                    " reported once per feature\n", k, (double)f[k], cid, (int)m_turn);
+        }
+        f[k] = 0.0f;
+    }
 
     // ── OD_FEATDUMP=<file>: the NN delta/history probe's raw data (NN brainstorm, 2026-11) ──
     //
@@ -4241,7 +4250,12 @@ void AISystem::takeTurn(int cid) {
     exp.rivalShare = m_world.rivalShareFor(cid);
 
     std::vector<bool> valid;
-    float score;
+    // What logDecision prints, and nothing else reads it. Only the policy pick
+    // writes it: the opening book and the script choose without a score, so it
+    // was left uninitialised and the log printed whatever the stack held --
+    // usually 0.00, sometimes 1.30 or nan for every decision of a country-turn,
+    // which read as a NaN in the network. Reset per decision in runModule.
+    float score = 0.0f;
 
     // Q as a nudge on the policy's logits.
     //
@@ -4578,6 +4592,7 @@ void AISystem::takeTurn(int cid) {
             // recurring bill and was told eight times that it could afford the
             // FIRST one. See Game::invalidateIncomeCache.
             m_g->invalidateIncomeCache();
+            score = 0.0f;   // a book or scripted pick has none; see the declaration
             if (k > 0) {
                 buildFeatures(cid, curFeat);
                 curEmb = m_leagueThisCountry ? m_leagueTrunk.forward(curFeat)
