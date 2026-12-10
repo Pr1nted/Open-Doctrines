@@ -421,6 +421,14 @@ server.on("upgrade", async (req, socket) => {
             // peerId 0 for the host: parseHelloReply wants the field present
             // whichever side is asking.
             wsSend(conn, 0x1, Buffer.from(JSON.stringify({ ok: true, peerId: 0, role: "host" })));
+            // Everyone already in the room, announced again, as the real relay
+            // does (LobbyDO): a host that came back has forgotten them, and
+            // their sockets never closed, so they will not say hello again.
+            for (const [pid, p] of room.players) {
+                if (!p.who) continue;
+                const head = Buffer.from([ToHost.PeerJoined, pid & 0xff, (pid >> 8) & 0xff]);
+                wsSend(conn, 0x2, Buffer.concat([head, Buffer.from(JSON.stringify({ ...p.who, issuer: ISSUER }))]));
+            }
             return;
         }
         const peerId = room.nextPeer++;
@@ -438,6 +446,7 @@ server.on("upgrade", async (req, socket) => {
                 .replaceAll("-", "+").replaceAll("_", "/"), "base64").toString("utf8"));
             if (claims.psid) who = { psid: claims.psid, name: claims.name || who.name };
         } catch { /* keep the made-up one */ }
+        conn.who = who;
         if (room.host) {
             const head = Buffer.from([ToHost.PeerJoined, peerId & 0xff, (peerId >> 8) & 0xff]);
             wsSend(room.host, 0x2, Buffer.concat([head, Buffer.from(JSON.stringify({ ...who, issuer: ISSUER }))]));

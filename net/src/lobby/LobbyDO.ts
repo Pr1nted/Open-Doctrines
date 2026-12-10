@@ -587,7 +587,35 @@ export class LobbyDO extends DurableObject<Env> {
         // itself is left alone: other sockets may still be inside their own
         // five second grace, and cancelling it outright let an unauthenticated
         // one sit forever.
-        if (peer.role === "host") this.set("hostGoneAt", "");
+        if (peer.role === "host") {
+            this.set("hostGoneAt", "");
+            // EVERYONE ALREADY HERE, ANNOUNCED AGAIN.
+            //
+            // A host that comes back -- a dropped link, a restarted server --
+            // has forgotten every relayed player, and the players never left:
+            // their sockets are healthy, so nothing makes them say hello
+            // again. Unannounced, they were deaf and mute to the host, and
+            // still received its broadcasts, where the restarted server's
+            // fresh peer ids made one player read another's seat as their
+            // own. Announced, the host seats each by pseudonym and welcomes
+            // them under the handle it now uses. Sent to THIS socket: the one
+            // it replaced may not have closed yet.
+            for (const o of this.ctx.getWebSockets()) {
+                const a = this.attachment(o);
+                if (o === ws || !a?.authed || a.role === "host" || !a.psid) continue;
+                const identity: PeerIdentity = {
+                    peerId: a.peerId, psid: a.psid, name: a.name ?? "",
+                    badges: a.badges ?? [], issuer: a.issuer ?? "", role: a.role,
+                };
+                const body = new TextEncoder().encode(JSON.stringify(identity));
+                const framed = new Uint8Array(3 + body.length);
+                framed[0] = ToHost.PeerJoined;
+                framed[1] = a.peerId & 0xff;
+                framed[2] = (a.peerId >> 8) & 0xff;
+                framed.set(body, 3);
+                this.trySend(ws, framed);
+            }
+        }
     }
 
     /**

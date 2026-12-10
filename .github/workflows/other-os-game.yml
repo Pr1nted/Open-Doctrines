@@ -137,14 +137,23 @@ jobs:
       # name, so a renamed or re-versioned HaikuPorts package still resolves.
       - name: Build and package (Haiku)
         if: matrix.os == 'haiku'
+        # A whole job is 25-35 minutes. The release run of 1.4.0b sat silent in
+        # pkgman for four hours until the job limit killed it; a stall now
+        # costs this long, not the job's whole budget.
+        timeout-minutes: 120
         uses: vmactions/haiku-vm@v1
         with:
           release: 'r1beta6'
           copyback: true
           prepare: |
             set -e
-            pkgman install -y cmd:cmake cmd:ninja cmd:python3 cmd:git cmd:gcc cmd:zip
-            pkgman install -y devel:libGL || pkgman install -y mesa_devel
+            # pkgman, given ten minutes a try and three tries: a stalled mirror
+            # is retried rather than waited on.
+            T=""; command -v timeout >/dev/null && T="timeout 600"
+            pk() { for i in 1 2 3; do $T pkgman install -y "$@" && return 0
+                   echo "pkgman install $* failed or stalled (try $i)"; sleep 20; done; return 1; }
+            pk cmd:cmake cmd:ninja cmd:python3 cmd:git cmd:gcc cmd:zip
+            pk devel:libGL || pk mesa_devel
             # SDL3 by its HaikuPorts package name: "devel:libSDL3" did not
             # resolve on r1beta6. Without it CMake builds SDL3 from source
             # (see "EXCEPT ON HAIKU"), so a miss is reported, not fatal.

@@ -110,11 +110,20 @@ jobs:
             {"name": "openbsd-arm64", "bsd": "openbsd", "arch": "aarch64", "machine": "aarch64", "odseal": "openbsd-aarch64", "timeout": 360},
             {"name": "netbsd-arm64",  "bsd": "netbsd",  "arch": "aarch64", "machine": "aarch64", "odseal": "netbsd-aarch64",  "timeout": 350},
           ]
-          # Pull requests and the nightly run build amd64 only: the arm64
-          # entries are emulated, up to six hours each, and three of them
-          # would hold three runner slots through the night. A release (or a
-          # manual run) builds all six unless told otherwise.
-          if os.environ["EVENT"] in ("pull_request", "schedule") or os.environ.get("EMULATED") == "false":
+          # Pull requests, pushes and the nightly run build amd64 only: the
+          # arm64 entries are emulated, up to six hours each, and three of them
+          # would hold three runner slots through the night. On every push they
+          # were either cancelled by the next push or ran past the six-hour cap
+          # (openbsd-arm64 took 5h03 when it passed). A release (or a manual
+          # run) builds all six unless told otherwise.
+          #
+          # A release is ALSO a push -- of a tag -- and a called workflow sees
+          # its caller's event, so "push" alone would drop arm64 from releases.
+          # What tells them apart is the input: release-game.yml's call passes
+          # emulated (true by default), a push straight to this file has none.
+          emulated = os.environ.get("EMULATED", "")
+          direct_push = os.environ["EVENT"] == "push" and emulated == ""
+          if os.environ["EVENT"] in ("pull_request", "schedule") or direct_push or emulated == "false":
               entries = [e for e in entries if e["arch"] == "x86_64"]
           for e in entries:
               e["artifact"] = "OpenDoctrines-" + e["name"]

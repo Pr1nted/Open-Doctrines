@@ -437,6 +437,34 @@ describe("a host that drops while somebody else connects", () => {
 
         expect(await player.next()).toMatchObject({ type: "close", code: 4404 });
     });
+
+    it("announces everyone still here to the host when it comes back", async () => {
+        // A restarted server has forgotten every relayed player, and their
+        // sockets never closed, so they will not say hello again. Unannounced,
+        // the week soak caught one reading another player's seat as its own.
+        const owner = await hosted("FFFF-0012");
+        const host = await join("FFFF-0012", owner, "host");
+        expect(await host.next()).toMatchObject({ type: "text" });
+        const ann = await anAccount("Ann", "ann-sub");
+        const player = await join("FFFF-0012", ann, "player");
+        expect(await player.next()).toMatchObject({ type: "text" });
+        expect(await host.next()).toMatchObject({ type: "binary" });   // first PeerJoined
+
+        host.socket.close();
+        await new Promise((r) => setTimeout(r, 50));
+
+        const back = await join("FFFF-0012", owner, "host");
+        expect(await back.next()).toMatchObject({ type: "text" });
+        const frame = await back.next();
+        expect(frame.type).toBe("binary");
+        const bytes = (frame as { bytes: Uint8Array }).bytes;
+        expect(bytes[0]).toBe(ToHost.PeerJoined);
+        const identity = JSON.parse(new TextDecoder().decode(bytes.subarray(3))) as PeerIdentity;
+        expect(identity.psid).toBe(await psidFor(env, ann.id, "server-one"));
+        expect(identity.name).toBe("Ann");
+        // And only that one: the host itself is never announced to itself.
+        expect(await back.next(300)).toMatchObject({ type: "close", code: -1 });
+    });
 });
 
 // A code that could never have been issued must not reach LOBBY at all.
