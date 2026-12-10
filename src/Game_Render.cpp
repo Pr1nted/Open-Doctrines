@@ -6577,8 +6577,9 @@ void Game::drawInner() {
         drawHudCountryProfile();
     }
     // A campaign's objectives and meters (OD/MapEngine/6). Nothing on a map
-    // whose script set neither.
-    if (!m_paused) drawCampaignHud();
+    // whose script set neither. Not over a full-screen view: top centre is
+    // where a sheet has its tabs, and the panel covered them (Dec 2026).
+    if (!m_paused && !fullScreenViewOpen() && !m_inCountryProfile) drawCampaignHud();
     if (m_paused) drawPauseMenu();
     // Turn history sits above the pause menu it was opened from
     if (m_inHistory) drawHistoryScreen();

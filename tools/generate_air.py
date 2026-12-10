@@ -63,6 +63,15 @@ ERA_OF = {
     "1936cp": "piston", "1939": "piston",
     "1945": "late_war",
     "1962": "jet", "1962ax": "jet", "1984": "jet", "1990": "jet", "map": "jet",
+    # The campaigns: left out until Dec 2026, so every one of them started
+    # with no air force at all, 2021 and 1990 included.
+    "campaign_carthage149bc": "none", "campaign_constantinople1453": "none",
+    "campaign_doggerland6150bc": "none", "campaign_paraguay1864": "none",
+    "campaign_waterline1672": "none",
+    "campaign_britain1919": "early",
+    "campaign_poland1939": "piston", "campaign_yellowriver1938": "piston",
+    "campaign_tibet1950": "late_war",
+    "campaign_ussr1990": "jet", "campaign_ukraine2021": "jet",
 }
 
 # Belligerents with an army and no aircraft: movements, not states.

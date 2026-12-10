@@ -46,6 +46,9 @@ Game::GameSheet Game::drawGameSheet(const char* title, const std::vector<const c
     const Color accent = hexToColor(m_config.accent());
     const float w = (float)sidebarLeftX() - 14.0f, h = (float)m_screenH;
     DrawRectangleRec({0, 0, w, h}, kGround);
+    // The strip under the sidebar too: the buttons are drawn after the sheet,
+    // but between them the live map, its markers and labels showed through.
+    DrawRectangleRec({w + 2, 0, (float)m_screenW - w - 2, h}, kGround);
     DrawRectangleRec({w, 0, 2, h}, kEdge);
 
     DrawText(T(title), 40, 26, 34, kInk);

@@ -120,6 +120,7 @@ set var.armistice_why = ""
 set var.armistice_pending = 0
 set var.exhausted_asked = 0
 set var.crimea_asked = 0
+set var.crimea_months = 0
 set var.home_warned = 0
 set var.rearm_warned = 0
 set var.postponed = 0
@@ -213,7 +214,9 @@ endif
 if var.phase == "peace"
     set var.gain = 0
 endif
-set var.gain = var.gain - var.lost * 8 + var.won * 5
+# +2, not +5: at +5 every province retaken bought more aid, which bought the
+# men for the next one, and a player was in Crimea before the first winter.
+set var.gain = var.gain - var.lost * 8 + var.won * 2
 meter aid clamp(meter.aid + var.gain, 0, 100)
 # The home front: worn down by the war, by losses, by winter in the dark.
 set var.hg = 0
@@ -245,14 +248,14 @@ if var.phase == "prewar" and var.neutral == 0
     meter thaw max(var.invasion - map.turn, 0)
 endif
 if var.phase == "war"
-    set var.men = round(meter.aid * 1800 + meter.industry * 900)
+    set var.men = round(meter.aid * 900 + meter.industry * 900)
     reinforce UKR var.men as militia
     if meter.aid >= 60 or meter.industry >= 60
         reinforce UKR 50000 as mech
     endif
     # Moscow's war effort: sanctions and losses wear it down; what it takes
     # back props it up. It sends men in proportion to it.
-    set var.ef = meter.effort - 2 - var.won * 6 + var.lost * 3
+    set var.ef = meter.effort - 2 - var.won * 2 + var.lost * 3
     meter effort clamp(var.ef, 0, 100)
     set var.rmen = round(meter.effort * 700)
     reinforce RUS var.rmen at array.russia_border
@@ -281,9 +284,11 @@ jump support
 # ── The front cap ────────────────────────────────────────────────────────────
 # Russia's army on the whole map is the AI's, and it is ten times Ukraine's.
 # What reaches THIS front is capped: Ukraine's army times a factor that
-# falls with Moscow's war effort -- 1.3 at full effort, 0.9 at half, 0.5 at
+# falls with Moscow's war effort -- 1.3 at full effort, 1.05 at half, 0.8 at
 # none. Without it the war over nine years is decided by which AI piled up
-# more men, not by anything the player chose.
+# more men, not by anything the player chose. The floor was 0.5 until Dec
+# 2026; with effort falling as the player advanced, the front thinned faster
+# than the player could walk into it.
 label front_cap
 wait 1 turns
 if campaign.outcome != ""
@@ -302,7 +307,7 @@ foreach item in array.theatre
         set var.rfront = var.rfront + province.{item}.troops
     endif
 next
-set var.rcap = round(max(country.UKR.troops, 200000) * (0.5 + meter.effort / 125))
+set var.rcap = round(max(country.UKR.troops, 200000) * (0.8 + meter.effort / 200))
 # A fixed floor is nothing against a Russia that masses a million men on
 # one city, so it grows with the front Russia actually has -- and with what
 # the player has built: aid and the home front. Kyiv can still fall, to a
@@ -430,9 +435,16 @@ foreach province in array.crimea
         set var.crimea = var.crimea + 1
     endif
 next
-# All of it, and not in the first year: a raid that takes one corner of
-# the peninsula in March is not the end of the war.
-if var.crimea >= array.crimea.length and var.crimea_asked == 0 and map.turn - var.war_start >= 12
+# All of it, held two months running: a raid that takes one corner of the
+# peninsula, or all of it for a turn, is not the end of the war. Whenever it
+# happens -- it used to wait for month 12, and a player who had liberated
+# everything by then sat for months with nothing to do.
+if var.crimea >= array.crimea.length
+    set var.crimea_months = var.crimea_months + 1
+else
+    set var.crimea_months = 0
+endif
+if var.crimea_months >= 2 and var.crimea_asked == 0
     set var.crimea_asked = 1
     set var.armistice_pending = 2
 endif
