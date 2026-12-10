@@ -1,4 +1,5 @@
 #include "Game.h"
+#include "Theme.h"   // a menu theme's chrome (force-included in the client, not the server)
 #include "GameInternals.h"
 #include "MapEditor.h"
 
@@ -12,8 +13,15 @@ void Game::drawMapEditor() {
         drawLoadingContents();
     };
     // The project dialogs (startup, open, create, import) are the theme's
-    // "map_editor" screen; the editor itself is never themed.
+    // "map_editor" screen.
     if (m_mapEditor->isInProjectDialog() && !m_mapEditor->generating() && drawThemedScreen("map_editor")) return;
+    // The editor itself takes the theme's chrome, as the docs screen does: its
+    // panels, tabs, toolbar and text in the theme's colours and corners. Only
+    // NEUTRAL colours move (Theme.h, chromeOf), so the map -- land, sea and
+    // every country's colour -- is drawn exactly as before. Classic has no
+    // chrome, and is unchanged.
+    odTheme::ChromeScope chromed;
+    odTheme::g_chrome.screenArea = (float)m_screenW * (float)m_screenH;
     m_mapEditor->draw();
 }
 

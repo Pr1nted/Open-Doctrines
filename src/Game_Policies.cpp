@@ -4,6 +4,9 @@
 #include "util/LoadLog.h"
 #include "Palette.h"
 #include "PoliticalIdentity.h"
+#include "flag/FlagGen.h"
+#include "flag/FlagLookalike.h"
+#include "renderer/FlagColor.h"
 #include "Audio.h"
 #include "GameInternals.h"
 #include "Keybinds.h"
@@ -5238,6 +5241,15 @@ void Game::updatePoliticalIdentities() {
         if (next == current) continue;
         if (m_turnNumber - c.identityTurn < politid::MIN_DWELL_TURNS) continue;
 
+        // THE GOVERNMENT IT STARTED WITH. A country already far out on the
+        // compass when the world begins -- the Soviet Union, the German Reich,
+        // Japan in 1939 -- is classified on its first turn, and used to have
+        // its real flag swapped for a designed one there and then. That is
+        // who it already was, not a change of government: it keeps its flag.
+        // A breakaway likewise keeps the flag it was founded under.
+        const bool startingIdentity = !c.rootSaved &&
+            m_turnNumber <= std::max(0, c.foundedTurn) + 1;
+
         // First restyle: remember what this country actually was. Everything
         // after reads from here, including the return journey.
         if (!c.rootSaved) {
@@ -5259,14 +5271,13 @@ void Game::updatePoliticalIdentities() {
         // client, and after a reload. The root name is what is stored, and it
         // does not change when the country renames itself -- seeding from the
         // current name would redraw the emblem at every threshold crossing.
-        const uint32_t seed = politid::seedFromName(c.rootName);
-        c.flagActual = politid::applyFlag(c.rootFlag, next, seed, false);
-        // Built separately, NOT copied from the actual one. A radical
-        // nationalist government can now charge its flag with a swastika, so
-        // the two genuinely differ: the censored build takes the next charge in
-        // the same vocabulary instead, off the censored root, and comes out as
-        // a clean radical-nationalist flag rather than a mosaic of a dirty one.
-        c.flagCensored = politid::applyFlag(c.rootFlagCensored, next, seed, true);
+        if (startingIdentity) {
+            c.flagActual   = c.rootFlag;
+            c.flagCensored = c.rootFlagCensored;
+            c.flagHistory.clear();   // one flag so far: no history to show
+        } else {
+            designIdentityFlags(c, (int)next.quadrant, (int)next.intensity);
+        }
         c.identityQuadrant  = (int)next.quadrant;
         c.identityIntensity = (int)next.intensity;
         c.identityTurn      = m_turnNumber;
@@ -5337,8 +5348,12 @@ void Game::updatePoliticalIdentities() {
         // And the flag it flies from this turn. Bounded: a country that
         // oscillates across a threshold for two hundred turns is a country with
         // a long history, not a country with a memory leak.
-        {
+        if (!startingIdentity) {
             constexpr size_t kMaxEras = 12;
+            // A country that kept its flag through its starting identity has
+            // no history yet; the flag it flew until now is the first era.
+            if (c.flagHistory.empty())
+                c.flagHistory.push_back({std::max(0, c.foundedTurn), c.rootFlag, c.rootFlagCensored});
             c.flagHistory.push_back({m_turnNumber, c.flagActual, c.flagCensored});
             if (c.flagHistory.size() > kMaxEras)
                 c.flagHistory.erase(c.flagHistory.begin() + 1);   // keep the first
@@ -5416,4 +5431,72 @@ void Game::applyModDoctrines() {
                    e.modId.c_str(), e.id.c_str(), ex.what());
         }
     }
+}
+
+// ── A NEW GOVERNMENT'S FLAG ──
+//
+// Designed, not stickered. This used to recolour the original flag's pixels
+// toward the ideology's palette and stamp an emblem in the canton
+// (politid::applyFlag), which on two hundred real flags nobody looked at came
+// out muddy and pasted-on, next to rebel flags that are designed from scratch
+// and look like flags. Now both come from the one generator: a layout, a
+// palette and a charge chosen for the ideology, with at most one of the old
+// flag's colours kept as a nod to what the country was.
+//
+// Seeded from the country's ROOT name and the identity, so the same country
+// arriving at the same government draws the same flag every time. The result
+// is SAVED (politicalIdentity in the state JSON), so a reload and every
+// multiplayer client take the host's design rather than recomputing it against
+// a world whose other flags may have moved on.
+void Game::designIdentityFlags(Country& c, int quadrant, int intensity) {
+    PoliticalIdentity id;
+    id.quadrant  = (IdeologyQuadrant)quadrant;
+    id.intensity = (IdeologyIntensity)intensity;
+    if (!id.expressed()) {
+        c.flagActual   = c.rootFlag;
+        c.flagCensored = c.rootFlagCensored;
+        return;
+    }
+    const bool radical = id.intensity == IdeologyIntensity::Radical;
+    float econ = 0.0f, social = 0.0f;
+    politid::identityCompass(id, econ, social);
+
+    flaggen::Input in;
+    in.econ = econ;
+    in.social = social;
+    in.allowHate = radical;
+    int owned = 0;
+    for (const auto& [pid, p] : m_provinces.getAllProvinces()) if (p.countryId == c.id) ++owned;
+    in.provinces = owned;
+    // What it was, offered as a nod: the root flag's colours, read off its
+    // pixels when it is an image, exactly as a breakaway reads its parent's.
+    const FlagPattern& root = c.rootSaved ? c.rootFlag : c.flagActual;
+    if (!root.colors.empty()) {
+        in.parentColors = root.colors;
+    } else if (!root.imagePath.empty() && !m_aiTraining) {
+        Image im = FlagRenderer::renderImage(root, 64, 32, m_dataDir, &m_odmJsonData);
+        if (im.data) {
+            in.parentColors = flagcolor::dominantColors(im, 0, 0, im.width, im.height, 0.08f, 4);
+            UnloadImage(im);
+        }
+    }
+    // Not a flag already flying -- this country's own included, so a government
+    // change is always visible.
+    std::vector<FlagPattern> existing;
+    flaggen::LookalikeIndex lookalikes;
+    if (!m_aiTraining) {
+        existing.reserve(m_countries.getAll().size());
+        for (const auto& [cid, o] : m_countries.getAll()) {
+            existing.push_back(o.flagActual);
+            lookalikes.add(o.flagActual, m_dataDir, &m_odmJsonData);
+        }
+        existing.push_back(root);
+        lookalikes.add(root, m_dataDir, &m_odmJsonData);
+        in.existing = &existing;
+        in.looksTaken = [&](const FlagPattern& f) { return lookalikes.tooClose(f, m_dataDir, &m_odmJsonData); };
+    }
+    const flaggen::Result res = flaggen::generate(
+        in, politid::identityFlagSeed(c.rootSaved ? c.rootName : c.name, id));
+    c.flagActual   = res.actual;
+    c.flagCensored = res.censored;
 }

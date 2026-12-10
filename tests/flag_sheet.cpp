@@ -6,14 +6,16 @@
 //       before it, as a map's worth of new countries would be.
 //
 //   FlagSheet restyle <dataDir> <out.png> [ISO ...]
-//       Each real flag in a row, followed by its eight ideology restyles
-//       (communist, socialist, nationalist, liberal; committed, radical), the
-//       way politid::applyFlag builds them in play.
+//       Each real flag in a row, followed by the flags its eight new
+//       governments would design (communist, socialist, nationalist, liberal;
+//       committed, radical), the way Game::designIdentityFlags builds them:
+//       the shared generator, the old flag's colours offered as a nod.
 //
 // Nothing here judges the result -- it is for looking at. The contrast rules
 // the renderer applies live in src/renderer/FlagColor.h.
 
 #include "PoliticalIdentity.h"
+#include "renderer/FlagColor.h"
 #include "flag/FlagGen.h"
 #include "flag/FlagLookalike.h"
 #include <filesystem>
@@ -100,14 +102,28 @@ int main(int argc, char** argv) {
     for (size_t row = 0; row < isos.size(); ++row) {
         FlagPattern root;
         root.imagePath = "flags/" + isos[row] + ".png";
-        const uint32_t seed = politid::seedFromName(isos[row]);
+        std::vector<Color> rootColors;
+        {
+            Image im = FlagRenderer::renderImage(root, 64, 32, dataDir);
+            if (im.data) {
+                rootColors = flagcolor::dominantColors(im, 0, 0, im.width, im.height, 0.08f, 4);
+                UnloadImage(im);
+            }
+        }
+        std::vector<FlagPattern> existing{root};
         for (int col = 0; col < COLS; ++col) {
             FlagPattern f = root;
             if (col > 0) {
                 PoliticalIdentity id;
                 id.quadrant  = quads[(col - 1) / 2];
                 id.intensity = ((col - 1) % 2) ? IdeologyIntensity::Radical : IdeologyIntensity::Committed;
-                f = politid::applyFlag(root, id, seed, true);
+                flaggen::Input in;
+                politid::identityCompass(id, in.econ, in.social);
+                in.allowHate = false;   // the censored build, as a sheet is shown
+                in.parentColors = rootColors;
+                in.existing = &existing;
+                in.provinces = 20;
+                f = flaggen::generate(in, politid::identityFlagSeed(isos[row], id)).censored;
             }
             // Rendered at the game's size, then shrunk, as the panels show it.
             Image img = FlagRenderer::renderImage(f, 256, 128, dataDir);

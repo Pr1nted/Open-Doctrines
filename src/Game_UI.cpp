@@ -1986,6 +1986,10 @@ std::string Game::saveStateJson() {
         node["quadrant"]  = c.identityQuadrant;
         node["intensity"] = c.identityIntensity;
         node["turn"]      = c.identityTurn;
+        // The designed flags, so a reload and every client fly the host's
+        // design (designIdentityFlags). The root is still never stored.
+        node["flag"]         = nlohmann::json::parse(flagPatternToJsonString(c.flagActual));
+        node["flagCensored"] = nlohmann::json::parse(flagPatternToJsonString(c.flagCensored));
     }
 
     // Post-revolt cooldowns, for the same reason: without them a save/load
@@ -2842,9 +2846,18 @@ void Game::loadStateJsonBody(const std::string& json) {
             // (Game_Policies.cpp), or a reload redraws the emblem: unseeded,
             // every restyled country came back with its vocabulary's first
             // charge, and the censored flag was a copy of the actual one.
-            const uint32_t seed = politid::seedFromName(c.rootName);
-            c.flagActual    = politid::applyFlag(c.rootFlag, id, seed, false);
-            c.flagCensored  = politid::applyFlag(c.rootFlagCensored, id, seed, true);
+            // The design the save carries; a save from before flags were
+            // designed has none, and gets one drawn now.
+            if (node.contains("flag") && node.contains("flagCensored")) {
+                c.flagActual   = CountryMap::flagFromJson(node["flag"]);
+                c.flagCensored = CountryMap::flagFromJson(node["flagCensored"]);
+            } else if (c.identityTurn <= std::max(0, c.foundedTurn) + 1) {
+                // The government it started with keeps its own flag, as in play.
+                c.flagActual   = c.rootFlag;
+                c.flagCensored = c.rootFlagCensored;
+            } else {
+                designIdentityFlags(c, c.identityQuadrant, c.identityIntensity);
+            }
         }
         // The label layer and the flag textures are both built from what has
         // just changed. The textures cannot be rebuilt HERE: the .odmap entries

@@ -136,6 +136,17 @@ std::string applyName(const std::string& rootName, const PoliticalIdentity& id);
 uint32_t seedFromName(const std::string& name);
 
 /**
+ * Where a government's new flag is designed from (Game::designIdentityFlags):
+ * the middle of its identity's region on the compass, -100..100, social
+ * +libertarian -- not the country's live position, so drifting inside the
+ * identity does not redraw the flag. And the seed: the ROOT name and the
+ * identity, so the same country reaching the same government draws the same
+ * flag every time.
+ */
+void identityCompass(const PoliticalIdentity& id, float& econ, float& social);
+uint32_t identityFlagSeed(const std::string& rootName, const PoliticalIdentity& id);
+
+/**
  * The country's own flag, restyled.
  *
  * Takes the ORIGINAL pattern every time rather than the current one, so the

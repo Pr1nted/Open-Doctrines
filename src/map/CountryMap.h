@@ -84,6 +84,8 @@ class CountryMap {
 public:
     bool load(const std::string& jsonPath);
     bool loadFromJson(const std::string& jsonStr);
+    /** A flag in the shape countries.json and saves write it. */
+    static FlagPattern flagFromJson(const nlohmann::json& j);
 
     const Country* getCountry(int id) const;
     Country* getCountry(int id);

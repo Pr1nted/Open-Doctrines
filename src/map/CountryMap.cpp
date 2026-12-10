@@ -207,3 +207,5 @@ const Country* CountryMap::getCountryByCode(const std::string& isoA3) const {
         if (c.isoA3 == isoA3) return &c;
     return nullptr;
 }
+
+FlagPattern CountryMap::flagFromJson(const nlohmann::json& j) { return parseFlag(j); }

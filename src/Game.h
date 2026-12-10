@@ -839,7 +839,10 @@ private:
     // ── In-game screens as solid sheets (Game_Sheet.cpp) ──
     struct GameSheet { Rectangle content{}; int tab = -1; bool closed = false; };
     bool sheetsOn() const;
-    const char* toggleOutboundSetting(const char* label);  // both settings screens; Game_Menus.cpp
+    const char* toggleOutboundSetting(const char* label);
+    // A government's new flag, designed by the shared generator (flag/FlagGen.h)
+    // as rebel flags are. Game_Policies.cpp.
+    void designIdentityFlags(Country& c, int quadrant, int intensity);  // both settings screens; Game_Menus.cpp
     bool sheetOpen() const {
         return (m_inEconomy || m_inPolitics || m_inResearch || m_inArmyPanel || m_inClaims ||
                 m_inMonuments || m_inCeasefireScreen || m_inCountryProfile) && sheetsOn();

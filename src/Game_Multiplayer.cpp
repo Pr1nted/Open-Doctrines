@@ -3906,7 +3906,7 @@ void Game::mpApplyHeldTurnState() {
             if (!c.rootSaved || c.identityQuadrant == 0) continue;
             c.name = c.rootName;
             c.flagActual = c.rootFlag;
-            c.flagCensored = c.rootFlag;
+            c.flagCensored = c.rootFlagCensored;
             c.identityQuadrant = 0;
             c.identityIntensity = 0;
         }

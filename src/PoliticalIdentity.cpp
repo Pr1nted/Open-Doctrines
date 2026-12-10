@@ -546,6 +546,32 @@ Restyle paletteFor(IdeologyQuadrant q) {
 
 }  // namespace
 
+void identityCompass(const PoliticalIdentity& id, float& econ, float& social) {
+    const float r = id.intensity == IdeologyIntensity::Radical ? 86.0f : 58.0f;
+    const float d = r * 0.7071f;
+    econ = 0.0f; social = 0.0f;
+    switch (id.quadrant) {
+        case IdeologyQuadrant::Communist:     econ = -d; social = -d; break;
+        case IdeologyQuadrant::Socialist:     econ = -d; social =  d; break;
+        case IdeologyQuadrant::Nationalist:   econ =  d; social = -d; break;
+        case IdeologyQuadrant::Liberal:       econ =  d; social =  d; break;
+        case IdeologyQuadrant::Authoritarian: social = -r; break;
+        case IdeologyQuadrant::Libertarian:   social =  r; break;
+        case IdeologyQuadrant::Collectivist:  econ = -r; break;
+        case IdeologyQuadrant::Capitalist:    econ =  r; break;
+        default: break;
+    }
+}
+
+uint32_t identityFlagSeed(const std::string& rootName, const PoliticalIdentity& id) {
+    uint32_t seed = seedFromName(rootName);
+    for (uint32_t v : {(uint32_t)id.quadrant, (uint32_t)id.intensity}) {
+        seed ^= v + 0x9e3779b9u;
+        seed *= 16777619u;
+    }
+    return seed;
+}
+
 FlagPattern applyFlag(const FlagPattern& originalFlag, const PoliticalIdentity& id,
                       uint32_t seed, bool avoidHateSymbols) {
     FlagPattern f = originalFlag;

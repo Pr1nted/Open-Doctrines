@@ -38,7 +38,8 @@ zones and aid, all surviving a save.
 
 Every menu is now drawn from a theme. **New Age** is the new default; **Classic**
 is the look you know, one click away under **Menu style**, and the visual
-editor there lets you make your own. Themes mirror for right-to-left languages.
+editor there lets you make your own. Themes mirror for right-to-left languages. The map editor
+follows the theme too.
 
 ### More to play with
 
@@ -51,6 +52,10 @@ editor there lets you make your own. Themes mirror for right-to-left languages.
 - **Load World** can sort by last played, name or turns, and pin favourites.
 - A **Pledges & Information** screen with the README, the licence and the
   project's pledges.
+- **New governments design new flags.** A country whose politics change
+  enough now flies a flag designed the way breakaway states' flags are, keeping
+  a colour of the old one, instead of a recoloured copy with an emblem pasted
+  on. The government a country starts the game with keeps its real flag.
 - The **map editor** places airfields, AA sites and monuments in a province,
   with their levels, and keeps them when a map is saved, exported or opened
   again. Painting, flood fill, importing and saving are much faster.

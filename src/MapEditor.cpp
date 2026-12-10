@@ -9,6 +9,7 @@
 // the implementation keeps internal.
 #define STB_IMAGE_STATIC
 #define STB_IMAGE_WRITE_STATIC
+#include "Theme.h"   // a menu theme's chrome (force-included in the client, not the server)
 #include "MapEditor.h"
 #include "rlgl.h"
 #include "achievements/Achievements.h"
@@ -193,8 +194,36 @@ void MapEditor::resize(int screenW, int screenH) {
 }
 
 // ════════════════════════════════════════════════════════════════
-//  Button helper - matches main menu style
+//  The editor's chrome: Classic, or the menu theme's
 // ════════════════════════════════════════════════════════════════
+//
+// Under a theme with chrome (New Age), the editor is drawn the way that theme
+// draws its menus: navy surfaces, flat rows ruled with a hairline, and the
+// selected item filled solid in the accent with dark text on it -- the main
+// menu's current entry and the settings screen's tab. Under Classic, which has
+// no chrome, every value below is what the editor always drew.
+namespace edlook {
+inline bool themed() { return odTheme::chromeActive(); }
+constexpr Color BAR      {12, 15, 22, 255};    // the top and bottom bars
+constexpr Color PANEL    {15, 19, 27, 255};    // the side panel
+constexpr Color ROW      {21, 26, 36, 255};    // a button at rest
+constexpr Color ROW_HOV  {32, 38, 51, 255};
+constexpr Color LINE     {42, 50, 64, 255};    // hairlines between and around rows
+constexpr Color LINE_HOV {92, 104, 124, 255};
+constexpr Color EDGE     {70, 82, 102, 255};   // the panel's edge, as the menu column's
+constexpr Color TEXT     {226, 230, 238, 255};
+constexpr Color MUTED    {150, 158, 172, 255};
+constexpr Color ON_ACCENT{10, 13, 19, 255};    // text on an accent fill
+
+/// One flat themed control: the shape every button, tab and tool takes.
+inline void control(Rectangle r, bool selected, bool hover, Color accent) {
+    DrawRectangleRec(r, selected ? accent : (hover ? ROW_HOV : ROW));
+    if (!selected) DrawRectangleLinesEx(r, 1.0f, hover ? LINE_HOV : LINE);
+}
+inline Color controlText(bool selected, bool hover) {
+    return selected ? ON_ACCENT : (hover ? WHITE : TEXT);
+}
+}  // namespace edlook
 
 bool MapEditor::drawButtonCol(const char* label, Rectangle rect, Color accent, bool selected, int fontSize) {
     Vector2 mouse = uiMouse();
@@ -203,8 +232,13 @@ bool MapEditor::drawButtonCol(const char* label, Rectangle rect, Color accent, b
     Color border = selected ? accent : (hover ? Color{255,255,255,80} : Color{255,255,255,30});
     Color textCol = selected ? accent : (hover ? WHITE : LIGHTGRAY);
 
-    DrawRectangleRounded(rect, 0.12f, 8, bg);
-    DrawRectangleRoundedLines(rect, 0.12f, 8, border);
+    if (edlook::themed()) {
+        edlook::control(rect, selected, hover, accent);
+        textCol = edlook::controlText(selected, hover);
+    } else {
+        DrawRectangleRounded(rect, 0.12f, 8, bg);
+        DrawRectangleRoundedLines(rect, 0.12f, 8, border);
+    }
     const char* shown = T(label);
     // THE LABEL IS TRANSLATED HERE, not at the hundred call sites.
     //
@@ -4815,39 +4849,63 @@ void MapEditor::updateToolbar() {
 }
 
 void MapEditor::drawToolbar() {
-    DrawRectangle(0, 0, m_screenW, m_toolbarH, Color{25, 25, 30, 255});
+    const bool themed = edlook::themed();
+    DrawRectangle(0, 0, m_screenW, m_toolbarH, themed ? edlook::BAR : Color{25, 25, 30, 255});
+    if (themed) DrawRectangle(0, m_toolbarH - 1, m_screenW, 1, edlook::EDGE);
     const char* names[] = {"Landmass","Provinces","Countries","Navy","Relations","Scripts","Generator","Metadata"};
     int btnW = 95, btnH = 34, gap = 4, startX = 8;
     for (int i = 0; i < 8; i++) {
         Rectangle r = {(float)(startX + i*(btnW+gap)), (float)((m_toolbarH-btnH)/2), (float)btnW, (float)btnH};
         bool sel = (m_mode == i);
-        Color accent = sel ? ACCENT : Color{255,255,255,40};
-        Color bg = sel ? ColorAlpha(ACCENT, 0.12f) : BLANK;
         bool hov = CheckCollisionPointRec(GetMousePosition(), r);
-        if (hov && !sel) bg = Color{255,255,255,10};
-        DrawRectangleRounded(r, 0.1f, 6, bg);
-        DrawRectangleRoundedLines(r, 0.1f, 6, accent);
+        Color textCol;
+        if (themed) {
+            // Tabs, as the settings screen draws its sections: the open one
+            // filled in the accent, the rest flat with a hairline under them.
+            if (sel || hov) DrawRectangleRec(r, sel ? ACCENT : edlook::ROW_HOV);
+            else DrawRectangle((int)r.x, (int)(r.y + r.height - 1), (int)r.width, 1, edlook::LINE);
+            textCol = sel ? edlook::ON_ACCENT : (hov ? WHITE : edlook::MUTED);
+        } else {
+            Color accent = sel ? ACCENT : Color{255,255,255,40};
+            Color bg = sel ? ColorAlpha(ACCENT, 0.12f) : BLANK;
+            if (hov && !sel) bg = Color{255,255,255,10};
+            DrawRectangleRounded(r, 0.1f, 6, bg);
+            DrawRectangleRoundedLines(r, 0.1f, 6, accent);
+            textCol = sel ? ACCENT : (hov ? WHITE : LIGHTGRAY);
+        }
         int tw = MeasureText(names[i], 13);
-        DrawText(names[i], (int)(r.x + r.width/2 - tw/2), (int)(r.y + r.height/2 - 7), 13, sel ? ACCENT : (hov ? WHITE : LIGHTGRAY));
+        DrawText(names[i], (int)(r.x + r.width/2 - tw/2), (int)(r.y + r.height/2 - 7), 13, textCol);
     }
     // "Menu" button — returns to the editor's project chooser (warns if dirty)
     Rectangle menuBtn = {(float)(m_screenW - 220), (float)((m_toolbarH-30)/2), 90, 30};
     bool menuHov = CheckCollisionPointRec(GetMousePosition(), menuBtn);
-    DrawRectangleRounded(menuBtn, 0.15f, 6, menuHov ? Color{60,50,30,220} : Color{45,40,30,180});
-    DrawRectangleRoundedLines(menuBtn, 0.15f, 6, menuHov ? Color{230,180,80,255} : Color{160,140,90,200});
     int mtw = MeasureText(T("Menu"), 13);
-    DrawText(T("Menu"), (int)(menuBtn.x + menuBtn.width/2 - mtw/2), (int)(menuBtn.y + 8), 13, menuHov ? Color{230,180,80,255} : LIGHTGRAY);
+    if (themed) {
+        // The one button that leaves the project: outlined in the accent, as
+        // New Age outlines Account and Menu style.
+        DrawRectangleRec(menuBtn, menuHov ? edlook::ROW_HOV : edlook::BAR);
+        DrawRectangleLinesEx(menuBtn, 1.0f, ACCENT);
+        DrawText(T("Menu"), (int)(menuBtn.x + menuBtn.width/2 - mtw/2), (int)(menuBtn.y + 8), 13, menuHov ? WHITE : ACCENT);
+    } else {
+        DrawRectangleRounded(menuBtn, 0.15f, 6, menuHov ? Color{60,50,30,220} : Color{45,40,30,180});
+        DrawRectangleRoundedLines(menuBtn, 0.15f, 6, menuHov ? Color{230,180,80,255} : Color{160,140,90,200});
+        DrawText(T("Menu"), (int)(menuBtn.x + menuBtn.width/2 - mtw/2), (int)(menuBtn.y + 8), 13, menuHov ? Color{230,180,80,255} : LIGHTGRAY);
+    }
     if (m_dirty) DrawCircle((int)(menuBtn.x + menuBtn.width - 6), (int)menuBtn.y + 4, 3, Color{230, 140, 60, 255});
 
     // Settings — same shape as Menu but neutral, so it does not compete with
     // the one button that leaves the project.
     Rectangle setBtn = {(float)(m_screenW - 318), (float)((m_toolbarH-30)/2), 90, 30};
     bool setHov = CheckCollisionPointRec(GetMousePosition(), setBtn);
-    DrawRectangleRounded(setBtn, 0.15f, 6, setHov ? Color{45,45,55,220} : Color{35,35,42,180});
-    DrawRectangleRoundedLines(setBtn, 0.15f, 6, setHov ? Color{200,200,215,255} : Color{110,110,125,200});
     int stw = MeasureText(T("Settings"), 13);
+    if (themed) {
+        edlook::control(setBtn, false, setHov, ACCENT);
+    } else {
+        DrawRectangleRounded(setBtn, 0.15f, 6, setHov ? Color{45,45,55,220} : Color{35,35,42,180});
+        DrawRectangleRoundedLines(setBtn, 0.15f, 6, setHov ? Color{200,200,215,255} : Color{110,110,125,200});
+    }
     DrawText(T("Settings"), (int)(setBtn.x + setBtn.width/2 - stw/2), (int)(setBtn.y + 8), 13,
-             setHov ? WHITE : LIGHTGRAY);
+             setHov ? WHITE : (themed ? edlook::TEXT : LIGHTGRAY));
 
     Rectangle repBtn = {(float)(m_screenW - 400), (float)((m_toolbarH-30)/2), 74, 30};
     bool repHov = CheckCollisionPointRec(GetMousePosition(), repBtn);
@@ -5036,29 +5094,47 @@ void MapEditor::updateBottomBar() {
 
 void MapEditor::drawBottomBar() {
     int by = m_screenH - m_bottomH;
-    DrawRectangle(0, by, m_screenW, m_bottomH, Color{25, 25, 30, 255});
+    const bool themed = edlook::themed();
+    DrawRectangle(0, by, m_screenW, m_bottomH, themed ? edlook::BAR : Color{25, 25, 30, 255});
+    if (themed) DrawRectangle(0, by, m_screenW, 1, edlook::EDGE);
+    const Color label = themed ? edlook::MUTED : LIGHTGRAY;
 
     const char* names[] = {"Brush","Rect","Fill","Erase"};
     const BottomBarRects r = bottomBarRects();
-    DrawText(T("Tools"), r.toolsLabelX, by + 18, 14, LIGHTGRAY);
+    DrawText(T("Tools"), r.toolsLabelX, by + 18, 14, label);
     for (int i = 0; i < 4; i++) {
         const Rectangle& br = r.tools[i];
         bool sel = (m_tool == i);
-        Color accent = sel ? ACCENT : Color{255,255,255,30};
-        Color bg = sel ? ColorAlpha(ACCENT, 0.12f) : BLANK;
         bool hov = CheckCollisionPointRec(GetMousePosition(), br);
-        if (hov && !sel) bg = Color{255,255,255,10};
-        DrawRectangleRounded(br, 0.1f, 6, bg);
-        DrawRectangleRoundedLines(br, 0.1f, 6, accent);
+        Color textCol;
+        if (themed) {
+            edlook::control(br, sel, hov, ACCENT);
+            textCol = edlook::controlText(sel, hov);
+        } else {
+            Color accent = sel ? ACCENT : Color{255,255,255,30};
+            Color bg = sel ? ColorAlpha(ACCENT, 0.12f) : BLANK;
+            if (hov && !sel) bg = Color{255,255,255,10};
+            DrawRectangleRounded(br, 0.1f, 6, bg);
+            DrawRectangleRoundedLines(br, 0.1f, 6, accent);
+            textCol = sel ? ACCENT : (hov ? WHITE : LIGHTGRAY);
+        }
         int tw = MeasureText(T(names[i]), 13);
-        DrawText(T(names[i]), (int)(br.x + br.width/2 - tw/2), (int)(br.y + 9), 13,
-                 sel ? ACCENT : (hov ? WHITE : LIGHTGRAY));
+        DrawText(T(names[i]), (int)(br.x + br.width/2 - tw/2), (int)(br.y + 9), 13, textCol);
     }
 
-    DrawText(T("Size"), r.sizeLabelX, by + 18, 13, LIGHTGRAY);
-    DrawRectangleRounded(r.slider, 0.3f, 4, Color{50,50,60,255});
+    DrawText(T("Size"), r.sizeLabelX, by + 18, 13, label);
     Rectangle fill = {r.slider.x, r.slider.y, r.slider.width * m_brushSize / BRUSH_MAX, r.slider.height};
-    if (fill.width > 0) DrawRectangleRounded(fill, 0.3f, 4, ACCENT);
+    if (themed) {
+        // The settings screen's slider: a thin track, the filled part in the
+        // accent.
+        const Rectangle track{r.slider.x, r.slider.y + r.slider.height / 2 - 2, r.slider.width, 4};
+        DrawRectangleRec(track, edlook::LINE);
+        if (fill.width > 0) DrawRectangleRec({track.x, track.y, fill.width, track.height}, ACCENT);
+        DrawCircleV({r.slider.x + fill.width, track.y + 2}, 6, ACCENT);
+    } else {
+        DrawRectangleRounded(r.slider, 0.3f, 4, Color{50,50,60,255});
+        if (fill.width > 0) DrawRectangleRounded(fill, 0.3f, 4, ACCENT);
+    }
     DrawText(TextFormat("%d", m_brushSize), (int)(r.slider.x + r.slider.width + 8), by + 18, 13, WHITE);
 
     drawButton(T("Land"), r.land, m_drawAsLand, 14);
@@ -5089,8 +5165,15 @@ void MapEditor::updateSidePanel() {
 
 void MapEditor::drawSidePanel() {
     int px = m_screenW - m_panelW, py = m_toolbarH, ph = m_screenH - m_toolbarH - m_bottomH;
-    DrawRectangle(px, py, m_panelW, ph, Color{30, 30, 35, 255});
-    DrawRectangleLines(px, py, m_panelW, ph, Color{60, 60, 70, 255});
+    if (edlook::themed()) {
+        // The menu column's look: a navy surface with one lit edge toward the
+        // map, rather than a grey box.
+        DrawRectangle(px, py, m_panelW, ph, edlook::PANEL);
+        DrawRectangle(px, py, 2, ph, edlook::EDGE);
+    } else {
+        DrawRectangle(px, py, m_panelW, ph, Color{30, 30, 35, 255});
+        DrawRectangleLines(px, py, m_panelW, ph, Color{60, 60, 70, 255});
+    }
     switch (m_mode) {
         case MODE_LANDMASS: drawLandmassPanel(); break;
         case MODE_PROVINCES: drawProvincePanel(); break;
