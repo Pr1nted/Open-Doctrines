@@ -839,6 +839,7 @@ private:
     // ── In-game screens as solid sheets (Game_Sheet.cpp) ──
     struct GameSheet { Rectangle content{}; int tab = -1; bool closed = false; };
     bool sheetsOn() const;
+    const char* toggleOutboundSetting(const char* label);  // both settings screens; Game_Menus.cpp
     bool sheetOpen() const {
         return (m_inEconomy || m_inPolitics || m_inResearch || m_inArmyPanel || m_inClaims ||
                 m_inMonuments || m_inCeasefireScreen || m_inCountryProfile) && sheetsOn();

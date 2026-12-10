@@ -22,6 +22,9 @@
 // when no finger and no pad are in play.
 #include "PadInput.h"
 #include "map/SkyFile.h"
+#include <chrono>
+#include "AirStructures.h"
+#include "Monuments.h"
 #include "util/LoadLog.h"
 // The editor draws its own hints and labels, and they are translated too. It
 // does not include Game.h, which is where everything else picks this up.
@@ -386,6 +389,7 @@ void MapEditor::drawCreateDialog() {
         } else {
             m_genParams.seed = rand();
             initBlankMap();
+            m_carried.clear();
             if (m_projChoice == 1) {
                 m_genPending = 1;
                 m_genStatus = "Generating world...";
@@ -626,6 +630,47 @@ void MapEditor::promptExportToFile() {
     }
 }
 
+bool MapEditor::editorOwns(const std::string& m) {
+    // What the editor reads into its own state and writes back from it. A
+    // member on this list that the editor does NOT write back would be lost,
+    // so add a name here only together with the code that rewrites it.
+    static const char* const owned[] = {
+        "land_sea.png", "provinces.png", "political.png", "thumb.png",
+        "metadata.json", "editor.json", "sky.json",
+        "provinces.json", "countries.json", "population.json", "resources.json",
+        "ports.json", "armies.json", "ships.json", "relations.json", "claims.json",
+        "air.json", "monuments.json",
+        "districts.json", "minorities.json", "minority_colors.json",
+        "political_compass.json", "policies.json", "starting_policies.json",
+        "starting_minority_policies.json", "licenses/LICENSE.txt",
+    };
+    for (const char* o : owned) if (m == o) return true;
+    // Flags are extracted to disk and re-embedded; scripts live in m_scripts.
+    return m.rfind("flags/", 0) == 0 || m.rfind("scripts/", 0) == 0;
+}
+
+void MapEditor::carryUnowned(const std::map<std::string, std::vector<uint8_t>>& entries) {
+    m_carried.clear();
+    // The sky is the editor's to edit, so it is read here rather than
+    // carried. It was never read at all: an imported map's sky went out on
+    // export as the defaults. skyfile reads a path, hence the temp file.
+    m_sky = GlobeView::Sky{};
+    m_skyNight = GlobeView::Night{};
+    if (auto it = entries.find("sky.json"); it != entries.end()) {
+        fs::create_directories(m_dataDir + "projects/");
+        const std::string tmp = m_dataDir + "projects/.sky_import.json";
+        { std::ofstream f(tmp, std::ios::binary); f.write((const char*)it->second.data(), (std::streamsize)it->second.size()); }
+        skyfile::load(tmp, m_sky, m_skyNight);
+        std::error_code ec;
+        fs::remove(tmp, ec);
+    }
+    for (const auto& [n, buf] : entries)
+        if (!n.empty() && n.back() != '/' && !editorOwns(n)) m_carried[n] = buf;
+    if (!m_carried.empty())
+        LoadLog() << "  Map editor: carrying " << m_carried.size()
+                  << " file(s) it does not edit through to save and export\n";
+}
+
 bool MapEditor::loadExistingMap(const std::string& path) {
     drawMiniLoadingScreen(0.05f, "Importing map...");
     // On the web the shipped scenarios are fetched rather than preloaded, and
@@ -647,6 +692,7 @@ bool MapEditor::loadExistingMap(const std::string& path) {
         mz_free(p);
     }
     mz_zip_reader_end(&zip);
+    carryUnowned(entries);
 
     auto getStr = [&](const std::string& name) -> std::string {
         auto it = entries.find(name);
@@ -769,6 +815,7 @@ bool MapEditor::loadExistingMap(const std::string& path) {
                 m_provinceData[std::stoi(pidStr)].portLevel = info.value("level", 1);
         }
     } catch (...) { LoadLog() << "  Bad ports.json in imported map\n"; }
+    parseAirAndMonuments(getStr("air.json"), getStr("monuments.json"));
     try {
         std::string pc = getStr("political_compass.json");
         if (!pc.empty()) {
@@ -1126,8 +1173,9 @@ void MapEditor::applyProvinceFill(int cx, int cy) {
     // Flood the contiguous same-province (or unassigned) land component
     int bx0 = cx, by0 = cy, bx1 = cx, by1 = cy;
     int reassigned = 0;
+    // No visited set, for the reason given in applyFloodFill: a taken pixel
+    // becomes this province's colour and stops matching targetPid.
     std::vector<int> stack{start};
-    std::unordered_set<int> visited{start};
     while (!stack.empty()) {
         int idx = stack.back(); stack.pop_back();
         const Color& cur = m_provincePixels[idx];
@@ -1144,11 +1192,9 @@ void MapEditor::applyProvinceFill(int cx, int cy) {
             if (nx < 0) nx = MAP_W - 1; else if (nx >= MAP_W) nx = 0;
             if (ny < 0 || ny >= MAP_H) continue;
             int ni = ny * MAP_W + nx;
-            if (visited.count(ni)) continue;
             if (!m_editLandSea.isLand(nx, ny)) continue;
             const Color& n = m_provincePixels[ni];
             if (Province::colorToId(n.r, n.g, n.b) != targetPid) continue;
-            visited.insert(ni);
             stack.push_back(ni);
         }
     }
@@ -1302,6 +1348,121 @@ int MapEditor::districtOfProvince(int cid, int pid) const {
     for (size_t i = 0; i < it->second.size(); ++i)
         if (it->second[i].provinces.count(pid)) return (int)i;
     return -1;
+}
+
+void MapEditor::runBench(const std::string& mapPath) {
+    using clk = std::chrono::steady_clock;
+    auto ms = [](clk::time_point a) {
+        return (long long)std::chrono::duration_cast<std::chrono::milliseconds>(clk::now() - a).count();
+    };
+    auto t = clk::now();
+    const bool ok = importFromPath(mapPath);
+    printf("[EDBENCH] import %lld ms (%s)\n", ms(t), ok ? "ok" : "FAILED");
+    if (!ok) return;
+    {   // FNV-1a of the political layer, to prove a speed-up changed no pixel
+        uint64_t h = 1469598103934665603ull;
+        for (const Color& c : m_politicalPixels) for (uint8_t v : {c.r, c.g, c.b, c.a}) { h ^= v; h *= 1099511628211ull; }
+        printf("[EDBENCH] political layer hash %016llx\n", (unsigned long long)h);
+    }
+    // Province fill: hand the largest province to its neighbour's id by
+    // selecting a province and filling a DIFFERENT one's pixels with it.
+    int a = -1, b = -1, ax = 0, ay = 0;
+    for (int y = MAP_H / 3; y < MAP_H * 2 / 3 && b < 0; y += 7)
+        for (int x = 0; x < MAP_W && b < 0; x += 7) {
+            const Color& c = m_provincePixels[(size_t)y * MAP_W + x];
+            const int pid = Province::colorToId(c.r, c.g, c.b);
+            if (pid == 0) continue;
+            if (a < 0) { a = pid; continue; }
+            if (pid != a) { b = pid; ax = x; ay = y; }
+        }
+    if (b > 0) {
+        m_selectedProvince = a;
+        t = clk::now();
+        applyProvinceFill(ax, ay);
+        printf("[EDBENCH] province fill %lld ms\n", ms(t));
+    }
+    // Land fill: the first sea pixel in the middle row, i.e. an ocean.
+    for (int x = 0; x < MAP_W; ++x) {
+        const int y = MAP_H / 2;
+        if (m_editLandSea.isLand(x, y)) continue;
+        t = clk::now();
+        applyFloodFill(x, y, true);
+        const long long fill = ms(t);
+        t = clk::now();
+        if (m_hasProvinces && strokeBBoxValid()) { finalizeLandStroke(); resetStrokeBBox(); }
+        printf("[EDBENCH] ocean->land fill %lld ms, then province fix-up %lld ms\n", fill, ms(t));
+        break;
+    }
+    // Round-trip: one monument and one airfield placed here must come out of
+    // the export, alongside every structure the map already had.
+    int placedAt = 0, airBefore = 0;
+    for (auto& [pid, d] : m_provinceData) if (d.airKind) ++airBefore;
+    for (const auto& [pid, p] : m_editProvinces.getAllProvinces()) {
+        auto it = m_provinceData.find(pid);
+        if (p.countryId > 0 && p.countryId < 65000 && (it == m_provinceData.end() || !it->second.airKind)) { placedAt = pid; break; }
+    }
+    if (placedAt) {
+        EditorProvinceData& d = m_provinceData[placedAt];
+        d.airKind = odair::AIRFIELD; d.airLevel = 2;
+        d.monumentKind = 0; d.monumentLevel = 2;
+    }
+    m_mapName = "__edbench__";
+    t = clk::now();
+    saveProject();
+    printf("[EDBENCH] save project %lld ms\n", ms(t));
+    std::error_code ec;
+    fs::remove(m_dataDir + "projects/__edbench__.uodmap", ec);
+    const std::string out = (fs::temp_directory_path() / "__edbench__.odmap").string();
+    t = clk::now();
+    const std::string w = exportODMap(out);
+    printf("[EDBENCH] export %lld ms (%s)\n", ms(t), w.empty() ? "FAILED" : "ok");
+    {
+        mz_zip_archive z{};
+        auto member = [&](const char* name) -> std::string {
+            size_t sz = 0;
+            void* p = mz_zip_reader_extract_file_to_heap(&z, name, &sz, 0);
+            if (!p) return {};
+            std::string r((const char*)p, sz);
+            mz_free(p);
+            return r;
+        };
+        if (mz_zip_reader_init_file(&z, out.c_str(), 0)) {
+            const auto air = nlohmann::json::parse(member("air.json"), nullptr, false);
+            const auto mon = nlohmann::json::parse(member("monuments.json"), nullptr, false);
+            const int st = air.is_object() && air.contains("structures") ? (int)air["structures"].size() : 0;
+            const bool airHere = st && air["structures"].contains(std::to_string(placedAt));
+            const int nm = mon.is_object() && mon.contains("monuments") ? (int)mon["monuments"].size() : 0;
+            printf("[EDBENCH] round trip: %d air structures (had %d, +1 placed: %s), %d monument(s), "
+                   "aircraft lists %d, %d archive members\n",
+                   st, airBefore, airHere ? "kept" : "LOST", nm,
+                   air.is_object() && air.contains("aircraft") ? (int)air["aircraft"].size() : 0,
+                   (int)mz_zip_reader_get_num_files(&z));
+            mz_zip_reader_end(&z);
+        }
+    }
+    if (std::getenv("OD_EDITOR_BENCH_KEEP")) printf("[EDBENCH] kept %s\n", out.c_str());
+    else fs::remove(out, ec);
+    fflush(stdout);
+}
+
+void MapEditor::shotProvincePanel() {
+    m_mode = MODE_PROVINCES;
+    for (auto& [pid, d] : m_provinceData)
+        if (d.airKind == odair::AIRFIELD && m_editProvinces.getProvinceById(pid)) {
+            m_selectedProvince = pid;
+            d.monumentKind = 0;
+            d.monumentLevel = 2;
+            return;
+        }
+    for (const auto& [pid, p] : m_editProvinces.getAllProvinces())   // a map with no air force
+        if (p.countryId > 0 && p.countryId < 65000) {
+            EditorProvinceData& d = m_provinceData[pid];
+            d.airKind = odair::AIRFIELD; d.airLevel = 2;
+            d.monumentKind = 0; d.monumentLevel = 2;
+            m_selectedProvince = pid;
+            if (m_renderer) { rebuildBuildingsOverlay(); m_renderer->setShowEditorOverlay(true); }
+            return;
+        }
 }
 
 bool MapEditor::shotSeedDistricts(const std::string& mapPath) {
@@ -1822,14 +1983,14 @@ void MapEditor::computePoliticalGradientRegion(int x0, int y0, int x1, int y1) {
     int rw = x1 - x0 + 1, rh = y1 - y0 + 1;
     if (rw <= 0 || rh <= 0) return;
 
+    const std::vector<int> pidCid = pidCountryTable();
+    const std::vector<Color> cidCol = countryColorTable();
     auto cidAt = [&](int x, int y) -> int {
         if (x < 0) x += MAP_W; else if (x >= MAP_W) x -= MAP_W;
         if (y < 0 || y >= MAP_H) return 0;
         const Color& pc = m_provincePixels[(size_t)y * MAP_W + x];
-        int pid = Province::colorToId(pc.r, pc.g, pc.b);
-        if (pid == 0) return 0;
-        Province* prov = m_editProvinces.getProvinceById(pid);
-        return prov ? prov->countryId : 0;
+        const int pid = Province::colorToId(pc.r, pc.g, pc.b);
+        return pid > 0 && pid < (int)pidCid.size() ? pidCid[pid] : 0;
     };
 
     std::vector<int> cidArr((size_t)rw * rh);
@@ -1851,10 +2012,15 @@ void MapEditor::computePoliticalGradientRegion(int x0, int y0, int x1, int y1) {
         for (int lx = 0; lx < rw; ++lx) {
             int cid = cidArr[ly * rw + lx];
             int gx = x0 + lx, gy = y0 + ly;
-            int nb4[4][2] = {{gx-1,gy},{gx+1,gy},{gx,gy-1},{gx,gy+1}};
-            for (auto& n : nb4) {
-                if (cidAt(n[0], n[1]) != cid) { enqueue(lx, ly, 0); break; }
-            }
+            // Inside the rectangle the neighbour is already in cidArr; only
+            // the outermost ring has to look past it.
+            const bool inner = lx > 0 && ly > 0 && lx < rw - 1 && ly < rh - 1;
+            const bool edge = inner
+                ? (cidArr[ly * rw + lx - 1] != cid || cidArr[ly * rw + lx + 1] != cid ||
+                   cidArr[(ly - 1) * rw + lx] != cid || cidArr[(ly + 1) * rw + lx] != cid)
+                : (cidAt(gx - 1, gy) != cid || cidAt(gx + 1, gy) != cid ||
+                   cidAt(gx, gy - 1) != cid || cidAt(gx, gy + 1) != cid);
+            if (edge) enqueue(lx, ly, 0);
         }
     }
     size_t qpos = 0;
@@ -1889,9 +2055,7 @@ void MapEditor::computePoliticalGradientRegion(int x0, int y0, int x1, int y1) {
                 uint8_t bb = (uint8_t)(15 + (uint8_t)((1.0f - t) * 38));
                 out = {rb, gb, bb, 255};
             } else {
-                const Country* c = m_editCountries.getCountry(cid);
-                Color base = c ? c->color : Color{80, 80, 80, 255};
-                out = blend(base, t);
+                out = blend(cid < 65536 ? cidCol[cid] : Color{80, 80, 80, 255}, t);
             }
             rect[idx] = out;
         }
@@ -1991,19 +2155,29 @@ void MapEditor::finalizeLandStroke() {
         return Province::colorToId(c.r, c.g, c.b);
     };
 
-    std::unordered_set<int> visited;
+    // One byte a pixel instead of two std::unordered_set<int>: 0 not seen,
+    // 1 in a component already handled, 2 in the one being handled now. The
+    // sets cost a hashed insert per pixel of new land, which after a large
+    // land fill was millions of them (Dec 2026).
+    std::vector<uint8_t> seen((size_t)MAP_W * MAP_H, 0);
+    std::vector<std::pair<Color, Color>> absorbCols;   // [pid] -> {province, political}
+    std::vector<int> absorbAdded;                      // [pid] -> pixels absorbed
     for (int y = sy0; y <= sy1; ++y) {
         for (int x = sx0; x <= sx1; ++x) {
             int start = y * MAP_W + x;
-            if (visited.count(start)) continue;
+            if (seen[start]) continue;
             if (!m_editLandSea.isLand(x, y) || pidAt(start) != 0) continue;
 
             // Flood this orphan land component (may extend past the bbox)
             std::vector<int> comp;
-            std::unordered_set<int> compSet;
+            // However this component's handling ends, its pixels leave the
+            // "current" state when the iteration does.
+            struct Demote {
+                std::vector<uint8_t>& m; std::vector<int>& c;
+                ~Demote() { for (int i : c) m[i] = 1; }
+            } demote{seen, comp};
             std::vector<int> stack{start};
-            visited.insert(start);
-            compSet.insert(start);
+            seen[start] = 2;
             std::unordered_set<int> adjacentPids;
             int cx0 = x, cy0 = y, cx1 = x, cy1 = y;
             while (!stack.empty()) {
@@ -2021,9 +2195,8 @@ void MapEditor::finalizeLandStroke() {
                     if (!m_editLandSea.isLand(nx, ny)) continue;
                     int npid = pidAt(ni);
                     if (npid != 0) { adjacentPids.insert(npid); continue; }
-                    if (visited.count(ni)) continue;
-                    visited.insert(ni);
-                    compSet.insert(ni);
+                    if (seen[ni]) continue;
+                    seen[ni] = 2;
                     stack.push_back(ni);
                 }
             }
@@ -2031,16 +2204,29 @@ void MapEditor::finalizeLandStroke() {
             if (!adjacentPids.empty()) {
                 // Touches existing land: absorb into the adjacent province(s)
                 // via BFS from the shared border
-                std::unordered_map<int, std::pair<Color, Color>> colorCache;
-                auto colorsFor = [&](int pid) -> std::pair<Color, Color>& {
-                    auto it = colorCache.find(pid);
-                    if (it != colorCache.end()) return it->second;
-                    Color pc{0,0,0,0}, oc{140,140,140,255};
-                    if (Province* p = m_editProvinces.getProvinceById(pid)) {
-                        pc = {p->r, p->g, p->b, 255};
-                        if (const Country* c = m_editCountries.getCountry(p->countryId)) oc = c->color;
+                // Flat per-pid tables, not a hash per absorbed pixel: after a
+                // large land fill this loop runs millions of times.
+                if (absorbCols.empty()) {
+                    int maxId = 0;
+                    for (const auto& [id, p] : m_editProvinces.getAllProvinces()) maxId = std::max(maxId, id);
+                    absorbCols.assign((size_t)maxId + 1, {Color{0,0,0,0}, Color{140,140,140,255}});
+                    absorbAdded.assign((size_t)maxId + 1, 0);
+                    for (const auto& [id, p] : m_editProvinces.getAllProvinces()) {
+                        if (id <= 0) continue;
+                        absorbCols[id].first = {p.r, p.g, p.b, 255};
+                        if (const Country* c = m_editCountries.getCountry(p.countryId)) absorbCols[id].second = c->color;
                     }
-                    return colorCache.emplace(pid, std::make_pair(pc, oc)).first->second;
+                }
+                auto colorsFor = [&](int pid) -> std::pair<Color, Color>& {
+                    if (pid >= (int)absorbCols.size()) {   // created after the tables were built
+                        absorbCols.resize((size_t)pid + 1, {Color{0,0,0,0}, Color{140,140,140,255}});
+                        absorbAdded.resize((size_t)pid + 1, 0);
+                        if (Province* p = m_editProvinces.getProvinceById(pid)) {
+                            absorbCols[pid].first = {p->r, p->g, p->b, 255};
+                            if (const Country* c = m_editCountries.getCountry(p->countryId)) absorbCols[pid].second = c->color;
+                        }
+                    }
+                    return absorbCols[pid];
                 };
                 std::vector<std::pair<int,int>> frontier; // idx, pid
                 for (int idx : comp) {
@@ -2061,7 +2247,7 @@ void MapEditor::finalizeLandStroke() {
                     auto& cols = colorsFor(pid);
                     m_provincePixels[idx] = cols.first;
                     m_politicalPixels[idx] = cols.second;
-                    m_provincePixelCounts[pid]++;
+                    absorbAdded[pid]++;
                     int px = idx % MAP_W, py = idx / MAP_W;
                     int nbs[4][2] = {{px-1,py},{px+1,py},{px,py-1},{px,py+1}};
                     for (auto& nb : nbs) {
@@ -2069,7 +2255,7 @@ void MapEditor::finalizeLandStroke() {
                         if (nx < 0) nx = MAP_W - 1; else if (nx >= MAP_W) nx = 0;
                         if (ny < 0 || ny >= MAP_H) continue;
                         int ni = ny * MAP_W + nx;
-                        if (compSet.count(ni) && pidAt(ni) == 0)
+                        if (seen[ni] == 2 && pidAt(ni) == 0)
                             frontier.push_back({ni, pid});
                     }
                 }
@@ -2098,6 +2284,8 @@ void MapEditor::finalizeLandStroke() {
         }
     }
 
+    for (size_t pid = 0; pid < absorbAdded.size(); ++pid)
+        if (absorbAdded[pid]) m_provincePixelCounts[(int)pid] += absorbAdded[pid];
     // Push the touched region to the CPU province image + textures once
     m_editProvinces.updatePixelsRect(m_provincePixels.data(), ux0, uy0, ux1 - ux0 + 1, uy1 - uy0 + 1);
     liveUpdateRegion(ux0, uy0, ux1, uy1);
@@ -2370,64 +2558,66 @@ void MapEditor::updateSelectionHighlight() {
 void MapEditor::rebuildBuildingsOverlay() {
     m_buildingCentroids.clear();
     if (!m_hasProvinces || m_provincePixels.empty()) return;
-    std::unordered_map<int, std::pair<long long,long long>> sum; // pid -> (sumX, sumY)
-    std::unordered_map<int, long long> count;
+    // Flat by province id: this walks all 33M pixels, and a hash find per
+    // pixel was most of what it cost.
+    int maxId = 0;
+    for (const auto& [pid, d] : m_provinceData) maxId = std::max(maxId, pid);
+    std::vector<uint8_t> wanted((size_t)maxId + 1, 0);
+    for (const auto& [pid, d] : m_provinceData)
+        if (pid > 0 && (d.industryLevel > 0 || d.fortification > 0 || d.portLevel > 0 ||
+                        d.airKind > 0 || d.monumentKind >= 0)) wanted[pid] = 1;
+    std::vector<long long> sx(wanted.size(), 0), sy(wanted.size(), 0), cnt(wanted.size(), 0);
     for (int y = 0; y < MAP_H; ++y) {
         const Color* row = &m_provincePixels[(size_t)y * MAP_W];
         for (int x = 0; x < MAP_W; ++x) {
-            int pid = Province::colorToId(row[x].r, row[x].g, row[x].b);
-            if (pid == 0) continue;
-            auto dit = m_provinceData.find(pid);
-            if (dit == m_provinceData.end()) continue;
-            const EditorProvinceData& d = dit->second;
-            if (d.industryLevel <= 0 && d.fortification <= 0 && d.portLevel <= 0) continue;
-            sum[pid].first += x; sum[pid].second += y; count[pid]++;
+            const int pid = Province::colorToId(row[x].r, row[x].g, row[x].b);
+            if (pid <= 0 || pid > maxId || !wanted[pid]) continue;
+            sx[pid] += x; sy[pid] += y; cnt[pid]++;
         }
     }
-    for (auto& [pid, c] : count)
-        m_buildingCentroids[pid] = {(float)(sum[pid].first / c), (float)(sum[pid].second / c)};
+    for (int pid = 1; pid <= maxId; ++pid)
+        if (cnt[pid]) m_buildingCentroids[pid] = {(float)(sx[pid] / cnt[pid]), (float)(sy[pid] / cnt[pid])};
 }
 
-// Small icon badges (I/F/P + level) drawn in screen space at each qualifying
-// province's centroid — replaces the old blended-color texture so industry,
-// fortification and port each get their own clearly labeled, side-by-side
-// indicator instead of one muddled tint.
+// Small icon badges (I/F/P/A/AA/M + level) drawn in screen space at each
+// qualifying province's centroid -- replaces the old blended-color texture so
+// each building gets its own clearly labeled, side-by-side indicator instead
+// of one muddled tint.
 void MapEditor::drawBuildingBadges() {
     if (!m_renderer || !m_renderer->getShowEditorOverlay() || m_buildingCentroids.empty()) return;
-    struct Badge { const char* letter; Color color; int EditorProvinceData::*level; };
-    static const Badge badges[] = {
-        {"I", Color{255, 170, 40, 255}, &EditorProvinceData::industryLevel},
-        {"F", Color{230, 70, 70, 255}, &EditorProvinceData::fortification},
-        {"P", Color{60, 160, 255, 255}, &EditorProvinceData::portLevel},
-    };
-    const int badgeW = 20, badgeH = 16, gap = 2;
+    struct Badge { std::string label; Color color; };
+    const int badgeH = 16, gap = 2;
+    std::vector<Badge> row;
     for (auto& [pid, centroid] : m_buildingCentroids) {
         auto dit = m_provinceData.find(pid);
         if (dit == m_provinceData.end()) continue;
         const EditorProvinceData& d = dit->second;
 
-        // Count how many badges this province needs, to center the row
-        int n = 0;
-        for (auto& b : badges) if (d.*(b.level) > 0) n++;
-        if (n == 0) continue;
+        row.clear();
+        if (d.industryLevel > 0) row.push_back({"I" + std::to_string(d.industryLevel), Color{255, 170, 40, 255}});
+        if (d.fortification > 0) row.push_back({"F" + std::to_string(d.fortification), Color{230, 70, 70, 255}});
+        if (d.portLevel > 0)     row.push_back({"P" + std::to_string(d.portLevel), Color{60, 160, 255, 255}});
+        if (d.airKind == odair::AIRFIELD) row.push_back({"A" + std::to_string(d.airLevel), Color{170, 200, 230, 255}});
+        if (d.airKind == odair::AA)       row.push_back({"AA" + std::to_string(d.airLevel), Color{200, 140, 230, 255}});
+        if (d.monumentKind >= 0) row.push_back({"M" + std::to_string(d.monumentLevel), Color{240, 220, 120, 255}});
+        if (row.empty()) continue;
 
         float sx, sy;
         canvasToScreen((int)centroid.x, (int)centroid.y, sx, sy);
-        if (sx < m_canvasX - 40 || sx > m_canvasX + m_canvasW + 40 ||
+        if (sx < m_canvasX - 60 || sx > m_canvasX + m_canvasW + 60 ||
             sy < m_canvasY - 20 || sy > m_canvasY + m_canvasH + 20) continue; // off-screen
 
-        float rowW = n * badgeW + (n - 1) * gap;
+        float rowW = -gap;
+        for (auto& b : row) rowW += std::max(20, MeasureText(b.label.c_str(), 10) + 8) + gap;
         float bx = sx - rowW / 2.0f;
-        for (auto& b : badges) {
-            int lvl = d.*(b.level);
-            if (lvl <= 0) continue;
-            Rectangle r = {bx, sy - badgeH / 2.0f, (float)badgeW, (float)badgeH};
+        for (auto& b : row) {
+            const int w = std::max(20, MeasureText(b.label.c_str(), 10) + 8);
+            Rectangle r = {bx, sy - badgeH / 2.0f, (float)w, (float)badgeH};
             DrawRectangleRounded(r, 0.3f, 4, ColorAlpha(b.color, 0.85f));
             DrawRectangleRoundedLines(r, 0.3f, 4, ColorAlpha(BLACK, 0.5f));
-            std::string label = std::string(b.letter) + std::to_string(lvl);
-            int tw = MeasureText(label.c_str(), 10);
-            DrawText(label.c_str(), (int)(r.x + r.width / 2 - tw / 2), (int)(r.y + 3), 10, BLACK);
-            bx += badgeW + gap;
+            const int tw = MeasureText(b.label.c_str(), 10);
+            DrawText(b.label.c_str(), (int)(r.x + r.width / 2 - tw / 2), (int)(r.y + 3), 10, BLACK);
+            bx += w + gap;
         }
     }
 }
@@ -2489,15 +2679,27 @@ void MapEditor::applyFloodFill(int sx, int sy, bool land) {
     const Color UNASSIGNED_POL = {140, 140, 140, 255};
     bool provAware = m_hasProvinces && !m_provincePixels.empty();
     int bx0 = sx, by0 = sy, bx1 = sx, by1 = sy;
-    std::vector<std::pair<int,int>> stack; stack.push_back({sx, sy});
-    std::unordered_set<int> visited;
+    // No visited set: a pixel is recoloured the moment it is taken, so it no
+    // longer matches `target` and cannot be taken twice. The set it replaced
+    // was a std::unordered_set<int> -- for a fill of open sea, tens of
+    // millions of hashed inserts and gigabytes of nodes, which was the
+    // seconds-long stall on every fill (Dec 2026). Neighbours are checked
+    // before they are pushed, so the stack holds only pixels still to paint.
+    auto matches = [&](int i) {
+        const Color& c = m_pixels[i];
+        return c.r == target.r && c.g == target.g && c.b == target.b;
+    };
+    std::vector<int> stack;
+    stack.reserve(1 << 16);
+    stack.push_back(sy * MAP_W + sx);
+    const auto t0 = std::chrono::steady_clock::now();
+    size_t painted = 0;
     while (!stack.empty()) {
-        auto [x, y] = stack.back(); stack.pop_back();
-        int idx = y * MAP_W + x;
-        if (visited.count(idx) || x < 0 || x >= MAP_W || y < 0 || y >= MAP_H) continue;
-        if (m_pixels[idx].r != target.r || m_pixels[idx].g != target.g || m_pixels[idx].b != target.b) continue;
-        visited.insert(idx);
+        const int idx = stack.back(); stack.pop_back();
+        if (!matches(idx)) continue;           // pushed twice before it was painted
+        const int x = idx % MAP_W, y = idx / MAP_W;
         m_pixels[idx] = fill;
+        ++painted;
         if (provAware) {
             const Color& pp = m_provincePixels[idx];
             int pid = Province::colorToId(pp.r, pp.g, pp.b);
@@ -2513,11 +2715,16 @@ void MapEditor::applyFloodFill(int sx, int sy, bool land) {
         }
         bx0 = std::min(bx0, x); bx1 = std::max(bx1, x);
         by0 = std::min(by0, y); by1 = std::max(by1, y);
-        stack.push_back({(x+1)%MAP_W, y});
-        stack.push_back({(x-1+MAP_W)%MAP_W, y});
-        stack.push_back({x, y+1});
-        stack.push_back({x, y-1});
+        const int row = y * MAP_W;
+        const int l = row + (x + MAP_W - 1) % MAP_W, r = row + (x + 1) % MAP_W;
+        if (matches(l)) stack.push_back(l);
+        if (matches(r)) stack.push_back(r);
+        if (y > 0 && matches(idx - MAP_W)) stack.push_back(idx - MAP_W);
+        if (y < MAP_H - 1 && matches(idx + MAP_W)) stack.push_back(idx + MAP_W);
     }
+    LoadLog() << "  Map editor: fill painted " << painted << " px in "
+              << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count()
+              << " ms\n";
     trackChange();
     m_editLandSea.updatePixels(m_pixels.data());
     if (provAware) {
@@ -2881,6 +3088,72 @@ std::string MapEditor::buildPortsJson() const {
     return j.empty() ? std::string() : j.dump(2);
 }
 
+void MapEditor::parseAirAndMonuments(const std::string& air, const std::string& monuments) {
+    m_airExtraJson.clear();
+    for (auto& [pid, d] : m_provinceData) { d.airKind = d.airLevel = 0; d.monumentKind = -1; d.monumentLevel = 0; }
+    if (!air.empty()) {
+        try {
+            auto j = nlohmann::json::parse(air);
+            if (j.contains("structures") && j["structures"].is_object())
+                for (auto& [k, v] : j["structures"].items()) {
+                    if (!v.is_object()) continue;
+                    const int kind = odair::kindFromKey(v.value("k", std::string()));
+                    const int lvl = std::clamp(v.value("l", 0), 0, odair::kMaxLevel);
+                    if (kind == odair::NONE || lvl < 1) continue;
+                    EditorProvinceData& d = m_provinceData[std::atoi(k.c_str())];
+                    d.airKind = kind; d.airLevel = lvl;
+                }
+            j.erase("structures");
+            m_airExtraJson = j.dump();
+        } catch (...) { LoadLog() << "  Bad air.json in map\n"; }
+    }
+    if (!monuments.empty()) {
+        try {
+            auto j = nlohmann::json::parse(monuments);
+            if (j.contains("monuments") && j["monuments"].is_array())
+                for (const auto& m : j["monuments"]) {
+                    if (!m.is_object() || !m.contains("province")) continue;
+                    const int kind = odmon::kindFromKey(m.value("kind", std::string()));
+                    if (kind < 0) continue;
+                    EditorProvinceData& d = m_provinceData[m["province"].get<int>()];
+                    d.monumentKind = kind;
+                    d.monumentLevel = std::clamp(m.value("level", 1), 1, odmon::spec((odmon::Kind)kind).maxLevel);
+                }
+        } catch (...) { LoadLog() << "  Bad monuments.json in map\n"; }
+    }
+}
+
+std::string MapEditor::buildAirJson() const {
+    nlohmann::json j = nlohmann::json::object();
+    if (!m_airExtraJson.empty()) {
+        auto e = nlohmann::json::parse(m_airExtraJson, nullptr, false);
+        if (e.is_object()) j = e;
+    }
+    nlohmann::json st = nlohmann::json::object();
+    for (auto& [pid, d] : m_provinceData)
+        if (d.airKind != odair::NONE && d.airLevel > 0 && m_editProvinces.getProvinceById(pid))
+            st[std::to_string(pid)] = {{"k", odair::kindKey((odair::Kind)d.airKind)}, {"l", d.airLevel}};
+    if (j.contains("aircraft") && j["aircraft"].is_object()) {
+        nlohmann::json keep = nlohmann::json::object();
+        for (auto& [k, v] : j["aircraft"].items()) {
+            auto it = m_provinceData.find(std::atoi(k.c_str()));
+            if (it != m_provinceData.end() && it->second.airKind == odair::AIRFIELD && it->second.airLevel > 0) keep[k] = v;
+        }
+        if (keep.empty()) j.erase("aircraft"); else j["aircraft"] = keep;
+    }
+    if (st.empty()) j.erase("structures"); else j["structures"] = st;
+    return j.empty() ? std::string() : j.dump(1);
+}
+
+std::string MapEditor::buildMonumentsJson() const {
+    nlohmann::json arr = nlohmann::json::array();
+    for (auto& [pid, d] : m_provinceData)
+        if (d.monumentKind >= 0 && d.monumentKind < odmon::kKindCount && m_editProvinces.getProvinceById(pid))
+            arr.push_back({{"province", pid}, {"kind", odmon::kindKey((odmon::Kind)d.monumentKind)},
+                           {"level", std::max(1, d.monumentLevel)}, {"active", true}});
+    return arr.empty() ? std::string() : nlohmann::json{{"monuments", arr}}.dump(1);
+}
+
 std::string MapEditor::buildArmiesJson() const {
     nlohmann::json j = nlohmann::json::object();
     for (auto& [pid, d] : m_provinceData) {
@@ -3138,6 +3411,9 @@ std::string MapEditor::exportODMap(const std::string& destPath) {
     std::string shipsJson = buildShipsJson();
     std::string relationsJson = buildRelationsJson();
     if (!portsJson.empty()) writeStr(tmpDir + "ports.json", portsJson);
+    const std::string airJson = buildAirJson(), monumentsJson = buildMonumentsJson();
+    if (!airJson.empty()) writeStr(tmpDir + "air.json", airJson);
+    if (!monumentsJson.empty()) writeStr(tmpDir + "monuments.json", monumentsJson);
     if (!armiesJson.empty()) writeStr(tmpDir + "armies.json", armiesJson);
     if (!shipsJson.empty()) writeStr(tmpDir + "ships.json", shipsJson);
     if (!relationsJson.empty()) writeStr(tmpDir + "relations.json", relationsJson);
@@ -3181,7 +3457,7 @@ std::string MapEditor::exportODMap(const std::string& destPath) {
     // The sky, beside the rest of the map's own data. Always written, even when
     // untouched: a map that carries an explicit sky is a map whose look does
     // not change when the engine's defaults do.
-    skyfile::save(tmpDir + "sky.json", m_sky);
+    skyfile::save(tmpDir + "sky.json", m_sky, m_skyNight);
 
     // Thumbnail: the author's custom image if they set one, else downsample
     // the political map. Either way it ships as a THUMB_W x THUMB_H PNG.
@@ -3238,6 +3514,8 @@ std::string MapEditor::exportODMap(const std::string& destPath) {
     addFile("population.json");
     addFile("resources.json");
     if (!portsJson.empty()) addFile("ports.json");
+    if (!airJson.empty()) addFile("air.json");
+    if (!monumentsJson.empty()) addFile("monuments.json");
     if (!armiesJson.empty()) addFile("armies.json");
     if (!shipsJson.empty()) addFile("ships.json");
     if (!relationsJson.empty()) addFile("relations.json");
@@ -3272,6 +3550,10 @@ std::string MapEditor::exportODMap(const std::string& destPath) {
         if (f.read((char*)buf.data(), sz))
             mz_zip_writer_add_mem(&zip, arcName.c_str(), buf.data(), buf.size(), MZ_BEST_COMPRESSION);
     }
+    // What the editor does not edit, as it came in. Written before the
+    // scripts so a name clash cannot arise: editorOwns() keeps scripts/ out.
+    for (const auto& [n, buf] : m_carried)
+        mz_zip_writer_add_mem(&zip, n.c_str(), buf.data(), buf.size(), MZ_BEST_COMPRESSION);
     if (m_scripts.empty()) {
         mz_zip_writer_add_mem(&zip, "scripts/", nullptr, 0, MZ_NO_COMPRESSION);
     } else {
@@ -3320,6 +3602,8 @@ bool MapEditor::saveProject() {
         addStr("population.json", pop.empty() ? m_populationJson : pop);
         addStr("resources.json", res.empty() ? m_resourcesJson : res);
         addStr("ports.json", buildPortsJson());
+        if (const std::string a = buildAirJson(); !a.empty()) addStr("air.json", a);
+        if (const std::string m = buildMonumentsJson(); !m.empty()) addStr("monuments.json", m);
         addStr("armies.json", buildArmiesJson());
         addStr("ships.json", buildShipsJson());
         addStr("relations.json", buildRelationsJson());
@@ -3386,6 +3670,20 @@ bool MapEditor::saveProject() {
     ed["gen"]["jaggedness"] = m_genParams.jaggedness;
     ed["gen"]["provinceDensity"] = m_genParams.provinceDensity;
     addStr("editor.json", ed.dump(2));
+    {
+        const std::string tmp = m_dataDir + "projects/.sky_save.json";
+        if (skyfile::save(tmp, m_sky, m_skyNight)) {
+            std::ifstream f(tmp, std::ios::binary);
+            addStr("sky.json", std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>()));
+        }
+        std::error_code ec;
+        fs::remove(tmp, ec);
+    }
+    for (const auto& [n, buf] : m_carried) {
+        bool written = false;
+        for (const auto& e : entries) if (e.first == n) { written = true; break; }
+        if (!written) entries.emplace_back(n, buf);
+    }
 
     drawMiniLoadingScreen(0.85f, "Writing archive...");
     mz_zip_archive zip{};
@@ -3450,6 +3748,7 @@ bool MapEditor::loadProject(const std::string& path) {
         mz_free(p);
     }
     mz_zip_reader_end(&zip);
+    carryUnowned(entries);
 
     auto getStr = [&](const std::string& name) -> std::string {
         auto it = entries.find(name);
@@ -3538,6 +3837,7 @@ bool MapEditor::loadProject(const std::string& path) {
                         m_provinceData[std::stoi(pidStr)].portLevel = info.value("level", 1);
                 }
             } catch (...) { LoadLog() << "  Bad ports.json in project\n"; }
+            parseAirAndMonuments(getStr("air.json"), getStr("monuments.json"));
             try {
                 std::string armies = getStr("armies.json");
                 if (!armies.empty()) {
@@ -5096,7 +5396,11 @@ void MapEditor::drawProvincePanel() {
             DrawText("industry", px, y, 9, Color{255, 170, 40, 255});
             DrawText("fort", px + 60, y, 9, Color{230, 60, 60, 255});
             DrawText("port", px + 95, y, 9, Color{40, 160, 255, 255});
-            DrawText(T("(re-toggle to refresh)"), px + 130, y, 9, GRAY);
+            DrawText("air", px + 125, y, 9, Color{170, 200, 230, 255});
+            DrawText("AA", px + 148, y, 9, Color{200, 140, 230, 255});
+            DrawText("monument", px + 168, y, 9, Color{240, 220, 120, 255});
+            y += 12;
+            DrawText(T("(re-toggle to refresh)"), px, y, 9, GRAY);
             y += 14;
         }
 
@@ -5199,6 +5503,39 @@ void MapEditor::drawProvincePanel() {
     stepper("Industry (0-10)", d.industryLevel, 0, 10);
     stepper("Fortification (0-5)", d.fortification, 0, 5);
     stepper("Port (0-3)", d.portLevel, 0, 3);
+    {   // Air structure: one per province, an airfield or an AA site.
+        static const char* kAirNames[3] = {"None", "Airfield", "AA site"};
+        const bool inV = CheckCollisionPointRec(mouse, viewRect);
+        DrawText(T("Air structure"), px, cy + 4, 11, DARKGRAY);
+        Rectangle b = {(float)(px + listW - 100), (float)cy, 100, 20};
+        if (drawButton(T(kAirNames[std::clamp(d.airKind, 0, 2)]), b, d.airKind != 0, 11) && inputOk && inV) {
+            d.airKind = (d.airKind + 1) % 3;
+            d.airLevel = d.airKind ? std::max(1, d.airLevel) : 0;
+            trackChange();
+            if (m_renderer && m_renderer->getShowEditorOverlay() && !m_buildingCentroids.count(m_selectedProvince))
+                rebuildBuildingsOverlay();   // a province that had no badge yet
+        }
+        cy += 26;
+        if (d.airKind) stepper("  Level (1-3)", d.airLevel, 1, odair::kMaxLevel);
+    }
+    {   // Monument: at most one a province. Cycles None -> each kind.
+        const bool inV = CheckCollisionPointRec(mouse, viewRect);
+        DrawText(T("Monument"), px, cy + 4, 11, DARKGRAY);
+        const char* name = d.monumentKind >= 0 ? T(odmon::kindName((odmon::Kind)d.monumentKind)) : T("None");
+        Rectangle b = {(float)(px + listW - 140), (float)cy, 140, 20};
+        bool click = drawButton(name, b, d.monumentKind >= 0, 11) && inputOk && inV;
+        if (click || (inputOk && inV && CheckCollisionPointRec(mouse, b) && IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))) {
+            const int step = click ? 1 : odmon::kKindCount;   // right click goes back one
+            d.monumentKind = ((d.monumentKind + 1 + step) % (odmon::kKindCount + 1)) - 1;
+            d.monumentLevel = d.monumentKind >= 0 ? std::clamp(d.monumentLevel, 1, odmon::spec((odmon::Kind)d.monumentKind).maxLevel) : 0;
+            trackChange();
+            if (m_renderer && m_renderer->getShowEditorOverlay() && !m_buildingCentroids.count(m_selectedProvince))
+                rebuildBuildingsOverlay();   // a province that had no badge yet
+        }
+        cy += 26;
+        if (d.monumentKind >= 0)
+            stepper("  Level", d.monumentLevel, 1, odmon::spec((odmon::Kind)d.monumentKind).maxLevel);
+    }
     cy += 4;
 
     bool inView = CheckCollisionPointRec(mouse, viewRect);

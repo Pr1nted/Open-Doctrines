@@ -142,6 +142,7 @@
     },
     {
       "id": "nd.account",
+      "z": 2,
       "template": "button",
       "style": "chip",
       "text": "{account.nickname}",
@@ -154,8 +155,9 @@
     },
     {
       "id": "nd.account_out",
+      "z": 2,
       "template": "button",
-      "style": "chip",
+      "style": "account",
       "text": "Account",
       "action": "open:account",
       "visible": "!signed_in",

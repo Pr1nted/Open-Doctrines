@@ -2786,7 +2786,7 @@ bool Game::loadFromODM(const std::string& odmPath) {
                             // written, zipped and loaded correctly and still did
                             // nothing, because nothing ever took it out of the
                             // archive.
-                            "history.json", "air.json"};
+                            "history.json", "air.json", "monuments.json"};
     int found = 0;
     int neededCount = sizeof(needed) / sizeof(needed[0]);
 
@@ -3844,6 +3844,17 @@ bool Game::loadGameDataStep2() {
             } catch (...) {
                 LoadLog() << "  Failed to parse air.json" << std::endl;
             }
+        }
+    }
+
+    // Monuments the map places, written by the map editor. Same shape as the
+    // save's "monuments" array, so one reader serves both; a save loaded
+    // afterwards replaces these with its own.
+    if (const std::string mj = loadJson("monuments.json"); !mj.empty()) {
+        const nlohmann::json j = nlohmann::json::parse(mj, nullptr, false);
+        if (j.is_object()) {
+            loadMonumentsJson(j);
+            LoadLog() << "  Monuments: " << m_monuments.size() << " placed by the map" << std::endl;
         }
     }
 

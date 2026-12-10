@@ -1192,8 +1192,12 @@ bool Game::tickScreenshotTour() {
                 Audio::BlockingCall quiet;
                 // 1914 rather than the modern map: fewer, larger countries, so
                 // the two districts are legible at the tour's zoom.
+                if (const char* bench = std::getenv("OD_EDITOR_BENCH"))
+                    m_mapEditor->runBench(*bench ? std::string(bench) : m_dataDir + "STDmaps/map.odmap");
                 if (!m_mapEditor->shotSeedDistricts(m_dataDir + "STDmaps/1914.odmap"))
                     printf("  (editor-districts: map would not load, shot skipped)\n");
+                else if (std::getenv("OD_EDITOR_PROVINCE_SHOT"))
+                    m_mapEditor->shotProvincePanel();
             }
             m_currentScreen = SCREEN_MAP_EDITOR;
         } else if (name == "gdtl-info") {

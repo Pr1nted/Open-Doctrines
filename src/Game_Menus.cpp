@@ -3698,6 +3698,60 @@ bool Game::resetDisplayValueRow(int index) {
     return true;
 }
 
+// The four settings that decide what leaves the machine. ONE implementation,
+// called by both settings screens: they were only ever handled in the main
+// menu's, so in the in-game pause settings a click on them changed nothing
+// (reported Dec 2026). Returns what to tell the player, or nullptr when the
+// label is not one of these.
+const char* Game::toggleOutboundSetting(const char* label) {
+    if (strcmp(label, "Check mods for updates") == 0) {
+        m_config.modUpdateChecks = !m_config.modUpdateChecks;
+        Audio::get().playSfx(m_config.modUpdateChecks ? "toggle_on" : "toggle_off");
+        // Off has to mean off *now*, not from the next session: drop whatever
+        // earlier checks returned so no "Can be updated" badge outlives the
+        // setting that produced it. Clearing on the way on too is what lets
+        // the toggle take effect without leaving and re-entering the mods menu.
+        ModUpdates::get().clear();
+        m_modUpdatesAsked = false;
+        // A player agreeing to "check for updates" is not obviously agreeing
+        // to tell a stranger which mods they run, so the message says so.
+        return m_config.modUpdateChecks
+            ? "On — each mod's author will see that you run their mod when the check runs"
+            : "Off — no outbound requests";
+    }
+    if (strcmp(label, "Check for game updates") == 0) {
+        m_config.gameUpdateChecks = !m_config.gameUpdateChecks;
+        Audio::get().playSfx(m_config.gameUpdateChecks ? "toggle_on" : "toggle_off");
+        return m_config.gameUpdateChecks
+            ? "On — the game will ask its release host for new versions"
+            : "Off — the game will not check for its own updates";
+    }
+    if (strcmp(label, "Stream-safe mode") == 0) {
+        m_config.streamSafe = !m_config.streamSafe;
+        Audio::get().playSfx(m_config.streamSafe ? "toggle_on" : "toggle_off");
+        // The flags follow at once, like the Show Actual Flags toggle.
+        if (!m_countries.getAll().empty()) {
+            rebuildFlags();
+            if (m_renderer) m_renderer->setCountryFlags(&m_countryFlags);
+        }
+        return m_config.streamSafe
+            ? "On — codes, addresses, account ID and file paths are hidden, and flags are censored"
+            : "Off — everything is shown again";
+    }
+    if (strcmp(label, "Report how long I play") == 0) {
+        m_config.usageReports = !m_config.usageReports;
+        Audio::get().playSfx(m_config.usageReports ? "toggle_on" : "toggle_off");
+        odUsagePushConsent(m_config);
+        // Says what it sends, not just that it is on. "Usage data: On" is the
+        // wording that gets switched on by people who would not have agreed to
+        // the thing it actually does.
+        return m_config.usageReports
+            ? "On — at the end of a session the game sends how long it lasted, as one of five ranges, and nothing else"
+            : "Off — the game reports nothing about how you play";
+    }
+    return nullptr;
+}
+
 void Game::updateSettingsFromMenu() {
     if (isMouseOverConsole()) return;
     MenuInputScope inBody(this, "settings", "settings_body");
@@ -4192,39 +4246,10 @@ void Game::updateSettingsFromMenu() {
         } else if (strcmp(s.label, "AI Debug") == 0) {
             m_config.aiDebug = !m_config.aiDebug;
             Audio::get().playSfx(m_config.aiDebug ? "toggle_on" : "toggle_off");
-        } else if (strcmp(s.label, "Check mods for updates") == 0) {
-            m_config.modUpdateChecks = !m_config.modUpdateChecks;
-            Audio::get().playSfx(m_config.modUpdateChecks ? "toggle_on" : "toggle_off");
-            // Off has to mean off *now*, not from the next session: drop
-            // whatever earlier checks returned so no "Can be updated" badge
-            // outlives the setting that produced it. Clearing on the way on
-            // too is what lets the toggle take effect without leaving and
-            // re-entering the mods menu.
-            ModUpdates::get().clear();
-            m_modUpdatesAsked = false;
-            // Say plainly what switching it on means. A player agreeing to
-            // "check for updates" is not obviously agreeing to tell a stranger
-            // which mods they run, so the message says so rather than assuming
-            // they inferred it.
-            m_menuFeedback = m_config.modUpdateChecks
-                ? "On — each mod's author will see that you run their mod when the check runs"
-                : "Off — no outbound requests";
-            m_menuFeedbackTimer = 4.0f;
-        } else if (strcmp(s.label, "Stream-safe mode") == 0) {
-            m_config.streamSafe = !m_config.streamSafe;
-            Audio::get().playSfx(m_config.streamSafe ? "toggle_on" : "toggle_off");
-            // The flags follow at once, like the Show Actual Flags toggle.
-            if (!m_countries.getAll().empty()) {
-                rebuildFlags();
-                if (m_renderer) m_renderer->setCountryFlags(&m_countryFlags);
-            }
-            // Flags are baked when a world loads, so a world already open keeps
-            // the ones it has. Said out loud rather than left as a surprise
-            // halfway through a stream.
-            m_menuFeedback = m_config.streamSafe
-                ? "On — codes, addresses, account ID and file paths are hidden, "
-                  "and flags are censored"
-                : "Off — everything is shown again";
+        } else if (const char* said = toggleOutboundSetting(s.label)) {
+            // Shared with the pause-menu settings (Game_Update.cpp), which had
+            // no handler for these four and left them impossible to switch.
+            m_menuFeedback = said;
             m_menuFeedbackTimer = 5.0f;
         } else if (strcmp(s.label, "Chat plays my country") == 0) {
             // Toggling it on with no channel is the one case worth catching
@@ -4243,25 +4268,6 @@ void Game::updateSettingsFromMenu() {
                 m_menuFeedbackTimer = 4.0f;
                 if (!m_config.chatPlays) stopChatPlays();
             }
-        } else if (strcmp(s.label, "Report how long I play") == 0) {
-            m_config.usageReports = !m_config.usageReports;
-            Audio::get().playSfx(m_config.usageReports ? "toggle_on" : "toggle_off");
-            // Says what it sends, not just that it is on. "Usage data: On" is
-            // the wording that gets switched on by people who would not have
-            // agreed to the thing it actually does.
-            m_menuFeedback = m_config.usageReports
-                ? "On — at the end of a session the game sends how long it lasted, "
-                  "as one of five ranges, and nothing else"
-                : "Off — the game reports nothing about how you play";
-            m_menuFeedbackTimer = 5.0f;
-            odUsagePushConsent(m_config);
-        } else if (strcmp(s.label, "Check for game updates") == 0) {
-            m_config.gameUpdateChecks = !m_config.gameUpdateChecks;
-            Audio::get().playSfx(m_config.gameUpdateChecks ? "toggle_on" : "toggle_off");
-            m_menuFeedback = m_config.gameUpdateChecks
-                ? "On — the game will ask its release host for new versions"
-                : "Off — the game will not check for its own updates";
-            m_menuFeedbackTimer = 4.0f;
         } else if (strcmp(s.label, "AI Learning") == 0) {
             // Never on while a mod is: a mod can change what the AI observes,
             // and training against that silently corrupts data/ai/model.bin.

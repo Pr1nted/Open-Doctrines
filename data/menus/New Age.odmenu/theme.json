@@ -97,6 +97,19 @@
       "text": "accent",
       "borderWidth": 0,
       "padding": 0
+    },
+    "account": {
+      "fill": "#0e1116f2",
+      "fillHover": "#1a1f27",
+      "fillPress": "accent",
+      "border": "accent",
+      "borderHover": "#ffffff",
+      "text": "accent",
+      "textHover": "#ffffff",
+      "borderWidth": 2,
+      "radius": 0,
+      "fontSize": 18,
+      "padding": 12
     }
   }
 }

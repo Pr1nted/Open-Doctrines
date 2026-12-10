@@ -21,6 +21,21 @@
 // full resolution — coastlines end up with sea pixels that still carry a
 // province color (uneditable specks) and land pixels with none. Strip the
 // former, then run the orphan-land pass to fix the latter.
+std::vector<int> MapEditor::pidCountryTable() const {
+    int maxId = 0;
+    for (const auto& [id, p] : m_editProvinces.getAllProvinces()) maxId = std::max(maxId, id);
+    std::vector<int> t((size_t)maxId + 1, 0);
+    for (const auto& [id, p] : m_editProvinces.getAllProvinces()) if (id > 0) t[id] = p.countryId;
+    return t;
+}
+
+std::vector<Color> MapEditor::countryColorTable() const {
+    std::vector<Color> t(65536, Color{80, 80, 80, 255});
+    for (const auto& [cid, c] : m_editCountries.getAll())
+        if (cid >= 0 && cid < 65536) t[cid] = c.color;
+    return t;
+}
+
 void MapEditor::computePoliticalGradient() {
     if (!m_hasProvinces || m_provincePixels.empty()) return;
     int total = MAP_W * MAP_H;
@@ -28,11 +43,12 @@ void MapEditor::computePoliticalGradient() {
     // cid per pixel (0 = sea/unclaimed), same source data the game builds
     // m_pixelCountryArray from.
     std::vector<int> cidArr(total, 0);
+    const std::vector<int> pidCid = pidCountryTable();
+    const std::vector<Color> cidCol = countryColorTable();
     for (int i = 0; i < total; ++i) {
         const Color& pc = m_provincePixels[i];
-        int pid = Province::colorToId(pc.r, pc.g, pc.b);
-        if (pid == 0) continue;
-        if (Province* prov = m_editProvinces.getProvinceById(pid)) cidArr[i] = prov->countryId;
+        const int pid = Province::colorToId(pc.r, pc.g, pc.b);
+        if (pid > 0 && pid < (int)pidCid.size()) cidArr[i] = pidCid[pid];
     }
 
     // Multi-source BFS distance-to-border field, identical weights to
@@ -88,9 +104,7 @@ void MapEditor::computePoliticalGradient() {
             uint8_t bb = (uint8_t)(15 + (uint8_t)((1.0f - t) * 38));
             m_politicalPixels[i] = {rb, gb, bb, 255};
         } else {
-            const Country* c = m_editCountries.getCountry(cid);
-            Color base = c ? c->color : Color{80, 80, 80, 255};
-            m_politicalPixels[i] = blend(base, t);
+            m_politicalPixels[i] = blend(cid < 65536 ? cidCol[cid] : Color{80, 80, 80, 255}, t);
         }
     }
 

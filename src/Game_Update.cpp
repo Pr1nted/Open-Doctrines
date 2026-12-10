@@ -1977,6 +1977,10 @@ void Game::update(float dt) {
                 m_config.showConsole = !m_config.showConsole;
             } else if (strcmp(s.label, "AI Debug") == 0) {
                 m_config.aiDebug = !m_config.aiDebug;
+            } else if (const char* said = toggleOutboundSetting(s.label)) {
+                // Mods/game update checks, stream-safe mode and usage reports:
+                // one implementation with the main menu's, so they toggle here.
+                addNotification(said, Color{210, 200, 150, 255}, 5.0f);
             } else if (strcmp(s.label, "AI Learning") == 0) {
                 // Mirrors the main-menu copy in Game_Menus.cpp; see the note
                 // there. The two settings implementations are separate.

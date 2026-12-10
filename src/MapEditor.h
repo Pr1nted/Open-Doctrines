@@ -53,6 +53,10 @@ public:
         float popModifier = 1.0f;
         int fortification = 0;        // 0-5
         int portLevel = 0;            // 0-3, 0 = none
+        // air.json "structures": 0 none, 1 airfield, 2 AA site (odair::Kind).
+        int airKind = 0, airLevel = 0;
+        // monuments.json: odmon::Kind index, -1 for none.
+        int monumentKind = -1, monumentLevel = 0;
         long long population = 1000;
         std::vector<ArmyUnit> troops; // garrison units, any nation
         float compassEconomic = 0.0f; // -100..100, province-level political compass
@@ -156,6 +160,18 @@ public:
      * will not load, in which case the shot is skipped rather than faked.
      */
     bool shotSeedDistricts(const std::string& mapPath);
+    // OD_EDITOR_PROVINCE_SHOT: after shotSeedDistricts, switch to the province
+    // tool with an airfield province selected and a monument placed on it,
+    // to show the air and monument rows of the province panel.
+    void shotProvincePanel();
+    // Flat lookups for per-pixel loops. ProvinceMap and CountryMap are
+    // std::maps, and the gradient passes asked them once to five times for
+    // every one of 33M pixels. Built per call: a few thousand entries.
+    std::vector<int> pidCountryTable() const;            // [pid] -> country id, 0 if none
+    std::vector<Color> countryColorTable() const;        // [cid] -> colour, {80,80,80} if none
+    // OD_EDITOR_BENCH: times import, a province fill, a land fill, a project
+    // save and an export of mapPath, and prints one [EDBENCH] line each.
+    void runBench(const std::string& mapPath);
 
     // Headless generate-and-export for AI self-play training: runs the full
     // generation chain (landmass -> provinces/countries -> game data) and
@@ -222,6 +238,14 @@ private:
     std::string buildResourcesJson() const;  // full game schema for every province
     std::string buildPopulationJson() const;
     std::string buildPortsJson() const;
+    // air.json and monuments.json. The structures and monuments are edited per
+    // province; air.json's research grants and aircraft lists are kept as
+    // they came (m_airExtraJson), minus aircraft at a province that no
+    // longer has an airfield.
+    std::string m_airExtraJson;
+    void parseAirAndMonuments(const std::string& air, const std::string& monuments);
+    std::string buildAirJson() const;
+    std::string buildMonumentsJson() const;
     std::string buildArmiesJson() const;
     std::string buildShipsJson() const;
     std::string buildRelationsJson() const;  // iso-keyed, both directions per pair
@@ -580,6 +604,14 @@ private:
 
     // ── Map scripts (Scripts tab) ──
     std::map<std::string, std::string> m_scripts; // filename -> content
+    // Every member of an opened map or project that the editor does not
+    // itself read and rewrite -- history.json, parties.json, rebels.json,
+    // research_template.json, comms/, dialog/, lang/, symbols/... -- kept
+    // byte for byte and written back on save and on export. Until Dec 2026
+    // they were dropped, so importing a scenario and saving it lost them.
+    std::map<std::string, std::vector<uint8_t>> m_carried;
+    static bool editorOwns(const std::string& member);
+    void carryUnowned(const std::map<std::string, std::vector<uint8_t>>& entries);
     int m_scriptSel = -1;              // selected row in the project list
     int m_scriptScroll = 0;
     int m_scriptDiskScroll = 0;
@@ -707,6 +739,7 @@ private:
     /// sky.json on export, read back on open. Defaults are the Earth-like ones,
     /// so a map that never touches this panel exports a sensible sky.
     GlobeView::Sky m_sky{};
+    GlobeView::Night m_skyNight{};   // read with the sky so export keeps it
     int m_skyScroll = 0;
     bool m_dateBC = false;
     std::string m_dateYearText = "2000";
