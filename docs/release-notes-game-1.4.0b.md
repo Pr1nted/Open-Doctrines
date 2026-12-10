@@ -51,6 +51,9 @@ editor there lets you make your own. Themes mirror for right-to-left languages.
 - **Load World** can sort by last played, name or turns, and pin favourites.
 - A **Pledges & Information** screen with the README, the licence and the
   project's pledges.
+- The **map editor** places airfields, AA sites and monuments in a province,
+  with their levels, and keeps them when a map is saved, exported or opened
+  again. Painting, flood fill, importing and saving are much faster.
 
 ### Sound
 
@@ -77,5 +80,9 @@ editor there lets you make your own. Themes mirror for right-to-left languages.
 - Clicks land under the cursor in the browser at any display scaling; Windows,
   Linux and web are now checked for it automatically.
 - The Claims screen no longer freezes, and browsing saves no longer stalls.
+- In the New Age menu theme the **Account** button could not be clicked.
+- The four privacy settings (mod and game update checks, stream-safe mode,
+  usage reports) now also work from the in-game settings, not only the main
+  menu's.
 - The log names the machine next to the build, and warns when a 32-bit build
   runs on a 64-bit system.

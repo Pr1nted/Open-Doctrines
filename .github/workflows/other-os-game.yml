@@ -135,23 +135,65 @@ jobs:
       # see "EXCEPT ON HAIKU" in CMakeLists.txt for why not the pinned one.
       # Packages by what they provide (cmd:, devel:) rather than by package
       # name, so a renamed or re-versioned HaikuPorts package still resolves.
+      # TWO ATTEMPTS, each with an hour. A whole job is 25-35 minutes, and the
+      # Haiku VM sometimes freezes outright: the 1.4.0b release run sat silent
+      # in pkgman for four hours, and a nightly sat silent after CMake's
+      # configure for two -- the build had not printed a line. Neither was our
+      # code. A frozen first attempt is killed and the VM booted again.
       - name: Build and package (Haiku)
+        id: haiku1
         if: matrix.os == 'haiku'
-        # A whole job is 25-35 minutes. The release run of 1.4.0b sat silent in
-        # pkgman for four hours until the job limit killed it; a stall now
-        # costs this long, not the job's whole budget.
-        timeout-minutes: 120
+        continue-on-error: true
+        timeout-minutes: 60
         uses: vmactions/haiku-vm@v1
         with:
           release: 'r1beta6'
           copyback: true
           prepare: |
             set -e
-            # pkgman, given ten minutes a try and three tries: a stalled mirror
-            # is retried rather than waited on.
+            # pkgman, given ten minutes a try: a stalled mirror (exit 124 from
+            # timeout) is tried again, a name that does not resolve is not.
             T=""; command -v timeout >/dev/null && T="timeout 600"
-            pk() { for i in 1 2 3; do $T pkgman install -y "$@" && return 0
-                   echo "pkgman install $* failed or stalled (try $i)"; sleep 20; done; return 1; }
+            pk() { for i in 1 2 3; do rc=0; $T pkgman install -y "$@" || rc=$?
+                   [ $rc = 0 ] && return 0; [ $rc = 124 ] || return $rc
+                   echo "pkgman install $* stalled (try $i)"; sleep 20; done; return 1; }
+            pk cmd:cmake cmd:ninja cmd:python3 cmd:git cmd:gcc cmd:zip
+            pk devel:libGL || pk mesa_devel
+            # SDL3 by its HaikuPorts package name: "devel:libSDL3" did not
+            # resolve on r1beta6. Without it CMake builds SDL3 from source
+            # (see "EXCEPT ON HAIKU"), so a miss is reported, not fatal.
+            pkgman install -y libsdl3_devel || pkgman install -y libsdl3 || {
+              echo "no libsdl3 package; SDL3 will be built from source"; pkgman search sdl || true; }
+            for t in cmake ninja python3 gcc g++; do
+              command -v $t >/dev/null || { echo "prepare failed: no $t"; exit 1; }
+            done
+            gcc --version | head -1
+          run: |
+            OD_ACHIEVEMENT_KEYS="${{ vars.OD_ACHIEVEMENT_KEYS }}" \
+              sh tools/bsd_game_build.sh ${{ env.ARTIFACT }} ${{ matrix.machine }} -DOD_ENABLE_MODS=OFF
+
+      - name: Clear the frozen Haiku VM
+        if: matrix.os == 'haiku' && steps.haiku1.outcome != 'success'
+        run: |
+          sudo pkill -9 -f qemu-system || true
+          sleep 5
+          rm -rf dist build
+
+      - name: Build and package (Haiku, second attempt)
+        if: matrix.os == 'haiku' && steps.haiku1.outcome != 'success'
+        timeout-minutes: 60
+        uses: vmactions/haiku-vm@v1
+        with:
+          release: 'r1beta6'
+          copyback: true
+          prepare: |
+            set -e
+            # pkgman, given ten minutes a try: a stalled mirror (exit 124 from
+            # timeout) is tried again, a name that does not resolve is not.
+            T=""; command -v timeout >/dev/null && T="timeout 600"
+            pk() { for i in 1 2 3; do rc=0; $T pkgman install -y "$@" || rc=$?
+                   [ $rc = 0 ] && return 0; [ $rc = 124 ] || return $rc
+                   echo "pkgman install $* stalled (try $i)"; sleep 20; done; return 1; }
             pk cmd:cmake cmd:ninja cmd:python3 cmd:git cmd:gcc cmd:zip
             pk devel:libGL || pk mesa_devel
             # SDL3 by its HaikuPorts package name: "devel:libSDL3" did not
