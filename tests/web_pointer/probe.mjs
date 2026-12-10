@@ -103,12 +103,14 @@ for (const dpr of DPRS) {
     });
     for (const [x, y] of POINTS) {
         lines.length = 0;
-        // Up to three clicks, each given two seconds to be reported, as the
-        // Windows probe does: a screen the previous click opened can hold the
-        // main loop for longer than one click's 600 ms on a CI runner.
-        for (let i = 0; i < 3 && !lines.length; i++) {
+        // Up to five clicks, each given four seconds to be reported: a screen
+        // the previous click opened can hold the main loop. The click at
+        // (1000,400) opens one that holds it ~10 s on a CI runner, and three
+        // tries of two seconds (about 8 s in all) missed (200,150) after it at
+        // dpr 0.8 -- the position was never wrong, the wait was short.
+        for (let i = 0; i < 5 && !lines.length; i++) {
             await click(x, y);
-            for (const t = Date.now(); !lines.length && Date.now() - t < 2000; ) await sleep(100);
+            for (const t = Date.now(); !lines.length && Date.now() - t < 4000; ) await sleep(100);
         }
         checks++;
         if (!lines.length) { console.log(`  FAIL dpr ${dpr} (${x},${y}): no [POINTER] line`); failures++; continue; }
