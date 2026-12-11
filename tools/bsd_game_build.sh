@@ -52,6 +52,18 @@ EOF
 # otherwise claim. The server is the same engine with raylib stubbed out:
 # --check loads a shipped map, builds a world and exits, which exercises the
 # map reader, the save layer, the AI tables and the text layer odseal feeds.
+# NOT ON THE EMULATED ARM GUESTS. The server is a second target over most of
+# the same sources, and under QEMU that is a second build: on the 1.4.0b
+# release openbsd-arm64 spent 3h14m on the game and 2h38m on the server, and
+# was cancelled by GitHub's 6-hour job limit a minute into packaging. The
+# check proves the engine runs on this OS, which the x86_64 job of the same
+# BSD already proves natively. OD_SERVER_CHECK=1 forces it back on.
+server_check=1
+if [ "$want" = aarch64 ] && [ "${OD_SERVER_CHECK:-0}" != 1 ]; then
+  server_check=0
+  echo "=== emulated $want: skipping the headless server build and check ==="
+fi
+if [ "$server_check" = 1 ]; then
 cmake --build build --target OpenDoctrinesServer -j "$jobs"
 # < /dev/null IS LOAD-BEARING, and this cost two runs to see.
 #
@@ -64,6 +76,7 @@ cmake --build build --target OpenDoctrinesServer -j "$jobs"
 # rather than an inline block does not change that: the server still inherits
 # whatever stdin the shell had.
 ./build/OpenDoctrinesServer --map 1939 --no-tunnel --check < /dev/null
+fi
 
 # Echoed either side, because this step once did not run at all and nothing
 # said so: the job went green here and failed in the NEXT step with "does not
