@@ -59,8 +59,8 @@ modules:
           /app/share/icons/hicolor/256x256/apps/io.github.Pr1nted.OpenDoctrines.png
     sources:
       - type: archive
-        url: https://github.com/Pr1nted/Open-Doctrines/releases/download/v1.3.4b/OpenDoctrines-linux-x64.zip
-        sha256: c66eae144d985df40ebf1fa7a2c722edbeef7637f8e2df503218c1aa051b72e3
+        url: https://github.com/Pr1nted/Open-Doctrines/releases/download/v1.4.0b/OpenDoctrines-linux-x64.zip
+        sha256: 48dff66c91a36ba3f4b2bf58acd458bc99e526edd70c8842bbc2a95d88130061
         # The archive wraps everything in OpenDoctrines-linux-x64/.
         strip-components: 1
       - type: file
