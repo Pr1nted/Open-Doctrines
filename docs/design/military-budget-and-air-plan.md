@@ -115,7 +115,7 @@ air content at all.
 - **Underfunded:** after a per-hull grace period (transport 3, destroyer 4,
   carrier 6 turns), health drops by `hullRate × (1-f)` per turn. So the decay
   is proportional to the shortfall. Overfunding raises decay slightly when
-  the ship is in combat. The user asked for that; doctrines can turn it off.
+  the ship is in combat. I asked for that; doctrines can turn it off.
 - **Overfunded repair:** a ship within `R` px of a port owned by itself or an
   ally for at least 2 consecutive turns heals at
   `base(portLevel) × portOwnerNavyFunding × shipOwnerFunding`.
@@ -206,7 +206,7 @@ live stats.
   - Level 2: fighters.
   - Level 3: bombers.
 - Production is one list, with up and down quantity nudges and a "same again"
-  button. It has to be fast, as the user asked.
+  button. It has to be fast, as I asked.
 
 **Auto-generated designs.**
 - A procedural generator (`tools/` or C++) makes one sensible design per role

@@ -135,8 +135,8 @@ goods to allocate.
    (2026-09-04) — `build/loop/reference/`, see §11b. Seat scores are
    build-relative and a game-rule change moves ADVANTAGE on its own, so this had
    to exist before any rule change; it does. **Do not redo it, and do not commit
-   or tag it** — the user's rule is that nothing is committed or tagged without
-   their word, which is why the freeze is a directory and not a git tag.
+   or tag it** — my rule is that nothing is committed or tagged without
+   my word, which is why the freeze is a directory and not a git tag.
 3. **A determinism test.** The game is deterministic and players rely on it
    ("that's the exact same flag generated for the AI Yugoslavia in my world").
    A goods economy adds a per-turn allocation pass over every province of every
@@ -389,7 +389,7 @@ That is the honest version of what was asked for, and it is a real change to how
 the game reads: a resource-rich, industry-poor country goes from "wealthy" to
 "holding things other people want".
 
-**DECIDED 2026-09-04 (user): it is a dial, not a mode.** The question was posed
+**DECIDED 2026-09-04 (me): it is a dial, not a mode.** The question was posed
 as full-vs-split-vs-parallel and the answer was better than the question —
 *"can it be toggleable between split, full, and what percentage do we sell?"*
 
@@ -517,7 +517,7 @@ flag and bench both worlds before switching the default.
 
 ## Interlude — "army and people", built 2026-09-04
 
-Not a numbered phase: a user request (mobilisation doctrines should drive what
+Not a numbered phase: my request (mobilisation doctrines should drive what
 an army costs) that turned up two live bugs on the way in. All three landed
 together as one benchmark change.
 
@@ -1166,8 +1166,8 @@ weight. Phase 1 alone re-prices every industry decision in the game.
 
 The AI loop session (`opendoctrines-dd`) confirmed on 2026-09-04 that it holds
 **large uncommitted, PENDING-COMMIT edits** in exactly the files phases 1-6
-touch. Nothing of its work is committed, and the user's standing rule is that
-nothing is committed or tagged without their word.
+touch. Nothing of its work is committed, and my standing rule is that
+nothing is committed or tagged without my word.
 
 **Overlapping paths — do not `git add -A`, do not revert by path, stage
 explicitly:**
@@ -1205,7 +1205,7 @@ of the numbers. On the v7 ruler, 3 seeds:
 
 **This is the baseline any post-change regression is measured against**, and it
 is a directory rather than a tag precisely because nothing may be tagged without
-the user's word. Phase 0's "freeze a reference" item is therefore **already
+my word. Phase 0's "freeze a reference" item is therefore **already
 done** — do not redo it, and do not commit or tag it.
 
 **Re-baselining:** the loop session will produce a v8 ruler **once**, after the
@@ -1278,7 +1278,7 @@ languages. Same rule as the tutorial: **do not translate until benched.**
 
 ## 13. Decisions — SETTLED 2026-09-04
 
-The three questions that gated the work have been answered by the user. They are
+The three questions that gated the work have been answered by me. They are
 recorded here rather than struck out, because the rest of the document is
 written against them.
 
@@ -3185,7 +3185,7 @@ The **content** matches — arrows for movement, markers for disbanding, drawn
 over the map. What differs is the *shape*: GD4's is a beat in the turn loop, and
 OD's is a lens you can pick up whenever you like.
 
-Left as it is for now, at the user's word. Making it faithful would mean a
+Left as it is for now, at my word. Making it faithful would mean a
 turn-phase state rather than a boolean — which is a bigger change than it looks,
 because in OD every panel decides its own visibility, and the thing that makes
 GD4's version clean is that **one variable decides for all of them**.
@@ -4276,7 +4276,7 @@ worse than the idea is -- the same lesson as the masking work.
 
 ### And then it was turned on
 
-The switch is now the default, at the user's instruction, with
+The switch is now the default, at my instruction, with
 `OD_AI_FOG_TREASURY_OFF` as the way back. Measured before flipping it, so the
 cost is known rather than assumed:
 
@@ -4335,7 +4335,7 @@ today under different names -- campaign share, the aggression dial, the war
 limit, the reinforcement guard -- and shipped none of them.
 
 Left on here, because the thing worth fixing was an AI that drew districts and
-did nothing with them, and because the user asked for exactly that. But the
+did nothing with them, and because I asked for exactly that. But the
 trade is written down rather than buried in a rating, and it is one environment
 variable to reverse.
 
