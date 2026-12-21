@@ -428,6 +428,29 @@ private:
     std::vector<float> m_empty;
     uint64_t m_updates = 0;
     int m_adamT = 0;
+public:
+    /** How many outputs the file this net was read from had: narrower than
+     *  outputSize() when deserialize widened a head. 0 for a net never read. */
+    int fileOutputs() const { return m_fileOutputs; }
+    /** The same, for inputs: narrower than inputSize() when deserialize widened them. */
+    int fileInputs() const { return m_fileInputs; }
+    /**
+     * Moves first-layer input column `from` to `to` (to > from) and zeroes
+     * `from`. For a one-hot block whose stride grew: deserialize appends the new
+     * columns at the END, which is right for a new feature and wrong for a
+     * one-hot whose rows moved; the caller re-strides it with this.
+     */
+    void moveInputColumn(int from, int to) {
+        if (m_layers.empty()) return;
+        Layer& L = m_layers.front();
+        if (from < 0 || to < 0 || from >= L.in || to >= L.in || from == to) return;
+        for (int r = 0; r < L.out; ++r) {
+            L.w[(size_t)r * L.in + to] = L.w[(size_t)r * L.in + from];
+            L.w[(size_t)r * L.in + from] = 0.0f;
+        }
+    }
+private:
+    int m_fileOutputs = 0, m_fileInputs = 0;
 
     // Batch accumulators, same shape as the weights/biases. Not serialized:
     // a batch never spans a save.

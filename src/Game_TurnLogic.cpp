@@ -578,6 +578,10 @@ void Game::resolveTurnCore(const std::function<void(float, const char*)>& progre
     ageCredibility();
     auto t4 = std::chrono::steady_clock::now();
     drawFrame(0.55f, "Processing population...");
+    // What governments did to their people this turn, before people move on
+    // their own: a deportation is in this turn's migration, not next.
+    processHistoricalEvents();
+    processPopulationActions();
     processPopulation();
     auto t5 = std::chrono::steady_clock::now();
     drawFrame(0.58f, "Updating policies...");
@@ -4640,6 +4644,7 @@ void Game::processNavyCombat(int countryId) {
                eo.shipIndex, src.type.c_str(), damage, eo.targetIndex, tgt.type.c_str(),
                tgt.health + damage, tgt.health);
 
+        if (tgt.health < 0) tgt.health = 0;   // saved as one byte: -6 read back as 250
         if (tgt.health <= 0) {
             m_navSinkings++;
             // BEFORE the owner is cleared and the crew forgotten: the men
@@ -4903,6 +4908,9 @@ void Game::declareWar(const std::string& attackerIso, const std::string& defende
     // holds against everyone but the script that made it.
     if (!m_scriptDeclaring && scriptTruceActive(cidForIso(attackerIso), cidForIso(defenderIso))) {
         printf("[TRUCE] %s may not declare war on %s yet\n", attackerIso.c_str(), defenderIso.c_str());
+        // Said to the player too: a refused declaration used to vanish.
+        if (cidForIso(attackerIso) == m_playerCountryId)
+            addNotification(T("A truce holds here for now. This scenario decides when it ends."), ORANGE);
         return;
     }
     // A scripted puppet's wars are its overlord's, and a scripted neutral has
@@ -6466,9 +6474,30 @@ void Game::applyCeasefireTerms(const std::string& sourceIso, const std::string& 
         if (m_config.aiDebug)
             printf("[CEASEFIRE] province %d: %s -> %s\n", pid, sourceIso.c_str(), targetIso.c_str());
     };
+    // ── TO A THIRD COUNTRY, IF THE DEAL SAYS SO ──
+    //
+    // Each side's ceded ground goes to the other party unless the deal names
+    // someone else (CeasefireTerms::ourProvsTo / theirProvsTo). A recipient
+    // that held nothing -- dead, or a government in exile -- comes back with
+    // a garrison raised from the people there, as a rising does, or it would
+    // be a country no army stands in.
+    const int ourTo = cessionRecipient(terms.ourProvsTo, tgtCid);
+    const int theirTo = cessionRecipient(terms.theirProvsTo, srcCid);
+    std::vector<int> revived;
+    for (int to : {ourTo, theirTo})
+        if (to != srcCid && to != tgtCid && provincesOf(to).empty() &&
+            std::find(revived.begin(), revived.end(), to) == revived.end())
+            revived.push_back(to);
+    auto garrison = [&](int pid, int cid) {
+        if (std::find(revived.begin(), revived.end(), cid) == revived.end()) return;
+        auto popIt = m_provincePopulations.find(pid);
+        const long long pop = popIt != m_provincePopulations.end() ? popIt->second : 0;
+        addTroopsTo(pid, cid, (int)std::clamp(pop / 100, 2000LL, 60000LL));
+    };
     // Sender cedes ourProvs to recipient
     for (int pid : terms.ourProvs) {
-        transferProvince(pid, srcCid, tgtCid);
+        transferProvince(pid, srcCid, ourTo);
+        garrison(pid, ourTo);
         // Disband any troops belonging to the sender that remain in the ceded province
         auto aIt = m_provinceArmies.find(pid);
         if (aIt != m_provinceArmies.end()) {
@@ -6478,12 +6507,42 @@ void Game::applyCeasefireTerms(const std::string& sourceIso, const std::string& 
     }
     // Recipient cedes theirProvs to sender
     for (int pid : terms.theirProvs) {
-        transferProvince(pid, tgtCid, srcCid);
+        transferProvince(pid, tgtCid, theirTo);
+        garrison(pid, theirTo);
         auto aIt = m_provinceArmies.find(pid);
         if (aIt != m_provinceArmies.end()) {
             aIt->second.erase(std::remove_if(aIt->second.begin(), aIt->second.end(),
                 [tgtCid](auto& u) { return u.countryId == tgtCid; }), aIt->second.end());
         }
+    }
+
+    for (int cid : revived) {
+        if (provincesOf(cid).empty()) continue;   // every cession refused: nothing to come back to
+        m_eliminatedCids.erase(cid);
+        restoreExileByTreaty(cid);                 // a no-op for one that was not in exile
+    }
+    for (int to : {ourTo, theirTo}) {
+        if (to == srcCid || to == tgtCid) continue;
+        const Country* rc = m_countries.getCountry(to);
+        if (!rc) continue;
+        printf("[CEASEFIRE] ground ceded to third party %s\n", rc->isoA3.c_str());
+        if (srcCid == m_playerCountryId || tgtCid == m_playerCountryId || to == m_playerCountryId)
+            addNotification(TextFormat(T("By treaty, ground passes to %s"), od::i18n::properName(rc->name).c_str()),
+                            Color{200, 190, 150, 255}, 8.0f);
+        if (to == ourTo && to == theirTo) break;
+    }
+
+    // ── A POPULATION EXCHANGE ── after the cessions, so it moves people over
+    // the borders the treaty has just drawn. See Game::populationExchange.
+    if (terms.popExchange && srcCid > 0 && tgtCid > 0) {
+        const auto [sent, received] = populationExchange(srcCid, tgtCid, true);
+        printf("[CEASEFIRE] population exchange %s<->%s: %lld and %lld moved\n",
+               sourceIso.c_str(), targetIso.c_str(), sent, received);
+        if (srcCid == m_playerCountryId || tgtCid == m_playerCountryId)
+            addNotification(TextFormat(T("Population exchange: %s people leave, %s arrive"),
+                                       formatPop(srcCid == m_playerCountryId ? sent : received).c_str(),
+                                       formatPop(srcCid == m_playerCountryId ? received : sent).c_str()),
+                            Color{200, 190, 150, 255}, 8.0f);
     }
 
     // ── NATIONS SET FREE BY THE TREATY ──

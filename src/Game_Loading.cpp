@@ -2619,7 +2619,7 @@ bool Game::loadFromFiles() {
         try {
             auto meta = nlohmann::json::parse(metaFile);
             if (meta.contains("map_date") && meta["map_date"].is_string())
-                m_mapDate = meta["map_date"].get<std::string>();
+                m_mapDate = meta["map_date"].get<std::string>(); m_worldStartDate = m_mapDate; m_worldMapName = meta.value("name", std::string());
         } catch (...) {}
     }
 
@@ -2992,7 +2992,7 @@ bool Game::loadFromODM(const std::string& odmPath) {
             try {
                 auto meta = nlohmann::json::parse(metaStr);
                 if (meta.contains("map_date") && meta["map_date"].is_string())
-                    m_mapDate = meta["map_date"].get<std::string>();
+                    m_mapDate = meta["map_date"].get<std::string>(); m_worldStartDate = m_mapDate; m_worldMapName = meta.value("name", std::string());
                 if (meta.contains("campaign_id") && meta["campaign_id"].is_string())
                     m_mapCampaignId = meta["campaign_id"].get<std::string>();
                 if (meta.contains("player") && meta["player"].is_string())
@@ -3202,6 +3202,14 @@ void Game::unloadGameData() {
     // door (new world) or from its own save (loaded world).
     m_fogOfWar = false;
     m_exileWorld = false;
+    m_atrocities = false;   // likewise: set at the new world's door, or by its save
+    m_popProgrammes.clear();
+    m_popOrders.clear();
+    m_remembrance.clear();
+    m_historyFired.clear();
+    m_mpPopOps.clear();
+    m_worldMapName.clear();
+    m_worldStartDate.clear();
     m_exiles.clear();
     m_provinceHomeOwner.clear();
     // The news desk forgets the old world: its first look at the next one is
@@ -3376,6 +3384,11 @@ void Game::unloadGameData() {
     m_monumentEffects.clear();
     m_pendingMonumentMoves.clear();
     m_monumentMovePick = 0;
+    // A release being chosen belongs to the world it was started in.
+    m_releasePickMode = 0;
+    m_releasePickProvs.clear();
+    m_releasePickPool.clear();
+    m_airRebaseTo = 0;
     m_nextAirMissionId = 1;
     m_airPlanning = false;
     m_airHeat.clear();
@@ -4103,7 +4116,10 @@ bool Game::loadSaveFile(const std::string& savePath) {
             if (sd.lonChanged)   ship.lon = sd.newLon;
             if (sd.healthChanged) ship.health = sd.newHealth;
             if (sd.crewChanged)  ship.crew = sd.newCrew;
+            if (sd.countryIdChanged) ship.countryId = sd.newCountryId;
         }
+        // See applyTurnDelta: the live turn erased these after recording it.
+        cleanupSunkShips();
         // Apply army changes
         for (auto& ad : delta.armies) {
             if (ad.units.empty()) {
@@ -4171,6 +4187,14 @@ void Game::applyTurnDelta(const TurnDelta& delta, bool playerScalars) {
         if (sd.crewChanged)  ship.crew = sd.newCrew;
         if (sd.countryIdChanged) ship.countryId = sd.newCountryId;
     }
+    // ── THE SUNK GO, AS THEY DID WHEN THE TURN WAS PLAYED ──
+    //
+    // processTurn records this delta and THEN erases every ship marked
+    // UNC_CID (cleanupSunkShips), so the next turn's ship indices count
+    // without them. A replay that kept them misapplied every later ship change
+    // to the hull one place along, and showed each sunk ship at its negative
+    // health read back as a byte: a ship sunk at -6 came back at 250%.
+    cleanupSunkShips();
     // Army changes
     for (auto& ad : delta.armies) {
         if (ad.units.empty()) {
@@ -4428,6 +4452,9 @@ bool Game::replaySaveTurns(const std::string& savePath) {
 void Game::takeNewWorldFog() {
     m_fogOfWar = m_newWorldFog;
     m_newWorldFog = false;
+    m_atrocities = m_newWorldAtrocities;
+    m_newWorldAtrocities = false;
+    if (const char* e = std::getenv("OD_ATROCITIES")) m_atrocities = (*e && *e != '0');
     if (const char* e = std::getenv("OD_FOG")) m_fogOfWar = (*e && *e != '0');
 
     // Governments in exile: the player's setting, OD_EXILE for the bench.
@@ -4719,6 +4746,17 @@ void Game::startNewGameWithName(const std::string& mapName, const std::string& w
     m_ceasefireOurReleaseProvs.clear();
     m_ceasefireTheirReleaseTag.clear();
     m_ceasefireTheirReleaseProvs.clear();
+    m_ceasefireOurProvsTo.clear();
+    m_ceasefireTheirProvsTo.clear();
+    m_ceasefirePopExchange = false;
+    m_dealRecipientPick = 0;
+    m_popProgrammes.clear();
+    m_popOrders.clear();
+    m_remembrance.clear();
+    m_historyFired.clear();
+    m_mpPopOps.clear();
+    m_popActionsPid = 0;
+    m_showRemembrance = false;
     m_ceasefireMapDragging = false;
     m_ceasefireMapDragPrevX = 0;
     m_ceasefireMapDragPrevY = 0;

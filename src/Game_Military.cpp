@@ -15,6 +15,7 @@
 #include "json.hpp"
 #include "util/OdEnv.h"
 #include "ai/AirBrain.h"
+#include "AirMissions.h"
 
 #include <algorithm>
 #include <map>
@@ -526,18 +527,51 @@ void Game::addAirOrder(const odair::Order& o) {
     }
 }
 
+// Park `qty` of a design at `pid`, joining the squadron already there.
+static void landAircraft(std::unordered_map<int, std::vector<odair::Squadron>>& based, int pid, int countryId,
+                         int designId, int qty) {
+    auto& sq = based[pid];
+    auto s = std::find_if(sq.begin(), sq.end(), [&](const odair::Squadron& x) {
+        return x.countryId == countryId && x.designId == designId;
+    });
+    if (s == sq.end()) sq.push_back({countryId, designId, qty});
+    else s->count += qty;
+}
+
+// Take `qty` of a design off `pid`'s apron. The caller has checked they are there.
+static void liftAircraft(std::unordered_map<int, std::vector<odair::Squadron>>& based, int pid, int countryId,
+                         int designId, int qty) {
+    auto it = based.find(pid);
+    if (it == based.end()) return;
+    auto& v = it->second;
+    for (odair::Squadron& s : v)
+        if (s.countryId == countryId && s.designId == designId) s.count -= qty;
+    v.erase(std::remove_if(v.begin(), v.end(), [](const odair::Squadron& s) { return s.count <= 0; }), v.end());
+    if (v.empty()) based.erase(it);
+}
+
 bool Game::cancelAirOrder(int countryId, int orderId) {
     for (auto it = m_airOrders.begin(); it != m_airOrders.end(); ++it) {
         if (it->id != orderId || it->countryId != countryId) continue;
         auto c = m_countries.getAll().find(countryId);
         if (c != m_countries.getAll().end()) c->second.treasury += it->paid;
+        if (it->fromPid > 0) {
+            // A recalled rebase lands back where it took off -- unless that
+            // field has been lost meanwhile, and then, like everything else
+            // caught without an airfield, it is gone.
+            const Province* p = m_provinces.getProvinceById(it->fromPid);
+            const odair::Structure* st = airStructureAt(it->fromPid);
+            if (p && p->countryId == countryId && st && st->kind == odair::AIRFIELD &&
+                airDesign(countryId, it->designId))
+                landAircraft(m_provinceAircraft, it->fromPid, countryId, it->designId, it->quantity);
+        }
         m_airOrders.erase(it);
         invalidateIncomeCache();
         if (countryId == m_playerCountryId && mpIsClient()) {
             // An order placed this very turn never reached the host: un-send
             // it rather than ask the host to cancel an id it never issued.
             auto mine = std::find_if(m_mpAirOps.begin(), m_mpAirOps.end(), [&](const MpAirOp& op) {
-                return op.op == "order" && op.order == orderId;
+                return (op.op == "order" || op.op == "rebase") && op.order == orderId;
             });
             if (mine != m_mpAirOps.end()) {
                 m_mpAirOps.erase(mine);
@@ -551,6 +585,82 @@ bool Game::cancelAirOrder(int countryId, int orderId) {
         return true;
     }
     return false;
+}
+
+// ── REBASING AND SCRAPPING ──
+//
+// A player asked how to move aircraft to another airfield, and whether they
+// could be scrapped. Neither existed: an aircraft stayed where it was built
+// until it was shot down or its field was taken. A rebase is an Order with
+// fromPid set and nothing paid, so delivery, the lost-airfield rule, the
+// field's room, the save and the fog filter are all the production queue's
+// own. It is a one-way ferry flight, so the design's whole range counts, and
+// a neighbouring field is always in reach, as for missions.
+// i18n-begin: in English for the host, translated where it is drawn
+std::string Game::airRebaseProblem(int countryId, int fromPid, int designId, int qty, int toPid) const {
+    const odair::Design* d = airDesign(countryId, designId);
+    if (!d) return "No such design";
+    if (qty < 1 || qty > odair::kMaxOrderQuantity) return "Order between 1 and 60";
+    if (fromPid == toPid) return "Pick another airfield";
+    if (qty > aircraftAvailable(fromPid, countryId, designId)) return "Not that many aircraft free there";
+    const Province* p = m_provinces.getProvinceById(toPid);
+    if (!p || p->countryId != countryId) return "Not your airfield";
+    const odair::Structure* st = airStructureAt(toPid);
+    if (!st || st->kind != odair::AIRFIELD) return "No airfield there";
+    if (!odair::usable(*st)) return "The airfield is out of service";
+    const odair::Stats s = odair::designStats(*d);
+    if (st->level < s.airfieldLevel)
+        return s.airfieldLevel >= 3 ? "Needs a level 3 airfield" : "Needs a level 2 airfield";
+    const int room = odair::airfieldCapacity(st->level) - aircraftBasedAt(toPid) - aircraftOrderedFor(toPid);
+    if (qty > room) return room > 0 ? TextFormat("Room for %d more there", room) : "The airfield is full";
+    // A neighbouring field is in reach whatever the centres say, so a missing
+    // centre counts as infinitely far rather than refusing outright. And
+    // patrol=true measures against half the range it is given: twice the
+    // range is the whole of it, one way.
+    float lo1 = 0, la1 = 0, lo2 = 0, la2 = 0;
+    const float km = provinceLonLat(fromPid, lo1, la1) && provinceLonLat(toPid, lo2, la2)
+                         ? odair::greatCircleKm(lo1, la1, lo2, la2) : 1e9f;
+    if (!airReaches(fromPid, toPid, km, s.range * 2.0f, true)) return "Out of range";
+    return "";
+}
+// i18n-end
+
+bool Game::rebaseAircraft(int countryId, int fromPid, int designId, int qty, int toPid) {
+    if (!airRebaseProblem(countryId, fromPid, designId, qty, toPid).empty()) return false;
+    liftAircraft(m_provinceAircraft, fromPid, countryId, designId, qty);
+    odair::Order o;
+    o.id = m_nextAirOrderId++;
+    o.countryId = countryId;
+    o.designId = designId;
+    o.quantity = qty;
+    o.pid = toPid;
+    o.fromPid = fromPid;
+    o.turnsLeft = 1;
+    m_airOrders.push_back(o);
+    invalidateIncomeCache();
+    if (countryId == m_playerCountryId && mpIsClient()) {
+        MpAirOp op;
+        op.op = "rebase";
+        op.id = designId; op.qty = qty; op.pid = toPid; op.from = fromPid; op.order = o.id;
+        m_mpAirOps.push_back(op);
+    }
+    return true;
+}
+
+int Game::scrapAircraft(int countryId, int pid, int designId, int qty) {
+    // Only aircraft not committed to a mission: a package already planned
+    // keeps the aircraft it was planned with.
+    const int n = std::min(qty, aircraftAvailable(pid, countryId, designId));
+    if (n <= 0) return 0;
+    liftAircraft(m_provinceAircraft, pid, countryId, designId, n);
+    invalidateIncomeCache();
+    if (countryId == m_playerCountryId && mpIsClient()) {
+        MpAirOp op;
+        op.op = "scrap";
+        op.id = designId; op.qty = n; op.pid = pid;
+        m_mpAirOps.push_back(op);
+    }
+    return n;
 }
 
 void Game::addAircraftUpkeep(std::unordered_map<int, float>& into) const {
@@ -603,15 +713,10 @@ void Game::processAirProduction() {
         const odair::Structure* st = airStructureAt(o.pid);
         if (!p || p->countryId != o.countryId || !st || st->kind != odair::AIRFIELD ||
             !airDesign(o.countryId, o.designId))
-            continue;   // the airfield is lost, and the money with it
+            continue;   // the airfield is lost, and the money -- or the rebasing aircraft -- with it
         if (!odair::usable(*st)) { keep.push_back(o); continue; }   // paused, not lost
         if (--o.turnsLeft > 0) { keep.push_back(o); continue; }
-        auto& sq = m_provinceAircraft[o.pid];
-        auto s = std::find_if(sq.begin(), sq.end(), [&](const odair::Squadron& x) {
-            return x.countryId == o.countryId && x.designId == o.designId;
-        });
-        if (s == sq.end()) sq.push_back({o.countryId, o.designId, o.quantity});
-        else s->count += o.quantity;
+        landAircraft(m_provinceAircraft, o.pid, o.countryId, o.designId, o.quantity);
     }
     m_airOrders = std::move(keep);
     invalidateIncomeCache();

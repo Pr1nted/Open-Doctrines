@@ -114,8 +114,44 @@ inline void odBeginScissorModeScaled(int x, int y, int w, int h) {
     BeginScissorMode((int)(x * s), (int)(y * s), (int)(w * s + 0.5f), (int)(h * s + 0.5f));
 }
 
+// ── RAYLIB'S OWN HIDPI SCALE, WHICH BeginMode2D DROPS ──
+//
+// Separate from the scale above. raylib 6 keeps a HiDPI window's content scale
+// (Retina at 2x, Windows at 125/150%) in the MODELVIEW: BeginDrawing and
+// EndMode2D multiply it in, and BeginMode2D loads identity and multiplies in
+// only the camera. The map is the one thing drawn inside BeginMode2D, so on
+// any window whose content scale is not 1 it came out at 1/scale in the
+// top-left corner while every menu and panel was right -- a 2017 Retina iMac's
+// report, first shipped with raylib 6 in 1.3.4b. The development Mac's window
+// reports a scale of 1, which is why it was never seen here.
+//
+// The matrix is read back from raylib at BeginDrawing rather than worked out
+// from window sizes, so it is whatever raylib applies, identity included.
+inline Matrix& odRayScreenScale() {
+    static Matrix m = { 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1 };
+    return m;
+}
+// raylib's Matrix is declared row by row; rlMultMatrixf wants column order,
+// which is what raymath's MatrixToFloat produces. Spelled out here so this
+// header does not need raymath.
+inline void odMultMatrix(const Matrix& m) {
+    const float f[16] = { m.m0, m.m1, m.m2, m.m3, m.m4, m.m5, m.m6, m.m7,
+                          m.m8, m.m9, m.m10, m.m11, m.m12, m.m13, m.m14, m.m15 };
+    rlMultMatrixf(f);
+}
+inline void odBeginMode2D(Camera2D camera) {
+    BeginMode2D(camera);
+    if (rlGetActiveFramebuffer() != 0) return;   // a texture: raylib applies no scale there either
+    const Matrix& sc = odRayScreenScale();
+    if (sc.m0 == 1.0f && sc.m5 == 1.0f && sc.m12 == 0.0f && sc.m13 == 0.0f) return;
+    rlLoadIdentity();
+    odMultMatrix(sc);                            // the screen scale outermost, as EndMode2D has it
+    odMultMatrix(GetCameraMatrix2D(camera));
+}
+
 inline void odBeginDrawingScaled() {
     BeginDrawing();
+    odRayScreenScale() = rlGetMatrixModelview();   // what raylib just loaded: its screen scale
     odUi::setInFrame(true);
     if (odUi::scale() != 1.0f) {
         rlDrawRenderBatchActive();
@@ -140,6 +176,7 @@ inline int odScreenW() { return (int)((float)GetScreenWidth()  / odUi::scale());
 inline int odScreenH() { return (int)((float)GetScreenHeight() / odUi::scale()); }
 
 #define BeginDrawing    odBeginDrawingScaled
+#define BeginMode2D     odBeginMode2D
 #define BeginTextureMode odBeginTextureModeScaled
 #define EndTextureMode  odEndTextureModeScaled
 #define BeginScissorMode odBeginScissorModeScaled

@@ -249,7 +249,7 @@ GROUPS = [
         # Re-deflates the shipped model container with zopfli. Same format,
         # same weights, ~115 KB smaller; miniz inflates it unchanged.
         "shrink_model.py",
-        "train.sh", "train_parallel.py", "ai_benchmark.sh", "ai_bench.py",
+        "train.sh", "train_parallel.py", "kaggle_train.py", "ai_benchmark.sh", "ai_bench.py",
         # The A/B ruler. --eval-ai's ADVANTAGE line is a ratio and explodes
         # when the control cohort is nearly wiped out; this reads land share
         # over several fixed worlds instead, and refuses to call a difference

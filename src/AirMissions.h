@@ -189,7 +189,7 @@ struct BombEffect {
 inline BombEffect bombEffect(float tonnes) {
     BombEffect e;
     const float t = std::max(0.0f, tonnes);
-    e.troopKillPct = std::min(30.0f, t * 0.8f);
+    e.troopKillPct = std::min(30.0f, t * 1.5f);   // 0.8 until 1.4.1b: a medium bomber killed 1%
     e.popKillPct = std::min(3.0f, t * 0.05f);
     e.industryHitChance = std::min(0.8f, t / 25.0f);
     e.fortHitChance = std::min(0.8f, t / 20.0f);

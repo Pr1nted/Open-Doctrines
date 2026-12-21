@@ -92,6 +92,14 @@ ACTION_ARRAYS = {
 }
 
 ACTIONS_SKIPPED = {
+    # The population actions (docs/population.md) are chosen in an overlay of
+    # their own -- a community, then an act, then for two of them a province --
+    # and the TempleOS client has no screen for it yet. Nothing breaks without
+    # it: a TempleOS player simply cannot order them.
+    "pol/pop help": "no population overlay in the TempleOS client yet",
+    "pol/pop move": "no population overlay in the TempleOS client yet",
+    "pol/pop intern": "no population overlay in the TempleOS client yet",
+    "pol/pop kill": "no population overlay in the TempleOS client yet",
 }
 
 

@@ -39,6 +39,7 @@ struct MapEntry {
     // The fog-of-war choice made in this map's "i" popup. Session state only:
     // it is the WORLD that records fog, in its save, once it is created.
     bool fogOfWar = false;
+    bool atrocities = false;   // the world to be created allows mass killing as a choice
 };
 
 // ─── Save World Info ────────────────────────────────────────
@@ -70,7 +71,8 @@ enum class PopupType {
     EXILE,             // the player's country has fallen: lead it in exile, or spectate
     NEWS,              // breaking news (src/Game_News.cpp); Carry on / Stop the presses
     SCRIPT_MESSAGE,    // a map script's `message`; OK only
-    CAMPAIGN_END       // a map script's `win` / `lose`; Keep playing / Main menu
+    CAMPAIGN_END,      // a map script's `win` / `lose`; Keep playing / Main menu
+    HISTORY            // a historical atrocity reaching the player's seat; Refuse / Carry it out
 };
 
 // ─── Why somebody said no ───────────────────────────────────
@@ -233,6 +235,28 @@ struct CeasefireTerms {
     std::vector<int> ourReleaseProvs;   // and the provinces it is given
     std::string theirReleaseTag;        // minority the sender demands be freed
     std::vector<int> theirReleaseProvs;
+
+    /**
+     * WHO THE CEDED GROUND GOES TO, when it is not the other side.
+     *
+     * Land only ever moved between the two parties, so a player who went to
+     * war to liberate a neighbour won the land for themselves and had no way
+     * to hand it on (a 1.4.0b report). `ourProvsTo` receives `ourProvs`,
+     * `theirProvsTo` receives `theirProvs`; empty means the other party, as
+     * before. Any country may receive, including one that holds no ground at
+     * all -- a government in exile is restored by it. An ISO, not an id, for
+     * the same reason the deal is keyed by ISO: it is read off the wire.
+     */
+    std::string ourProvsTo;
+    std::string theirProvsTo;
+
+    /**
+     * A POPULATION EXCHANGE, as Greece and Turkey agreed in 1923: each side
+     * sends home the other side's majority people living on its land. One
+     * switch for both directions -- an exchange is mutual by definition.
+     * Applied after the cessions, on the new borders. Game_Population.cpp.
+     */
+    bool popExchange = false;
 
     // ── GOODS CHANGE HANDS TOO ──
     //

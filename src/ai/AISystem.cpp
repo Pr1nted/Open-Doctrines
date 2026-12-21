@@ -6,6 +6,7 @@
 #include "MoneyLedger.h"
 #include "../OdFile.h"
 #include "../Game.h"
+#include "../AirMissions.h"
 #include "../BuildCosts.h"
 #include "../GameInternals.h"
 #include "../util/WebAssets.h"
@@ -3715,7 +3716,6 @@ int AISystem::pickAction(NeuralNet& net, const std::vector<float>& feats,
         else validCount++;
     }
     if (validCount == 0) return 0;
-
     // ONLY WHERE THERE WAS A CHOICE TO MAKE.
     //
     // A turn on which one action is legal is not evidence about a preference,
@@ -4424,6 +4424,18 @@ void AISystem::takeTurn(int cid) {
         if (m == MOD_NAVY) {   // see s_navyBias
             for (int i = 0; i < nActs && i < 7; ++i)
                 if (s_navyBias[i] != 0.0f) { qbias[i] += s_navyBias[i]; any = true; }
+        }
+
+        // OD_POP_BIAS: one logit bias on the four population actions, for
+        // exercising them before a model has learned them. Bench and test only;
+        // the mask still decides whether they are offered at all.
+        if (m == MOD_POLITICS) {
+            static const float popBias = [] {
+                const char* e = OD_ENV("OD_POP_BIAS");
+                return e ? (float)std::atof(e) : 0.0f;
+            }();
+            if (popBias != 0.0f)
+                for (int i = POP_ACTION_FIRST; i < nActs && i < POL_ACTIONS; ++i) { qbias[i] += popBias; any = true; }
         }
 
         // ── THE COALITION DECLARES TOGETHER, OR IT IS NOT ONE ──
@@ -5478,6 +5490,99 @@ void AISystem::validPolitics(int cid, std::vector<bool>& v) {
     const Country* selfC = g.m_countries.getCountry(cid);
     v[11] = mayAsk && hasNeighbor && diploBudgetReady(cid) &&
             selfC && selfC->treasury >= TRADE_MIN_TREASURY;
+
+    // Population actions: offered only when there is a community they would
+    // act on and the country may order it (popPick asks the game's own rules).
+    if (popActionsAllowed() && st.minorities > 0)
+        for (int a = POP_ACTION_FIRST; a < POL_ACTIONS; ++a) {
+            v[a] = popPick(cid, a).kind != 0;
+            static const bool diag = OD_ENV("OD_POP_DIAG") != nullptr;
+            static long long offered[4] = {};
+            if (diag && v[a] && (++offered[a - POP_ACTION_FIRST] % 50) == 1)
+                printf("[POPAI] offered action %d x%lld (politics head %d wide)\n", a,
+                       offered[a - POP_ACTION_FIRST], m_policy[MOD_POLITICS].outputSize());
+        }
+}
+
+bool AISystem::popActionsAllowed() const {
+    // OD_AI_POP_ACTIONS lets a fine-tune that resumes from an older model
+    // learn them anyway; a model trained from scratch is never gated.
+    static const bool forced = OD_ENV("OD_AI_POP_ACTIONS") != nullptr;
+    return forced || !m_popGated;
+}
+
+// ── WHICH COMMUNITY, AND WHAT ──
+//
+// The policy chooses the KIND of act; this chooses where. It is deliberately
+// narrow: every coercive pick needs a community already hostile to the
+// government (alignment under a bar), and the harsher the act the lower the
+// bar. No pick is ever made on a group just for being a minority. The game's
+// own popActionProblem has the last word on each, so the compass, the
+// Atrocities setting and the treasury are never second-guessed here.
+AISystem::PopPick AISystem::popPick(int cid, int action) {
+    Game& g = *m_g;
+    if (m_popPickTurn != g.m_turnNumber) { m_popPickCache.clear(); m_popPickTurn = g.m_turnNumber; }
+    auto cached = m_popPickCache.find(cid);
+    if (cached != m_popPickCache.end()) return cached->second[action - POP_ACTION_FIRST];
+    std::array<PopPick, 4> picks{};
+    const std::string& titular = g.titularGroupOf(cid);
+    const Country* self = g.m_countries.getCountry(cid);
+    auto relIt = self ? g.m_relations.find(self->isoA3) : g.m_relations.end();
+    auto atWarWith = [&](int other) {
+        const Country* o = other ? g.m_countries.getCountry(other) : nullptr;
+        if (!o || relIt == g.m_relations.end()) return false;
+        auto r = relIt->second.find(o->isoA3);
+        return r != relIt->second.end() && r->second.war;
+    };
+    // Best candidate per slot: the most people at the lowest alignment.
+    float best[4] = {0, 0, 0, 0};
+    std::unordered_map<std::string, int> kinOf;
+    const std::vector<int> owned = g.provincesOf(cid);
+    for (int pid : owned) {
+        auto mIt = g.m_provinceMinorities.find(pid);
+        if (mIt == g.m_provinceMinorities.end()) continue;
+        for (const auto& mg : mIt->second) {
+            if (mg.name == titular) continue;
+            const long long people = g.groupPopIn(pid, mg.name);
+            if (people < 10000) continue;
+            if (g.popActionFor(cid, pid, mg.name)) continue;
+            const float align = g.getMinorityAlignmentIn(pid, cid, mg.name);
+            auto kIt = kinOf.find(mg.name);
+            if (kIt == kinOf.end()) kIt = kinOf.emplace(mg.name, g.kinStateOf(mg.name, cid)).first;
+            const bool kinEnemy = atWarWith(kIt->second);
+            auto consider = [&](int slot, int kind, float bar, int dst) {
+                if (align >= bar) return;
+                const float score = (float)std::log10((double)people) * (bar - align);
+                if (score <= best[slot]) return;
+                if (!g.popActionProblem(cid, pid, mg.name, kind, dst).empty()) return;
+                best[slot] = score;
+                picks[slot] = {pid, dst, kind, mg.name};
+            };
+            // 12: help -- integration where it is affordable, else autonomy.
+            consider(0, Game::POPA_INTEGRATE, 45.0f, 0);
+            if (picks[0].pid != pid || picks[0].group != mg.name) consider(0, Game::POPA_AUTONOMY, 45.0f, 0);
+            // 13: move -- expulsion, else relocation to the farthest province.
+            consider(1, Game::POPA_EXPEL, 25.0f, 0);
+            if (picks[1].pid != pid || picks[1].group != mg.name) {
+                int far = 0; float farKm = -1, lo = 0, la = 0;
+                if (g.provinceLonLat(pid, lo, la))
+                    for (int d : owned) {
+                        float lo2 = 0, la2 = 0;
+                        if (d == pid || !g.provinceLonLat(d, lo2, la2)) continue;
+                        const float km = odair::greatCircleKm(lo, la, lo2, la2);
+                        if (km > farKm) { farKm = km; far = d; }
+                    }
+                if (far) consider(1, Game::POPA_RELOCATE, 25.0f, far);
+            }
+            // 14: intern -- only a community whose kin state is the enemy.
+            if (kinEnemy) consider(2, Game::POPA_INTERN, 40.0f, 0);
+            // 15: kill -- only in an Atrocities world (popActionProblem), and
+            // only a community already in open hostility.
+            consider(3, Game::POPA_KILL, 15.0f, 0);
+        }
+    }
+    m_popPickCache[cid] = picks;
+    return picks[action - POP_ACTION_FIRST];
 }
 
 void AISystem::ensureTrendBounds() const {
@@ -5790,6 +5895,37 @@ bool AISystem::findWarTarget(int cid, WarTarget& out, bool learnedChoice) {
     if (st.army <= 0) { wmNote(cid, 2); return false; }
     auto relIt = g.m_relations.find(c->isoA3);
 
+    // ── NO PILE-ONS ──
+    //
+    // Every AI country looks for the weakest thing in reach, and nothing told
+    // it who else was already looking. A player who started as Ecuador and
+    // spent two turns reading the menus -- no troops, since two-thirds of the
+    // Modern Day map starts with none and every AI recruits on turn one -- was
+    // the global minimum for every navy on Earth, and was at war with ~70
+    // countries by turn 2 (a 1.4.0b report). Each decision was the same
+    // rational one; the sum was absurd. An OPPORTUNISTIC war is now refused
+    // against a country already fighting kPileOnCap others, counting the
+    // declarations queued this turn, which is when the herd forms. Claimed
+    // land and a coalition's joint war are exempt: those are reasons, not
+    // opportunity. OD_AI_PILEON_CAP=0 turns it off for an A/B.
+    static const int kPileOnCap = OD_ENV("OD_AI_PILEON_CAP") ? atoi(OD_ENV("OD_AI_PILEON_CAP")) : 2;
+    std::unordered_map<int, int> attackersOf;   // filled on first ask, one call only
+    auto piledOn = [&](int target) -> bool {
+        if (kPileOnCap <= 0) return false;
+        auto hit = attackersOf.find(target);
+        if (hit != attackersOf.end()) return hit->second >= kPileOnCap;
+        const Country* tc = g.m_countries.getCountry(target);
+        int n = 0;
+        if (tc) {
+            if (auto rt = g.m_relations.find(tc->isoA3); rt != g.m_relations.end())
+                for (const auto& [iso, r] : rt->second) n += r.war ? 1 : 0;
+            for (const auto& a : g.m_pendingDiplomaticActions)
+                if (a.action == "declare_war" && a.targetIso == tc->isoA3) ++n;
+        }
+        attackersOf[target] = n;
+        return n >= kPileOnCap;
+    };
+
     // RESTRAINT, WITHOUT PACIFISM.
     //
     // The AI declared war whenever it could win a fight, which is not the same
@@ -6091,6 +6227,7 @@ bool AISystem::findWarTarget(int cid, WarTarget& out, bool learnedChoice) {
             theirSide *= 1.0 + g.getTotalEffect("armyDefPct", fr.enemyCid) / 100.0;
         }
         if (mySide < theirSide * bar + 200.0) { wmNote(cid, 10); wmBar(cid, mySide, theirSide * bar + 200.0); continue; }
+        if (!claimed && !joint && piledOn(fr.enemyCid)) continue;
         // EVERY neighbour that clears the bars is a candidate, not just the
         // best one by the old rule. The rule still decides who is ALLOWED to be
         // attacked; which of them actually is, is chosen below.
@@ -6209,6 +6346,7 @@ bool AISystem::findWarTarget(int cid, WarTarget& out, bool learnedChoice) {
         double bar = claimed ? 1.0 : unclaimedBar(true);
         if (myWars >= 1) bar += secondFrontBar();
         if (st.army < (long long)(ea * bar) + 500) continue;
+        if (!claimed && piledOn(oc)) continue;
         if (navalTarget < 0 || (claimed && !navalClaimed) ||
             (claimed == navalClaimed && ea < bestArmy)) {
             navalTarget = oc; bestArmy = ea; navalClaimed = claimed;
@@ -7513,6 +7651,19 @@ std::string AISystem::execPolitics(int cid, int action) {
                               ec->name.c_str(), bestTerms.ourMoney,
                               bestTerms.theirProvs.size(), bestTerms.theirDropClaims.size());
         }
+        case 12: case 13: case 14: case 15: {
+            const PopPick pick = popPick(cid, action);
+            if (!pick.kind) return didNothing("population: nobody to act on");
+            if (!g.issuePopAction(cid, pick.pid, pick.group, pick.kind, pick.dst))
+                return didNothing("population: refused");
+            m_popPickCache.erase(cid);   // the order changes what is left to pick
+            static const bool diag = OD_ENV("OD_POP_DIAG") != nullptr;
+            if (diag)
+                printf("[POPAI] %s orders %s on %s in province %d\n", g.m_countries.getCountry(cid)->isoA3.c_str(),
+                       Game::popActionName(pick.kind), pick.group.c_str(), pick.pid);
+            return TextFormat("population: %s, %s in province %d", Game::popActionName(pick.kind),
+                              pick.group.c_str(), pick.pid);
+        }
         default: return "politics hold";
     }
 }
@@ -8550,10 +8701,20 @@ std::string AISystem::execWar(int cid, int action) {
             // Same reasoning as the pact proposals: the target loop already
             // skipped anyone we have an offer out to, and the terms below, the
             // cooldown and the stat all belong to an offer that was sent.
+            // ── AN EXCHANGE, WHERE BOTH SIDES HAVE PEOPLE TO SEND HOME ──
+            // Only a real two-way exchange (at least 100k each way) that brings
+            // home at least as many as it sends: the 1923 shape, where a war
+            // between neighbours with mixed borderlands ends with the mixing
+            // undone. A rule, like the rest of this offer's terms.
+            {
+                const auto ex = g.populationExchange(cid, target, false);
+                if (ex.first >= 100000 && ex.second >= 100000 && ex.second >= ex.first)
+                    terms.popExchange = true;
+            }
             if (!g.queueDiplomaticAction({c.isoA3, ec->isoA3, "request_ceasefire", 1}))
                 return didNothing(TextFormat("ceasefire: already in talks with %s", ec->name.c_str()));
             if (!terms.ourProvs.empty() || !terms.theirProvs.empty() ||
-                terms.ourMoney || terms.theirMoney ||
+                terms.ourMoney || terms.theirMoney || terms.popExchange ||
                 !terms.ourDropClaims.empty() || !terms.theirDropClaims.empty())
                 g.m_pendingCeasefireTerms[c.isoA3 + "|" + ec->isoA3] = terms;
             diploCoolDown(cid, target);
@@ -11668,12 +11829,31 @@ bool AISystem::decideDiplomacy(int targetCid, const std::string& action,
                 // no ground; it gains a weaker rival and a buffer between them.
                 // Valued at a quarter, which is a guess made explicit rather
                 // than a zero pretending the event did not happen.
-                netProv = (float)(landGold(t.ourProvs) - landGold(t.theirProvs)
+                // Ground the sender cedes to a THIRD country is nothing to
+                // the recipient: it was offered, and it goes elsewhere.
+                // (CeasefireTerms::ourProvsTo.) What the recipient gives up
+                // is lost whoever ends up with it, so theirProvs stays.
+                const bool oursComeHere = t.ourProvsTo.empty() || t.ourProvsTo == tc->isoA3;
+                netProv = (float)((oursComeHere ? landGold(t.ourProvs) : 0.0) - landGold(t.theirProvs)
                         - landGold(t.theirReleaseProvs)
                         + 0.25 * landGold(t.ourReleaseProvs)
                         + TRADE_PRICE_PER_CLAIM * ((double)t.ourDropClaims.size() -
                                                    (double)t.theirDropClaims.size()));
                 netMoney = (float)t.ourMoney - (float)t.theirMoney;
+                // A population exchange is priced as the workers it moves: the
+                // country's income per head, over the same payback the land is
+                // priced on. Who leaves is the other side's people, who come
+                // home are its own; a country that would lose more hands than
+                // it gains sees a cost.
+                if (t.popExchange) {
+                    if (const Country* sc = m_g->m_countries.getCountryByCode(sourceIso)) {
+                        const auto ex = m_g->populationExchange(targetCid, sc->id, false);
+                        const long long pop = m_stats[targetCid].population;
+                        const double perHead = pop > 0
+                            ? std::max(0.0, (double)m_g->computeCountryIncome(targetCid).total) / (double)pop : 0.0;
+                        netProv += (float)(((double)ex.second - (double)ex.first) * perHead * TRADE_PAYBACK_TURNS);
+                    }
+                }
 
                 // ── NOBODY VOLUNTEERS TO BE DISMANTLED ──
                 // A gate in the same sense as the call-to-arms gates: checked
@@ -12112,7 +12292,7 @@ long long g_ddStride = 0;   // strides the expensive all-actions sweep
 // raw FEATURE space at three horizons, to pick which the dynamics target should
 // use (stage-2 design): the next same-module pick, the end of the country-turn,
 // and the next turn's opening.
-constexpr int kGrp = AISystem::MOD_COUNT * AISystem::MAX_MODULE_ACTIONS;  // 48
+constexpr int kGrp = AISystem::MOD_COUNT * AISystem::MAX_MODULE_ACTIONS;  // 64
 struct Anova {
     std::vector<double> grpSum;   // [kGrp * dim]
     double grpN[kGrp] = {0};
@@ -14699,11 +14879,14 @@ const float AISystem::STANCE_ECON[STANCE_COUNT][ECON_ACTIONS] = {
 // pol: hold enact pacUp pacDown cancel alliance nap guarantee calming
 //      conciliate repress
 // politics: hold policy pac+ pac- cancel ally nap guarantee calm concil repress TRADE
+//           help-community move-community intern kill
+// No stance leans toward the coercive four: the net may learn them, nothing
+// here teaches them.
 const float AISystem::STANCE_POL[STANCE_COUNT][POL_ACTIONS] = {
-    { 0,  0,  0,  0,  0, +1,  0,  0,  0,  0,  0,  0},  // expand: allies for the war
-    { 0,  0,  0,  0,  0,  0, +1,  0, +1, +1, -1, +1},  // consolidate: buy it, don't take it
-    { 0,  0,  0,  0,  0, +1,  0, +1, +1,  0,  0,  0},  // defend: guarantees and calm
-    { 0,  0,  0,  0,  0,  0, +1,  0,  0, +1,  0, +1},  // develop: money is the cheap lever
+    { 0,  0,  0,  0,  0, +1,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0},  // expand: allies for the war
+    { 0,  0,  0,  0,  0,  0, +1,  0, +1, +1, -1, +1, +1,  0,  0,  0},  // consolidate: buy it, don't take it
+    { 0,  0,  0,  0,  0, +1,  0, +1, +1,  0,  0,  0,  0,  0,  0,  0},  // defend: guarantees and calm
+    { 0,  0,  0,  0,  0,  0, +1,  0,  0, +1,  0, +1, +1,  0,  0,  0},  // develop: money is the cheap lever
 };
 // war: hold recruit reinforce attack declare artillery ceasefire stage
 const float AISystem::STANCE_WAR[STANCE_COUNT][WAR_ACTIONS] = {
@@ -15769,6 +15952,10 @@ bool AISystem::loadModel() {
     m_relEncoder.setTanhOutput(true);
     if (!readBlob(m_relScore)) return false;
     for (int m = 0; m < MOD_COUNT; ++m) if (!readBlob(m_policy[m])) return false;
+    // A politics head written before the population actions existed: its new
+    // outputs are untrained noise, so the actions stay masked for it.
+    m_popGated = m_policy[MOD_POLITICS].fileOutputs() > 0 &&
+                 m_policy[MOD_POLITICS].fileOutputs() <= POP_ACTION_FIRST;
     for (int m = 0; m < MOD_COUNT; ++m) if (!readBlob(m_value[m])) return false;
     if (hasQ)
         for (int m = 0; m < MOD_COUNT; ++m) if (!readBlob(m_q[m])) return false;
@@ -15831,6 +16018,18 @@ bool AISystem::loadModel() {
         m_dynamics.setTanhOutput(true);
     }
     if (hasFeatDyn && !readBlob(m_featDynamics)) return false;
+    // A dynamics head written when the action one-hot was MOD_COUNT x 12:
+    // re-stride it to MOD_COUNT x MAX_MODULE_ACTIONS, or every module after
+    // economy would read another module's action weights. Highest first, so
+    // no column is overwritten before it has moved.
+    for (NeuralNet* dn : {&m_dynamics, &m_featDynamics}) {
+        const int grown = dn->inputSize() - dn->fileInputs();
+        if (dn->fileInputs() <= 0 || grown != MOD_COUNT * (MAX_MODULE_ACTIONS - 12)) continue;
+        const int base = dn->fileInputs() - MOD_COUNT * 12;
+        for (int m = MOD_COUNT - 1; m >= 0; --m)
+            for (int a = 11; a >= 0; --a)
+                dn->moveInputColumn(base + m * 12 + a, base + m * MAX_MODULE_ACTIONS + a);
+    }
     if (fileVersion >= 2 && p + 4 <= buf.size()) {
         uint32_t len = buf[p] | (buf[p+1] << 8) | (buf[p+2] << 16) | ((uint32_t)buf[p+3] << 24);
         p += 4;
@@ -16044,9 +16243,9 @@ long long AISystem::s_warsStarted = 0, AISystem::s_warsEnded = 0,
           AISystem::s_warTurns = 0;
 double AISystem::s_warBarDefRes = 0.0;
 long long AISystem::s_gateWhy[4][6] = {};
-int AISystem::s_netPicked[4][12] = {};
-double AISystem::s_probSum[4][12] = {};
-long long AISystem::s_probN[4][12] = {};
+int AISystem::s_netPicked[MOD_COUNT][MAX_MODULE_ACTIONS] = {};
+double AISystem::s_probSum[MOD_COUNT][MAX_MODULE_ACTIONS] = {};
+long long AISystem::s_probN[MOD_COUNT][MAX_MODULE_ACTIONS] = {};
 int AISystem::s_offHist[AISystem::MOD_COUNT][AISystem::MAX_MODULE_ACTIONS] = {};
 long long AISystem::s_navalPorts = 0;
 long long AISystem::s_navalShips = 0;

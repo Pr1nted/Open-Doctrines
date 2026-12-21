@@ -10,8 +10,9 @@ eleven story campaigns, and a new look for every menu.
   production.
 - **Missions**: send aircraft at a province and watch the arrows; a loss
   heatmap shows where your air force is bleeding.
-- **The AI flies too**: it sets its air budget, researches, designs, builds and
-  sends missions of its own.
+- AI countries start with airfields, aircraft and AA sites, and their AA fires
+  on your strikes. The AI's own air force planning (budgets, designs,
+  production, missions) is built in and switches on with a later model.
 - Nine shipped maps start with air forces sized to each country's army or
   industry.
 

@@ -239,6 +239,11 @@ const Shot SHOTS[] = {
     // The ceasefire and trade table, opened on the same neighbour: two columns
     // of terms over an inline map, the densest panel the game draws.
     {"ceasefire",     60, true},
+    // The population overlay on the player's most mixed province, a community
+    // chosen; the Remembrance record over it; and a historical event popup.
+    {"population",    60, true},
+    {"remembrance",   60, true},
+    {"history-popup", 60, true},
     // The country finder, with a query typed into it: the list, the highlight
     // and the country names in the player's own script.
     {"find-country",  60, true},
@@ -725,6 +730,8 @@ bool Game::tickScreenshotTour() {
         // Both finder shots keep it open; everything else starts closed.
         if (std::string(shot.name).rfind("find-country", 0) != 0) m_findOpen = false;
         if (std::string(shot.name) != "ceasefire") m_inCeasefireScreen = false;
+        m_popActionsPid = 0;
+        m_showRemembrance = false;
         m_activeSidebarTab = 0;
         m_inSettings = false;
 
@@ -1489,6 +1496,39 @@ bool Game::tickScreenshotTour() {
                 pda.action    = "request_alliance";
                 m_pendingDiplomaticActions.push_back(pda);
             }
+        } else if (name == "population" || name == "remembrance") {
+            if (m_dialogOpen) endDialogue();
+            // The player's province with the largest minority.
+            int best = 0; long long bestPeople = 0; std::string group;
+            const std::string& titular = titularGroupOf(m_playerCountryId);
+            for (int pid : provincesOf(m_playerCountryId)) {
+                auto it = m_provinceMinorities.find(pid);
+                if (it == m_provinceMinorities.end()) continue;
+                for (const auto& mg : it->second)
+                    if (mg.name != titular && groupPopIn(pid, mg.name) > bestPeople) {
+                        bestPeople = groupPopIn(pid, mg.name); best = pid; group = mg.name;
+                    }
+            }
+            m_popActionsPid = best;
+            m_popActionsGroup = group;
+            m_popActionsKind = 0;
+            if (name == "remembrance") {
+                // A record to show: what a turn of play would have written.
+                RemembranceEntry e;
+                e.turn = m_turnNumber; e.date = m_mapDate; e.kind = POPA_RELOCATE; e.pid = best;
+                if (const Country* c = m_countries.getCountry(m_playerCountryId)) {
+                    e.perpetratorIso = c->isoA3; e.perpetrator = c->name;
+                }
+                e.group = group;
+                if (const Province* p = m_provinces.getProvinceById(best)) e.place = p->name;
+                e.dead = bestPeople / 10; e.displaced = bestPeople * 7 / 10;
+                m_remembrance = {e};
+                m_showRemembrance = true;
+            }
+        } else if (name == "history-popup") {
+            if (m_dialogOpen) endDialogue();
+            pushPopup(PopupType::HISTORY, T(historicalEventTitle("holocaust1941")),
+                      T(historicalEventText("holocaust1941")), m_playerCountryId, "holocaust1941");
         } else if (name == "ceasefire") {
             if (m_dialogOpen) endDialogue();
             m_pendingDiplomaticActions.clear();
@@ -1525,6 +1565,12 @@ bool Game::tickScreenshotTour() {
                 m_ceasefireOurMoney = (int)(std::max(0.0, (double)m_countries.getCountry(m_playerCountryId)->treasury) / 4);
                 // OD_SHOT_DEAL_TAB=<0-2>: provinces, claims, nations.
                 m_dealTab = std::getenv("OD_SHOT_DEAL_TAB") ? std::atoi(std::getenv("OD_SHOT_DEAL_TAB")) : 0;
+                // OD_SHOT_DEAL_TO=<ISO>: the demanded ground goes to that country.
+                // OD_SHOT_DEAL_PICK=1: the recipient chooser open over the deal.
+                if (const char* to = std::getenv("OD_SHOT_DEAL_TO")) m_ceasefireTheirProvsTo = to;
+                // OD_SHOT_DEAL_EXCHANGE=1: the deal includes a population exchange.
+                m_ceasefirePopExchange = std::getenv("OD_SHOT_DEAL_EXCHANGE") != nullptr;
+                if (std::getenv("OD_SHOT_DEAL_PICK")) m_dealRecipientPick = 2;
             }
         } else if (name == "world-map") {
             m_activeViewTab = 0;          // no panel: this shot is the map itself
@@ -1929,6 +1975,13 @@ bool Game::tickScreenshotTour() {
                         o.paid = odair::designStats(designs[0]).cost * 4;
                         m_airOrders.push_back(o);
                     }
+                    // A rebase in the air, so the queue shows both kinds of
+                    // row. Any other usable field of ours will do; when none is
+                    // in reach the shot simply has no rebase row.
+                    for (const auto& [pid, st] : m_provinceAir)
+                        if (pid != big && pid != hurt && st.kind == odair::AIRFIELD && odair::usable(st) &&
+                            rebaseAircraft(m_playerCountryId, big, designs[0].id, 2, pid))
+                            break;
                     m_airLastOrder = {designs[1].id, 6, big};
                     m_airOrderField = big;
                 }

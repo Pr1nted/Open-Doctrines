@@ -207,8 +207,13 @@ endif
 jump front
 
 label the_end
-if country.POL.province_count > 0 or (country.POL.exiled and var.west == 1)
+if var.west == 1 and (country.POL.province_count > 0 or country.POL.exiled)
     win "Two years, and Poland never surrendered -- on its own ground or from abroad, with allies who are finally fighting. Whatever comes after this war, it will have a seat at the end of it."
+    stop
+endif
+# Held on, but the West never came: the ending must not say it did.
+if country.POL.province_count > 0
+    win "Two years, and Poland never surrendered. London and Paris sent money and promises and never came; a corner of Poland held on alone, and it is still there. Whatever comes after this war, it will have a seat at the end of it."
     stop
 endif
 lose "The war has moved west, and Poland is a footnote in it: a government in a London hotel that nobody is fighting for."

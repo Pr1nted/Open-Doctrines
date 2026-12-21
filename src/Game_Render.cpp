@@ -1254,6 +1254,21 @@ void Game::drawCountryPanel() {
                          legY + itemCount * 16, 12, GRAY);
                 itemCount++;
             }
+            // What the government does about them: Game_Population.cpp.
+            const Province* sp = m_provinces.getProvinceById(selPid);
+            if (sp && sp->countryId == m_playerCountryId) {
+                const Rectangle b{(float)(panelX + pad), (float)(pieY + pieSize + 10), 200, 26};
+                const bool hov = CheckCollisionPointRec(getMouse(), b);
+                DrawRectangleRounded(b, 0.2f, 6, hov ? Color{70, 70, 95, 255} : Color{45, 45, 62, 230});
+                const char* lbl = T("Population actions");
+                DrawText(lbl, (int)(b.x + (b.width - MeasureText(lbl, 14)) / 2), (int)b.y + 6, 14, WHITE);
+                if (hov && clickReleasedHere()) {
+                    m_popActionsPid = selPid;
+                    m_popActionsGroup.clear();
+                    m_popActionsKind = 0;
+                    m_popActionsScroll = 0;
+                }
+            }
         }
     }
 
@@ -1884,6 +1899,16 @@ void Game::drawCountryPanel() {
                                            "Cancel one first."), limit);
                     }
                 }
+                // A CAMPAIGN'S TRUCE, SAID ON THE BUTTON. declareWar refuses
+                // it anyway, but used to do so with a console line and no
+                // more: the declaration went in, nothing happened, and a
+                // Yellow River player concluded the war with Japan had been
+                // started for them ("I never actually declared war").
+                if (ab.action == "declare_war" && !pending &&
+                    scriptTruceActive(m_playerCountryId, cid)) {
+                    disabled = true;
+                    whyDisabled = T("A truce holds here for now. This scenario decides when it ends.");
+                }
                 // Disable cancel for ceasefire requests while awaiting review
                 if (ab.action == "request_ceasefire" && pending) {
                     disabled = true;
@@ -2372,7 +2397,13 @@ void Game::drawCountryPanel() {
                 if (std::find(r.provinces.begin(), r.provinces.end(), selPid) != r.provinces.end()) {
                     here = &r; break;
                 }
-            if (here) {
+            // While choosing, the buttons stay on every province of ours, not
+            // only on one inside a region releasable THIS frame. A player
+            // pressed Release, clicked a province outside the region -- or the
+            // region's alignment moved -- and the Release/Cancel buttons were
+            // gone while the purple markers stayed, so nothing was ever
+            // released and nothing said why (a 1.4.0b report).
+            if (here || m_releasePickMode == 1) {
                 const int relBtnY = specBtnY + btnH + btnGap +
                                     ((m_goodsEconomy && indLevel > 0) ? (btnH + btnGap) : 0);
 
@@ -8437,4 +8468,10 @@ void Game::drawHudCountryProfile() {
 
 void Game::drawHudCeasefire() {
     if (m_inCeasefireScreen) drawCeasefireScreen();
+    // The population overlay and the Remembrance record sit in the same
+    // layer: modal, over the panels they were opened from.
+    else {
+        if (m_popActionsPid) drawPopulationActions();
+        if (m_showRemembrance) drawRemembrance();   // over it, when opened from it
+    }
 }

@@ -16,21 +16,25 @@ Building one is cheap. Running one costs two things a turn:
 
 | kind | per turn at level 1 | level 2 | level 3 |
 |---|---|---|---|
-| Missile Silo | 90 | 135 | 180 |
-| Defence Corporation | 60 | 90 | 120 |
-| Megacity, Air Defence System, Admiralty Yard | 55 | 82.5 | 110 |
-| Factory Conglomerate, Signals Directorate | 50 | 75 | 100 |
-| University | 45 | 67.5 | 90 |
-| Strategic Reserve | 40 | 60 | 80 |
-| Grand Exchange, Ministry of Enlightenment | 35 | 52.5 | 70 |
+| Missile Silo | 63 | 94.5 | 126 |
+| Defence Corporation | 42 | 63 | 84 |
+| Megacity, Air Defence System, Admiralty Yard | 38.5 | 57.75 | 77 |
+| Factory Conglomerate, Signals Directorate | 35 | 52.5 | 70 |
+| University | 31.5 | 47.25 | 63 |
+| Strategic Reserve | 28 | 42 | 56 |
+| Grand Exchange, Ministry of Enlightenment | 24.5 | 36.75 | 49 |
 
 | slot | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
 |---|---|---|---|---|---|---|---|
-| surcharge | 0 | 25 | 75 | 150 | 250 | 375 | 525 |
+| surcharge | 0 | 15 | 45 | 90 | 150 | 225 | 315 |
 
-The surcharge is `25·n(n−1)/2`, so there is a price for the eighth slot and the
-eightieth. The kinds average about 50, so four average monuments cost about 450
-a turn, which is real money. Slots are charged highest level first, so the
+The surcharge is `15·n(n−1)/2`, so there is a price for the eighth slot and the
+eightieth. The kinds average about 35, so four average monuments cost about 290
+a turn, which is real money.
+
+1.4.1b cut both: running costs to 70% of what they were, and the surcharge
+from `25·n(n−1)/2`. At the old prices a monument was a bill more often than it
+was a decision, and most countries ran none. Slots are charged highest level first, so the
 cheapest slot goes to the monument you have put the most into.
 
 Up to 1.3.1b the slot was the whole bill (`50 + 25·n(n−1)/2`) and a missile

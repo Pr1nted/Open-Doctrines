@@ -85,6 +85,14 @@ many specialities you may hold at once comes off the economic axis of your
 compass — five at the far left, none at the far right — so a country that
 drifts right has to let one go.
 
+**Air power.** Build airfields and anti-air in your provinces, design the
+aircraft yourself from parts you have researched, and fly missions at a
+province. A loss heatmap shows where your air force is bleeding. The AI does
+the same — budget, research, design, production and missions.
+
+**Paying for it.** Armies and navies have budgets. Underpay and soldiers desert
+and ships wear out; a port is where they get repaired.
+
 **Doctrines.** Policies along a left/right and authoritarian/libertarian
 compass, with implementation times, ethnic policy, and the unrest that follows a
 bad one.
@@ -97,8 +105,8 @@ provinces, money, and claims you agree to drop.
 
 ### Scenarios
 
-Six of them happened. Three are the same world with one thing decided the
-other way. One is not this planet.
+Seven of them happened. Three are the same world with one thing decided the
+other way. One is not this planet. Eleven more are campaigns, below.
 
 | Scenario | Year | |
 |---|------|---|
@@ -108,6 +116,8 @@ other way. One is not this planet.
 | The Gathering Storm | 1939 | Europe on the morning the Wehrmacht crossed the Polish border. |
 | Year Zero | 1945 | The war is over and nothing has been settled. |
 | The Missile Crisis | 1962 | Two blocs, one ocean between them, and missiles in Cuba. |
+| The Last Summer | 1990 | The Wall is down and the Soviet Union still covers a sixth of the land. East Germany has six weeks left as a country, the Baltics have declared an independence Moscow has not granted, and Iraq is in Kuwait. None of it had to end the way it did. |
+| The Late Republic | 50 BC | Rome at its greatest Republican extent, on real borders. At 3,026 provinces it is the largest map in the game. |
 | **Mitteleuropa** | 1936 | The Entente lost. Germany holds central Europe through a ring of client kingdoms whose borders it wrote, Austria-Hungary survived its own succession — and in the steppe and the forests there are people who never stopped shooting at it. |
 | **The Long Occupation** | 1962 | Twenty years under an occupation meant to be permanent. You are not it: you are a government that got out, a command that never surrendered, or a partisan republic holding a stretch of mountain. |
 | **The Three Superstates** | 1984 | Three powers divide the world and none can conquer another. The war is permanent and fought over the belt of contested countries between them, for their labour and because a war that cannot be won need never end. After Orwell. |
@@ -115,6 +125,40 @@ other way. One is not this planet.
 
 There is also a **tutorial** map: two islands, three small countries and
 nothing at stake.
+
+### Campaigns
+
+Eleven of them, each with its own dialogue, objectives and ending, in all 44
+languages. A campaign is not a sandbox with a goal bolted on: it starts you
+somewhere specific, asks you something, and ends.
+
+**The Winter Before** — Ukraine, November 2021. A hundred thousand Russian soldiers on the border and more arriving in Belarus.
+
+**Old World Order** — The British Empire, January 1919. A quarter of the world, the largest navy on Earth, and a war debt to Washington that will take a century to pay.
+
+**The Union Treaty** — The Soviet Union, August 1990. Twelve republics, every one of them with a parliament that has just discovered it can vote.
+
+**The Corridor** — Poland, August 1939. Berlin wants Danzig and a road through the corridor; Moscow has just signed a pact with Berlin that nobody in Warsaw has read.
+
+**Beyond the Passes** — Tibet, January 1950. Radio Peking has announced that the People's Liberation Army will liberate Tibet this year.
+
+**The Third Demand** — Carthage, 149 BC. A Roman army has landed at Utica, and the consuls have a list.
+
+**Humaitá** — Paraguay, November 1864. Brazil has invaded Uruguay.
+
+**The Queen of Cities** — Constantinople, 1452. A thousand years of Rome come down to one city, fourteen miles of wall and eight thousand men.
+
+**The Water Line** — The Dutch Republic, 1672. The richest country in Europe has the smallest army, and four enemies have declared war in the same week.
+
+**The Yellow River** — China, May 1938. Xuzhou has fallen; the Japanese armies are on the North China Plain, and between them and Wuhan there is the railway junction at Zhengzhou and not much else.
+
+**The Drowning Land** — Doggerland, 6150 BC. The grandmothers walked to the hills of the west in a day; now it takes three, and the way south is a marsh at every high tide.
+
+The last three move the coastline itself. Opening the dykes, breaching the
+dikes and the sea closing over Doggerland are `terrain` edits made while the
+game is running, and the provinces, borders, neighbours and labels follow —
+the ground the campaign is about does not stay where it was. The Queen of
+Cities reshapes provinces the same way without touching the sea.
 
 ### Map editor
 

@@ -306,6 +306,10 @@ void Game::openDeal(const std::string& iso, bool trade) {
                     &m_ceasefireOurReleaseProvs, &m_ceasefireTheirReleaseProvs}) v->clear();
     m_ceasefireOurReleaseTag.clear();
     m_ceasefireTheirReleaseTag.clear();
+    m_ceasefireOurProvsTo.clear();
+    m_ceasefireTheirProvsTo.clear();
+    m_ceasefirePopExchange = false;
+    m_dealRecipientPick = 0;
     m_ceasefireSelectMode = 0;
     m_ceasefireOverlayDirty = true;
     m_dealTab = 0;
@@ -346,19 +350,30 @@ void Game::sendDeal() {
     terms.theirProvs = m_ceasefireTheirProvs;
     terms.ourDropClaims = m_ceasefireOurDropClaims;
     terms.theirDropClaims = m_ceasefireTheirDropClaims;
+    // A recipient only where there is ground for it to receive.
+    if (!terms.ourProvs.empty()) terms.ourProvsTo = m_ceasefireOurProvsTo;
+    if (!terms.theirProvs.empty()) terms.theirProvsTo = m_ceasefireTheirProvsTo;
+    terms.popExchange = m_ceasefirePopExchange;
     // Only if it is actually a nation. A half-picked release -- one
-    // province, or a set the player left in two pieces -- is dropped from
-    // the offer rather than sent to fail at resolution, where the other
-    // side would have agreed to something that could never happen.
+    // province, or a set the player left in two pieces -- is not sent to fail
+    // at resolution, where the other side would have agreed to something
+    // that could never happen. It used to be dropped from the offer without
+    // a word, so a player who asked for a nation's freedom got a deal
+    // without it and no idea why (a 1.4.0b report). Now the offer is held
+    // and the reason said; the screen stays open to fix it.
     {
         std::string why;
-        if (!m_ceasefireOurReleaseTag.empty() &&
-            releaseSubsetOk(m_playerCountryId, m_ceasefireOurReleaseProvs, why)) {
+        auto refuse = [&](const std::string& reason) {
+            addNotification(TextFormat(T("Offer not sent: the nation to free is not valid (%s)"), reason.c_str()),
+                            Color{220, 170, 90, 255}, 6.0f);
+        };
+        if (!m_ceasefireOurReleaseTag.empty()) {
+            if (!releaseSubsetOk(m_playerCountryId, m_ceasefireOurReleaseProvs, why)) { refuse(why); return; }
             terms.ourReleaseTag = m_ceasefireOurReleaseTag;
             terms.ourReleaseProvs = m_ceasefireOurReleaseProvs;
         }
-        if (!m_ceasefireTheirReleaseTag.empty() &&
-            releaseSubsetOk(targetC->id, m_ceasefireTheirReleaseProvs, why)) {
+        if (!m_ceasefireTheirReleaseTag.empty()) {
+            if (!releaseSubsetOk(targetC->id, m_ceasefireTheirReleaseProvs, why)) { refuse(why); return; }
             terms.theirReleaseTag = m_ceasefireTheirReleaseTag;
             terms.theirReleaseProvs = m_ceasefireTheirReleaseProvs;
         }
@@ -616,6 +631,7 @@ void Game::drawDealSheet() {
         const float whyH = ok ? 0 : odText::measureWrapped(why.c_str(), (int)cw, 14) + 12.0f;
         float all = 10;
         for (const auto* v : {provs[k], drops[k], frees[k]}) if (!v->empty()) all += headH + v->size() * rowH;
+        if (!provs[k]->empty()) all += 44;   // the "Goes to" row
         all += whyH;
         const bool nothing = provs[k]->empty() && drops[k]->empty() && !nation;
         if (nothing) DrawText(T("No land or claims yet"), (int)x, (int)list.y + 18, 16, kFaint);
@@ -651,8 +667,48 @@ void Game::drawDealSheet() {
             }
         };
         section(T("Provinces"), *provs[k], k ? 3 : 1, WHITE);
+        // ── WHO GETS THEM ──
+        // The other side, unless the deal names a third country -- the way a
+        // war of liberation ends (CeasefireTerms::ourProvsTo).
+        if (!provs[k]->empty()) {
+            const std::string& to = k ? m_ceasefireTheirProvsTo : m_ceasefireOurProvsTo;
+            const Country* rc = m_countries.getCountryByCode(to.empty() ? side[1 - k]->isoA3 : to);
+            const std::string label = TextFormat(T("Goes to: %s"), rc ? od::i18n::properName(rc->name).c_str() : "?");
+            if (sheetButton({x, y + 6, cw, 32}, label.c_str(), true, !to.empty(), 15, &list)) {
+                m_dealRecipientPick = k + 1;
+                m_dealRecipientScroll = 0;
+                m_dealRecipientQuery.clear();
+                Audio::get().playSfx("click_light");
+            }
+            y += 44;
+        }
         section(T("Claims dropped"), *drops[k], k ? 4 : 2, WHITE);
         section(TextFormat(T("Freed: %s"), od::i18n::properName(*tags[k]).c_str()), *frees[k], k ? 6 : 5, free);
+        // ── A POPULATION EXCHANGE ── mutual, so offered once, under our side.
+        if (k == 0) {
+            const Country* other = side[1];
+            const auto est = other ? populationExchange(m_playerCountryId, other->id, false)
+                                   : std::pair<long long, long long>{0, 0};
+            y += 8;
+            DrawText(T("Population exchange"), (int)x, (int)y, 16, WHITE);
+            y += 24;
+            const char* lbl = m_ceasefirePopExchange ? T("Exchange populations: yes") : T("Exchange populations: no");
+            if (sheetButton({x, y, cw, 32}, lbl, true, m_ceasefirePopExchange, 15, &list)) {
+                m_ceasefirePopExchange = !m_ceasefirePopExchange;
+                Audio::get().playSfx(m_ceasefirePopExchange ? "toggle_on" : "toggle_off");
+            }
+            y += 40;
+            // Their people living here go to them; yours living there come home.
+            // Under fog the second figure is theirs to know, not ours.
+            const std::string line = est.first == 0 && (est.second == 0 || m_fogOfWar)
+                ? std::string(T("Neither side has the other's people to send home."))
+                : m_fogOfWar
+                ? std::string(TextFormat(T("About %s of their people leave your land."), formatPop(est.first).c_str()))
+                : std::string(TextFormat(T("About %s of their people leave your land; about %s of yours come home."),
+                                         formatPop(est.first).c_str(), formatPop(est.second).c_str()));
+            odText::drawWrapped(line.c_str(), (int)x, (int)y, (int)cw, 14, kDim);
+            y += 40;
+        }
         if (!ok) odText::drawWrapped(why.c_str(), (int)x, (int)y + 8, (int)cw, 14, kWarn);
         EndScissorMode();
     }
@@ -665,7 +721,8 @@ void Game::drawDealSheet() {
     const char* send = m_tradeMode ? T("Send Trade Offer") : T("Send Ceasefire Offer");
     const float sw = std::clamp(MeasureText(send, 19) + 48.0f, 200.0f, 320.0f), bx = w - 40 - sw;
     const bool nothing = !m_ceasefireOurMoney && !m_ceasefireTheirMoney && provs[0]->empty() && provs[1]->empty() &&
-                         drops[0]->empty() && drops[1]->empty() && frees[0]->empty() && frees[1]->empty();
+                         drops[0]->empty() && drops[1]->empty() && frees[0]->empty() && frees[1]->empty() &&
+                         !m_ceasefirePopExchange;
     const bool can = !broken && !(m_tradeMode && nothing);   // peace on no terms is an offer; a trade of nothing is not
     if (sheetButton({bx, fy + 17, sw, 46}, send, can, can, 19)) { Audio::get().playSfx("confirm"); sendDeal(); return; }
     if (sheetButton({bx - 122, fy + 17, 110, 46}, T("Cancel"), true, false, 18)) { Audio::get().playSfx("back"); closeDeal(); return; }
@@ -680,7 +737,10 @@ void Game::drawDealSheet() {
         x += fw;
     };
     auto tone = [&](long long v) { return v > 0 ? good : v < 0 ? bad : kInk; };
-    const long long dm = (long long)m_ceasefireTheirMoney - m_ceasefireOurMoney, dn = (long long)provs[1]->size() - (long long)provs[0]->size() - (long long)frees[0]->size();
+    // Ground demanded for a third country is not ground you gain.
+    const long long gained = m_ceasefireTheirProvsTo.empty() ? (long long)provs[1]->size() : 0;
+    if (!m_ceasefireTheirProvsTo.empty()) people[1] = 0;
+    const long long dm = (long long)m_ceasefireTheirMoney - m_ceasefireOurMoney, dn = gained - (long long)provs[0]->size() - (long long)frees[0]->size();
     if (nothing) {
         const std::string t = m_tradeMode ? T("Nothing is on the table yet") : T("Peace with nothing changing hands");
         fitted(t, x, fy + 30, limit - x, 18, kDim);
@@ -693,4 +753,99 @@ void Game::drawDealSheet() {
         }
         if (locked) fact(T("Locked"), TextFormat("%d", locked), kDim);
     }
+}
+
+// ── THE RECIPIENT CHOOSER ──
+//
+// Every country on the map except the two at the table: governments in exile
+// first, because restoring one is the usual reason to be here, then everyone
+// else by name. A country with no ground at all can be chosen -- it comes back
+// with what it is given. The first row puts the ground back where a deal
+// sends it by default, the other side.
+bool Game::drawDealRecipientPicker() {
+    const int k = m_dealRecipientPick;
+    const Country* me = m_countries.getCountry(m_playerCountryId);
+    const Country* them = m_ceasefireTargetIso.empty() ? nullptr : m_countries.getCountryByCode(m_ceasefireTargetIso);
+    if ((k != 1 && k != 2) || !me || !them) { m_dealRecipientPick = 0; return false; }
+    std::string& to = k == 1 ? m_ceasefireOurProvsTo : m_ceasefireTheirProvsTo;
+    const Country* party = k == 1 ? them : me;
+    // ── SEARCH ──
+    // Typed straight in, as the country finder takes it, and matched the same
+    // way: the shown name, the English one, the ISO code, and the names in
+    // every other language, so "Bel" finds Belgium in any interface language.
+    for (int ch; (ch = GetCharPressed()) != 0;)
+        if (ch >= 32 && ch < 127 && m_dealRecipientQuery.size() < 32) { m_dealRecipientQuery += (char)ch; m_dealRecipientScroll = 0; }
+    if (IsKeyPressed(KEY_BACKSPACE) && !m_dealRecipientQuery.empty()) { m_dealRecipientQuery.pop_back(); m_dealRecipientScroll = 0; }
+    const std::string q = od::i18n::foldLower(m_dealRecipientQuery);
+    std::vector<int> all;
+    for (int cid : cessionCandidates(me->id, them->id)) {
+        const Country* c = m_countries.getCountry(cid);
+        if (!c) continue;
+        bool hit = q.empty() || od::i18n::foldLower(od::i18n::properName(c->name)).find(q) != std::string::npos ||
+                   od::i18n::foldLower(c->name).find(q) != std::string::npos ||
+                   od::i18n::foldLower(c->isoA3).rfind(q, 0) == 0;
+        if (!hit) for (const std::string& alias : od::i18n::searchAliases(c->name))
+            if (alias.find(q) != std::string::npos) { hit = true; break; }
+        if (hit) all.push_back(cid);
+    }
+
+    const float w = std::min(560.0f, m_screenW - 40.0f), h = std::min(640.0f, m_screenH - 60.0f);
+    const Rectangle box{(m_screenW - w) / 2, (m_screenH - h) / 2, w, h};
+    DrawRectangleRec(box, Color{22, 24, 32, 250});
+    DrawRectangleLinesEx(box, 1, Color{90, 94, 115, 255});
+    DrawText(k == 1 ? T("Who receives the provinces you cede?") : T("Who receives the provinces you demand?"),
+             (int)box.x + 20, (int)box.y + 18, 19, WHITE);
+    const Rectangle field{box.x + 12, box.y + 50, box.width - 24, 30};
+    DrawRectangleRec(field, Color{14, 15, 21, 255});
+    DrawRectangleLinesEx(field, 1, Color{90, 94, 115, 255});
+    if (m_dealRecipientQuery.empty())
+        DrawText(T("Type to search"), (int)field.x + 10, (int)field.y + 7, 16, Color{120, 124, 140, 255});
+    else
+        DrawText(m_dealRecipientQuery.c_str(), (int)field.x + 10, (int)field.y + 7, 16, WHITE);
+    if (((int)(GetTime() * 2)) % 2 == 0)
+        DrawText("_", (int)field.x + 12 + MeasureText(m_dealRecipientQuery.c_str(), 16), (int)field.y + 7, 16, WHITE);
+    const Rectangle list{box.x + 12, box.y + 90, box.width - 24, box.height - 90 - 62};
+    const float rowH = 34;
+    const Vector2 mouse = getMouse();
+    if (CheckCollisionPointRec(mouse, list)) m_dealRecipientScroll -= odMouseWheel() * 40.0f;
+    const float total = (all.size() + (q.empty() ? 1 : 0)) * rowH;
+    m_dealRecipientScroll = std::clamp(m_dealRecipientScroll, 0.0f, std::max(0.0f, total - list.height));
+    BeginScissorMode((int)list.x, (int)list.y, (int)list.width, (int)list.height);
+    int chosen = -1;   // -1 nothing, 0 the default, else a cid
+    const size_t first = q.empty() ? 0 : 1;   // the "other side" row only when not searching
+    for (size_t i = first; i <= all.size(); ++i) {
+        const Rectangle r{list.x, list.y + (i - first) * rowH - m_dealRecipientScroll, list.width, rowH};
+        if (r.y + rowH < list.y || r.y > list.y + list.height) continue;
+        const int cid = i == 0 ? party->id : all[i - 1];
+        const Country* c = m_countries.getCountry(cid);
+        if (!c) continue;
+        const bool sel = i == 0 ? to.empty() : to == c->isoA3;
+        const bool hov = CheckCollisionPointRec(mouse, list) && CheckCollisionPointRec(mouse, r);
+        if (sel || hov) DrawRectangleRec(r, sel ? Color{70, 64, 40, 255} : Color{44, 46, 60, 255});
+        flag(m_countryFlags, cid, {r.x + 8, r.y + 7, 40, 20});
+        std::string name = od::i18n::properName(c->name);
+        // The default: the other side for ground you cede, yourself for ground you demand.
+        if (i == 0) name += std::string("  ") + (k == 1 ? T("(the other side)") : T("(you)"));
+        DrawText(name.c_str(), (int)r.x + 58, (int)r.y + 9, 16, WHITE);
+        const char* note = m_exiles.count(cid) ? T("in exile")
+                         : (i > 0 && provincesOf(cid).empty()) ? T("holds no territory") : "";
+        if (note[0]) right(note, r.x + r.width - 12, r.y + 10, 14, Color{220, 200, 140, 255});
+        if (hov && clickReleasedHere()) chosen = i == 0 ? 0 : cid;
+    }
+    EndScissorMode();
+    if (chosen >= 0) {
+        to = chosen == 0 ? std::string() : m_countries.getCountry(chosen)->isoA3;
+        m_dealRecipientPick = 0;
+        Audio::get().playSfx("click_soft");
+        return false;
+    }
+    if (all.empty())
+        DrawText(T("No country by that name"), (int)list.x + 8, (int)list.y + 8, 16, Color{150, 150, 165, 255});
+    const Rectangle close{box.x + box.width - 132, box.y + box.height - 50, 112, 36};
+    const bool ch = CheckCollisionPointRec(mouse, close);
+    DrawRectangleRec(close, ch ? Color{70, 70, 90, 255} : Color{48, 50, 64, 255});
+    const char* cl = T("Close");
+    DrawText(cl, (int)(close.x + (close.width - MeasureText(cl, 16)) / 2), (int)close.y + 10, 16, WHITE);
+    if (ch && clickReleasedHere()) { m_dealRecipientPick = 0; return false; }
+    return true;
 }

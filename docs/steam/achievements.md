@@ -124,7 +124,7 @@ localisation upload on the same page.
 | 101 | `ACH_MP_JOIN` | Other Humans Exist | Join a multiplayer game. |  |
 | 102 | `ACH_MP_10` | Regular at the Table | Join 10 multiplayer games. |  |
 | 103 | `ACH_MP_TURNS_100` | Waiting for Dave to End His Turn | Play 100 multiplayer turns. |  |
-| 104 | `ACH_MAP_EDITOR` | I Can Do Better Than God | Save a project in the map editor. |  |
+| 104 | `ACH_MAP_EDITOR` | Redraw the World | Save a project in the map editor. |  |
 | 105 | `ACH_MAP_EDITOR_20` | Continental Drift, Manual Edition | Save 20 map editor projects. |  |
 | 106 | `ACH_TIMELAPSE` | Director's Cut | Export a timelapse of your world. |  |
 | 107 | `ACH_TRANSLATOR` | Dragoman's Apprentice | Translate a map to another game with the launcher's map translator. |  |

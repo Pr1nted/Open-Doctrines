@@ -72,12 +72,12 @@ int main() {
         // The series that was asked for, verbatim. A table would stop wherever
         // somebody stopped typing; this is the formula, so the eighth slot has
         // a price too.
-        ok(near(odmon::slotCost(1), 50.0f),  "the first slot is 50");
-        ok(near(odmon::slotCost(2), 75.0f),  "the second is 75");
-        ok(near(odmon::slotCost(3), 125.0f), "the third is 125");
-        ok(near(odmon::slotCost(4), 200.0f), "the fourth is 200");
-        ok(near(odmon::slotCost(5), 300.0f), "the fifth is 300");
-        ok(near(odmon::slotCost(6), 425.0f), "and the sixth is 425");
+        ok(near(odmon::slotCost(1), 35.0f),  "the first slot is 35");
+        ok(near(odmon::slotCost(2), 50.0f),  "the second is 50");
+        ok(near(odmon::slotCost(3), 80.0f),  "the third is 80");
+        ok(near(odmon::slotCost(4), 125.0f), "the fourth is 125");
+        ok(near(odmon::slotCost(5), 185.0f), "the fifth is 185");
+        ok(near(odmon::slotCost(6), 260.0f), "and the sixth is 260");
         ok(odmon::slotCost(0) == 0.0f && odmon::slotCost(-3) == 0.0f,
            "a slot that does not exist costs nothing");
 
@@ -91,7 +91,7 @@ int main() {
         }
         ok(accelerating, "each slot costs more MORE than the one before it");
 
-        ok(near(odmon::slotUpkeep(4), 450.0f), "running four costs 450 a turn");
+        ok(near(odmon::slotUpkeep(4), 290.0f), "running four costs 290 a turn");
         ok(odmon::slotUpkeep(0) == 0.0f, "and running none costs nothing");
     }
 
@@ -116,17 +116,17 @@ int main() {
            "nothing, or an unknown kind, costs nothing to run");
 
         // The rising part of the slot survives, so the fifth still hurts.
-        ok(odmon::slotSurcharge(1) == 0.0f && near(odmon::slotSurcharge(2), 25.0f) &&
-           near(odmon::slotSurcharge(5), 250.0f), "the surcharge is 0, 25 ... 250");
-        ok(near(odmon::slotSurcharge(4) + 50.0f, odmon::slotCost(4)),
-           "and a slot is a 50-a-turn monument plus its surcharge");
+        ok(odmon::slotSurcharge(1) == 0.0f && near(odmon::slotSurcharge(2), 15.0f) &&
+           near(odmon::slotSurcharge(5), 150.0f), "the surcharge is 0, 15 ... 150");
+        ok(near(odmon::slotSurcharge(4) + 35.0f, odmon::slotCost(4)),
+           "and a slot is a 35-a-turn monument plus its surcharge");
 
         // The catalogue averages the old flat 50, so the change is about WHICH
         // monuments a country runs, not a price rise for everyone.
         float sum = 0.0f;
         for (int k = 0; k < odmon::kKindCount; ++k) sum += odmon::runCost((K)k, 1);
         const float mean = sum / (float)odmon::kKindCount;
-        ok(mean > 45.0f && mean < 55.0f, "the kinds average about the old 50");
+        ok(mean > 31.0f && mean < 39.0f, "the kinds average about 35");
 
         // A whole country: each active one's own cost plus its slot's
         // surcharge, and switched-off ones are free.

@@ -2154,6 +2154,39 @@ void Game::drawMapBrowserBody() {
                      ledger ? odSheet::kDim : Color{130, 130, 150, 255});
         }
 
+        // ── ATROCITIES ──
+        // Whether mass killing can be ordered in this world, by players and
+        // the AI alike. Off unless chosen; historical events on scenario maps
+        // happen either way (Game_Population.cpp). The "?" says what the
+        // setting means, in the same words as everywhere else.
+        {
+            detailY += 26;
+            DrawText(T("Atrocities:"), descX, detailY, 16, infoKey);
+            Rectangle aBtn = {(float)(descX + 150), (float)(detailY - 3), 64.0f, 22.0f};
+            const bool aHov = CheckCollisionPointRec(mouse, aBtn);
+            const char* al = entry.atrocities ? T("On") : T("Off");
+            if (ledger) {
+                const Color acc = hexToColor(m_config.accent());
+                DrawRectangleRec(aBtn, entry.atrocities ? acc : aHov ? Color{40, 49, 62, 255} : odSheet::kBand);
+                DrawRectangleLinesEx(aBtn, 1, entry.atrocities || aHov ? acc : odSheet::kEdge);
+                DrawText(al, (int)(aBtn.x + (aBtn.width - MeasureText(al, 16)) / 2), (int)aBtn.y + 3, 16,
+                         entry.atrocities ? inkOn(acc) : odSheet::kInk);
+            } else {
+                const Color on  = aHov ? Color{140, 85, 70, 255} : Color{110, 60, 50, 255};
+                const Color off = aHov ? Color{85, 85, 105, 255} : Color{60, 60, 80, 255};
+                DrawRectangleRounded(aBtn, 0.3f, 6, entry.atrocities ? on : off);
+                DrawText(al, (int)(aBtn.x + (aBtn.width - MeasureText(al, 16)) / 2), (int)aBtn.y + 3, 16, WHITE);
+            }
+            drawPopHelp(aBtn.x + aBtn.width + 10, aBtn.y + 1, 20);
+            if (aHov && clickReleasedHere()) {
+                entry.atrocities = !entry.atrocities;
+                Audio::get().playSfx(entry.atrocities ? "toggle_on" : "toggle_off");
+            }
+            detailY += 24;
+            DrawText(T("Whether mass killing can be ordered. Chosen once, when the world is created."), descX, detailY, 14,
+                     ledger ? odSheet::kDim : Color{130, 130, 150, 255});
+        }
+
         // View License button (if license is specified)
         bool showLicenseBtn = !entry.license.empty() && entry.license != "(not specified)";
         int licenseBtnY = dlgY + dlgH - 50;
@@ -2252,6 +2285,7 @@ void Game::drawMapBrowserBody() {
             m_mapInfoIndex = -1;
         }
 
+        drawPopHelpTip();   // the Atrocities "?", over everything in the popup
         return;
     }
 
@@ -2798,6 +2832,7 @@ void Game::updateMapBrowser() {
             }
             // Start the game with the custom name
             m_newWorldFog = m_newWorldDialogFog;
+                m_newWorldAtrocities = m_newWorldDialogAtrocities;
             startNewGameWithName(m_newWorldMapPath, m_newWorldName);
             m_showNewWorldDialog = false;
             m_newWorldMapPath.clear();
@@ -2832,6 +2867,7 @@ void Game::updateMapBrowser() {
                     suffix++;
                 }
                 m_newWorldFog = m_newWorldDialogFog;
+                m_newWorldAtrocities = m_newWorldDialogAtrocities;
                 startNewGameWithName(m_newWorldMapPath, m_newWorldName);
                 m_showNewWorldDialog = false;
                 m_newWorldMapPath.clear();
@@ -3119,6 +3155,7 @@ void Game::updateMapBrowser() {
         m_newWorldMapPath = entry.directory + entry.filename;
         m_newWorldName = entry.name;
         m_newWorldDialogFog = m_config.fogOfWarWorlds && entry.fogOfWar;
+        m_newWorldDialogAtrocities = entry.atrocities;
         m_showNewWorldDialog = true;
     }
 }

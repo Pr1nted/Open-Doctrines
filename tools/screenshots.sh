@@ -73,8 +73,25 @@ done
 # when it is off, and a skip here looks exactly like a feature with no images.
 # A build made without -DOD_ENABLE_GDTL=ON still skips them, which is right:
 # there is nothing to photograph.
+#
+# THE SIZE IS ASKED FOR HERE AND IS NOT WHAT YOU GET. Steam's store page wants
+# screenshots at 16:9 and AT LEAST 1920x1080, and these come out 1600x900, so
+# the whole press kit is unusable for the one place it is most needed.
+#
+# Setting screenW/screenH does NOT fix it -- measured, twice. The window is
+# created at the point size the config asks for and the capture is
+# TakeScreenshot() on that framebuffer, so the ceiling is the panel: a 16"
+# MacBook Pro is about 1728 points wide, a 1920-point window does not fit, and
+# the shot lands back at the 1600x900 default. The keys are left in because
+# they are right on a machine with the room; they are not the answer here.
+#
+# What would be: capture into an off-screen RenderTexture at a fixed
+# 1920x1080 rather than reading the window, which also makes every shot the
+# same size on every developer's display instead of whatever panel took it.
 cat > "$data/config.json" <<'EOF'
 {
+  "screenW": 1920,
+  "screenH": 1080,
   "accountIssuer": "",
   "accountAgreed": true,
   "fullscreen": false,
@@ -93,6 +110,16 @@ if [ -n "${OD_SHOT_LANG:-}" ]; then
 import json, sys
 p, lang = sys.argv[1], sys.argv[2]
 c = json.load(open(p)); c["language"] = lang
+json.dump(c, open(p, "w"), indent=2)
+PY
+fi
+# OD_SHOT_THEME=Classic takes the tour in another menu theme (data/menus/), so
+# the screens a theme draws its own way can be checked in it.
+if [ -n "${OD_SHOT_THEME:-}" ]; then
+    python3 - "$data/config.json" "$OD_SHOT_THEME" <<'PY'
+import json, sys
+p, theme = sys.argv[1], sys.argv[2]
+c = json.load(open(p)); c["menuTheme"] = theme
 json.dump(c, open(p, "w"), indent=2)
 PY
 fi

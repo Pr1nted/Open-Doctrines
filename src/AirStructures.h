@@ -51,10 +51,14 @@ inline float clampDamage(float d) {
 // Index is the level being BUILT. An airfield is dearer than a port level
 // (60) at the top and cheaper at the bottom: a grass strip is cheap, a
 // bomber base with hardened shelters is not.
-inline constexpr float AIRFIELD_COST[kMaxLevel + 1]  = {0.0f, 40.0f, 80.0f, 140.0f};
-inline constexpr int   AIRFIELD_TURNS[kMaxLevel + 1] = {0, 3, 4, 5};
-inline constexpr float AA_COST[kMaxLevel + 1]        = {0.0f, 30.0f, 60.0f, 100.0f};
-inline constexpr int   AA_TURNS[kMaxLevel + 1]       = {0, 2, 3, 4};
+//
+// Cut in 1.4.1b from {40,80,140} in {3,4,5} turns and AA {30,60,100} in
+// {2,3,4}: a 1.4.0b player found the air war slower and dearer than it was
+// worth, and left it alone.
+inline constexpr float AIRFIELD_COST[kMaxLevel + 1]  = {0.0f, 25.0f, 45.0f, 80.0f};
+inline constexpr int   AIRFIELD_TURNS[kMaxLevel + 1] = {0, 2, 2, 3};
+inline constexpr float AA_COST[kMaxLevel + 1]        = {0.0f, 20.0f, 35.0f, 60.0f};
+inline constexpr int   AA_TURNS[kMaxLevel + 1]       = {0, 1, 2, 3};
 
 inline float buildCost(Kind k, int level) {
     if (level < 1 || level > kMaxLevel) return 0.0f;
@@ -75,8 +79,9 @@ inline float repairCost(const Structure& s) {
 /** Running cost per turn, before the air budget scales it. */
 inline float upkeep(const Structure& s) {
     if (s.kind == NONE || s.level < 1) return 0.0f;
-    static constexpr float AF[kMaxLevel + 1] = {0.0f, 1.0f, 2.0f, 3.5f};
-    static constexpr float AAU[kMaxLevel + 1] = {0.0f, 0.8f, 1.6f, 2.8f};
+    // Halved in 1.4.1b (was {1, 2, 3.5} and {0.8, 1.6, 2.8}).
+    static constexpr float AF[kMaxLevel + 1] = {0.0f, 0.5f, 1.0f, 1.75f};
+    static constexpr float AAU[kMaxLevel + 1] = {0.0f, 0.4f, 0.8f, 1.4f};
     const int l = std::min(s.level, kMaxLevel);
     return s.kind == AIRFIELD ? AF[l] : AAU[l];
 }

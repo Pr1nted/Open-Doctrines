@@ -2299,7 +2299,7 @@ bool Game::runAIEvaluation(int numMaps, int turnsPerMap, unsigned int baseSeed,
             static const char* POL_NAME[AISystem::POL_ACTIONS] = {
                 "hold", "enact", "pacify up", "pacify dn", "cancel",
                 "alliance", "nap", "guarantee", "calming", "conciliate",
-                "repress", "trade"};
+                "repress", "trade", "pop help", "pop move", "pop intern", "pop kill"};
             printf("[EVAL]   -- politics action: offered / chosen (take%%) --\n");
             for (int i = 0; i < AISystem::POL_ACTIONS; ++i) {
                 const double mt = M.polOffered[i] ? 100.0 * M.polChosen[i] / M.polOffered[i] : 0.0;
@@ -2323,7 +2323,7 @@ bool Game::runAIEvaluation(int numMaps, int turnsPerMap, unsigned int baseSeed,
                 static const char* NOOP_POL[AISystem::POL_ACTIONS] = {
                     "hold", "enact", "pacify up", "pacify dn", "cancel",
                     "alliance", "nap", "guarantee", "calming", "conciliate",
-                    "repress", "trade"};
+                    "repress", "trade", "pop help", "pop move", "pop intern", "pop kill"};
                 static const char* NOOP_WAR[AISystem::WAR_ACTIONS] = {
                     "hold", "recruit", "reinforce", "attack", "declare war",
                     "artillery", "ceasefire", "stage"};

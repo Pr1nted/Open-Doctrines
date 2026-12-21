@@ -719,6 +719,8 @@ int Game::serverBegin(ServerConfig& config, ServerConsole& console,
         console.info("map: " + mapName);
         m_mpMapId = config.map;
         m_newWorldFog = config.fogOfWar;
+        m_newWorldAtrocities = config.atrocities;
+        if (config.atrocities) console.info("atrocities: on");
         if (config.fogOfWar) console.info("fog of war: on");
         startNewGameWithName(mapPath, config.worldName);
     } else {

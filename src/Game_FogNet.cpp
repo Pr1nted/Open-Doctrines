@@ -213,6 +213,7 @@ std::string Game::fogStateJsonFor(int cid) {
     nlohmann::json j;
     try { j = nlohmann::json::parse(saveStateJson()); } catch (...) { return {}; }
     j.erase("mail");        // every country's letters; each player is sent their own
+    j.erase("fleet");       // every ship on the map; a seat is sent the ones it can see
     j.erase("simRng");      // the dice to come
     j.erase("withdraws");
     j.erase("claimsPendingAdd");    // the host player's own pending claims
@@ -242,7 +243,7 @@ std::string Game::fogStateJsonFor(int cid) {
     // Province-keyed facts: only where the seat can see.
     for (const char* k : {"provinceSpecializations", "rebellionCooldown", "provinceConquestTurn",
                           "conqueredProvincePrevOwner", "provinceOccupationAnger",
-                          "desertionUnrest", "provinceAir", "aircraft"})
+                          "desertionUnrest", "provinceAir", "aircraft", "minorityShares"})
         cidKeyed(k, [&](int pid) { return provinceVisibleTo(cid, pid); });
 
     // Arrays of per-country entries.
@@ -270,6 +271,10 @@ std::string Game::fogStateJsonFor(int cid) {
         return allowed(c) || discloses(c, DISCLOSE_DOCTRINES);
     });
     filterArray("nationalised", [&](const nlohmann::json& e) { return allowed(field(e, "countryId")); });
+    // Population programmes and orders are the government's own; what they
+    // did is public, in the Remembrance record, which is sent to everyone.
+    filterArray("popProgrammes", [&](const nlohmann::json& e) { return allowed(field(e, "c")); });
+
     filterArray("specTax", [&](const nlohmann::json& e) { return allowed(field(e, "countryId")); });
     filterArray("monuments", [&](const nlohmann::json& e) {
         const int pid = field(e, "province");

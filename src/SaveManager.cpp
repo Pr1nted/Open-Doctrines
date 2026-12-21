@@ -9,6 +9,7 @@
 #include "miniz_zip.h"
 #include "libdeflate.h"
 #include "json.hpp"
+#include <algorithm>
 #include <fstream>
 #include <sstream>
 #include <cstring>
@@ -317,7 +318,7 @@ std::vector<uint8_t> SaveManager::packTurn(const TurnDelta& delta) {
         buf.push_back(mask);
         if (s.latChanged)    writeFloat(buf, (float)s.newLat);
         if (s.lonChanged)    writeFloat(buf, (float)s.newLon);
-        if (s.healthChanged) buf.push_back((uint8_t)s.newHealth);
+        if (s.healthChanged) buf.push_back((uint8_t)std::clamp(s.newHealth, 0, 255));
         if (s.crewChanged)   writeU16(buf, (uint16_t)s.newCrew);
         if (s.countryIdChanged)  writeU16(buf, (uint16_t)s.newCountryId);
     }

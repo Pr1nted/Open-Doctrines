@@ -94,6 +94,8 @@ float wheel();
  * harmless, because a swipe takes many frames to pass TAP_SLOP and the
  * rectangle does not move between them.
  */
+/** Raw pointer pixels per logical unit (the UI scale over the pointer scale). */
+void setRawPerLogical(float k);
 void armScrollRegion(Rectangle area);
 /** Whether the finger down now is scrolling a list rather than dragging. */
 bool dragScrolling();

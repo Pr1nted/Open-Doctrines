@@ -603,8 +603,297 @@ struct OrderValidationTest {
     }
     int mine(int cid) const { return ownedProvince(cid); }
 
+    /**
+     * Aircraft rebased and scrapped over the wire. A player asked how to move
+     * aircraft to another airfield and whether they could be scrapped; neither
+     * existed. A rebase is an Order with fromPid set and nothing paid, so the
+     * interesting cases are the ones where it must NOT behave like production:
+     * a recall puts the aircraft back instead of refunding money, and the
+     * save has to remember where they came from.
+     */
+    void aircraftRebaseAndScrap() {
+        printf("\n== aircraft rebased and scrapped ==\n");
+        const auto [cid, a, b] = sameOwnerPair();
+        check(cid != 0, "found a country with two provinces");
+        if (!cid) return;
+        game.m_provinceNeighbors[a].push_back(b);
+        game.m_provinceNeighbors[b].push_back(a);
+        game.m_provinceAir[a] = {odair::AIRFIELD, 3, 0.0f};
+        game.m_provinceAir[b] = {odair::AIRFIELD, 3, 0.0f};
+        odair::Design d;
+        odair::autoDesign(odair::R_INTERCEPT, [](const std::string&) { return true; }, d);
+        d.id = 1;
+        d.name = "Test Mk 1";
+        game.m_countryAirDesigns[cid] = {d};
+        game.m_provinceAircraft.clear();
+        game.m_airOrders.clear();
+        game.m_provinceAircraft[a] = {{cid, 1, 10}};
+        const float treasury = game.m_countries.getCountry(cid)->treasury;
+        auto at = [&](int pid) { return game.aircraftAvailable(pid, cid, 1); };
+        auto rebase = [&](int from, int to, int qty) {
+            apply(cid, "{\"air\":[{\"op\":\"rebase\",\"design\":1,\"qty\":" + std::to_string(qty) +
+                       ",\"from\":" + std::to_string(from) + ",\"airfield\":" + std::to_string(to) + "}]}");
+        };
+
+        rebase(a, foreignProvince(cid), 3);
+        check(at(a) == 10 && game.m_airOrders.empty(), "a rebase to somebody else's province is refused");
+        rebase(a, b, 11);
+        check(at(a) == 10 && game.m_airOrders.empty(), "a rebase of more aircraft than are there is refused");
+        rebase(a, a, 3);
+        check(at(a) == 10 && game.m_airOrders.empty(), "a rebase to the field they are on is refused");
+        rebase(foreignProvince(cid), b, 3);
+        check(at(b) == 0 && game.m_airOrders.empty(), "a rebase from somebody else's field is refused");
+
+        rebase(a, b, 3);
+        check(at(a) == 7, "a rebase takes the aircraft off the field at once");
+        check(game.m_airOrders.size() == 1 && game.m_airOrders[0].fromPid == a &&
+                  game.m_airOrders[0].paid == 0.0f && game.m_airOrders[0].turnsLeft == 1,
+              "and puts them in the air for one turn, at no cost");
+        check(game.m_countries.getCountry(cid)->treasury == treasury, "a rebase costs nothing");
+
+        // The save must remember where they came from, or a recall after a
+        // reload would have nowhere to land.
+        {
+            const std::string saved = game.saveStateJson();
+            game.loadStateJsonBody(saved);
+            check(game.m_airOrders.size() == 1 && game.m_airOrders[0].fromPid == a,
+                  "a rebase survives a save and load");
+        }
+
+        game.processAirProduction();
+        check(at(b) == 3 && at(a) == 7 && game.m_airOrders.empty(), "they land at the new field next turn");
+
+        rebase(b, a, 2);
+        check(game.m_airOrders.size() == 1, "a second rebase is in the air");
+        const int id = game.m_airOrders.empty() ? 0 : game.m_airOrders[0].id;
+        apply(cid, "{\"air\":[{\"op\":\"cancel\",\"id\":" + std::to_string(id) + "}]}");
+        check(game.m_airOrders.empty() && at(b) == 3 && at(a) == 7,
+              "a recalled rebase lands back where it took off");
+        check(game.m_countries.getCountry(cid)->treasury == treasury, "and refunds nothing, as it cost nothing");
+
+        apply(cid, "{\"air\":[{\"op\":\"scrap\",\"design\":1,\"qty\":5,\"airfield\":" +
+                       std::to_string(foreignProvince(cid)) + "}]}");
+        check(at(a) == 7 && at(b) == 3, "scrapping at somebody else's field touches nothing");
+        apply(cid, "{\"air\":[{\"op\":\"scrap\",\"design\":1,\"qty\":5,\"airfield\":" +
+                       std::to_string(a) + "}]}");
+        check(at(a) == 2, "scrap removes that many");
+        check(game.aircraftUpkeepRequired(cid) ==
+                  odair::designStats(d).upkeep * 5.0f,
+              "and their upkeep with them");
+        apply(cid, "{\"air\":[{\"op\":\"scrap\",\"design\":1,\"qty\":60,\"airfield\":" +
+                       std::to_string(a) + "}]}");
+        check(at(a) == 0 && game.m_provinceAircraft.count(a) == 0, "scrapping more than are there scraps them all");
+
+        game.m_provinceAircraft.clear();
+        game.m_airOrders.clear();
+        game.m_countryAirDesigns.erase(cid);
+        game.m_provinceAir.erase(a);
+        game.m_provinceAir.erase(b);
+    }
+
+    /**
+     * Ground ceded by treaty to a THIRD country. A player went to war to free
+     * a neighbour, won, and the treaty could only give the land to them (a
+     * 1.4.0b report). Checked: the ground arrives with the named country, a
+     * government in exile named as recipient comes back -- out of exile, with
+     * a garrison, at peace with whoever signed it over -- and a recipient
+     * that names nobody falls back to the other side, as before.
+     */
+    void cessionToThirdCountry() {
+        printf("\n== ground ceded to a third country ==\n");
+        game.rebuildCountryProvinceIndex();   // built by a load phase this fixture skips
+        std::vector<int> cids;
+        for (const auto& [cid, c] : game.m_countries.getAll())
+            if (cid > 0 && cid < Game::REBEL_CID_MIN && game.provincesOf(cid).size() >= 3) cids.push_back(cid);
+        std::sort(cids.begin(), cids.end());
+        check(cids.size() >= 4, "found four countries with ground");
+        if (cids.size() < 4) return;
+        const int a = cids[0], b = cids[1], c = cids[2], d = cids[3];
+        const std::string isoA = game.m_countries.getCountry(a)->isoA3, isoB = game.m_countries.getCountry(b)->isoA3;
+        const std::string isoC = game.m_countries.getCountry(c)->isoA3, isoD = game.m_countries.getCountry(d)->isoA3;
+        auto owner = [&](int pid) { return game.m_provinces.getProvinceById(pid)->countryId; };
+
+        // A demands two of B's provinces, for C.
+        {
+            CeasefireTerms t;
+            t.theirProvs = {game.provincesOf(b)[0], game.provincesOf(b)[1]};
+            t.theirProvsTo = isoC;
+            game.applyCeasefireTerms(isoA, isoB, t, true, true);
+            check(owner(t.theirProvs[0]) == c && owner(t.theirProvs[1]) == c,
+                  "demanded ground goes to the country the treaty names");
+        }
+        // A recipient that is no country falls back to the other side.
+        {
+            CeasefireTerms t;
+            t.theirProvs = {game.provincesOf(b)[0]};
+            t.theirProvsTo = "ZZZ";
+            game.applyCeasefireTerms(isoA, isoB, t, true, true);
+            check(owner(t.theirProvs[0]) == a, "an unknown recipient means the other side, as before");
+        }
+        // D falls: its ground passes to B and it goes into exile. Then a
+        // treaty between A and B hands that ground to D.
+        {
+            const std::vector<int> home = game.provincesOf(d);
+            for (int pid : home) game.transferProvinceOwnership(pid, d, b);
+            Game::ExileState e;
+            e.cid = d;
+            e.homeland = home;
+            std::sort(e.homeland.begin(), e.homeland.end());
+            game.m_exiles[d] = e;
+            game.m_eliminatedCids.insert(d);
+            check(game.provincesOf(d).empty(), "the exile holds nothing");
+
+            CeasefireTerms t;
+            t.theirProvs = home;
+            t.theirProvsTo = isoD;
+            game.applyCeasefireTerms(isoA, isoB, t, true, true);
+            check(game.provincesOf(d).size() == home.size(), "a government in exile receives the ground");
+            check(game.m_exiles.count(d) == 0 && game.m_eliminatedCids.count(d) == 0,
+                  "and is no longer in exile");
+            long long men = 0;
+            for (int pid : home)
+                if (auto it = game.m_provinceArmies.find(pid); it != game.m_provinceArmies.end())
+                    for (const auto& u : it->second) if (u.countryId == d) men += u.count;
+            check(men > 0, "and comes back with a garrison");
+            const auto& rel = game.m_relations[isoD];
+            check(!(rel.count(isoB) && rel.at(isoB).war), "and is not at war with the side that signed it over");
+        }
+    }
+
+    /**
+     * The population actions (Game_Population.cpp). Checked: who may order
+     * what -- a liberal government cannot expel or kill, mass killing needs
+     * the Atrocities setting AND a totalitarian government -- that an
+     * expulsion really moves the people and leaves a Remembrance entry and a
+     * fall in alignment, and that the community shares, programmes and the
+     * record survive a save.
+     */
+    void populationActions() {
+        printf("\n== population actions ==\n");
+        game.rebuildCountryProvinceIndex();
+        int a = 0;
+        for (const auto& [cid, c] : game.m_countries.getAll())
+            if (cid > 0 && cid < Game::REBEL_CID_MIN && game.provincesOf(cid).size() >= 3) { a = cid; break; }
+        check(a != 0, "found a country with ground");
+        if (!a) return;
+        const std::vector<int> owned = game.provincesOf(a);
+        const int pid = owned[0];
+        for (int q : owned) game.m_provinceMinorities[q] = {{"Testlander", 100.0f}};
+        game.m_provinceMinorities[pid] = {{"Testlander", 70.0f}, {"Outlander", 30.0f}};
+        game.m_provincePopulations[pid] = 1000000;
+        game.m_titularTurn = -1;   // recompute the majority from the shares above
+        game.m_countries.getAll()[a].treasury = 1e6;
+        const std::string g = "Outlander";
+
+        game.m_atrocities = false;
+        game.m_countryCompass[a].social = 50.0f;
+        check(game.popActionProblem(a, pid, g, Game::POPA_INTEGRATE, 0).empty(), "anyone may run an integration programme");
+        check(game.popActionProblem(a, pid, g, Game::POPA_EXPEL, 0) == "Only an authoritarian government can order this",
+              "a liberal government cannot expel");
+        check(game.popActionProblem(a, pid, g, Game::POPA_KILL, 0) == "Atrocities are off in this world",
+              "mass killing is refused outright when Atrocities are off");
+        check(!game.popActionProblem(a, pid, "Testlander", Game::POPA_INTEGRATE, 0).empty(),
+              "the majority is not a target");
+        game.m_atrocities = true;
+        game.m_countryCompass[a].social = -30.0f;
+        check(!game.popActionProblem(a, pid, g, Game::POPA_KILL, 0).empty(),
+              "an authoritarian but not totalitarian government cannot order mass killing");
+        game.m_countryCompass[a].social = -60.0f;
+        check(game.popActionProblem(a, pid, g, Game::POPA_KILL, 0).empty(),
+              "a totalitarian government can, in an Atrocities world");
+
+        // An expulsion, carried out at the turn.
+        const long long before = game.groupPopIn(pid, g);
+        const float alignBefore = game.getMinorityAlignment(a, g);
+        const size_t recBefore = game.m_remembrance.size();
+        // Somewhere across a border to drive them to; the fixture has no land graph.
+        for (const auto& [cid, c] : game.m_countries.getAll())
+            if (cid != a && cid > 0 && cid < Game::REBEL_CID_MIN && !game.provincesOf(cid).empty()) {
+                game.m_provinceNeighbors[pid] = {game.provincesOf(cid)[0]};
+                break;
+            }
+        const std::string why = game.popActionProblem(a, pid, g, Game::POPA_EXPEL, 0);
+        if (!why.empty()) printf("  (expulsion refused: %s)\n", why.c_str());
+        check(game.issuePopAction(a, pid, g, Game::POPA_EXPEL, 0), "an expulsion is ordered");
+        game.processPopulationActions();
+        const long long after = game.groupPopIn(pid, g);
+        check(after < before / 2, "most of them are gone from the province");
+        check(game.m_remembrance.size() > recBefore, "and it is in the Remembrance record");
+        check(game.getMinorityAlignment(a, g) < alignBefore, "and those left turn against the government");
+
+        // An internment programme, then a save and a load.
+        game.m_countryCompass[a].social = -60.0f;
+        check(game.issuePopAction(a, pid, g, Game::POPA_INTERN, 0), "an internment is ordered");
+        const nlohmann::json saved = game.popStateJson();
+        const auto shares = game.m_provinceMinorities[pid];
+        const size_t rec = game.m_remembrance.size(), progs = game.m_popProgrammes.size();
+        game.m_provinceMinorities[pid] = {{"Testlander", 100.0f}};
+        game.m_remembrance.clear();
+        game.m_popProgrammes.clear();
+        game.m_atrocities = false;
+        game.popStateFromJson(saved);
+        float outShare = -1, savedShare = -2;
+        for (const auto& m : game.m_provinceMinorities[pid]) if (m.name == g) outShare = m.pct;
+        for (const auto& m : shares) if (m.name == g) savedShare = m.pct;
+        check(std::fabs(outShare - savedShare) < 1e-3f, "community shares survive a save");
+        check(game.m_remembrance.size() == rec, "the Remembrance record survives a save");
+        check(game.m_popProgrammes.size() == progs, "running programmes survive a save");
+        check(game.m_atrocities, "and so does the Atrocities setting");
+        game.m_popProgrammes.clear();
+        game.m_popOrders.clear();
+        game.m_atrocities = false;
+    }
+
+    /**
+     * A population exchange agreed in a treaty: each side's majority people
+     * living with the other go home, and it is in the Remembrance record.
+     */
+    void populationExchangeTreaty() {
+        printf("\n== population exchange ==\n");
+        game.rebuildCountryProvinceIndex();
+        std::vector<int> cids;
+        for (const auto& [cid, c] : game.m_countries.getAll())
+            if (cid > 0 && cid < Game::REBEL_CID_MIN && game.provincesOf(cid).size() >= 2) cids.push_back(cid);
+        std::sort(cids.begin(), cids.end());
+        check(cids.size() >= 2, "found two countries with ground");
+        if (cids.size() < 2) return;
+        const int a = cids[0], b = cids[1];
+        for (int q : game.provincesOf(a)) game.m_provinceMinorities[q] = {{"Alander", 100.0f}};
+        for (int q : game.provincesOf(b)) game.m_provinceMinorities[q] = {{"Belander", 100.0f}};
+        const int pa = game.provincesOf(a)[0], pb = game.provincesOf(b)[0];
+        game.m_provinceMinorities[pa] = {{"Alander", 70.0f}, {"Belander", 30.0f}};
+        game.m_provinceMinorities[pb] = {{"Belander", 60.0f}, {"Alander", 40.0f}};
+        game.m_provincePopulations[pa] = 1000000;
+        game.m_provincePopulations[pb] = 1000000;
+        game.m_titularTurn = -1;
+        const long long belHereBefore = game.groupPopIn(pa, "Belander");
+        const long long alThereBefore = game.groupPopIn(pb, "Alander");
+        long long belInB = 0;
+        for (int q : game.provincesOf(b)) belInB += game.groupPopIn(q, "Belander");
+        const size_t rec = game.m_remembrance.size();
+
+        const auto est = game.populationExchange(a, b, false);
+        check(est.first > 0 && est.second > 0, "an exchange is estimated both ways");
+        CeasefireTerms t;
+        t.popExchange = true;
+        game.applyCeasefireTerms(game.m_countries.getCountry(a)->isoA3, game.m_countries.getCountry(b)->isoA3, t, true, true);
+        check(game.groupPopIn(pa, "Belander") < belHereBefore / 2, "their people leave our land");
+        check(game.groupPopIn(pb, "Alander") < alThereBefore / 2, "and ours leave theirs");
+        long long belInBAfter = 0;
+        for (int q : game.provincesOf(b)) belInBAfter += game.groupPopIn(q, "Belander");
+        check(belInBAfter > belInB, "and arrive in their own country");
+        bool recorded = false;
+        for (size_t i = rec; i < game.m_remembrance.size(); ++i)
+            if (game.m_remembrance[i].kind == Game::POPA_EXCHANGE) recorded = true;
+        check(recorded, "and it is in the Remembrance record");
+    }
+
     void run() {
         hostedGameSettings();
+        aircraftRebaseAndScrap();
+        cessionToThirdCountry();
+        populationActions();
+        populationExchangeTreaty();
         turnsArrivingFromTheHost();
         worldForAJoiner();
         ordersNobodyAcknowledged();

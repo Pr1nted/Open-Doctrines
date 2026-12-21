@@ -180,6 +180,8 @@ const std::vector<Field>& fields() {
                    "name given to the world this server creates"),
         BOOL_FIELD("fog-of-war", fogOfWar, ServerSettingScope::LobbyOnly,
                    "the new world has fog of war; players see only what they can"),
+        BOOL_FIELD("atrocities", atrocities, ServerSettingScope::LobbyOnly,
+                   "the new world allows mass killing to be ordered (see the population actions)"),
         UINT_FIELD("max-players", maxPlayers, ServerSettingScope::LobbyOnly,
                    "seats in the lobby"),
         UINT_FIELD("turn-seconds", turnSeconds, ServerSettingScope::LobbyOnly,

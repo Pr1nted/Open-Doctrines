@@ -338,6 +338,12 @@ const std::vector<float>& NeuralNet::forwardInto(Scratch& s, const std::vector<f
         const Layer& L = m_layers[l];
         const std::vector<float>& x = s.acts[l];
         std::vector<float>& y = s.acts[l + 1];
+        // One scratch may serve nets of different widths (captureKLProbe runs
+        // every module head through m_policy[0]'s), so size each output to the
+        // layer that writes it. Without this a head wider than the one the
+        // scratch was built for -- politics at 16 against military's width --
+        // wrote past the end. A no-op when the sizes already match.
+        if ((int)y.size() != L.out) y.resize(L.out);
         const bool hidden = (l + 1 < m_layers.size()) || m_tanhOutput;
 #if defined(OD_USE_ACCELERATE) && !defined(OD_FORCE_SCALAR)
         std::copy(L.b.begin(), L.b.end(), y.begin());
@@ -920,6 +926,7 @@ bool NeuralNet::deserialize(const uint8_t* data, size_t size) {
         else if (sameExceptFirst && sizes.front() < m_sizes.front()) grewInputs = true;
         else return false;
     }
+    const int fileOutputs = sizes.back();
     uint32_t updates, adamT;
     if (!get32(updates)) return false;
     if (!get32(adamT)) return false;
@@ -932,6 +939,8 @@ bool NeuralNet::deserialize(const uint8_t* data, size_t size) {
     m_tanhOutput = keepTanhOut;
     m_updates = updates;
     m_adamT = (int)adamT;
+    m_fileOutputs = fileOutputs;
+    m_fileInputs = sizes.front();
     for (size_t l = 0; l < m_layers.size(); ++l) {
         Layer& L = m_layers[l];
         const int fileOut = sizes[l + 1];

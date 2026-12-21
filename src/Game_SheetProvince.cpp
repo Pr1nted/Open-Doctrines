@@ -100,6 +100,16 @@ void Game::drawProvinceFacts(Rectangle b, int pid, int cid) {
         if (!peoples) break;
         y += 12;
         if (!head(T("Ethnic Groups"))) break;
+        // What the government does about them: Game_Population.cpp.
+        if (mine && y + 40 <= floorY) {
+            if (sheetButton({x, y + 4, w, 30}, T("Population actions"), true, false, 15)) {
+                m_popActionsPid = pid;
+                m_popActionsGroup.clear();
+                m_popActionsKind = 0;
+                m_popActionsScroll = 0;
+            }
+            y += 42;
+        }
         auto colour = [&](const std::string& n) { auto c = m_minorityColors.find(n); return c != m_minorityColors.end() ? c->second : GRAY; };
         std::vector<MinorityGroup> gs(groups->second.begin(), groups->second.end());
         std::sort(gs.begin(), gs.end(), [](const auto& a, const auto& c) { return a.pct != c.pct ? a.pct > c.pct : a.name < c.name; });

@@ -147,6 +147,7 @@ struct ServerConfig {
     std::string worldName = "Dedicated";
     /** A new world with fog of war. A resumed save keeps whatever it had. */
     bool fogOfWar = false;
+    bool atrocities = false;    // the new world allows mass killing as a choice
     uint32_t maxPlayers = 8;
     /** Rule turn length in seconds. 0 = long-form, no countdown. */
     uint32_t turnSeconds = 0;

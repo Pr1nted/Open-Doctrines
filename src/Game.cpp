@@ -1507,6 +1507,20 @@ bool Game::init(int screenW, int screenH, const char* title) {
     // Desktop keeps the flag below: there the framebuffer really is denser and
     // the scale is genuinely needed.
     (void)m_config.highDpi;
+#elif defined(PLATFORM_ANDROID)
+    // ── ANDROID TOO: THE SCREEN IS THE FRAMEBUFFER ──
+    //
+    // The same double scaling as web's issue #58, by a bigger factor. On
+    // Android the flag changes nothing in drawing -- raylib's window is the
+    // native surface, in device pixels -- but BeginScissorMode reads it and
+    // multiplies every clip rectangle by GetWindowScaleDPI(), which here is
+    // the screen's density/160: about 3 on a modern phone. Every clipped list
+    // drew into a rectangle three times too big and too far down. 1.4.0b's New
+    // World browser was the first screen to clip its main list, and on an
+    // Android 13 phone the Standard Worlds came out blank above the bottom
+    // third. pointerScale() answers 1 here explicitly, since it no longer
+    // gets there through the flag.
+    (void)m_config.highDpi;
 #else
     if (m_config.highDpi) winFlags |= FLAG_WINDOW_HIGHDPI;
 #endif
@@ -3680,9 +3694,19 @@ void Game::run() {
         // synthetic buttons are what getMouse() and the shims in
         // GameInternals.h hand to every screen, so they have to be current for
         // this frame before the first screen asks.
-        odPad::update(dt, m_screenW, m_screenH);
+        //
+        // IN RAW POINTER PIXELS. Both cursors hold what the device reported,
+        // and getMouse() divides by the UI scale afterwards; m_screenW/H are
+        // the LOGICAL size. Clamping one against the other pinned every touch
+        // on a 1.2x phone to the left 5/6 and top 5/6 of the screen, so the
+        // menu's corner buttons, the sidebar and Process Turn took no taps.
+        const float rawPerLogical = odUi::scale() / (m_dpiScale > 0.0f ? m_dpiScale : 1.0f);
+        const int rawW = (int)lroundf((float)m_screenW * rawPerLogical);
+        const int rawH = (int)lroundf((float)m_screenH * rawPerLogical);
+        odTouch::setRawPerLogical(rawPerLogical);
+        odPad::update(dt, rawW, rawH);
         // After the pad, so a device with both lets the last thing touched win.
-        odTouch::update(dt, m_screenW, m_screenH);
+        odTouch::update(dt, rawW, rawH);
         osk::setTouchDriving(odTouch::active());
 
         // Above the popup early-out below: the music stream has to be fed on

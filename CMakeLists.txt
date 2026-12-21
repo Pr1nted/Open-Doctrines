@@ -1961,6 +1961,8 @@ set(GAME_SOURCES
     src/Game_Parties.cpp
     src/Game_Assimilation.cpp
     src/Game_Exile.cpp
+    src/Game_Population.cpp
+    src/Game_PopulationUI.cpp
     src/Game_News.cpp
     src/Game_Campaign.cpp
     src/Game_Docs.cpp

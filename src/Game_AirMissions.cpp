@@ -120,6 +120,20 @@ odair::PackageStats Game::missionPackage(const odair::Mission& m) const {
     return odair::packageStats(m.flights, [&](int id) { return airDesign(m.countryId, id); });
 }
 
+// ── NEXT DOOR IS ALWAYS IN REACH ──
+//
+// Range is measured centre to centre, and a province is often several hundred
+// kilometres across: a short-legged bomber on the border of a large province
+// was told the province beside it was "Out of range" (a 1.4.0b report). An
+// airfield's own neighbours are always reachable, so the first plane a player
+// builds can always fly over the front line it was built behind.
+bool Game::airReaches(int basePid, int targetPid, float km, float range, bool patrol) const {
+    if (targetPid == basePid) return true;
+    if (auto it = m_provinceNeighbors.find(basePid); it != m_provinceNeighbors.end())
+        for (int n : it->second) if (n == targetPid) return true;
+    return patrol ? km <= range * 0.5f : odair::strikeInReach(km, range);
+}
+
 std::string Game::missionProblem(const odair::Mission& m) const {
     if (m.type >= odair::M_TYPE_COUNT) return "Unknown mission";
     const Province* base = m_provinces.getProvinceById(m.basePid);
@@ -140,10 +154,12 @@ std::string Game::missionProblem(const odair::Mission& m) const {
         if (!t) return "Pick a province to patrol over";
         if (t->countryId != m.countryId && !alliedCids(t->countryId, m.countryId))
             return "Patrol over your own or an ally's ground";
-        if (km > p.range * 0.5f) return "Out of range";
+        if (!airReaches(m.basePid, m.targetPid, km, p.range, true)) return "Out of range";
         return "";
     }
-    if (!odair::strikeInReach(km, p.range)) return "Out of range";
+    if (m.type == odair::M_SHIP_STRIKE ? !odair::strikeInReach(km, p.range)
+                                       : !airReaches(m.basePid, m.targetPid, km, p.range, false))
+        return "Out of range";
     if (m.type == odair::M_SHIP_STRIKE) {
         if (shipNearForStrike(m) < 0) return "No enemy ship there";
         return "";
@@ -471,7 +487,7 @@ void Game::resolveAirMissions() {
                 if (si < 0) { done = T("The ship was not found."); break; }
                 NavyShip& s = m_ships[(size_t)si];
                 const int dmg = (int)(odair::shipDamage(p.antiShip, p.bombload) * p.reliability);
-                s.health -= dmg;
+                s.health = std::max(0, s.health - dmg);   // saved as one byte; -6 read back as 250
                 if (s.health <= 0) {
                     m_navSinkings++;
                     if (s.crew > 0) { m_navTransportsSunk++; m_navCrewDrowned += s.crew; }
@@ -933,7 +949,8 @@ void Game::drawAirMissionOverlay(const std::function<Vector2(Vector2)>& worldToS
                     const Province* pr = m_provinces.getProvinceById(pid);
                     if (!pr || pr->countryId == cid || !atWarCids(cid, pr->countryId) || fogHides(pid)) continue;
                     float lo, la;
-                    if (!provinceLonLat(pid, lo, la) || !odair::strikeInReach(odair::greatCircleKm(blo, bla, lo, la), p.range))
+                    if (!provinceLonLat(pid, lo, la) ||
+                        !airReaches(m_airPlan.basePid, pid, odair::greatCircleKm(blo, bla, lo, la), p.range, false))
                         continue;
                     m_airHeat[pid] = routeLossEstimate(cid, m_airPlan.basePid, c, p, patrols);
                 }

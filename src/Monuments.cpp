@@ -293,9 +293,11 @@ std::vector<Part> silhouette(Kind k) {
 
 float slotCost(int n) {
     if (n < 1) return 0.0f;
-    // 50 + 25 * T(n-1), T the triangular numbers: 50, 75, 125, 200, 300, 425.
+    // 35 + 15 * T(n-1), T the triangular numbers: 35, 50, 80, 125, 185, 260.
+    // Was 50 + 25 * T(n-1) until 1.4.1b, when monuments were made cheaper to
+    // run so that a country could afford to have them doing something.
     const float t = (float)(n - 1) * (float)n * 0.5f;
-    return 50.0f + 25.0f * t;
+    return 35.0f + 15.0f * t;
 }
 
 float slotUpkeep(int active) {
@@ -306,7 +308,8 @@ float slotUpkeep(int active) {
 
 float runCost(Kind kind, int level) {
     if (!valid(kind) || level <= 0) return 0.0f;
-    return spec(kind).upkeep * (1.0f + 0.5f * (float)(level - 1));
+    // The catalogue's upkeep at 70% since 1.4.1b: the kinds now average 35.
+    return spec(kind).upkeep * 0.7f * (1.0f + 0.5f * (float)(level - 1));
 }
 
 float slotSurcharge(int n) {

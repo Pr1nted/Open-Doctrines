@@ -470,14 +470,20 @@ int Game::drawAirProductionPage(int x0, int y, int panelW, int clipTop) {
         const odair::Design* d = airDesign(cid, o.designId);
         const odair::Structure* st = airStructureAt(o.pid);
         const bool paused = st && !odair::usable(*st);
-        const std::string line = TextFormat(T("%d x %s to %s"), o.quantity, d ? d->name.c_str() : "?",
-                                            provName(o.pid).c_str());
+        const std::string line =
+            o.fromPid > 0 ? std::string(TextFormat(T("%d x %s rebasing from %s to %s"), o.quantity,
+                                                   d ? d->name.c_str() : "?", provName(o.fromPid).c_str(),
+                                                   provName(o.pid).c_str()))
+                          : std::string(TextFormat(T("%d x %s to %s"), o.quantity, d ? d->name.c_str() : "?",
+                                                   provName(o.pid).c_str()));
         DrawText(line.c_str(), x0 + 12, y + 5, 15, kBody);
         const std::string when = paused ? std::string(T("paused: airfield out of service"))
                                         : std::string(TextFormat(T("%d turns left"), o.turnsLeft));
         DrawText(when.c_str(), x0 + 430, y + 5, 14, paused ? kBad : kDim);
-        if (airButton({(float)(x0 + 640), (float)y, 150, 26}, TextFormat(T("Cancel (+%.0f)"), o.paid), true, mouse,
-                      click, clipTop, accent, 14))
+        const std::string cancelLabel = o.fromPid > 0 ? std::string(T("Recall"))
+                                                      : std::string(TextFormat(T("Cancel (+%.0f)"), o.paid));
+        if (airButton({(float)(x0 + 640), (float)y, 150, 26}, cancelLabel.c_str(), true, mouse, click, clipTop,
+                      accent, 14))
             cancelId = o.id;
         y += 30;
     }
@@ -490,30 +496,55 @@ int Game::drawAirProductionPage(int x0, int y, int panelW, int clipTop) {
     y += 10;
 
     // ── BASED ──
+    //
+    // One row per design per airfield. Rebase and Scrap take the Quantity
+    // above, and Rebase flies to the "Deliver to" airfield, so moving aircraft
+    // needs no controls of its own.
     DrawText(T("Aircraft based"), x0, y, 18, RAYWHITE);
     y += 26;
     bool anyBased = false;
+    struct Act { int kind = 0, pid = 0, design = 0, qty = 0; } act;   // 1 rebase, 2 scrap
     for (int pid : fields) {
         auto it = m_provinceAircraft.find(pid);
         if (it == m_provinceAircraft.end()) continue;
-        std::string row;
         for (const odair::Squadron& q : it->second) {
             if (q.countryId != cid || q.count <= 0) continue;
+            anyBased = true;
             const odair::Design* d = airDesign(cid, q.designId);
-            if (!row.empty()) row += ", ";
-            row += TextFormat("%d %s", q.count, d ? d->name.c_str() : "?");
+            const int free = aircraftAvailable(pid, cid, q.designId);
+            const int n = std::min(m_airOrderQty, free);
+            DrawText(provName(pid).c_str(), x0 + 12, y + 5, 15, kBody);
+            const std::string what = free < q.count
+                ? std::string(TextFormat(T("%d %s (%d on missions)"), q.count, d ? d->name.c_str() : "?", q.count - free))
+                : std::string(TextFormat("%d %s", q.count, d ? d->name.c_str() : "?"));
+            DrawText(what.c_str(), x0 + 230, y + 5, 15, kBody);
+            const std::string why =
+                n > 0 ? airRebaseProblem(cid, pid, q.designId, n, m_airOrderField) : std::string(T("No aircraft free"));
+            const std::string rl = TextFormat(T("Rebase %d to %s"), std::max(n, 0), provName(m_airOrderField).c_str());
+            const int rw = std::max(170, MeasureText(rl.c_str(), 14) + 20);
+            if (airButton({(float)(x0 + 530), (float)y, (float)rw, 26}, rl.c_str(), why.empty(), mouse, click,
+                          clipTop, accent, 14))
+                act = {1, pid, q.designId, n};
+            const int sx = x0 + 530 + rw + 8;
+            if (airButton({(float)sx, (float)y, 100, 26}, TextFormat(T("Scrap %d"), std::max(n, 0)), n > 0, mouse,
+                          click, clipTop, accent, 14))
+                act = {2, pid, q.designId, n};
+            if (!why.empty() && pid != m_airOrderField) DrawText(T(why.c_str()), sx + 110, y + 6, 13, kBad);
+            y += 30;
         }
-        if (row.empty()) continue;
-        anyBased = true;
-        DrawText(provName(pid).c_str(), x0 + 12, y, 15, kBody);
-        DrawText(row.c_str(), x0 + 230, y, 15, kBody);
-        y += 22;
     }
+    // After the walk: both change the squadron lists being drawn.
+    if (act.kind == 1 && rebaseAircraft(cid, act.pid, act.design, act.qty, m_airOrderField))
+        Audio::get().playSfx("confirm");
+    if (act.kind == 2 && scrapAircraft(cid, act.pid, act.design, act.qty) > 0) Audio::get().playSfx("confirm");
     if (!anyBased) {
         DrawText(T("None yet."), x0 + 12, y, 15, kDim);
         y += 24;
     }
     DrawText(T("Aircraft cost upkeep from the air budget. An airfield that is lost takes its aircraft with it."),
+             x0, y + 8, 14, kDim);
+    y += 22;
+    DrawText(T("Rebase flies the Quantity above to the Deliver to airfield, landing next turn. Scrap has no refund."),
              x0, y + 8, 14, kDim);
     return y + 40;
 }

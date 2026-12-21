@@ -642,6 +642,7 @@ void Game::mpOpenHost() {
     m_mpLoad = MpLoad::HostOpen;
     mpNote("Loading " + name + "...");
     m_newWorldFog = m_config.fogOfWarWorlds && m_mpFog;
+    m_newWorldAtrocities = m_mpAtrocities;
     // startNewGameWithName, NOT startNewGame: the latter loads synchronously
     // and ends by putting the player straight onto the map, which for a host is
     // exactly wrong -- they should land back in the lobby waiting for people.
@@ -2110,6 +2111,19 @@ void Game::drawMpHostSetup(Vector2 mouse, bool click) {
             DrawText(T("Fog of war"), (int)fog.rect.x + 32, (int)fog.rect.y + 4, 15,
                      Color{200, 205, 215, 255});
             if (click && fog.hovered) m_mpFog = !m_mpFog;
+            y += 30;
+        }
+        {   // Atrocities, for a new world: see Game_Population.cpp.
+            const MpButton atr = buttonAt((float)(centerX + 20), (float)y + 30, 24.0f, 24.0f, mouse);
+            DrawRectangleRounded(atr.rect, 0.2f, 6,
+                                 m_mpAtrocities ? Color{130, 80, 70, 240} : Color{30, 32, 40, 230});
+            DrawRectangleRoundedLines(atr.rect, 0.2f, 6, Color{150, 160, 175, 200});
+            if (m_mpAtrocities) DrawText("x", (int)atr.rect.x + 8, (int)atr.rect.y + 3, 17, WHITE);
+            const char* al = T("Atrocities");
+            DrawText(al, (int)atr.rect.x + 32, (int)atr.rect.y + 4, 15, Color{200, 205, 215, 255});
+            drawPopHelp(atr.rect.x + 40 + MeasureText(al, 15), atr.rect.y + 2, 20);
+            drawPopHelpTip();
+            if (click && atr.hovered) m_mpAtrocities = !m_mpAtrocities;
             y += 30;
         }
         y += 46;

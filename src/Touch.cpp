@@ -57,6 +57,7 @@ bool  s_holdFired = false;   // right click already emitted for this press
 bool s_lDown = false, s_lPressed = false, s_lReleased = false;
 bool s_rPressed = false, s_rReleased = false;
 float s_wheel = 0.0f;
+float s_rawPerLogical = 1.0f;         ///< raw pointer pixels per logical unit
 Rectangle s_scrollArm = {0, 0, 0, 0};   ///< armed by odScrollWheel, one frame behind
 bool  s_scrollArmed = false;
 Vector2 s_dragOrigin = {0, 0};
@@ -279,7 +280,16 @@ bool mouseReleased(int button) {
 }
 float wheel() { return s_wheel; }
 
-void armScrollRegion(Rectangle area) { s_scrollArm = area; s_scrollArmed = true; }
+// The list hands its area in LOGICAL units, the units it laid itself out in;
+// the finger is compared in raw pointer pixels. Without the conversion a list
+// on a 1.2x phone armed a rectangle 1.2x too small and too near the origin, so
+// a swipe on its lower or right part never scrolled it.
+void setRawPerLogical(float k) { s_rawPerLogical = (k > 0.0f) ? k : 1.0f; }
+void armScrollRegion(Rectangle area) {
+    const float k = s_rawPerLogical;
+    s_scrollArm = {area.x * k, area.y * k, area.width * k, area.height * k};
+    s_scrollArmed = true;
+}
 bool dragScrolling() { return s_dragScrolling; }
 float takeDragScroll() { const float n = s_dragNotches; s_dragNotches = 0.0f; return n; }
 

@@ -133,7 +133,7 @@ inline constexpr Def kCatalog[] = {
     {"mp_join", "ACH_MP_JOIN", "Other Humans Exist", "Join a multiplayer game.", "social", "mp_games_joined", 1.0, 0, 0, false, "", 43},
     {"mp_10", "ACH_MP_10", "Regular at the Table", "Join 10 multiplayer games.", "social", "mp_games_joined", 10.0, 3, 0, false, "mp_join", 43},
     {"mp_turns_100", "ACH_MP_TURNS_100", "Waiting for Dave to End His Turn", "Play 100 multiplayer turns.", "social", "mp_turns", 100.0, 4, 0, false, "mp_join", 1},
-    {"map_editor", "ACH_MAP_EDITOR", "I Can Do Better Than God", "Save a project in the map editor.", "creator", "map_projects_saved", 1.0, 0, 0, false, "", 49},
+    {"map_editor", "ACH_MAP_EDITOR", "Redraw the World", "Save a project in the map editor.", "creator", "map_projects_saved", 1.0, 0, 0, false, "", 49},
     {"map_editor_20", "ACH_MAP_EDITOR_20", "Continental Drift, Manual Edition", "Save 20 map editor projects.", "creator", "map_projects_saved", 20.0, 2, 0, false, "map_editor", 49},
     {"timelapse", "ACH_TIMELAPSE", "Director's Cut", "Export a timelapse of your world.", "creator", "timelapses", 1.0, 0, 0, false, "", 50},
     {"translator", "ACH_TRANSLATOR", "Dragoman's Apprentice", "Translate a map to another game with the launcher's map translator.", "creator", "maps_translated", 1.0, 0, 0, false, "", 33},

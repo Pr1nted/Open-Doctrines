@@ -855,7 +855,7 @@ private:
     void sheetScroll(Rectangle list, float contentH, int& scroll, float step = 72);
     bool sheetButton(Rectangle r, const char* label, bool enabled = true, bool on = false, int fs = 17,
                      const Rectangle* within = nullptr);   // the scrolled list it is in
-    int  m_sheetScroll[3] = {};          ///< the lists of whichever sheet is open
+    int  m_sheetScroll[4] = {};          ///< the lists of whichever sheet is open
     /** A map in a sheet: where it looks. Zoom 1 is the width of the world. */
     struct SheetMap {
         float x = 0, y = 0, zoom = 1;    ///< the map pixel at the top left
@@ -1645,10 +1645,11 @@ private:
     std::vector<MpPolicyOp> m_mpPolicyOps;
     /** Designer and production actions taken on a client this turn, for the host. */
     struct MpAirOp {
-        std::string op;            // "design" | "delete_design" | "order" | "cancel"
+        std::string op;            // "design" | "delete_design" | "order" | "cancel" | "rebase" | "scrap"
         odair::Design design;      // "design"
         int id = 0;                // design id ("delete_design", "order") or order id ("cancel")
-        int qty = 0, pid = 0;      // "order"
+        int qty = 0, pid = 0;      // "order", "rebase", "scrap"
+        int from = 0;              // "rebase": the airfield they leave
         int order = 0;             // "order"/"mission": the id it got HERE, so a same-turn cancel can drop it
         odair::Mission mission;    // "mission"
     };
@@ -1931,6 +1932,7 @@ private:
     bool        m_mpBindAll = false;
     bool        m_mpListed = false;
     bool        m_mpFog = false;     // host screen: the new world has fog of war
+    bool        m_mpAtrocities = false;   // host screen: the new world allows mass killing
     int         m_mpMaxPlayers = 8;
 
     /**
@@ -2826,6 +2828,12 @@ public:
         // GetWindowScaleDPI() would be wrong here, not just redundant: under
         // SDL3 it reports the display's content scale, 1.5 on a 150% Windows
         // panel, while the pointer is already in the framebuffer's pixels.
+        return 1.0f;
+#elif defined(PLATFORM_ANDROID)
+        // Touch arrives in surface pixels, which is what the screen is. This
+        // was 1 through the flag test above until Android stopped setting the
+        // flag (Game::init, the scissor fix); without this line it would fall
+        // to GetWindowScaleDPI() and land every tap ~3x from the finger.
         return 1.0f;
 #elif defined(__APPLE__)
         // And with the flag off it is still one here: macOS hands back logical
@@ -3821,6 +3829,105 @@ public:
     void beginExile(int cid);
     void exileTakeProvince(int pid, int toCid);
     void reviveExile(int cid, const std::vector<int>& pids, bool raiseGarrison);
+    // ── POPULATION ACTIONS (src/Game_Population.cpp) ──
+    //
+    // What a government can do to one community in one province: help it
+    // (integration, autonomy), move it with its consent (resettlement), or
+    // coerce it (relocation, expulsion, internment, mass killing). Coercion
+    // needs an authoritarian compass; mass killing also needs a world created
+    // with Atrocities on. Every coercive act is entered in the Remembrance
+    // record, and none of them is rewarded: no achievement, no score.
+    enum PopAction { POPA_NONE = 0, POPA_INTEGRATE, POPA_AUTONOMY, POPA_RESETTLE,
+                     POPA_RELOCATE, POPA_EXPEL, POPA_INTERN, POPA_KILL, POPA_COUNT,
+                     POPA_EXCHANGE = 50 };   // a treaty term, never an order: Remembrance only
+    /** Integration, autonomy and internment last until cancelled. */
+    struct PopProgramme { int cid = 0, pid = 0, kind = 0, sinceTurn = 0, entry = -1; std::string group; };
+    /** Resettlement, relocation, expulsion and killing resolve at the turn's end. */
+    struct PopOrder {
+        int cid = 0, pid = 0, kind = 0, dstPid = 0;
+        std::string group;
+        float share = -1.0f, deathRate = -1.0f;   // a historical event's own figures; -1 = the action's
+        std::string eventId;                      // set for a historical event
+    };
+    struct RemembranceEntry {
+        int turn = 0, pid = 0, kind = 0;
+        std::string date, perpetratorIso, perpetrator, group, place, eventId;
+        long long dead = 0, displaced = 0;
+    };
+    std::vector<PopProgramme> m_popProgrammes;
+    std::vector<PopOrder> m_popOrders;
+    std::vector<RemembranceEntry> m_remembrance;
+    std::set<std::string> m_historyFired;          // historical events that fired or were offered
+    bool m_atrocities = false;                     // this world allows mass killing as a choice
+    bool m_newWorldAtrocities = false;             // the choice for the world being created
+    bool m_newWorldDialogAtrocities = false;
+    std::string m_worldMapName;                    // the map's metadata name ("The Gathering Storm")
+    std::string m_worldStartDate;                  // its map_date, as the world began
+    static const char* popActionName(int kind);
+    static bool popActionCoercive(int kind) { return kind >= POPA_RELOCATE; }
+    static bool popActionLasts(int kind) { return kind == POPA_INTEGRATE || kind == POPA_AUTONOMY || kind == POPA_INTERN; }
+    static bool popActionNeedsDestination(int kind) { return kind == POPA_RESETTLE || kind == POPA_RELOCATE; }
+    /** Why `cid` cannot do this now, or "" if it can. */
+    std::string popActionProblem(int cid, int pid, const std::string& group, int kind, int dstPid) const;
+    /** What it costs, in money, now (one-shot) or per turn (a programme). */
+    double popActionCost(int cid, int pid, const std::string& group, int kind) const;
+    bool issuePopAction(int cid, int pid, const std::string& group, int kind, int dstPid);
+    bool cancelPopAction(int cid, int pid, const std::string& group, int kind);
+    /** The action ordered or running for this group here, POPA_NONE if none. */
+    int  popActionFor(int cid, int pid, const std::string& group) const;
+    long long groupPopIn(int pid, const std::string& group) const;
+    /** The country whose own people `group` are, other than `notCid`; 0 if none. */
+    int  kinStateOf(const std::string& group, int notCid) const;
+    /** Where an expulsion from `pid` would send `group`: the nearest province of
+     *  its kin state, else the nearest foreign one. 0 if there is nowhere. */
+    int  expulsionDestination(int pid, const std::string& group, int cid) const;
+    /** A treaty's population exchange: each side's majority people living on
+     *  the other side's land go home. Returns {a's people sent to b, b's to a}
+     *  as estimates when `apply` is false, as moved when true. */
+    std::pair<long long, long long> populationExchange(int a, int b, bool apply);
+    void processPopulationActions();
+    void executePopOrder(const PopOrder& o);
+    void recordRemembrance(int cid, int pid, const std::string& group, int kind,
+                           long long dead, long long displaced, const std::string& eventId);
+    void popConsequences(int cid, int pid, const std::string& group, int kind);
+    /** Historical events: see the table in Game_Population.cpp. */
+    void processHistoricalEvents();
+    void applyHistoricalEvent(int index, bool byPlayer);
+    int  historicalEventCount() const;
+    int  historicalEventIndex(const std::string& id) const;
+    /** Whether a player may carry this event out in this world: an event with
+     *  a killing in it needs Atrocities on. Refusing is always possible. */
+    bool historicalEventChoosable(int index) const;
+    /** The "?" beside a coercive option: hovering it says the game does not
+     *  condone what the option does. Returns whether it is hovered. */
+    bool drawPopHelp(float x, float y, float size);
+    void drawPopulationActions();                  // the overlay
+    void drawPopHelpTip();                         // the "?" text, drawn last so nothing covers it
+    Vector2 m_popHelpTipAt{-1.0f, -1.0f};
+    static const char* historicalEventTitle(const std::string& id);
+    static const char* historicalEventText(const std::string& id);
+    void drawRemembrance();
+    int   m_popActionsPid = 0;                     // the overlay is open on this province
+    std::string m_popActionsGroup;
+    int   m_popActionsKind = 0;                    // chosen, waiting for a destination
+    float m_popActionsScroll = 0.0f;
+    bool  m_showRemembrance = false;
+    float m_remembranceScroll = 0.0f;
+    struct MpPopOp { int kind = 0, pid = 0, dst = 0; std::string group; bool cancel = false; };
+    std::vector<MpPopOp> m_mpPopOps;
+    nlohmann::json popStateJson() const;
+    void popStateFromJson(const nlohmann::json& j);
+
+    /** A government in exile given ground by treaty: no longer in exile, and
+     *  at peace with whoever handed it over. See applyCeasefireTerms. */
+    void restoreExileByTreaty(int cid);
+    /** The country a deal's ceded ground goes to: `iso` if it names one that
+     *  can receive land (any map country, alive, dead or in exile), else
+     *  `fallbackCid`. Never a sentinel or a rebel. */
+    int  cessionRecipient(const std::string& iso, int fallbackCid) const;
+    /** Countries that can be named as a cession's recipient in a deal between
+     *  these two: everyone else on the map, exiles first, then by name. */
+    std::vector<int> cessionCandidates(int a, int b) const;
     int exileForUprising(const std::vector<int>& faction) const;
     std::vector<int> exileHeldHomeland(const ExileState& e) const;
     bool exileCanBack(const ExileState& e, int backerCid) const;
@@ -7384,8 +7491,17 @@ private:
      *  push, which is all sim::apply may do. queueAirOrder is the two in a row. */
     bool  prepareAirOrder(int countryId, int designId, int qty, int pid, odair::Order& out);
     void  addAirOrder(const odair::Order& o);
-    /** Cancel one of this country's orders; refunds what it paid. */
+    /** Cancel one of this country's orders; refunds what it paid. A rebase
+     *  goes back to the airfield it left, if that is still an airfield of ours. */
     bool  cancelAirOrder(int countryId, int orderId);
+    /** Why `qty` of a design at `fromPid` cannot fly to `toPid`, or "". */
+    std::string airRebaseProblem(int countryId, int fromPid, int designId, int qty, int toPid) const;
+    /** Move aircraft between two of this country's airfields: they leave now
+     *  and land next turn, as an Order with fromPid set. */
+    bool  rebaseAircraft(int countryId, int fromPid, int designId, int qty, int toPid);
+    /** Scrap up to `qty` free aircraft of a design at `pid`. No refund; the
+     *  upkeep stops at once. Returns how many were scrapped. */
+    int   scrapAircraft(int countryId, int pid, int designId, int qty);
     /** Once per turn: deliver orders, and lose aircraft whose airfield was lost. */
     void  processAirProduction();
     /** cid -> running cost of its aircraft, before the air budget. */
@@ -7406,6 +7522,9 @@ private:
     int   aircraftAvailable(int pid, int countryId, int designId, int exceptMission = 0) const;
     odair::PackageStats missionPackage(const odair::Mission& m) const;
     std::string missionProblem(const odair::Mission& m) const;
+    // Whether aircraft at basePid reach targetPid. A neighbouring province
+    // always counts, whatever the centres say.
+    bool airReaches(int basePid, int targetPid, float km, float range, bool patrol) const;
     int   shipNearForStrike(const odair::Mission& m) const;
     bool  queueAirMission(odair::Mission m);
     /** queueAirMission's two halves, as for orders: normalise, check and give
@@ -7455,6 +7574,7 @@ private:
     std::string m_airDesignMsg;             ///< the last save/delete verdict, shown under the buttons
     int   m_airOrderQty = 4;
     int   m_airOrderField = 0;              ///< chosen destination airfield, 0 = first eligible
+    int   m_airRebaseTo = 0;                ///< the sheet's "Rebase to" airfield, 0 = first other one
     struct { int designId = 0, qty = 0, pid = 0; } m_airLastOrder;   ///< for "same again"
     /** Choose an airfield in the production page (the Air view's shortcut). */
     /** Open the Army panel on an air page (2 production, 1 designer) with this airfield chosen. */
@@ -7758,6 +7878,16 @@ private:
     std::vector<int> m_ceasefireOurReleaseProvs;
     std::string m_ceasefireTheirReleaseTag;
     std::vector<int> m_ceasefireTheirReleaseProvs;
+    /** Who each side's ceded provinces go to, as an ISO; empty = the other
+     *  party. See CeasefireTerms::ourProvsTo. */
+    std::string m_ceasefireOurProvsTo;
+    std::string m_ceasefireTheirProvsTo;
+    bool        m_ceasefirePopExchange = false;   // the deal includes a population exchange
+    int   m_dealRecipientPick = 0;      ///< 1 or 2 while choosing the recipient for our / their provinces
+    float m_dealRecipientScroll = 0.0f;
+    std::string m_dealRecipientQuery;   ///< typed into the chooser's search box
+    /** The recipient chooser, over whichever deal screen is open. True while it is up. */
+    bool  drawDealRecipientPicker();
     std::vector<int> m_ceasefireOurDropClaims;  // claims we drop (province IDs)
     std::vector<int> m_ceasefireTheirDropClaims; // claims they drop (province IDs)
     // Inline map state for ceasefire screen

@@ -197,6 +197,55 @@ void Game::exileTakeProvince(int pid, int toCid) {
 // The exile returns. `pids` become its own; it is at war with every country
 // that held any of them, and allied to its backer. The record of the exile
 // ends here -- if it falls again, it starts a new one.
+// ── RESTORED BY TREATY ──
+//
+// A peace or trade deal may hand ground to a third country, and that country
+// may be a government in exile -- the point of liberating a neighbour. The
+// ground has already moved (applyCeasefireTerms does that, with the treaty's
+// own bookkeeping); this is what reviveExile does BESIDES moving ground, minus
+// the war: a return by treaty is not a rising, and the side that signed it
+// away is not its enemy for having done so.
+void Game::restoreExileByTreaty(int cid) {
+    auto it = m_exiles.find(cid);
+    if (it == m_exiles.end()) return;
+    Country* c = m_countries.getCountry(cid);
+    if (!c) return;
+    const ExileState e = it->second;
+    if (e.awaitingCredit && m_ai && !e.homeland.empty()) m_ai->exileCredit(cid, 1.0f, true);
+    m_eliminatedCids.erase(cid);
+    const Country* backer = e.backerCid > 0 ? m_countries.getCountry(e.backerCid) : nullptr;
+    if (backer)
+        for (int pid : e.homeland) revokeClaim(backer->isoA3, pid);
+    for (int pid : e.homeland) {
+        const Province* p = m_provinces.getProvinceById(pid);
+        if (p && p->countryId != cid) grantClaim(c->isoA3, pid);
+    }
+    addNotification(TextFormat(T("%s returns from exile by treaty"), od::i18n::properName(c->name).c_str()),
+                    Color{230, 210, 140, 255}, 8.0f);
+    if (m_config.aiDebug || m_aiTraining) printf("[EXILE] %s restored by treaty\n", c->isoA3.c_str());
+    m_exiles.erase(it);
+}
+
+int Game::cessionRecipient(const std::string& iso, int fallbackCid) const {
+    if (iso.empty()) return fallbackCid;
+    const Country* c = m_countries.getCountryByCode(iso);
+    if (!c || c->id <= 0 || c->id >= REBEL_CID_MIN) return fallbackCid;
+    return c->id;
+}
+
+std::vector<int> Game::cessionCandidates(int a, int b) const {
+    std::vector<int> out;
+    for (const auto& [cid, c] : m_countries.getAll())
+        if (cid > 0 && cid < REBEL_CID_MIN && cid != a && cid != b) out.push_back(cid);
+    std::sort(out.begin(), out.end(), [&](int x, int y) {
+        const bool ex = m_exiles.count(x) > 0, ey = m_exiles.count(y) > 0;
+        if (ex != ey) return ex;
+        return od::i18n::properName(m_countries.getCountry(x)->name) <
+               od::i18n::properName(m_countries.getCountry(y)->name);
+    });
+    return out;
+}
+
 void Game::reviveExile(int cid, const std::vector<int>& pids, bool raiseGarrison) {
     auto it = m_exiles.find(cid);
     if (it == m_exiles.end() || pids.empty()) return;

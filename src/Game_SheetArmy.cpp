@@ -587,6 +587,91 @@ void Game::drawAirProductionSheet(Rectangle c) {
     }
     y = shop.y + shop.height + 28;
 
+    // ── Based at the chosen field: rebase and scrap ──
+    //
+    // The chosen airfield is "Deliver to" for production and "from" here, so
+    // a rebase needs a destination of its own: one cycler for the section,
+    // and the Quantity above for how many. A player asked how to move
+    // aircraft between airfields and whether they could be scrapped.
+    {
+        std::vector<int> others;
+        for (int pid : fields) if (pid != m_airOrderField) others.push_back(pid);
+        if (std::find(others.begin(), others.end(), m_airRebaseTo) == others.end())
+            m_airRebaseTo = others.empty() ? 0 : others[0];
+        fitted(std::string(T("Based at")) + " " + place(m_airOrderField), rx, y, rw * 0.45f, 22, WHITE);
+        if (!others.empty()) {
+            const int at = (int)(std::find(others.begin(), others.end(), m_airRebaseTo) - others.begin());
+            const float nw = std::min(rw * 0.30f, 260.0f), x2 = rx + rw - 36, x1 = x2 - nw - 40;
+            if (sheetButton({x1, y - 4, 36, 30}, "<", others.size() > 1, false, 16)) {
+                m_airRebaseTo = others[(size_t)((at + (int)others.size() - 1) % (int)others.size())];
+                Audio::get().playSfx("click_light");
+            }
+            if (sheetButton({x2, y - 4, 36, 30}, ">", others.size() > 1, false, 16)) {
+                m_airRebaseTo = others[(size_t)((at + 1) % (int)others.size())];
+                Audio::get().playSfx("click_light");
+            }
+            const std::string to = place(m_airRebaseTo);
+            const float tw = std::min(nw, (float)MeasureText(to.c_str(), 16));
+            fitted(to, x1 + 40 + (nw - tw) / 2, y + 2, nw, 16, kInk);
+            right(T("Rebase to"), x1 - 10, y + 2, 16, kDim);
+        }
+        DrawRectangleRec({rx, y + 34, rw, 2}, kEdge);
+        y += 36;
+        std::vector<odair::Squadron> here;
+        if (auto it = m_provinceAircraft.find(m_airOrderField); it != m_provinceAircraft.end())
+            for (const odair::Squadron& q : it->second)
+                if (q.countryId == cid && q.count > 0) here.push_back(q);
+        const float bh = 50;
+        if (here.empty()) {
+            DrawText(T("None yet."), (int)rx, (int)y + 10, 17, kDim);
+            y += 40;
+        } else {
+            const Rectangle box{rx, y, rw, std::min(here.size() * bh, std::max(bh, (bottom - y) * 0.45f))};
+            sheetScroll(box, here.size() * bh, m_sheetScroll[3]);
+            const float bw2 = rw - (here.size() * bh > box.height ? 14 : 0);
+            BeginScissorMode((int)box.x, (int)box.y, (int)box.width, (int)box.height);
+            struct { int kind = 0, design = 0, qty = 0; } act;   // 1 rebase, 2 scrap
+            for (size_t i = 0; i < here.size(); ++i) {
+                const odair::Squadron& q = here[i];
+                const float ry = box.y + i * bh - m_sheetScroll[3];
+                if (ry > box.y + box.height || ry + bh < box.y) continue;
+                const odair::Design* d = airDesign(cid, q.designId);
+                const int free = aircraftAvailable(m_airOrderField, cid, q.designId);
+                const int n = std::min(m_airOrderQty, free);
+                const std::string why = n <= 0 ? std::string("No aircraft free")
+                                      : m_airRebaseTo <= 0 ? std::string("Pick another airfield")
+                                      : airRebaseProblem(cid, m_airOrderField, q.designId, n, m_airRebaseTo);
+                const std::string what =
+                    free < q.count ? std::string(TextFormat(T("%d %s (%d on missions)"), q.count,
+                                                            d ? d->name.c_str() : "?", q.count - free))
+                                   : std::string(TextFormat("%d %s", q.count, d ? d->name.c_str() : "?"));
+                const float ty = ry + (why.empty() ? 15 : 7);
+                fitted(what, rx, ty, rw * 0.50f, 18, kInk);
+                int more = 0;
+                const bool numbered = std::sscanf(why.c_str(), "Room for %d more", &more) == 1;
+                if (!why.empty())
+                    fitted(numbered ? TextFormat(T("Room for %d more there"), more) : T(why.c_str()), rx, ry + 29,
+                           rw * 0.55f, 14, bad, 10);
+                const float sx = rx + bw2 - rw * 0.15f, gx = sx - 8 - rw * 0.27f;
+                if (sheetButton({gx, ry + 8, rw * 0.27f, 34},
+                                TextFormat(T("Rebase %d to %s"), std::max(n, 0), place(m_airRebaseTo).c_str()),
+                                why.empty(), false, 15, &box))
+                    act = {1, q.designId, n};
+                if (sheetButton({sx, ry + 8, rx + bw2 - sx, 34}, TextFormat(T("Scrap %d"), std::max(n, 0)), n > 0,
+                                false, 15, &box))
+                    act = {2, q.designId, n};
+                DrawRectangleRec({rx, ry + bh - 1, bw2, 1}, kRule);
+            }
+            EndScissorMode();
+            // After the walk: both change the list just drawn.
+            if (act.kind == 1 && rebaseAircraft(cid, m_airOrderField, act.design, act.qty, m_airRebaseTo))
+                Audio::get().playSfx("confirm");
+            if (act.kind == 2 && scrapAircraft(cid, m_airOrderField, act.design, act.qty) > 0)
+                Audio::get().playSfx("confirm");
+            y = box.y + box.height + 28;
+        }
+    }
+
     // ── On order ──
     DrawText(T("On order"), (int)rx, (int)y, 22, WHITE);
     if (again) {
@@ -616,11 +701,15 @@ void Game::drawAirProductionSheet(Rectangle c) {
         const odair::Design* d = airDesign(cid, o.designId);
         const odair::Structure* st = airStructureAt(o.pid);
         const bool waits = st && !odair::usable(*st);
-        fitted(TextFormat(T("%d x %s to %s"), o.quantity, d ? d->name.c_str() : "?", place(o.pid).c_str()), rx, ry + 12, rw * 0.46f, 17, kInk);
+        fitted(o.fromPid > 0 ? std::string(TextFormat(T("%d x %s rebasing from %s to %s"), o.quantity,
+                                                     d ? d->name.c_str() : "?", place(o.fromPid).c_str(), place(o.pid).c_str()))
+                             : std::string(TextFormat(T("%d x %s to %s"), o.quantity, d ? d->name.c_str() : "?", place(o.pid).c_str())),
+               rx, ry + 12, rw * 0.46f, 17, kInk);
         fitted(waits ? std::string(T("paused: airfield out of service")) : std::string(TextFormat(T("%d turns left"), o.turnsLeft)),
                rx + rw * 0.49f, ry + 13, rw * 0.27f, 16, waits ? bad : kDim);
         const float bx = rx + rw * 0.78f;
-        if (sheetButton({bx, ry + 5, rx + qw - bx, 31}, TextFormat(T("Cancel (+%.0f)"), o.paid), true, false, 16, &queue))
+        if (sheetButton({bx, ry + 5, rx + qw - bx, 31},
+                        o.fromPid > 0 ? T("Recall") : TextFormat(T("Cancel (+%.0f)"), o.paid), true, false, 16, &queue))
             cancel = o.id;
         DrawRectangleRec({rx, ry + oh - 1, qw, 1}, kRule);
     }

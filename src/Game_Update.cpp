@@ -334,6 +334,19 @@ void Game::update(float dt) {
         return;
     }
 
+    // The population overlay and the Remembrance record: modal; they answer
+    // their own clicks where they are drawn. Escape steps back one level.
+    if (m_popActionsPid || m_showRemembrance) {
+        if (m_renderer) { m_renderer->setPaused(true); m_renderer->update(dt); }
+        if (IsKeyPressed(KEY_ESCAPE)) {
+            if (m_showRemembrance) m_showRemembrance = false;
+            else if (m_popActionsKind) m_popActionsKind = 0;
+            else m_popActionsPid = 0;
+            if (!m_popActionsPid && !m_showRemembrance && m_renderer) m_renderer->setPaused(false);
+        }
+        return;
+    }
+
     // Block updates and handle ESC when ceasefire screen is active
     if (m_inCeasefireScreen) {
         if (!sidebarClickedPastSheet()) {

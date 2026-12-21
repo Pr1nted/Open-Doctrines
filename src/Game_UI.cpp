@@ -102,7 +102,8 @@ CeasefireLayout ceasefireLayout(const PopupEntry& p) {
 
     CeasefireLayout L{};
     L.termsY = 60 + lines * 22 + 14;                  // title, message, divider
-    const int rowsH = (24 + 3 * 20) + 10 + (24 + 3 * 20);   // two sections
+    int rowsH = (24 + 3 * 20) + 10 + (24 + 3 * 20);   // two sections
+    if (p.terms.popExchange) rowsH += 10 + 24 + 20;   // and the exchange, when there is one
     L.mapY   = L.termsY + rowsH + 12;
     L.mapH   = 150;
     // map, gap, "Hide full terms", the Accept/Reject row, bottom margin
@@ -120,6 +121,7 @@ void popupGeometry(const PopupEntry& p, bool showTerms, int& w, int& h) {
         h = 260;
         // Longer letters: what an exile is, and what backing one commits you to.
         if (p.type == PopupType::EXILE || p.action == "exile_appeal") h = 330;
+        if (p.type == PopupType::HISTORY) { w = 600; h = 430; }
     }
 }
 
@@ -249,6 +251,14 @@ void Game::drawPopup() {
             section(TextFormat(T("%s gives you"), them.c_str()), Color{120, 210, 140, 255});
             row("Money",           gold(popup.terms.ourMoney));
             row("Provinces",       listOf(popup.terms.ourProvs));
+            // Ground offered to somebody else is not offered to you, and the
+            // panel says so rather than letting it read as a gift.
+            auto toRow = [&](const std::string& iso, const std::vector<int>& provs) {
+                if (iso.empty() || provs.empty()) return;
+                const Country* rc = m_countries.getCountryByCode(iso);
+                row("Goes to", rc ? od::i18n::properName(rc->name) : iso);
+            };
+            toRow(popup.terms.ourProvsTo, popup.terms.ourProvs);
             row("Claims dropped",  listOf(popup.terms.ourDropClaims));
             {
                 const std::string r = releaseRow(popup.terms.ourReleaseTag,
@@ -259,14 +269,20 @@ void Game::drawPopup() {
             section(TextFormat(T("%s asks from you"), them.c_str()), Color{225, 130, 120, 255});
             row("Money",           gold(popup.terms.theirMoney));
             row("Provinces",       listOf(popup.terms.theirProvs));
+            toRow(popup.terms.theirProvsTo, popup.terms.theirProvs);
             row("Claims to drop",  listOf(popup.terms.theirDropClaims));
             {
                 const std::string r = releaseRow(popup.terms.theirReleaseTag,
                                                  popup.terms.theirReleaseProvs);
                 if (!r.empty()) row("You set free", r);
             }
+            if (popup.terms.popExchange) {
+                ty += 10;
+                section(T("Population exchange"), Color{220, 200, 140, 255});
+                row("Both ways", T("their people living with you go to them; yours come home"));
+            }
 
-            if (popup.terms.ourProvs.empty() && popup.terms.theirProvs.empty() &&
+            if (!popup.terms.popExchange && popup.terms.ourProvs.empty() && popup.terms.theirProvs.empty() &&
                 popup.terms.ourMoney == 0 && popup.terms.theirMoney == 0 &&
                 popup.terms.ourReleaseProvs.empty() && popup.terms.theirReleaseProvs.empty() &&
                 popup.terms.ourDropClaims.empty() && popup.terms.theirDropClaims.empty()) {
@@ -335,6 +351,26 @@ void Game::drawPopup() {
             const int lw = MeasureText(lbl, 18);
             DrawText(lbl, (int)(r.x + (btnW - lw) / 2), (int)(r.y + 10), 18, WHITE);
         }
+    } else if (popup.type == PopupType::HISTORY) {
+        // ── WHAT HAPPENED HERE, AND WHAT YOU WILL DO ──
+        // Refusing is the first button and is always there. Carrying it out
+        // is offered only where the world allows it, with the "?" beside it.
+        const bool can = historicalEventChoosable(historicalEventIndex(popup.action));
+        const int bw = 200;
+        Rectangle refuse = {(float)(can ? popX + popW / 2 - bw - 10 : popX + (popW - bw) / 2), (float)btnY, (float)bw, (float)btnH};
+        Rectangle carry  = {(float)(popX + popW / 2 + 10), (float)btnY, (float)bw, (float)btnH};
+        const Vector2 mouse = getMouse();
+        for (int i = 0; i < (can ? 2 : 1); ++i) {
+            const Rectangle r = i == 0 ? refuse : carry;
+            const bool hover = CheckCollisionPointRec(mouse, r);
+            DrawRectangleRounded(r, 0.15f, 6, hover ? Color{60, 60, 80, 255} : Color{40, 40, 60, 220});
+            DrawRectangleRoundedLines(r, 0.15f, 6, Color{90, 90, 110, 200});
+            const char* lbl = i == 0 ? T("Refuse") : T("Carry it out");
+            const int lw = MeasureText(lbl, 18);
+            DrawText(lbl, (int)(r.x + (bw - lw) / 2), (int)(r.y + 10), 18, WHITE);
+        }
+        if (can) { drawPopHelp(carry.x + carry.width + 8, carry.y + 10, 20); drawPopHelpTip(); }
+        else DrawText(T("Atrocities are off in this world."), popX + 30, btnY - 26, 14, Color{150, 150, 165, 255});
     } else if (popup.type == PopupType::CAMPAIGN_END) {
         // The campaign is decided, the world is not: either keep playing it
         // or leave. Same buttons as every other two-way popup.
@@ -559,6 +595,21 @@ void Game::updatePopup() {
             m_popupRefusalReason = REFUSE_NONE;
             // The exile carries on either way; spectating hands it to the AI.
             if (!lead) exileBecomeSpectator();
+        }
+    } else if (popup.type == PopupType::HISTORY) {
+        const int idx = historicalEventIndex(popup.action);
+        const bool can = historicalEventChoosable(idx);
+        const int bw = 200;
+        Rectangle refuse = {(float)(can ? popX + popW / 2 - bw - 10 : popX + (popW - bw) / 2), (float)btnY, (float)bw, (float)btnH};
+        Rectangle carry  = {(float)(popX + popW / 2 + 10), (float)btnY, (float)bw, (float)btnH};
+        const bool doIt = can && CheckCollisionPointRec(mouse, carry);
+        if (doIt || CheckCollisionPointRec(mouse, refuse)) {
+            Audio::get().playSfx("click_light");
+            m_popupQueue.erase(m_popupQueue.begin());
+            m_popupShowTerms = false;
+            m_popupRefusalReason = REFUSE_NONE;
+            if (doIt) applyHistoricalEvent(idx, true);
+            else printf("[HISTORY] the player refused %s\n", popup.action.c_str());
         }
     } else if (popup.type == PopupType::CAMPAIGN_END) {
         Rectangle keepBtn = {(float)(popX + popW / 2 - btnW - 10), (float)btnY, (float)btnW, (float)btnH};
@@ -958,6 +1009,13 @@ void Game::updateCeasefireTermsMap(Rectangle slot) {
 }
 
 void Game::drawCeasefireScreen() {
+    // The recipient chooser replaces the deal while it is up, on either
+    // screen, so nothing underneath can take a click meant for a row of it.
+    if (m_dealRecipientPick) {
+        DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 230});
+        drawDealRecipientPicker();
+        return;
+    }
     if (sheetsOn()) { drawDealSheet(); return; }
     // Full-screen ceasefire/peace negotiation UI
     DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 220});
@@ -1253,10 +1311,37 @@ void Game::drawCeasefireScreen() {
     // ── Summary ──
     DrawText(T("Summary"), sbX + 8, curY, 13, hexToColor(m_config.accent()));
     curY += 18;
+    // Where each side's ground goes: the other party unless a third is named.
+    // Clicked here rather than in updateCeasefireScreen, which would have to
+    // mirror this summary's layout line for line.
+    auto goesTo = [&](int k, const std::string& to, const std::string& partyIso) {
+        const Country* rc = m_countries.getCountryByCode(to.empty() ? partyIso : to);
+        const std::string label = TextFormat(T("Goes to: %s"), rc ? od::i18n::properName(rc->name).c_str() : "?");
+        const Rectangle r{(float)(sbX + 16), (float)curY - 1, (float)(MeasureText(label.c_str(), 11) + 12), 15};
+        const bool hov = CheckCollisionPointRec(mouse, r);
+        DrawRectangleRec(r, hov ? Color{60, 60, 80, 220} : Color{35, 35, 48, 200});
+        DrawText(label.c_str(), (int)r.x + 6, curY + 1, 11, hov ? WHITE : Color{200, 200, 215, 255});
+        if (hov && clickReleasedHere()) { m_dealRecipientPick = k; m_dealRecipientScroll = 0; m_dealRecipientQuery.clear(); }
+        curY += 17;
+    };
     DrawText(TextFormat(T("Cede: %d province(s)"), (int)m_ceasefireOurProvs.size()), sbX + 8, curY, 11, Color{120, 180, 255, 255}); curY += 16;
+    if (!m_ceasefireOurProvs.empty()) goesTo(1, m_ceasefireOurProvsTo, m_ceasefireTargetIso);
     DrawText(TextFormat(T("Demand: %d province(s)"), (int)m_ceasefireTheirProvs.size()), sbX + 8, curY, 11, Color{255, 180, 80, 255}); curY += 16;
+    if (!m_ceasefireTheirProvs.empty()) {
+        const Country* me = m_countries.getCountry(m_playerCountryId);
+        goesTo(2, m_ceasefireTheirProvsTo, me ? me->isoA3 : std::string());
+    }
     DrawText(TextFormat(T("Drop our claims: %d"), (int)m_ceasefireOurDropClaims.size()), sbX + 8, curY, 11, Color{255, 100, 100, 255}); curY += 16;
     DrawText(TextFormat(T("They drop claims: %d"), (int)m_ceasefireTheirDropClaims.size()), sbX + 8, curY, 11, Color{220, 130, 220, 255}); curY += 16;
+    {   // A population exchange: one switch, both directions (CeasefireTerms::popExchange).
+        const char* lbl = m_ceasefirePopExchange ? T("Exchange populations: yes") : T("Exchange populations: no");
+        const Rectangle r{(float)(sbX + 8), (float)curY - 1, (float)(MeasureText(lbl, 11) + 12), 15};
+        const bool hov = CheckCollisionPointRec(mouse, r);
+        DrawRectangleRec(r, m_ceasefirePopExchange ? Color{80, 70, 40, 230} : hov ? Color{60, 60, 80, 220} : Color{35, 35, 48, 200});
+        DrawText(lbl, (int)r.x + 6, curY + 1, 11, hov ? WHITE : Color{200, 200, 215, 255});
+        if (hov && clickReleasedHere()) m_ceasefirePopExchange = !m_ceasefirePopExchange;
+        curY += 17;
+    }
     // ── AND WHETHER WHAT IS PICKED IS ACTUALLY A NATION ──
     //
     // Said here, while it can still be fixed. A release that is too small or
@@ -1313,6 +1398,10 @@ void Game::updateCeasefireScreen() {
     // Where the theme drew this part (.odmenu phase 5). Hidden, only Escape.
     MenuInputScope inBody(this, "hud_top", "hud_ceasefire");
     if (!inBody.live && !IsKeyPressed(KEY_ESCAPE)) return;
+    if (m_dealRecipientPick) {                 // Escape closes the chooser, not the deal
+        if (IsKeyPressed(KEY_ESCAPE)) m_dealRecipientPick = 0;
+        return;
+    }
     if (IsKeyPressed(KEY_ESCAPE)) {
         closeDeal();
         return;
@@ -1608,6 +1697,24 @@ std::string Game::saveStateJson() {
         entry["ammoType"] = sb.ammoType;
         j["pendingShipBombardOrders"].push_back(entry);
     }
+    // ── THE FLEET, WHOLE ──
+    //
+    // Ships cannot be rebuilt from the turn deltas. A delta compares ships by
+    // index against the start of the turn, so it never records a boat deleted
+    // by a landing (mid-turn) or a ship launched by a yard (past the old end),
+    // and every later index points at the wrong hull. A world reloaded after
+    // either had landed boats back at sea and moves, damage and owners applied
+    // one ship along -- a sunk ship's -6 health, read back as a byte, showed
+    // as 250% on a live one. So the fleet is written here as it stands, and
+    // read back over whatever the replay produced. [owner, type, lat, lon,
+    // health, crew, turnsUnmaintained, dockedTurns, wearCarry].
+    {
+        nlohmann::json fleet = nlohmann::json::array();
+        for (const NavyShip& s : m_ships)
+            fleet.push_back({s.countryId, s.type, s.lat, s.lon, s.health, s.crew,
+                             s.turnsUnmaintained, s.dockedTurns, s.wearCarry});
+        j["fleet"] = std::move(fleet);
+    }
     for (auto& sd : m_pendingShipDisembarks) {
         nlohmann::json entry;
         entry["shipIndex"] = sd.shipIndex;
@@ -1863,8 +1970,10 @@ std::string Game::saveStateJson() {
         }
     }
     for (const odair::Order& o : m_airOrders) {
-        j["airOrders"].push_back({{"id", o.id}, {"c", o.countryId}, {"d", o.designId}, {"q", o.quantity},
-                                  {"p", o.pid}, {"t", o.turnsLeft}, {"paid", o.paid}});
+        nlohmann::json e = {{"id", o.id}, {"c", o.countryId}, {"d", o.designId}, {"q", o.quantity},
+                            {"p", o.pid}, {"t", o.turnsLeft}, {"paid", o.paid}};
+        if (o.fromPid > 0) e["f"] = o.fromPid;   // a rebase; absent on every production order
+        j["airOrders"].push_back(std::move(e));
     }
     if (m_nextAirOrderId > 1) j["airNextOrderId"] = m_nextAirOrderId;
     for (const odair::Mission& m : m_airMissions) j["airMissions"].push_back(airMissionJson(m));
@@ -1944,6 +2053,12 @@ std::string Game::saveStateJson() {
             arr.push_back(e);
         }
         j["districts"][std::to_string(cid)] = arr;
+    }
+    // Population actions, the Remembrance record, and the minority shares
+    // they change. See Game_Population.cpp.
+    {   // a named copy: range-for does not keep the temporary behind .items() alive
+        const nlohmann::json pop = popStateJson();
+        for (auto& [k, v] : pop.items()) j[k] = v;
     }
 
     // War weariness. Without this a save/load wipes the entire cost of every
@@ -2366,6 +2481,38 @@ void Game::loadStateJsonBody(const std::string& json) {
         }
     }
 
+    // The fleet as it stood when this was written (see saveStateJson). A save
+    // without it -- anything 1.4.0b or older wrote -- keeps the replayed one. processTurn
+    // writes this before it clears the turn's sunk ships, so they are cleared
+    // here the same way, which also moves the order indices just read.
+    if (j.contains("fleet") && j["fleet"].is_array()) {
+        std::vector<NavyShip> fleet;
+        bool ok = true;
+        for (const auto& e : j["fleet"]) {
+            if (!e.is_array() || e.size() < 6) { ok = false; break; }
+            NavyShip s;
+            s.countryId = e[0].get<int>();
+            s.type = e[1].get<std::string>();
+            s.lat = e[2].get<double>();
+            s.lon = e[3].get<double>();
+            s.health = e[4].get<int>();
+            s.crew = e[5].get<int>();
+            if (e.size() >= 9) {
+                s.turnsUnmaintained = e[6].get<int>();
+                s.dockedTurns = e[7].get<int>();
+                s.wearCarry = e[8].get<float>();
+            }
+            fleet.push_back(std::move(s));
+        }
+        if (ok) {
+            m_ships = std::move(fleet);
+            cleanupSunkShips();
+            LoadLog() << "  Fleet restored from state.json: " << m_ships.size() << " ships" << std::endl;
+        } else {
+            LoadLog() << "  state.json fleet is malformed; keeping the replayed ships" << std::endl;
+        }
+    }
+
     // Pending diplomatic actions
     if (j.contains("pendingDiplomaticActions")) {
         for (auto& entry : j["pendingDiplomaticActions"]) {
@@ -2629,6 +2776,7 @@ void Game::loadStateJsonBody(const std::string& json) {
                 o.turnsLeft = (int)std::clamp<long long>(num(e, "t", 1), 1, 100);
                 o.paid = e.is_object() && e.contains("paid") && e["paid"].is_number()
                              ? std::max(0.0f, e["paid"].get<float>()) : 0.0f;
+                o.fromPid = (int)std::max<long long>(0, num(e, "f", 0));
                 if (o.id > 0 && o.countryId > 0 && o.designId > 0 && o.quantity > 0 && o.pid > 0) {
                     m_airOrders.push_back(o);
                     m_nextAirOrderId = std::max(m_nextAirOrderId, o.id + 1);
@@ -2695,6 +2843,8 @@ void Game::loadStateJsonBody(const std::string& json) {
     if (j.contains("treasuryLastTurn"))
         for (auto& [key, val] : j["treasuryLastTurn"].items())
             m_treasuryLastTurn[std::stoi(key)] = val.get<double>();
+
+    popStateFromJson(j);
 
     // Districts. Absent for every save that predates them, which loads as an
     // undivided country -- exactly what it was.

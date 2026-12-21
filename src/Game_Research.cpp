@@ -780,7 +780,9 @@ void buildResearchNodes(std::vector<ResearchNode>& out) {
     auto air = [&](const std::string& id, const std::string& name, const std::string& desc,
                    const std::string& subcat, std::vector<std::string> reqs, int cost,
                    float x, float y) -> ResearchNode& {
-        ResearchNode& n = add(id, name, desc, "buildings", subcat, std::move(reqs), cost, x, y);
+        // Half the listed price since 1.4.1b: the whole air tree cost so much
+        // that players found ignoring the air war cheaper than fighting it.
+        ResearchNode& n = add(id, name, desc, "buildings", subcat, std::move(reqs), (cost + 1) / 2, x, y);
         n.aiHidden = true;
         return n;
     };
@@ -810,7 +812,8 @@ void buildResearchNodes(std::vector<ResearchNode>& out) {
     auto part = [&](const std::string& id, const std::string& name, const std::string& desc,
                     const std::string& subcat, std::vector<std::string> reqs, int cost,
                     float x, float y) -> ResearchNode& {
-        ResearchNode& n = add(id, name, desc, "air", subcat, std::move(reqs), cost, x, y);
+        // Half the listed price since 1.4.1b, as the airfield nodes above.
+        ResearchNode& n = add(id, name, desc, "air", subcat, std::move(reqs), (cost + 1) / 2, x, y);
         n.aiHidden = true;
         return n;
     };

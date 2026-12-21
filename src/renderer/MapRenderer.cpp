@@ -520,6 +520,18 @@ int mapTexCap() {
         int glmax = 0; glGetIntegerv(GL_MAX_TEXTURE_SIZE, &glmax);
         const int def = 4096;
         return (glmax >= 256 && glmax < def) ? glmax : def;
+#elif defined(PLATFORM_ANDROID)
+        // As on web, and for the same reason: memory, not the GL ceiling. A
+        // phone reports 8192 or 16384, and the full-size political target at
+        // 8192x4096 is 128 MB of a GPU heap shared with everything else. If it
+        // cannot be made the map is simply black -- which is what an Android 13
+        // phone showed on 1.4.0b, with every panel and the selection outline
+        // drawing over nothing.
+        {
+            int glmax = 0; glGetIntegerv(GL_MAX_TEXTURE_SIZE, &glmax);
+            const int def = 4096;
+            return (glmax >= 256 && glmax < def) ? glmax : def;
+        }
 #elif defined(OD_SOFTWARE_RENDER)
         // rlsw (OD_SOFTWARE_RENDER) has no GL driver to ask and no texture
         // ceiling but memory; 4096 keeps the composited layers to tens of MB.
@@ -801,6 +813,12 @@ void MapRenderer::preparePolitical() {
         m_locPolRows = GetShaderLocation(m_politicalShader, "rows");
         m_locPolSeaFog = GetShaderLocation(m_politicalShader, "seaFog");
         m_locPolFogOn = GetShaderLocation(m_politicalShader, "fogOn");
+        // raylib falls back to its default shader without a word, and that
+        // copies the province index straight through: alpha becomes id>>8,
+        // near zero, and the whole map draws as transparent black. Say so, so
+        // a phone's log names the cause.
+        if (!IsShaderValid(m_politicalShader) || m_politicalShader.id == rlGetShaderIdDefault())
+            TraceLog(LOG_ERROR, "MAP: the political shader did not compile on this GPU; the map will be blank");
     }
     // A sampler must always be bound to something: without fog it is a 1x1
     // "seen" texel and fogOn is 0, so the shader never reads it.
@@ -810,6 +828,10 @@ void MapRenderer::preparePolitical() {
         m_seaFog = LoadTextureFromImage(img);
     }
     const int w = m_provinceIndexTex.width, h = m_provinceIndexTex.height;
+    // A clip rectangle left on by whatever screen asked for the map first must
+    // not cut a piece out of the whole-map paint, which is made once and kept.
+    rlDrawRenderBatchActive();
+    rlDisableScissorTest();
     BeginTextureMode(m_politicalTarget);
     rlSetBlendFactors(kGlOne, kGlZero, kGlFuncAdd);
     BeginBlendMode(BLEND_CUSTOM);
@@ -1445,6 +1467,12 @@ void MapRenderer::buildProvinceData(
         if (kv.first > 0) known[(size_t)kv.first] = 1;
 
     std::vector<long long> sx(nPid, 0), sy(nPid, 0), cnt(nPid, 0);
+    // The same sum with the western half moved one map-width east, for a
+    // province that straddles the date line (Chukotka, Fiji). Its plain mean
+    // lands mid-Pacific or mid-Atlantic, far from any of its pixels -- and air
+    // range, army arrows and labels all measure from that point.
+    std::vector<long long> sxWrap(nPid, 0);
+    std::vector<int32_t>   minXWrap(nPid, INT32_MAX), maxXWrap(nPid, INT32_MIN);
     std::vector<int32_t>   minX(nPid, INT32_MAX), maxX(nPid, INT32_MIN);
     std::vector<int32_t>   minY(nPid, INT32_MAX), maxY(nPid, INT32_MIN);
 
@@ -1462,6 +1490,10 @@ void MapRenderer::buildProvinceData(
                 sx[k] += x;
                 sy[k] += y;
                 cnt[k]++;
+                const int xw = (x < m_mapW / 2) ? x + m_mapW : x;
+                sxWrap[k] += xw;
+                if (xw < minXWrap[k]) minXWrap[k] = xw;
+                if (xw > maxXWrap[k]) maxXWrap[k] = xw;
                 if (x < minX[k]) minX[k] = x;
                 if (x > maxX[k]) maxX[k] = x;
                 if (y < minY[k]) minY[k] = y;
@@ -1500,11 +1532,17 @@ void MapRenderer::buildProvinceData(
         if (id <= 0 || (size_t)id >= nPid) continue;
         const size_t k = (size_t)id;
         if (cnt[k] <= 0) continue;
-        centers_out[id] = {
-            (float)sx[k] / (float)cnt[k],
-            (float)sy[k] / (float)cnt[k]
-        };
-        const float w = (float)(maxX[k] - minX[k]);
+        // Straddling the edge is the only case that changes: a province that
+        // does not touch both halves keeps exactly the centre it always had.
+        const bool wraps = (maxX[k] - minX[k]) > m_mapW / 2 &&
+                           (maxXWrap[k] - minXWrap[k]) < (maxX[k] - minX[k]);
+        float cx = (float)sx[k] / (float)cnt[k];
+        if (wraps) {
+            cx = (float)sxWrap[k] / (float)cnt[k];
+            if (cx >= (float)m_mapW) cx -= (float)m_mapW;
+        }
+        centers_out[id] = { cx, (float)sy[k] / (float)cnt[k] };
+        const float w = wraps ? (float)(maxXWrap[k] - minXWrap[k]) : (float)(maxX[k] - minX[k]);
         const float h = (float)(maxY[k] - minY[k]);
         radii_out[id] = std::max(w, h) * 0.5f;
     }

@@ -113,7 +113,7 @@
     {"id":"mp_join","name":"Other Humans Exist","desc":"Join a multiplayer game.","cat":"social","icon":"people","rule":{"stat":"mp_games_joined","gte":1},"minHours":0},
     {"id":"mp_10","name":"Regular at the Table","desc":"Join 10 multiplayer games.","cat":"social","icon":"people","rule":{"stat":"mp_games_joined","gte":10},"minHours":3,"requires":["mp_join"]},
     {"id":"mp_turns_100","name":"Waiting for Dave to End His Turn","desc":"Play 100 multiplayer turns.","cat":"social","icon":"hourglass","rule":{"stat":"mp_turns","gte":100},"minHours":4,"requires":["mp_join"]},
-    {"id":"map_editor","name":"I Can Do Better Than God","desc":"Save a project in the map editor.","cat":"creator","icon":"brush","rule":{"stat":"map_projects_saved","gte":1},"minHours":0},
+    {"id":"map_editor","name":"Redraw the World","desc":"Save a project in the map editor.","cat":"creator","icon":"brush","rule":{"stat":"map_projects_saved","gte":1},"minHours":0},
     {"id":"map_editor_20","name":"Continental Drift, Manual Edition","desc":"Save 20 map editor projects.","cat":"creator","icon":"brush","rule":{"stat":"map_projects_saved","gte":20},"minHours":2,"requires":["map_editor"]},
     {"id":"timelapse","name":"Director's Cut","desc":"Export a timelapse of your world.","cat":"creator","icon":"film","rule":{"stat":"timelapses","gte":1},"minHours":0},
     {"id":"translator","name":"Dragoman's Apprentice","desc":"Translate a map to another game with the launcher's map translator.","cat":"creator","icon":"scroll","rule":{"stat":"maps_translated","gte":1},"minHours":0},

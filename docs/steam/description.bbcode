@@ -1,5 +1,10 @@
 Steam store page copy. Paste each block into the field named above it.
 
+NO [url] TAGS IN "ABOUT THIS GAME". Steam HIDES content formatted with [url]
+in that section -- the store editor warns about it in so many words, and a link
+that is hidden takes the words inside it with it. Write the address in plain
+text instead, which is what the paragraphs below do.
+
 Steam takes BBCode, not HTML, so this is not docs/itch/description.html with the
 tags swapped -- and images CANNOT be hotlinked the way the itch page pulls them
 off jsdelivr. Upload each screenshot under Asset Upload -> extras, then refer to
@@ -10,10 +15,10 @@ you find out after publishing.
 SHORT DESCRIPTION            (Basic Info -> Short Description, 300 char maximum)
 ================================================================================
 
-A free, source-available grand strategy game. Run a country's industry, armies,
-research and politics across 1641 provinces and six historical scenarios, from
-1914 to the modern day. Build your own world in the map editor, play multiplayer
-with no port forwarding, and mod it in thirteen languages.
+A free, source-available grand strategy game. Run a country's industry, air
+force, armies, research and politics across twelve scenarios and eleven story
+campaigns, from 50 BC to the modern day. Build worlds in the editor, play
+multiplayer with no port forwarding, and mod in thirteen languages.
 
 ================================================================================
 ABOUT THIS GAME                                  (Basic Info -> About This Game)
@@ -36,15 +41,21 @@ places worth industrialising, not buying the same factory everywhere.
 
 [img]{STEAM_APP_IMAGE}/extras/province.png[/img]
 
-[h2]Six scenarios on a 1641-province world[/h2]
+[h2]Twelve scenarios, from the Late Republic to Mars[/h2]
 
 [list]
-[*][b]Modern Day[/b] (2000) — 185 countries. Population from World Bank totals, deposits from USGS surveys.
+[*][b]Modern Day[/b] (2000) — 189 countries on 1,642 provinces. Population from World Bank totals, deposits from USGS surveys.
 [*][b]The Powder Keg[/b] (1914) — five empires and a continent of alliances waiting on one funeral.
 [*][b]The Last Spring[/b] (1918) — Germany has won in the east and is losing in the west.
+[*][b]Mitteleuropa[/b] (1936) — the war ended the other way, and the peace is the Kaiser's.
 [*][b]The Gathering Storm[/b] (1939) — Europe on the morning the Wehrmacht crossed the Polish border.
 [*][b]Year Zero[/b] (1945) — the war is over and nothing has been settled.
 [*][b]The Missile Crisis[/b] (1962) — two blocs, one ocean between them, and missiles in Cuba.
+[*][b]The Long Occupation[/b] (1962) — the same year, after a war that went the other way.
+[*][b]The Three Superstates[/b] (1984) — three powers, permanent war, and nowhere left to be neutral.
+[*][b]The Last Summer[/b] (1990) — the Union is still on the map and will not be for long.
+[*][b]The Late Republic[/b] (50 BC) — 3,026 provinces, the largest map in the game, and a consul who will not disband.
+[*][b]Mars[/b] — a world nobody has a claim on yet.
 [/list]
 
 Doctrines sit on a left/right and authoritarian/libertarian compass, with
@@ -53,6 +64,28 @@ Rebellions spawn from that unrest and hold real territory. Wars pull in guarante
 chains. Ceasefires are negotiated over provinces, money and dropped claims.
 
 [img]{STEAM_APP_IMAGE}/extras/world-map.png[/img]
+
+[h2]An air force you design[/h2]
+
+Build airfields and anti-air in your provinces, then design the aircraft
+yourself out of the parts you have researched and put them into production.
+Send them at a province and watch the arrows; a loss heatmap shows you where
+your air force is bleeding. The AI does all of it too — sets a budget,
+researches, designs, builds and flies.
+
+Armies and navies are paid for now. Underpay the bill and soldiers desert and
+ships wear out, and a port is where they get fixed.
+
+[h2]Eleven story campaigns[/h2]
+
+Each has dialogue, objectives and an ending of its own, in all 44 languages:
+Ukraine 2021, Britain 1919, the USSR 1990, Poland 1939, Tibet 1950, Carthage
+149 BC, Paraguay 1864, Constantinople 1453, the Water Line 1672, the Yellow
+River 1938 and Doggerland 6150 BC — where the sea takes the land out from under
+you while you are still standing on it.
+
+Map makers get the scripting behind them: dialogue choices, objectives, peace
+terms, truces, secession, puppets and demilitarised zones, all surviving a save.
 
 [h2]Every turn is recorded[/h2]
 
@@ -97,7 +130,7 @@ test suite checks they all render byte-identical output.
 Being honest about a beta is cheaper than disappointing people later.
 
 [list]
-[*][b]The tutorial is young.[/b] There is one, with a map built for it and an advisor who talks you through a first game, and the unrest lesson is translated into all twenty languages. What it has not had is somebody who has never played a grand strategy game watched over the shoulder, which is the only test that counts.
+[*][b]The tutorial is young.[/b] There is one, with a map built for it and an advisor who talks you through a first game, and the unrest lesson is translated into all 44 languages. What it has not had is somebody who has never played a grand strategy game watched over the shoulder, which is the only test that counts.
 [*][b]The AI plays a whole game and will not outplay a good player.[/b] It is a neural network trained by self-play against a league of its own frozen past versions. It reliably beats random play and is currently about level with the hand-written strategy it is measured against — a rung it has reached and not yet passed. The difficulty setting changes how much noise it adds to its own choices rather than how well it plays.
 [*][b]The dedicated server is young.[/b] It is smoke-tested on every platform before release but has not been run in anger by anybody.
 [*][b]Play-by-post turns are built but not yet played.[/b] The whole path exists and is unit-tested; what has not happened is a real campaign across several days on two machines.
@@ -107,16 +140,16 @@ Being honest about a beta is cheaper than disappointing people later.
 
 Steam requires macOS builds to be signed and notarized, and this project pays for
 neither. Mac players are not left out — the macOS builds are free on
-[url=https://pr1nted.itch.io/open-doctrines]itch.io[/url] and
-[url=https://github.com/Pr1nted/Open-Doctrines/releases]GitHub[/url], along with
+itch.io (pr1nted.itch.io/open-doctrines) and
+GitHub (github.com/Pr1nted/Open-Doctrines/releases), along with
 an Android APK and a browser version that needs no download at all.
 
 [h2]Free, and source-available[/h2]
 
 Free to play, modify and share non-commercially, under the OpenDoctrines
 Non-Commercial License. The mods, maps, saves and videos you make are yours. The
-code is on [url=https://github.com/Pr1nted/Open-Doctrines]GitHub[/url]; the
-people are on [url=https://discord.gg/wqS65jzVv5]Discord[/url].
+code is on GitHub (github.com/Pr1nted/Open-Doctrines); the
+people are on Discord (discord.gg/wqS65jzVv5).
 
 ================================================================================
 TAGS                                        (up to 20, most important first)
@@ -163,9 +196,9 @@ How is the full version planned to differ?
   held back for a paid version, because there is no paid version."
 
 What is the current state?
-  "Six scenarios on a 1641-province world map, a full economic, research,
-  political and military model, rebellion and diplomacy, a map editor with a
-  procedural generator, host-authoritative multiplayer, and a WebAssembly mod
+  "Twelve scenarios and eleven story campaigns, a full economic, research,
+  political, air and military model, rebellion and diplomacy, a map editor with
+  a procedural generator, host-authoritative multiplayer, and a WebAssembly mod
   SDK with bindings for thirteen languages. The 'What is not finished' section
   of the store page lists every gap we know about."
 

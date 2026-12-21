@@ -1,6 +1,7 @@
 #pragma once
 #include <memory>
 #include <map>
+#include <array>
 #include "util/OdEnv.h"
 #include <set>
 #include <utility>
@@ -127,7 +128,7 @@ public:
     static constexpr int ECON_ACTIONS = 12;
     // OD_ACT_HIST=1 dumps per-module action counts at exit. See the module
     // dispatch in runModule.
-    static int s_actHist[4][12];
+    static int s_actHist[4][16];   // [MOD_COUNT][MAX_MODULE_ACTIONS], asserted below
     // Mean research allocation per country-turn (OD_ACT_HIST only): the
     // quantity the research-ratchet explanation names, as opposed to the
     // outcome every arm has measured so far.
@@ -142,7 +143,7 @@ public:
     static long long s_gateImpossible[12];
     static double    s_researchSum;
     static long long s_researchN;
-    static int s_offHist[4][12];
+    static int s_offHist[4][16];   // [MOD_COUNT][MAX_MODULE_ACTIONS], asserted below
     /// Mean pi(a) per action while OFFERED, over the run: the "exponent"
     /// LOOP.md says to read before targeting a dead action. Filled only
     /// under OD_ACT_HIST. Journal 306 -- the policy-shape table LOOP.md
@@ -242,9 +243,9 @@ public:
     static double s_warBarAtkRes;   // the research share of the two above (journal 373)
     static double s_warBarDefRes;
     static long long s_gateWhy[4][6];
-    static int s_netPicked[4][12];
-    static double s_probSum[4][12];
-    static long long s_probN[4][12];
+    static int s_netPicked[4][16];   // [MOD_COUNT][MAX_MODULE_ACTIONS], asserted below
+    static double s_probSum[4][16];   // [MOD_COUNT][MAX_MODULE_ACTIONS], asserted below
+    static long long s_probN[4][16];   // [MOD_COUNT][MAX_MODULE_ACTIONS], asserted below
     static long long s_navalPorts;
     static long long s_navalShips;
     static long long s_industryBuys;
@@ -390,7 +391,14 @@ public:
     // about trade. Growing a policy head is a supported migration: see
     // NeuralNet::deserialize, which keeps the ten learned outputs and starts
     // this one from its Xavier initialisation.
-    static constexpr int POL_ACTIONS  = 12;
+    //
+    // 12-15 are the population actions (Game_Population.cpp): 12 help a
+    // community (integration or autonomy), 13 move one out (relocation or
+    // expulsion), 14 intern one, 15 kill one -- the last only in a world
+    // created with Atrocities on. A model trained before they existed has
+    // never seen them: they are masked off for it (m_popGated), or its
+    // Xavier-initialised outputs would pick them at random.
+    static constexpr int POL_ACTIONS  = 16;
     // War: 0 hold, 1 recruit, 2 reinforce, 3 attack, 4 declare war,
     //      5 artillery, 6 offer ceasefire, 7 stage troops in allied territory
     static constexpr int WAR_ACTIONS  = 8;
@@ -408,12 +416,14 @@ public:
     // contributing nothing.
     static constexpr int NAVY_ACTIONS = 7;
     /// The widest module head, for arrays indexed by [module][action].
-    static constexpr int MAX_MODULE_ACTIONS = 12;
+    static constexpr int MAX_MODULE_ACTIONS = 16;   // 12 until politics grew to 16
     static_assert(ECON_ACTIONS <= MAX_MODULE_ACTIONS &&
                   POL_ACTIONS  <= MAX_MODULE_ACTIONS &&
                   WAR_ACTIONS  <= MAX_MODULE_ACTIONS &&
                   NAVY_ACTIONS <= MAX_MODULE_ACTIONS,
                   "MAX_MODULE_ACTIONS must cover every module head");
+    static_assert(MOD_COUNT == 4 && MAX_MODULE_ACTIONS == 16,
+                  "the [4][16] histogram arrays above are sized by hand");
     static constexpr int DIPLO_ACTIONS = 2; // 0=reject 1=accept
     /**
      * WHAT WAS ASKED. Indexes the per-kind counters in TrainStats.
@@ -5883,6 +5893,17 @@ private:
     std::string execNavy(int cid, int action);
     void validEconomy(int cid, std::vector<bool>& out);
     void validPolitics(int cid, std::vector<bool>& out);
+    // ── POPULATION ACTIONS (politics 12-15) ──
+    static constexpr int POP_ACTION_FIRST = 12;
+    /** Masked off for a model whose politics head predates them; see loadModel. */
+    bool m_popGated = false;
+    struct PopPick { int pid = 0, dst = 0, kind = 0; std::string group; };
+    /** What politics action `action` (12-15) would do for `cid` this turn, if
+     *  anything: kind 0 means nothing it may do. Cached for the turn. */
+    PopPick popPick(int cid, int action);
+    std::unordered_map<int, std::array<PopPick, 4>> m_popPickCache;
+    int m_popPickTurn = -1;
+    bool popActionsAllowed() const;
     void validWar(int cid, std::vector<bool>& out);
     void validNavy(int cid, std::vector<bool>& out);
 

@@ -1,5 +1,41 @@
 # Changelog
 
+## Unreleased
+
+### Population
+
+- **Population actions** on any province you hold (the population tab, either
+  theme): an integration programme, autonomy or paid resettlement under any
+  government; forced relocation, expulsion and internment under an
+  authoritarian one (internment also for a government at war with the group's
+  kin state).
+- **Mass killing** can be ordered only in a world created with the new
+  **Atrocities** setting (off by default: map info popup, multiplayer host
+  screen, `atrocities` in a server config) and only by a totalitarian
+  government. Every coercive option carries a "?" that says this is the
+  player's choice and that OpenDoctrines does not condone it.
+- Coercion costs: lasting loss of alignment, a claim for the kin state, lost
+  credibility with every country, lost workers and refugees. Nothing rewards
+  it, and no achievement counts it.
+- **Remembrance**: a permanent record of every act of persecution in the world.
+- **Historical events** on the scenario maps (the Armenian Genocide and the
+  Sayfo in 1914; the Holocaust, the Porajmos, the Soviet deportations and
+  Japanese-American internment in 1939; the genocide against the Tutsi on the
+  1990 map; Darfur on Modern Day) happen to AI countries on their dates if
+  history has not diverged. A player in that seat chooses, and can always
+  refuse.
+- Community shares within a province are now saved.
+
+### Peace terms
+
+- Ground in a deal can be **ceded to a third country**, including a government
+  in exile, which returns by treaty. The chooser has a search box.
+- **Population exchange**, as Greece and Turkey agreed in 1923: each side sends
+  home the other side's majority people living on its land, after the treaty's
+  new borders are drawn. Most go and a few die on the way; it is recorded in
+  Remembrance. The AI weighs it by the workers it gains or loses, and offers
+  one in a peace where both sides have at least 100,000 people to send home.
+
 ## game 1.4.0b
 
 The biggest update since the game began: an air force to build and fly,
@@ -14,8 +50,9 @@ eleven story campaigns, and a new look for every menu.
   production.
 - **Missions**: send aircraft at a province and watch the arrows; a loss
   heatmap shows where your air force is bleeding.
-- **The AI flies too**: it sets its air budget, researches, designs, builds and
-  sends missions of its own.
+- AI countries start with airfields, aircraft and AA sites, and their AA fires
+  on your strikes. The AI's own air force planning (budgets, designs,
+  production, missions) is built in and switches on with a later model.
 - Nine shipped maps start with air forces sized to each country's army or
   industry.
 

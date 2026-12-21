@@ -97,6 +97,9 @@ json termsToJson(const CeasefireTerms& t) {
     j["ourReleaseProvs"] = intList(t.ourReleaseProvs);
     j["theirReleaseTag"] = t.theirReleaseTag;
     j["theirReleaseProvs"] = intList(t.theirReleaseProvs);
+    if (!t.ourProvsTo.empty()) j["ourProvsTo"] = t.ourProvsTo;
+    if (!t.theirProvsTo.empty()) j["theirProvsTo"] = t.theirProvsTo;
+    if (t.popExchange) j["popExchange"] = true;
     j["ourGoods"] = json::array();
     j["theirGoods"] = json::array();
     for (int g = 0; g < 4; ++g) {
@@ -160,8 +163,13 @@ bool termsFromJson(const json& j, CeasefireTerms& out, size_t maxList) {
         !list("ourDropClaims", t.ourDropClaims) || !list("theirDropClaims", t.theirDropClaims) ||
         !tag("ourReleaseTag", t.ourReleaseTag) || !list("ourReleaseProvs", t.ourReleaseProvs) ||
         !tag("theirReleaseTag", t.theirReleaseTag) || !list("theirReleaseProvs", t.theirReleaseProvs) ||
+        !tag("ourProvsTo", t.ourProvsTo) || !tag("theirProvsTo", t.theirProvsTo) ||
         !goods("ourGoods", t.ourGoods) || !goods("theirGoods", t.theirGoods))
         return false;
+    if (j.contains("popExchange")) {
+        if (!j["popExchange"].is_boolean()) return false;
+        t.popExchange = j["popExchange"].get<bool>();
+    }
     // A release with no nation, or a nation with no ground, is not a release.
     if (t.ourReleaseTag.empty() != t.ourReleaseProvs.empty()) return false;
     if (t.theirReleaseTag.empty() != t.theirReleaseProvs.empty()) return false;
@@ -328,10 +336,20 @@ void Game::mpSerializeChoices(int countryId, nlohmann::json& j) const {
     for (const MpAirOp& op : m_mpAirOps) {
         json e = {{"op", op.op}};
         if (op.op == "design") e["design"] = airDesignJson(op.design);
-        else if (op.op == "order") { e["design"] = op.id; e["qty"] = op.qty; e["airfield"] = op.pid; }
+        else if (op.op == "order" || op.op == "scrap") { e["design"] = op.id; e["qty"] = op.qty; e["airfield"] = op.pid; }
+        else if (op.op == "rebase") {
+            e["design"] = op.id; e["qty"] = op.qty; e["airfield"] = op.pid; e["from"] = op.from;
+        }
         else if (op.op == "mission") e["mission"] = airMissionJson(op.mission);
         else e["id"] = op.id;
         j["air"].push_back(e);
+    }
+    // Population actions, as acts: the host checks each against its world.
+    for (const MpPopOp& op : m_mpPopOps) {
+        json e = {{"kind", op.kind}, {"pid", op.pid}, {"group", op.group}};
+        if (op.dst) e["dst"] = op.dst;
+        if (op.cancel) e["cancel"] = true;
+        j["population"].push_back(e);
     }
 }
 
@@ -346,6 +364,7 @@ void Game::mpClearSentChoices() {
     // whole game, and then the Enact button said "No actions" for ever.
     m_policiesEnactedThisTurn = 0;
     m_mpAirOps.clear();
+    m_mpPopOps.clear();
     m_claimsPendingAdd.clear();
     m_claimsPendingDrop.clear();
     // ALL of the diplomatic queue, not only our own overtures. A client never
@@ -986,7 +1005,33 @@ void Game::mpApplyChoices(int countryId, const nlohmann::json& j, size_t maxEntr
         }
     }
 
-    // ── AIRCRAFT: DESIGNS AND ORDERS ──
+    // ── POPULATION ACTIONS ──
+    //
+    // Through popActionProblem on this host's world, as the screen does: the
+    // compass, the Atrocities setting, ownership and money are the host's.
+    if (j.contains("population") && j["population"].is_array()) {
+        size_t n = 0;
+        for (const auto& e : j["population"]) {
+            if (++n > std::min<size_t>(maxEntries, 64)) break;
+            if (!e.is_object() || !e.contains("group") || !e["group"].is_string()) continue;
+            const long long kind = intOr(e, "kind", -1), pid = intOr(e, "pid", -1), dst = intOr(e, "dst", 0);
+            const std::string group = e["group"].get<std::string>();
+            if (kind <= POPA_NONE || kind >= POPA_COUNT || pid < 1 || pid > kMaxPid || dst < 0 || dst > kMaxPid ||
+                group.empty() || group.size() > 64) {
+                refused("a population action", "out of range");
+                continue;
+            }
+            if (e.contains("cancel") && e["cancel"].is_boolean() && e["cancel"].get<bool>()) {
+                if (!cancelPopAction(countryId, (int)pid, group, (int)kind)) refused("a population cancel", "nothing to cancel");
+                continue;
+            }
+            const std::string why = popActionProblem(countryId, (int)pid, group, (int)kind, (int)dst);
+            if (!why.empty() || !issuePopAction(countryId, (int)pid, group, (int)kind, (int)dst))
+                refused("a population action", why.empty() ? "refused" : why);
+        }
+    }
+
+    // ── AIRCRAFT: DESIGNS, ORDERS, REBASES AND SCRAPS ──
     //
     // Each act goes through the one function the screen calls, on this
     // host's world: saveAirDesign checks the parts against THIS host's view
@@ -1019,6 +1064,20 @@ void Game::mpApplyChoices(int countryId, const nlohmann::json& j, size_t maxEntr
                 const std::string why = airOrderProblem(countryId, (int)d, (int)q, (int)p);
                 if (!why.empty() || !queueAirOrder(countryId, (int)d, (int)q, (int)p))
                     refused("an aircraft order", why.empty() ? "refused" : why);
+            } else if (op == "rebase" || op == "scrap") {
+                const long long d = intOr(e, "design", -1), q = intOr(e, "qty", -1), p = intOr(e, "airfield", -1);
+                const long long f = op == "rebase" ? intOr(e, "from", -1) : p;
+                if (d < 1 || q < 1 || q > odair::kMaxOrderQuantity || p < 1 || p > kMaxPid || f < 1 || f > kMaxPid) {
+                    refused(op == "rebase" ? "an aircraft rebase" : "an aircraft scrap", "out of range");
+                    continue;
+                }
+                if (op == "rebase") {
+                    const std::string why = airRebaseProblem(countryId, (int)f, (int)d, (int)q, (int)p);
+                    if (!why.empty() || !rebaseAircraft(countryId, (int)f, (int)d, (int)q, (int)p))
+                        refused("an aircraft rebase", why.empty() ? "refused" : why);
+                } else if (scrapAircraft(countryId, (int)p, (int)d, (int)q) <= 0) {
+                    refused("an aircraft scrap", "no aircraft free there");
+                }
             } else if (op == "cancel") {
                 const long long id = intOr(e, "id", -1);
                 if (id < 1 || !cancelAirOrder(countryId, (int)id)) refused("an order cancellation", "unknown order");

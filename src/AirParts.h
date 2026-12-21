@@ -166,7 +166,7 @@ inline int airfieldCapacity(int level) {
 }
 
 /** Running cost of one aircraft, as a share of its build price. */
-inline constexpr float kUpkeepShare = 0.04f;
+inline constexpr float kUpkeepShare = 0.02f;   // 0.04 until 1.4.1b
 
 namespace detail {
 inline float sat(float x, float good) { return good > 0 ? std::clamp(x / good, 0.0f, 1.0f) : 0.0f; }
@@ -261,10 +261,13 @@ inline Stats designStats(const Design& d) {
         s.antiShip += p->antiShip;
     }
     s.speed = b->aero * e->power * b->engines / std::max(0.5f, s.weight);
-    s.range = t->fuel * e->economy / std::max(0.5f, s.weight) * 1.6f;
+    // 3.0 since 1.4.1b (was 1.6). At 1.6 a medium bomber on a small tank flew
+    // 440 km, a 220 km strike radius: short of the next province's centre in
+    // most of the world, so the first bomber a player built reached nothing.
+    s.range = t->fuel * e->economy / std::max(0.5f, s.weight) * 3.0f;
     s.reliability = std::clamp(b->reliability * e->reliability, 0.0f, 1.0f);
     s.upkeep = s.cost * kUpkeepShare;
-    s.buildTurns = std::clamp(1 + (int)(s.cost / 25.0f), 1, 6);
+    s.buildTurns = std::clamp(1 + (int)(s.cost / 40.0f), 1, 4);   // /25, up to 6, until 1.4.1b
     s.airfieldLevel = requiredAirfieldLevel(s.cls);
 
     using detail::sat;
@@ -414,7 +417,8 @@ struct Squadron {
 
 /**
  * A production order: `quantity` of one design, to be delivered to one
- * airfield. Paid IN FULL when placed, refunded in full if cancelled before
+ * airfield. A rebase is the same record with `fromPid` set and nothing paid:
+ * aircraft already built, in the air for a turn between two airfields. Paid IN FULL when placed, refunded in full if cancelled before
  * delivery, lost if the airfield is lost. The countdown pauses while the
  * airfield is out of service.
  */
@@ -426,6 +430,7 @@ struct Order {
     int pid = 0;            // the destination airfield
     int turnsLeft = 0;
     float paid = 0.0f;
+    int fromPid = 0;        // a REBASE: the airfield the aircraft left; 0 for a production order
 };
 
 }  // namespace odair

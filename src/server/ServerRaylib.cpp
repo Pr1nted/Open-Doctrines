@@ -657,6 +657,10 @@ void rlDisableDepthMask(void);
 void rlEnableBackfaceCulling(void);
 void rlDisableBackfaceCulling(void);
 unsigned int rlGetShaderIdDefault(void);
+unsigned int rlGetActiveFramebuffer(void);
+Matrix rlGetMatrixModelview(void);
+void rlLoadIdentity(void);
+void rlMultMatrixf(const float* matf);
 }
 
 void rlPushMatrix(void) {}
@@ -684,3 +688,9 @@ void rlDisableBackfaceCulling(void) {}
 // Zero, which is not a valid program id -- so the server agrees with the client
 // that nothing compiled, and GlobeView takes its no-shader path.
 unsigned int rlGetShaderIdDefault(void) { return 0; }
+// For UiScale.h's BeginMode2D, which re-applies raylib's HiDPI screen scale.
+// Identity, so it finds nothing to re-apply.
+unsigned int rlGetActiveFramebuffer(void) { return 0; }
+Matrix rlGetMatrixModelview(void) { Matrix m{}; m.m0 = m.m5 = m.m10 = m.m15 = 1.0f; return m; }
+void rlLoadIdentity(void) {}
+void rlMultMatrixf(const float*) {}

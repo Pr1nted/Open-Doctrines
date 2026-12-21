@@ -102,7 +102,7 @@ ACH_PORT_5,Harbour Master,Own a level 3 port.,0,achievements/ACH_PORT_5.png,achi
 ACH_MP_JOIN,Other Humans Exist,Join a multiplayer game.,0,achievements/ACH_MP_JOIN.png,achievements/ACH_MP_JOIN_locked.png
 ACH_MP_10,Regular at the Table,Join 10 multiplayer games.,0,achievements/ACH_MP_10.png,achievements/ACH_MP_10_locked.png
 ACH_MP_TURNS_100,Waiting for Dave to End His Turn,Play 100 multiplayer turns.,0,achievements/ACH_MP_TURNS_100.png,achievements/ACH_MP_TURNS_100_locked.png
-ACH_MAP_EDITOR,I Can Do Better Than God,Save a project in the map editor.,0,achievements/ACH_MAP_EDITOR.png,achievements/ACH_MAP_EDITOR_locked.png
+ACH_MAP_EDITOR,Redraw the World,Save a project in the map editor.,0,achievements/ACH_MAP_EDITOR.png,achievements/ACH_MAP_EDITOR_locked.png
 ACH_MAP_EDITOR_20,"Continental Drift, Manual Edition",Save 20 map editor projects.,0,achievements/ACH_MAP_EDITOR_20.png,achievements/ACH_MAP_EDITOR_20_locked.png
 ACH_TIMELAPSE,Director's Cut,Export a timelapse of your world.,0,achievements/ACH_TIMELAPSE.png,achievements/ACH_TIMELAPSE_locked.png
 ACH_TRANSLATOR,Dragoman's Apprentice,Translate a map to another game with the launcher's map translator.,0,achievements/ACH_TRANSLATOR.png,achievements/ACH_TRANSLATOR_locked.png
