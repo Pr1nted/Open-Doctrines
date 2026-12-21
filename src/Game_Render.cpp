@@ -4829,6 +4829,12 @@ void Game::drawInner() {
                                     if (it->shipIndex == m_shipActionShipIdx) it = vec.erase(it); else ++it;
                                 vec.push_back({m_shipActionShipIdx, m_shipActionHoverProvince});
                                 m_shipActionMode = 0; m_shipActionShipIdx = -1;
+                            } else if (srcShip.type == "boat" && m_shipLandingRefusal[0]) {
+                                // A refused landing used to drop the click without a
+                                // word, and the same click closed the ship panel, so
+                                // the order looked broken (1.4.0b report). Say which
+                                // rule refused it.
+                                addNotification(m_shipLandingRefusal, Color{220, 170, 90, 255}, 6.0f);
                             }
                         } else {
                             // Water move
@@ -5257,6 +5263,7 @@ void Game::drawInner() {
             Vector2 hoverScr{0,0};
             Color lineCol = Color{100,100,150,120};
             bool validDest = false;
+            const char* landingRefusal = "";
 
             // Range per type, from the shared rule the resolvers enforce --
             // see Game::shipMaxRangePx. Inlined here it was the player's rule
@@ -5315,6 +5322,7 @@ void Game::drawInner() {
                     if ((m_landSea.isLand(px, py) || m_shipActionLandSnap) && srcShip.type == "boat" &&
                         m_shipActionHoverProvince > 0) {
                         // Boat disembark: line to province center
+                        landingRefusal = T("Troops can only land on a coastal province.");
                         auto cit = m_provinceCenters.find(m_shipActionHoverProvince);
                         if (cit != m_provinceCenters.end()) {
                             Province* prov = m_provinces.getProvinceById(m_shipActionHoverProvince);
@@ -5326,6 +5334,9 @@ void Game::drawInner() {
                                 bool inRange = (dist <= maxRange);
                                 bool relOk = canDisembark(prov->countryId);
                                 validDest = inRange && relOk;
+                                landingRefusal = !inRange ? T("Too far to land this turn: sail the boat closer first (the white ring is one turn).")
+                                               : !relOk   ? T("Troops can only land in your own, an ally's, an enemy's at war, or unclaimed land.")
+                                                          : "";
                                 if (!inRange) lineCol = previewCol(odPalette::Role::Bad, 255);
                                 else if (!relOk) lineCol = previewCol(odPalette::Role::Bad, 255);
                                 else lineCol = previewCol(odPalette::Role::Good, 255);
@@ -5521,6 +5532,7 @@ void Game::drawInner() {
                 DrawLineEx(sp, mouse, 1.0f, Color{100,100,150,80});
             }
             m_shipActionValidDest = validDest;
+            m_shipLandingRefusal = landingRefusal;
         }
 
         // Where our ships are going, and how they will get there. See

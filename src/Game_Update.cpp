@@ -2113,7 +2113,11 @@ void Game::update(float dt) {
             }
         }
     } else if (m_showUnsavedWarning) {
-        // Unsaved changes warning dialog — handle choices
+        // Unsaved changes warning dialog — handle choices. It is drawn inside
+        // the pause body (drawPauseBody), which a theme places in its own area,
+        // so its clicks have to be read in that area too. Without the scope the
+        // buttons answered the keyboard and no click at all (1.4.0b report).
+        MenuInputScope inBody(this, "pause", "pause_body");
         Vector2 mouse = getMouse();
         int centerX = m_screenW / 2;
 

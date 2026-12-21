@@ -7797,6 +7797,9 @@ private:
     int m_shipActionHoverShipIdx = -1; // ship under cursor during engage targeting
     int m_shipActionHoverProvince = -1; // province under cursor during bombard/disembark targeting
     bool m_shipActionValidDest = false; // whether hover target is valid
+    // Why a landing under the cursor is refused, for the message a refused
+    // click shows: "" when it is not refused, or not a landing at all.
+    const char* m_shipLandingRefusal = "";
     std::string m_shipBombardAmmo;      // selected artillery type for carrier bombardment
     bool m_shipBombardDropdownOpen = false;
     int m_shipWheelShipIdx = -1;        // ship the wheel is open for (-1 = closed)

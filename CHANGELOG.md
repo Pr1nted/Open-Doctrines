@@ -36,6 +36,17 @@
   Remembrance. The AI weighs it by the workers it gains or loses, and offers
   one in a peace where both sides have at least 100,000 people to send home.
 
+### Fixed
+
+- The **unsaved-changes dialog** on Quit to Menu ignored clicks in the menu
+  style (only the arrow keys and Enter worked), so a game could not be saved on
+  the way out with the mouse.
+- AI countries no longer **pile onto one victim**: an opportunistic war is
+  refused against a country already fighting two others. A player who did
+  nothing for two turns could be at war with ~70 countries.
+- A **refused landing** now says why (not coastal, out of this turn's range,
+  or not land you may enter) instead of silently closing the ship panel.
+
 ## game 1.4.0b
 
 The biggest update since the game began: an air force to build and fly,
