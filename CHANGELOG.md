@@ -36,16 +36,54 @@
   Remembrance. The AI weighs it by the workers it gains or loses, and offers
   one in a peace where both sides have at least 100,000 people to send home.
 
+### Air power and monuments
+
+- **Rebase and scrap aircraft.** Fly aircraft to another of your airfields
+  (they land next turn, and can be recalled) or scrap them, with no refund.
+- **Aircraft reach further**: ranges are almost doubled, and an airfield can
+  always reach the provinces next to it. A first bomber often reached nothing.
+- **The air war costs less.** Airfields and AA sites are cheaper and quicker to
+  build, running costs and air research are halved, large aircraft are built in
+  fewer turns, and bombs kill almost twice as many troops.
+- **Monuments are cheaper to run**: upkeep is down 30%, and the surcharge for
+  owning several is down 40%.
+
 ### Fixed
 
 - The **unsaved-changes dialog** on Quit to Menu ignored clicks in the menu
   style (only the arrow keys and Enter worked), so a game could not be saved on
   the way out with the mouse.
+- **Save and Quit no longer quits when the save fails** (a full disk, say). It
+  stays in the game and tells you, instead of losing your progress.
 - AI countries no longer **pile onto one victim**: an opportunistic war is
   refused against a country already fighting two others. A player who did
   nothing for two turns could be at war with ~70 countries.
 - A **refused landing** now says why (not coastal, out of this turn's range,
   or not land you may enter) instead of silently closing the ship panel.
+- **Android: the map was black** on some phones. It is now painted at a size a
+  phone's graphics memory can hold.
+- **Android: taps did nothing** near the right and bottom edges, so the corner
+  buttons, the sidebar and Process Turn could not be pressed on some screens.
+- **Android: lists were cut off or blank**, the New World browser among them.
+- **Retina and scaled displays**: the map was drawn small in the top-left
+  corner while the menus were right (seen on a 2017 iMac).
+- **Ships at 250% health.** A sunk ship could come back after loading, with
+  more health than a new one.
+- **Loading a save could scramble the fleet** after a landing or a new ship:
+  landed boats were back at sea, and damage went to the wrong ship. Saves now
+  hold the fleet as it stood.
+- **Releasing a country**: the Release and Cancel buttons no longer vanish when
+  you click a province outside the region while choosing.
+- **Campaign truces**: Declare War is greyed out and says why while a truce
+  holds. It used to accept the click and do nothing.
+- **Poland 1939** has its own ending for holding out when London and Paris
+  never came, instead of one that says they did.
+- Provinces that cross the date line (Chukotka, Fiji) have their centre in the
+  right place, which corrects their labels, arrows and air ranges.
+
+### Changed
+
+- The achievement for saving a map editor project is now "Redraw the World".
 
 ## game 1.4.0b
 

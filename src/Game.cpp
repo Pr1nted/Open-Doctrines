@@ -5759,7 +5759,7 @@ void Game::drawPauseBody() {
     // Unsaved changes warning dialog (drawn on top of pause menu)
     if (m_showUnsavedWarning) {
         DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 180});
-        int dlgW = 540, dlgH = 220;
+        int dlgW = 600, dlgH = 220;   // the three buttons span 560
         int dlgX = (m_screenW - dlgW) / 2;
         int dlgY = (m_screenH - dlgH) / 2;
         DrawRectangle(dlgX, dlgY, dlgW, dlgH, {20, 20, 30, 240});
@@ -5775,6 +5775,10 @@ void Game::drawPauseBody() {
         const char* sub2 = "What would you like to do?";
         int sub2W = MeasureText(sub2, 16);
         DrawText(sub2, centerX - sub2W / 2, dlgY + 82, 16, LIGHTGRAY);
+
+        if (m_quitSaveFailed)
+            DrawText(m_saveFeedback.c_str(), centerX - MeasureText(m_saveFeedback.c_str(), 20) / 2,
+                     dlgY + 116, 20, Color{255, 110, 100, 255});
 
         // Buttons
         const char* choices[] = {"Save and Quit", "Quit Without Saving", "Cancel"};

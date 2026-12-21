@@ -2145,10 +2145,17 @@ void Game::update(float dt) {
             activate = true;
         }
 
+        if (activate || IsKeyPressed(KEY_ESCAPE)) m_quitSaveFailed = false;
         if (activate) {
             if (m_unsavedChoice == 0) {
-                // Save and Quit
-                trySaveGame();
+                // Save and Quit. A save that failed must not quit: the world in
+                // memory is then the only copy. The tutorial is never saved,
+                // so there it is not a failure.
+                if (!trySaveGame() && !m_tutorialMode) {
+                    m_quitSaveFailed = true;
+                    m_saveFeedbackTimer = 0;   // the dialog says it instead
+                    return;
+                }
                 m_popupQueue.clear();
                 unloadGameData();
                 initMenuBackground();

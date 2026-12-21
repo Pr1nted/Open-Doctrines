@@ -2574,6 +2574,7 @@ public:
     int m_turnCount = 0;
     bool m_unsavedChanges = false;
     bool m_showUnsavedWarning = false;
+    bool m_quitSaveFailed = false;       // that dialog's save did not work: say so, stay in the game
     int m_unsavedChoice = 0;  // 0=Save&Quit, 1=Quit anyway, 2=Cancel
     bool m_autoCreatedSave = false;
     std::string m_saveFeedback;
