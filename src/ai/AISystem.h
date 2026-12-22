@@ -62,6 +62,8 @@ struct Policy;
 class AirBrain;
 #include "ExileBrain.h"
 
+namespace odair { struct Flight; }   // transportFlights
+
 class AISystem : public AIPlayer {
 public:
     enum Module { MOD_ECONOMY = 0, MOD_POLITICS, MOD_WAR, MOD_NAVY, MOD_COUNT };
@@ -325,6 +327,18 @@ public:
     /// added so the reflex stops selling what it just bought. Per-run, not
     /// static: two seats in one process must not share a dial.
     std::unordered_map<int,int> m_monLeanTurns, m_monFlushTurns;
+    /** Set by monumentReflex: this country can afford a monument and has no
+     *  kind researched it could still build, so the next research is one. */
+    std::unordered_map<int,bool> m_monWantsTech;
+    /** The research node a rule wants instead of the head's pick, or -1:
+     *  the paratrooper tech for a country at war with transports, a monument
+     *  tech for one that can afford a monument. See ruleResearchPick. */
+    int ruleResearchPick(int cid) const;
+    /** Recruit a planeload of paratroopers at each airfield with transports,
+     *  and drop them where the assault's own numbers say they win. */
+    void airborneReflex(int cid);
+    static void dumpAirborne();
+    static int transportFlights(const Game& g, int cid, int pid, std::vector<odair::Flight>& out);
     /// Journal 534: (cid, province) -> the turn its monument was revived, so an
     /// idle can say how long the revive lasted. Erased when it is undone.
     std::map<std::pair<int,int>,int> m_monRevivedAt;

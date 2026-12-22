@@ -17,6 +17,11 @@
 // load; the survivors are home for next turn.
 
 #include "Game.h"
+#include "util/OdEnv.h"
+
+#include <atomic>
+#include <cstdio>
+#include <cstdlib>
 
 #include "AirMissions.h"
 #include "GameInternals.h"
@@ -357,6 +362,14 @@ void Game::loseFlights(odair::Mission& m, int lost) {
     if (lost > 0 && m.countryId == m_playerCountryId) achNote("aircraft_lost", lost);
 }
 
+// Paradrops carried and repulsed, world-wide, printed under OD_ACT_HIST: the
+// AI's drops make no report a player sees, and a rule that drops a lot and
+// takes nothing is a rule that throws men away.
+static std::atomic<long long> s_dropsTaken{0}, s_dropsFailed{0};
+static void dumpParadrops() {
+    fprintf(stderr, "[PARADROP] carried %lld, repulsed %lld\n", s_dropsTaken.load(), s_dropsFailed.load());
+}
+
 void Game::resolveAirMissions() {
     m_airLostThisTurn.clear();
     m_airMissionReports.clear();
@@ -504,6 +517,9 @@ void Game::resolveAirMissions() {
                 drop.add(TROOP_PARATROOPER, men);
                 const bool took = men > 0 && resolveAssault(m.countryId, m.targetPid, drop, survivors);
                 if (took && m.countryId == m_playerCountryId) achNote("paradrop_captures");
+                static const bool reg = OD_ENV("OD_ACT_HIST") ? (atexit(&dumpParadrops), true) : false;
+                (void)reg;
+                ++(took ? s_dropsTaken : s_dropsFailed);
                 done = took ? TextFormat(T("Paratroopers took %s."), where.c_str())
                             : TextFormat(T("Paratroopers landed on %s and failed."), where.c_str());
                 break;

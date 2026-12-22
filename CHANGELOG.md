@@ -50,7 +50,16 @@
   province with an airfield, fight at 90% of line infantry, and are the only
   troops a transport can drop: a paradrop carries as many of the paratroopers
   stationed at its airfield as its transports hold, and those who land stay
-  paratroopers. The AI does not raise them.
+  paratroopers.
+- **The AI uses paratroopers.** A country at war that holds transports
+  researches Airborne Troops, raises one planeload at each airfield with
+  transports, and drops them on an enemy province in range when the battle
+  numbers give the drop a clear edge (half again the defence, after expected
+  losses on the way). `OD_AI_AIRBORNE=0` turns this off.
+- **The AI builds monuments.** It never researched one, because monuments are
+  not in any branch it chooses research from. A country at peace that can
+  afford a monument and has none it could still build now researches the
+  cheapest one open to it. `OD_AI_MONUMENT_TECH=0` turns this off.
 
 ### Air power and monuments
 

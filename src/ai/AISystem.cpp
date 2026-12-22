@@ -5139,6 +5139,7 @@ void AISystem::takeTurn(int cid) {
     if (!reflexAblated("peace") && !m_g->llmSuppressesReflex(cid, "peace"))
         peaceReflex(cid);
     if (!reflexAblated("capitulation")) capitulationReflex(cid);
+    if (!reflexAblated("airborne")) airborneReflex(cid);
     if (!reflexAblated("pacification") && !m_g->llmSuppressesReflex(cid, "pacification"))
         pacificationReflex(cid);
     if (!reflexAblated("withdraw") && !m_g->llmSuppressesReflex(cid, "withdraw"))
@@ -7134,6 +7135,13 @@ std::string AISystem::execEconomy(int cid, int action) {
                 w >= 0 && w < (int)g.m_researchNodes.size() && g.isNodeAvailableFor(g.m_researchNodes[w], cid))
                 bestIdx = w;
             int pick = bestIdx >= 0 ? bestIdx : fallbackIdx;
+            // ── RULES BEFORE THE HEAD (1.4.1b) ──
+            // Two branches no focus action can name: the monuments, reached
+            // only when the focused branch ran dry (never, in 60 turns of
+            // 1939: 990 of 990 flush country-turns had no monument tech), and
+            // the paratroopers, hidden from the head with the rest of the air
+            // tree. A rule takes the slot when it has a reason to.
+            if (const int r = ruleResearchPick(cid); r >= 0) pick = r;
             if (pick < 0) {
                 statsFor(cid).researchNothingLeft++;
                 return didNothing(TextFormat("research: nothing left (%s)", want));
@@ -16315,6 +16323,10 @@ std::atomic<long long> AISystem::s_monumentsIdled{0};
 std::atomic<long long> AISystem::s_monumentsRevived{0};
 std::vector<int> AISystem::s_reviveDwell;
 std::atomic<long long> AISystem::s_monumentsUpgraded{0};
+// Where a turn's monument decision stopped, by gate -- a reflex that builds
+// nothing looks the same as one that is never reached, and this says which.
+static std::atomic<long long> s_monWhy[6];
+enum { MW_LEAN, MW_MARGIN, MW_NO_TECH, MW_TREASURY, MW_NO_SITE, MW_BUILT };
 long long AISystem::s_warsStarted = 0, AISystem::s_warsEnded = 0,
           AISystem::s_warLenSum = 0, AISystem::s_warOpenSum = 0,
           AISystem::s_warTurns = 0;
@@ -17457,6 +17469,177 @@ void AISystem::dumpWarLife() {
 // signs a standing bill it cannot service goes bankrupt and then cannot replace
 // its army (journal 414 traced exactly that). So the dial comes FIRST and is
 // unconditional, and building is gated on being able to pay the next slot.
+// ── THE PARATROOPER AND MONUMENT RULES (1.4.1b) ─────────────────────────────
+//
+// The shipped model cannot use either. Monuments sit in a research category no
+// focus action names, and paratroopers need the air tree, which is hidden from
+// the head and flown only by the air brain (OD_AI_AIR, untrained and off). So
+// rules do it, as they do peace and capitulation: each acts only when the
+// numbers the game itself uses say it is worth it. OD_AI_AIRBORNE=0 and
+// OD_AI_MONUMENT_TECH=0 switch them off; with OD_AI_AIR on, the air brain
+// decides the air force and the paratrooper rule stands aside.
+static bool airborneRuleOn() {
+    static const bool on = (!OD_ENV("OD_AI_AIRBORNE") || atoi(OD_ENV("OD_AI_AIRBORNE")) != 0) &&
+                           !AirBrain::enabled();
+    return on;
+}
+static std::atomic<long long> s_abResearch{0}, s_abRecruits{0}, s_abMen{0}, s_abDrops{0},
+                              s_abNoTarget{0}, s_monResearch{0};
+
+// Transport capacity this country has free at an airfield, and the flights
+// that carry it.
+int AISystem::transportFlights(const Game& g, int cid, int pid, std::vector<odair::Flight>& out) {
+    out.clear();
+    auto it = g.m_provinceAircraft.find(pid);
+    if (it == g.m_provinceAircraft.end()) return 0;
+    for (const odair::Squadron& s : it->second) {
+        if (s.countryId != cid) continue;
+        const odair::Design* d = g.airDesign(cid, s.designId);
+        if (!d || odair::designStats(*d).capacity <= 0) continue;
+        const int free = g.aircraftAvailable(pid, cid, s.designId);
+        if (free > 0) out.push_back({s.designId, free});
+    }
+    if (out.empty()) return 0;
+    odair::Mission m;
+    m.countryId = cid; m.type = odair::M_PARADROP; m.basePid = pid; m.flights = out;
+    return g.missionPackage(m).capacity;
+}
+
+int AISystem::ruleResearchPick(int cid) const {
+    const Game& g = *m_g;
+    auto nodeIdx = [&](const std::string& id) {
+        for (int i = 0; i < (int)g.m_researchNodes.size(); ++i)
+            if (g.m_researchNodes[i].id == id) return i;
+        return -1;
+    };
+    // Paratroopers: at war, and holding the transports to carry them.
+    if (airborneRuleOn() && const_cast<AISystem*>(this)->foreignWarCount(cid) > 0) {
+        const int i = nodeIdx("airborne");
+        if (i >= 0 && g.isNodeAvailableFor(g.m_researchNodes[i], cid)) {
+            std::vector<odair::Flight> fl;
+            for (const auto& [pid, st] : g.m_provinceAir) {
+                if (st.kind != odair::AIRFIELD || st.level <= 0) continue;
+                const Province* p = g.m_provinces.getProvinceById(pid);
+                if (!p || p->countryId != cid) continue;
+                if (transportFlights(g, cid, pid, fl) > 0) { ++s_abResearch; return i; }
+            }
+        }
+    }
+    // Monuments: the cheapest monument node open to it, when it can afford one
+    // AND IS AT PEACE. Without the peace condition the rule rated 157 against
+    // 210 (8 seeds x 400 turns) and 1914:FRA under a rush held 0.3% of the
+    // world on all eight seeds instead of 10.5%: a France flush enough to buy
+    // a monument spent its research slots on great works while it was invaded.
+    static const bool monOn = !OD_ENV("OD_AI_MONUMENT_TECH") || atoi(OD_ENV("OD_AI_MONUMENT_TECH")) != 0;
+    if (monOn && const_cast<AISystem*>(this)->foreignWarCount(cid) == 0) {
+        auto w = m_monWantsTech.find(cid);
+        if (w != m_monWantsTech.end() && w->second) {
+            int best = -1, bestCost = INT32_MAX;
+            for (int i = 0; i < (int)g.m_researchNodes.size(); ++i) {
+                const ResearchNode& n = g.m_researchNodes[i];
+                if (n.category != "monuments" || n.aiHidden || n.infinite) continue;
+                if (!g.isNodeAvailableFor(n, cid)) continue;
+                if (n.cost < bestCost || (n.cost == bestCost && i < best)) { best = i; bestCost = n.cost; }
+            }
+            if (best >= 0) { ++s_monResearch; return best; }
+        }
+    }
+    return -1;
+}
+
+void AISystem::dumpAirborne() {
+    fprintf(stderr, "[AIRBORNE] research picks %lld, recruitments %lld (%lld men), drops %lld, "
+                    "turns with paratroopers ready and no winnable target %lld; monument research picks %lld\n",
+            s_abResearch.load(), s_abRecruits.load(), s_abMen.load(), s_abDrops.load(),
+            s_abNoTarget.load(), s_monResearch.load());
+}
+
+void AISystem::airborneReflex(int cid) {
+    if (!airborneRuleOn()) return;
+    static const bool reg = OD_ENV("OD_ACT_HIST") ? (atexit(&AISystem::dumpAirborne), true) : false;
+    (void)reg;
+    Game& g = *m_g;
+    Country* c = g.m_countries.getCountry(cid);
+    if (!c || !g.troopTypeUnlocked(cid, TROOP_PARATROOPER)) return;
+    const bool atWar = foreignWarCount(cid) > 0;
+
+    std::vector<int> fields;
+    for (const auto& [pid, st] : g.m_provinceAir)
+        if (st.kind == odair::AIRFIELD && st.level > 0) {
+            const Province* p = g.m_provinces.getProvinceById(pid);
+            if (p && p->countryId == cid) fields.push_back(pid);
+        }
+    std::sort(fields.begin(), fields.end());   // the same order every run
+
+    const auto patrols = g.patrolsByProvince();
+    std::vector<odair::Flight> fl;
+    for (int base : fields) {
+        const int capacity = transportFlights(g, cid, base, fl);
+        if (capacity <= 0) continue;
+        const long long load = odair::paratroopers(capacity);
+        const long long have = g.paratroopersAt(base, cid);
+
+        // ── RECRUIT: one planeload, while at war, from money to spare ──
+        // Never more than a fifth of the treasury, the war executor's own share,
+        // and a recruitment already queued here is waited for.
+        if (atWar && have < load && g.troopTypeRecruitableAt(cid, base, TROOP_PARATROOPER)) {
+            bool queued = false;
+            for (const PendingRecruitment& r : g.m_pendingRecruitments)
+                if (r.provinceId == base) { queued = true; break; }
+            const long long want = std::min<long long>(load - have, (long long)(c->treasury * 0.2 * 10000.0));
+            if (!queued && want >= 1000) {
+                const Game::WarPrice price = g.recruitPrice((int)want, cid, TROOP_PARATROOPER);
+                if (price.money <= c->treasury * 0.2 && g.payWarMaterials(cid, price)) {
+                    c->treasury -= price.money;
+                    money::add(money::BUY_TROOPS, -(double)price.money);
+                    issueOrder(PendingRecruitment{base, (int)want, 1, TROOP_PARATROOPER});
+                    ++s_abRecruits; s_abMen += want;
+                }
+            }
+        }
+
+        // ── DROP: where the assault's own numbers say it is carried ──
+        if (!atWar || have < 1000) continue;
+        bool flying = false;
+        for (const odair::Mission& m : g.m_airMissions)
+            if (m.countryId == cid && m.basePid == base && m.type == odair::M_PARADROP) { flying = true; break; }
+        if (flying) continue;
+        odair::Mission m;
+        m.countryId = cid; m.type = odair::M_PARADROP; m.basePid = base; m.flights = fl;
+        const odair::PackageStats full = g.missionPackage(m);
+        auto bc = g.m_provinceCenters.find(base);
+        if (bc == g.m_provinceCenters.end()) continue;
+        const long long boarded = std::min(load, have);
+        int bestPid = -1; double bestRatio = 0.0;
+        for (const auto& [pid, p] : g.m_provinces.getAllProvinces()) {
+            if (p.countryId <= 0 || p.countryId == cid || !g.atWarCids(cid, p.countryId)) continue;
+            if (g.provinceDistanceKm(base, pid) > full.range * 0.5f) continue;
+            odair::Mission x = m;
+            x.targetPid = pid;
+            if (!g.missionProblem(x).empty()) continue;
+            // The men who would land: those on the transports expected through.
+            const bool seenOnly = g.m_fogOfWar && !g.fogAiReadsTruth(cid, -1);
+            float survive = 1.0f;
+            for (int q : g.routeProvinces(bc->second, g.missionTargetPoint(x)))
+                if (q != base) survive *= 1.0f - g.crossingLoss(cid, q, full, seenOnly, &patrols, nullptr);
+            ForceComposition drop;
+            drop.add(TROOP_PARATROOPER, (long long)((double)boarded * survive));
+            if (drop.total() < 1000) continue;
+            const Game::AssaultPowers w = g.weighAssault(cid, pid, drop, true);
+            // A margin over even: the defenders can be reinforced before it lands.
+            const double ratio = w.defPower > 0.0 ? w.atkPower / w.defPower : 1e9;
+            if (ratio < 1.5) continue;
+            if (ratio > bestRatio || (ratio == bestRatio && pid < bestPid)) { bestRatio = ratio; bestPid = pid; }
+        }
+        if (bestPid < 0) { ++s_abNoTarget; continue; }
+        m.targetPid = bestPid;
+        if (g.prepareAirMission(m)) {
+            issueOrder(std::move(m));
+            ++s_abDrops;
+        }
+    }
+}
+
 void AISystem::monumentReflex(int cid) {
     // SHIPPED ON (journal 437). OD_MONUMENT_REFLEX=0 restores the world in
     // which the AI never touches a monument, which is what every measurement
@@ -17475,6 +17658,7 @@ void AISystem::monumentReflex(int cid) {
     if (!c) return;
 
     std::vector<odmon::Holding> held = g.monumentsOf(cid);
+    m_monWantsTech[cid] = false;   // set again below only if it gets that far
 
     // ── 1. THE DIAL: stop paying for what cannot be paid for ──
     // projectIncome is the snapshot the doctrine reflex and the recruitment
@@ -17542,8 +17726,8 @@ void AISystem::monumentReflex(int cid) {
     // Room to SPARE, and room that has lasted. `>= nextSlot` was satisfiable by
     // a single good turn, which is how v1 talked itself into 55 purchases it
     // could not keep.
-    if (flush < kPatience) return;
-    if ((float)inc.total - committed < nextSlot * kBuffer) return;
+    if (flush < kPatience) { ++s_monWhy[MW_LEAN]; return; }
+    if ((float)inc.total - committed < nextSlot * kBuffer) { ++s_monWhy[MW_MARGIN]; return; }
 
     // ── 2a. SWITCH BACK ON WHAT IT ALREADY OWNS, BEFORE BUYING MORE ──
     //
@@ -17633,13 +17817,19 @@ void AISystem::monumentReflex(int cid) {
     // better and the cheap one leaves money for the army, which this project
     // has measured as the thing that actually holds ground.
     int bestKind = -1; float bestCost = 0.0f;
+    bool anyTech = false;
     for (int k = 0; k < odmon::kKindCount; ++k) {
         const odmon::Spec& sp = odmon::spec((odmon::Kind)k);
         if (!g.hasResearched(odmon::unlockNode((odmon::Kind)k), cid)) continue;
+        anyTech = true;
         if ((float)c->treasury < sp.buildCost * kBuffer) continue;
         if (bestKind < 0 || sp.buildCost < bestCost) { bestKind = k; bestCost = sp.buildCost; }
     }
-    if (bestKind < 0) return;
+    // No kind it holds that it could pay for three times over: wanting a
+    // DIFFERENT kind only helps when none is researched at all. The research
+    // executor reads this (ruleResearchPick).
+    m_monWantsTech[cid] = !anyTech;
+    if (bestKind < 0) { ++s_monWhy[anyTech ? MW_TREASURY : MW_NO_TECH]; return; }
 
     // The most populous province that can take it. Ties by province id, so the
     // same world builds in the same place twice -- map iteration order is not
@@ -17652,8 +17842,10 @@ void AISystem::monumentReflex(int cid) {
         const long long pop = (pp == g.m_provincePopulations.end()) ? 0 : (long long)pp->second;
         if (pop > bestPop || (pop == bestPop && pid < bestPid)) { bestPop = pop; bestPid = pid; }
     }
-    if (bestPid < 0) return;
+    // Every site for the cheapest kind is taken: the next kind is the way on.
+    if (bestPid < 0) { m_monWantsTech[cid] = true; ++s_monWhy[MW_NO_SITE]; return; }
     if (g.buildMonument(cid, bestPid, bestKind)) {
+        ++s_monWhy[MW_BUILT];
         ++s_monumentsBuilt;
         if (monumentTrace()) fprintf(stderr, "[MONTRACE] turn %d cid %d BUILD prov %d kind %d\n",
                                      g.m_turnNumber, cid, bestPid, bestKind);
@@ -17673,6 +17865,10 @@ void AISystem::dumpMonuments() {
     fprintf(stderr, "[MONUMENT] levelled up: %lld   (upgrading adds no standing cost -- "
                     "slots are counted, not levels -- so it is the cheaper purchase)\n",
             s_monumentsUpgraded.load());
+    fprintf(stderr, "[MONUMENT] country-turns stopped at: squeezed or not flush for long enough %lld, "
+                    "income margin %lld, no monument researched %lld, treasury %lld, no site %lld; built %lld\n",
+            s_monWhy[MW_LEAN].load(), s_monWhy[MW_MARGIN].load(), s_monWhy[MW_NO_TECH].load(),
+            s_monWhy[MW_TREASURY].load(), s_monWhy[MW_NO_SITE].load(), s_monWhy[MW_BUILT].load());
     // The dwell is the health check on the revive: a revival undone in a turn or
     // two is journal 435's ratchet wearing a different hat.
     if (!s_reviveDwell.empty()) {

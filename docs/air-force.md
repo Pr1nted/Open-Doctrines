@@ -138,6 +138,23 @@ trained with the rest of the model, rewarded by the war module's outcome.
   (tags 16 and 17), each priced and checked before it is issued. The budget
   and saved designs are the country's settings and are set directly.
 
+### Without the air brain
+
+Two rules work with the shipped model (`AISystem::airborneReflex` and
+`ruleResearchPick`):
+
+- **Paratroopers.** A country at war with transports at an airfield researches
+  Airborne Troops, keeps one planeload of paratroopers at each such field, and
+  drops them where `weighAssault` puts the landing force at 1.5 times the
+  defence or more, after the route's expected losses. `OD_AI_AIRBORNE=0` turns
+  it off; with `OD_AI_AIR` on the air brain decides instead.
+- **Monuments.** See `OD_AI_MONUMENT_TECH`: a country at peace, flush enough
+  to build a monument and holding no kind it could build, researches the
+  cheapest monument node. Not at war: without that condition the rule cost 53
+  rating and France's survival under a rush.
+
+`OD_ACT_HIST=1` prints `[AIRBORNE]`, `[PARADROP]` and `[MONUMENT]` counters.
+
 ## Maps
 
 `tools/generate_air.py` writes each shipped map's starting air forces as an
