@@ -322,6 +322,7 @@ enum TroopType : uint8_t {
     TROOP_MILITIA,      ///< cheap, defensive, poor at using a frontage
     TROOP_ASSAULT,      ///< expensive in men, takes ground
     TROOP_MECHANISED,   ///< expensive in everything, thirsty, best on a frontage
+    TROOP_PARATROOPER,  ///< raised only at an airfield; the men a transport drops
     TROOP_TYPE_COUNT
 };
 
@@ -379,6 +380,13 @@ inline constexpr TroopCost TROOP_TYPES[] = {
     {"militia",  "Militia",         0.50f, 0.50f, 0.60f, 1.00f, 0.70f, 1.15f, 0.80f},
     {"assault",  "Assault Infantry",2.00f, 2.00f, 2.50f, 0.80f, 1.35f, 0.95f, 1.20f},
     {"mech",     "Mechanised",      3.50f, 3.00f, 4.00f, 0.60f, 1.25f, 1.15f, 3.00f},
+    // PARATROOPERS ARE WORSE THAN LINE ON THE GROUND, ON PURPOSE: 90% of its
+    // attack and defence, a little dearer. What they buy is the drop -- an
+    // airdrop takes its men from the paratroopers stationed at the airfield
+    // (Game_AirMissions.cpp), so they are the only kind a transport can carry.
+    // Dominated on the ground is therefore fine here, unlike militia's old
+    // numbers, and the AI's chooseTroopType never picks them for a levy.
+    {"para",     "Paratroopers",    1.25f, 1.00f, 1.20f, 1.00f, 0.90f, 0.90f, 1.00f},
 };
 static_assert(sizeof(TROOP_TYPES) / sizeof(TROOP_TYPES[0]) == (size_t)TROOP_TYPE_COUNT,
               "TROOP_TYPES and TroopType have drifted apart");

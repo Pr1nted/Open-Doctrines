@@ -4539,7 +4539,7 @@ void Game::mpApplyOrders(int countryId, const std::vector<uint8_t>& payload) {
         const int rawType = (int)intIn(e, "troopType", 0, (int)TROOP_TYPE_COUNT - 1, 0);
         if (rejected) return;
         o.type = (TroopType)rawType;
-        if (!troopTypeUnlocked(countryId, o.type)) return;
+        if (!troopTypeRecruitableAt(countryId, o.provinceId, o.type)) return;
         if (o.count <= 0) return;
 
         auto cit = m_countries.getAll().find(countryId);

@@ -639,7 +639,7 @@ void Game::processTurn() {
         int k = 0;
         for (auto& [pid, units] : m_provinceArmies)
             for (auto& u : units)
-                u.type = (TroopType)(1 + (k++ % (int)(TROOP_TYPE_COUNT - 1)));
+                u.type = (TroopType)(1 + (k++ % (int)(TROOP_PARATROOPER - 1)));   // not paratroopers: an aid for the land kinds
     }
 
     // A new turn: forget every supply route. captureProvince invalidates the
@@ -6870,6 +6870,22 @@ bool Game::mayEnterProvince(int cid, int pid) const {
 }
 
 // === captureProvince ===
+float Game::territoryLostShare(int cid) const {
+    const Country* c = m_countries.getCountry(cid);
+    if (!c) return 0.0f;
+    long long owned = 0, lost = 0;
+    for (size_t pid = 1; pid < m_provinceCountryLookup.size(); ++pid)
+        if (m_provinceCountryLookup[pid] == cid) ++owned;
+    if (owned <= 0) return 0.0f;
+    if (auto cl = m_claims.find(c->isoA3); cl != m_claims.end())
+        for (int pid : cl->second) {
+            if (pid <= 0 || (size_t)pid >= m_provinceCountryLookup.size()) continue;
+            const int holder = m_provinceCountryLookup[pid];
+            if (holder > 0 && holder != cid && atWarCids(cid, holder)) ++lost;
+        }
+    return (float)lost / (float)(owned + lost);
+}
+
 void Game::captureProvince(int newOwner, int pid, bool contested) {
     // OD_ECON_TRACE=<cid>: every province that country takes or loses, so a
     // ledger step can be tied to the map event that caused it.

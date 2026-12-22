@@ -35,6 +35,22 @@
   new borders are drawn. Most go and a few die on the way; it is recorded in
   Remembrance. The AI weighs it by the workers it gains or loses, and offers
   one in a peace where both sides have at least 100,000 people to send home.
+- **Return to an ally**: a province you hold that an ally has a claim on (land
+  it lost, which you took back) has a "Return to ..." button in its panel. It
+  goes as a gift, so an AI ally accepts it.
+- **Capitulation**: an AI country that has lost nine-tenths of its land to its
+  enemies asks them for peace, and accepts any peace offered, land included.
+  An AI winner grants peace to a country in that state unless the peace would
+  cost the winner land. `OD_NO_CAPITULATION=1` turns this off.
+
+### Paratroopers
+
+- A new troop kind, **Paratroopers**, unlocked by the Airborne Troops research
+  (needs Militia Levy and the first transport). They are raised only in a
+  province with an airfield, fight at 90% of line infantry, and are the only
+  troops a transport can drop: a paradrop carries as many of the paratroopers
+  stationed at its airfield as its transports hold, and those who land stay
+  paratroopers. The AI does not raise them.
 
 ### Air power and monuments
 

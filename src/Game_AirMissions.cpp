@@ -168,6 +168,8 @@ std::string Game::missionProblem(const odair::Mission& m) const {
     if (!t || t->id <= 0) return "Pick a target";
     if (t->countryId == m.countryId || !atWarCids(m.countryId, t->countryId)) return "Only at war";
     if (m.type == odair::M_PARADROP && !mayEnterProvince(m.countryId, m.targetPid)) return "Cannot land there";
+    if (m.type == odair::M_PARADROP && paratroopersAt(m.basePid, m.countryId) <= 0)
+        return "No paratroopers at this airfield";
     if (m.type == odair::M_MONUMENT && !m_monuments.count(m.targetPid)) return "No monument there";
     return "";
 }
@@ -408,6 +410,28 @@ void Game::resolveAirMissions() {
         auto bc = m_provinceCenters.find(m.basePid);
         if (bc == m_provinceCenters.end()) continue;
         const Vector2 tp = missionTargetPoint(m);
+        // PARATROOPERS BOARD BEFORE TAKE-OFF: as many of those stationed here
+        // as the transports hold. They leave the airfield whether or not they
+        // land; the ones on a transport that is shot down are lost with it.
+        long long boarded = 0;
+        int capacityOut = 0;
+        if (m.type == odair::M_PARADROP) {
+            capacityOut = missionPackage(m).capacity;
+            boarded = std::min<long long>(odair::paratroopers(capacityOut), paratroopersAt(m.basePid, m.countryId));
+            long long left = boarded;
+            if (auto a = m_provinceArmies.find(m.basePid); a != m_provinceArmies.end()) {
+                for (ArmyUnit& u : a->second) {
+                    if (left <= 0) break;
+                    if (u.countryId != m.countryId || u.type != TROOP_PARATROOPER) continue;
+                    const long long take = std::min<long long>(left, u.count);
+                    u.count -= (int)take;
+                    left -= take;
+                }
+                a->second.erase(std::remove_if(a->second.begin(), a->second.end(),
+                                               [](const ArmyUnit& u) { return u.count <= 0; }),
+                                a->second.end());
+            }
+        }
         int lostTotal = 0;
         for (int q : routeProvinces(bc->second, tp)) {
             if (q == m.basePid || m.flights.empty()) continue;
@@ -474,9 +498,11 @@ void Game::resolveAirMissions() {
                 break;
             }
             case odair::M_PARADROP: {
-                const int men = odair::paratroopers(p.capacity);
-                int survivors = 0;
-                const bool took = resolveAssault(m.countryId, m.targetPid, men, survivors);
+                // Those on the transports that got through.
+                const long long men = capacityOut > 0 ? boarded * p.capacity / capacityOut : 0;
+                ForceComposition drop, survivors;
+                drop.add(TROOP_PARATROOPER, men);
+                const bool took = men > 0 && resolveAssault(m.countryId, m.targetPid, drop, survivors);
                 if (took && m.countryId == m_playerCountryId) achNote("paradrop_captures");
                 done = took ? TextFormat(T("Paratroopers took %s."), where.c_str())
                             : TextFormat(T("Paratroopers landed on %s and failed."), where.c_str());
@@ -803,7 +829,9 @@ void Game::drawAirPlanningWindow() {
              x, y + 2, 13, dim);
     y += 18;
     if (p.capacity > 0) {
-        DrawText(TextFormat(T("Carries %d paratroopers"), odair::paratroopers(p.capacity)), x, y + 2, 13, dim);
+        DrawText(TextFormat(T("Carries %d paratroopers, %lld stationed here"), odair::paratroopers(p.capacity),
+                            paratroopersAt(m_airPlan.basePid, m_playerCountryId)),
+                 x, y + 2, 13, dim);
         y += 18;
     }
     y += 6;

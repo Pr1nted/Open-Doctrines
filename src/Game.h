@@ -4374,6 +4374,10 @@ public:
      */
     std::vector<TroopType> unlockedTroopTypes(int countryId) const;
     bool troopTypeUnlocked(int countryId, TroopType t) const;
+    /** Unlocked, and raisable in this province: paratroopers only at an airfield. */
+    bool troopTypeRecruitableAt(int countryId, int pid, TroopType t) const;
+    /** Paratroopers `countryId` has stationed in `pid` -- what a drop from there can carry. */
+    long long paratroopersAt(int pid, int countryId) const;
     /**
      * Take the materials for a war price, or take nothing at all.
      *
@@ -9168,6 +9172,15 @@ private:
     // Are these two countries at war? Resolvers need this to refuse a shot at
     // somebody nobody declared on; the UI already refused to aim it.
     bool atWarCids(int a, int b) const;
+    /**
+     * How much of its land a country has lost to the countries it is at war
+     * with: its claims on ground an enemy holds, over that plus what it still
+     * owns. captureProvince gives every loser a claim on what it lost, so this
+     * needs no record of its own. 0 for a country that owns nothing (an exile
+     * is not capitulating; it is waiting to be restored). See the capitulation
+     * rules in AISystem.
+     */
+    float territoryLostShare(int cid) const;
     // The same question about an alliance. Reads BOTH rows -- a scenario's
     // relations.json routinely fills in only one, and the two copies of this
     // that used to live as lambdas in the movement code read one row each.

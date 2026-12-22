@@ -5138,6 +5138,7 @@ void AISystem::takeTurn(int cid) {
     // ...and end the wars it is not about
     if (!reflexAblated("peace") && !m_g->llmSuppressesReflex(cid, "peace"))
         peaceReflex(cid);
+    if (!reflexAblated("capitulation")) capitulationReflex(cid);
     if (!reflexAblated("pacification") && !m_g->llmSuppressesReflex(cid, "pacification"))
         pacificationReflex(cid);
     if (!reflexAblated("withdraw") && !m_g->llmSuppressesReflex(cid, "withdraw"))
@@ -9649,6 +9650,7 @@ TroopType AISystem::chooseTroopType(int cid) const {
     // value per unit of money, on the axis this situation needs.
     TroopType best = TROOP_LINE; float bestScore = -1.0f;
     for (TroopType t : unlocked) {
+        if (t == TROOP_PARATROOPER) continue;   // raised for a drop, not for a front
         const TroopCost& tc = troopCost(t);
         if (tc.money <= 0.0f) continue;
         // Affordable at all: a kind that costs four times the people is not
@@ -9745,6 +9747,56 @@ AISystem::Projection AISystem::projectCampaign(int cid, int enemyCid,
 // four fronts and a campaign it cannot feed. So while a campaign is open,
 // every OTHER war gets a white-peace offer, cheapest enemy first -- the
 // resolver's own diplomacy decides whether it is taken.
+// ── SUING FOR PEACE WHEN ALL BUT LOST (1.4.1b) ──
+//
+// A country that has lost nine-tenths of its land asks each enemy holding any
+// of it for peace, one a turn, at the ordinary diplomatic pace (diploReady).
+// The answer is the other side's: an AI grants it by rule D in decideDiplomacy,
+// a player gets the usual ceasefire offer. Before this a beaten country
+// fought to its last province, because nothing told it to stop. Ablatable as
+// "capitulation"; OD_NO_CAPITULATION=1 switches it off with the rules.
+// Counted for the eval log, the way the other rules are: a rule that never
+// fires and one that fires every turn look the same from the outside.
+static std::atomic<long long> g_capOffers{0}, g_capAccepts{0};
+static void capitulationReport() {
+    static const bool reg = (atexit([] {
+        fprintf(stderr, "[CAPITULATION] peace asked by beaten countries: %lld, granted by rule D: %lld\n",
+                g_capOffers.load(), g_capAccepts.load());
+    }), true);
+    (void)reg;
+}
+
+void AISystem::capitulationReflex(int cid) {
+    static const bool off = OD_ENV("OD_NO_CAPITULATION") && atoi(OD_ENV("OD_NO_CAPITULATION")) != 0;
+    if (off) return;
+    Game& g = *m_g;
+    if (g.territoryLostShare(cid) < kCapitulateAt) return;
+    const Country* c = g.m_countries.getCountry(cid);
+    if (!c) return;
+    auto cl = g.m_claims.find(c->isoA3);
+    if (cl == g.m_claims.end()) return;
+    std::vector<int> holders;
+    for (int pid : cl->second) {
+        if (pid <= 0 || (size_t)pid >= g.m_provinceCountryLookup.size()) continue;
+        const int h = g.m_provinceCountryLookup[pid];
+        if (h > 0 && h != cid && g.atWarCids(cid, h) &&
+            std::find(holders.begin(), holders.end(), h) == holders.end())
+            holders.push_back(h);
+    }
+    std::sort(holders.begin(), holders.end());   // the same order every run
+    for (int h : holders) {
+        if (!diploReady(cid, h)) continue;
+        const Country* ec = g.m_countries.getCountry(h);
+        if (!ec || g.hasPendingDiplomacy(c->isoA3, ec->isoA3)) continue;
+        if (!g.queueDiplomaticAction({c->isoA3, ec->isoA3, "request_ceasefire", 1})) continue;
+        diploCoolDown(cid, h);
+        statsFor(cid).ceasefiresOffered++;
+        capitulationReport();
+        ++g_capOffers;
+        return;   // one a turn
+    }
+}
+
 void AISystem::peaceReflex(int cid) {
     // OFF by default and measured a loss on 4 of 4 models (265 -> 199,
     // 202 -> 166, 238 -> 188, 212 -> 168). A white peace surrenders every
@@ -11987,6 +12039,31 @@ bool AISystem::decideDiplomacy(int targetCid, const std::string& action,
         if (const Country* tc2 = m_g->m_countries.getCountry(targetCid)) {
             auto tit2 = m_g->m_pendingCeasefireTerms.find(sourceIso + "|" + tc2->isoA3);
             cfCedes = tit2 != m_g->m_pendingCeasefireTerms.end() && !tit2->second.theirProvs.empty();
+        }
+        // D. CAPITULATION (1.4.1b, a player's request). A country that has
+        //    lost nine-tenths of its land to its enemies does not hold out for
+        //    a better peace: it takes whatever is offered, land included. And
+        //    the winner, asked for peace by a country in that state, grants it
+        //    unless the peace would cost the winner land -- the war is won, and
+        //    what it took stays taken. Rules, like A and B, so no model is
+        //    asked to learn them. OD_NO_CAPITULATION=1 switches both off.
+        {
+            static const bool off = OD_ENV("OD_NO_CAPITULATION") && atoi(OD_ENV("OD_NO_CAPITULATION")) != 0;
+            const bool weCapitulate = !off && m_g->territoryLostShare(targetCid) >= kCapitulateAt;
+            const bool theyCapitulate = !off && !cfCedes && srcCid >= 0 &&
+                                        m_g->territoryLostShare(srcCid) >= kCapitulateAt;
+            if (weCapitulate || theyCapitulate) {
+                statsFor(targetCid).ceasefireRuleAccepts++;
+                statsFor(targetCid).diploAccepted++;
+                statsFor(targetCid).diploSaidYes[offerKind]++;
+                if (askerIsStronger) statsFor(targetCid).diploYesToStronger[offerKind]++;
+                logDecision(targetCid, MOD_POLITICS, 0, 0.0f,
+                            TextFormat("ACCEPT request_ceasefire from %s by rule (%s, net %.0f)", sourceIso.c_str(),
+                                       weCapitulate ? "capitulating" : "they capitulate", (double)cfNet));
+                capitulationReport();
+                ++g_capAccepts;
+                return accept();
+            }
         }
         if (cfState == 1 && cfNet >= 0.0f && !cfCedes) {
             statsFor(targetCid).ceasefireRuleAccepts++;

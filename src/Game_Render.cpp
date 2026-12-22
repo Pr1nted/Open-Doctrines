@@ -2697,7 +2697,10 @@ void Game::drawCountryPanel() {
         // picker at all, which is every country in every existing save and is
         // why this row is invisible until somebody researches a formation.
         {
-            const auto kinds = unlockedTroopTypes(m_playerCountryId);
+            auto kinds = unlockedTroopTypes(m_playerCountryId);
+            kinds.erase(std::remove_if(kinds.begin(), kinds.end(), [&](TroopType t) {
+                            return !troopTypeRecruitableAt(m_playerCountryId, selPid, t);
+                        }), kinds.end());
             if (std::find(kinds.begin(), kinds.end(), m_recruitType) == kinds.end())
                 m_recruitType = TROOP_LINE;      // lost the tech, or a new game
             if (kinds.size() > 1) {
@@ -3348,6 +3351,65 @@ if (drawActBtn(panelX + pad, recruitBtnY, btnW * 2 + btnGap, btnH,
                 treasury -= 60.0f;
                 m_pendingUpgrades.push_back({selPid, "port", 1, 3});
                 Audio::get().playSfx("build_port", 0.04f);
+            }
+        }
+    }
+
+    // ─── GIVING AN ALLY ITS GROUND BACK ─────────────────────────────────────
+    //
+    // A province we took from a common enemy that an ally still claims -- the
+    // auto-claim captureProvince hands to whoever lost it -- can be returned in
+    // one click. It is a trade offer of that province for nothing, the same
+    // offer the trade screen makes, so it goes through the same queue, the
+    // same multiplayer path and the AI's gift rule (a gift is always taken).
+    // Before this the trade screen could do it, but nobody found it there (a
+    // 1.4.0b player: "because we're allies, I am unable to return them").
+    // Several provinces to one ally in a turn ride on the one offer.
+    if ((m_activeViewTab == 0 || m_activeViewTab == 4) && selPid > 0) {
+        const Province* rp = m_provinces.getProvinceById(selPid);
+        const Country* me = m_countries.getCountry(m_playerCountryId);
+        const Country* ally = nullptr;
+        if (rp && me && rp->countryId == m_playerCountryId)
+            if (auto cl = m_claimsByProvince.find(selPid); cl != m_claimsByProvince.end())
+                for (const std::string& iso : cl->second) {
+                    const Country* c = m_countries.getCountryByCode(iso);
+                    if (c && c->id != m_playerCountryId && alliedCids(m_playerCountryId, c->id)) { ally = c; break; }
+                }
+        if (ally) {
+            const std::string key = me->isoA3 + "|" + ally->isoA3;
+            bool tradePending = false;
+            for (const auto& da : m_pendingDiplomaticActions)
+                if (da.sourceIso == me->isoA3 && da.targetIso == ally->isoA3 && da.action == "propose_trade")
+                    tradePending = true;
+            auto terms = m_pendingCeasefireTerms.find(key);
+            const bool returning = tradePending && terms != m_pendingCeasefireTerms.end() &&
+                std::find(terms->second.ourProvs.begin(), terms->second.ourProvs.end(), selPid) !=
+                    terms->second.ourProvs.end();
+            const int bx = panelX + pad, bw = panelW - pad * 2, bh = 32;
+            const int by = panelY + panelH - 56 - bh - 6;
+            const std::string name = od::i18n::properName(ally->name);
+            const std::string label = returning ? TextFormat(T("Returning to %s next turn"), name.c_str())
+                                                : TextFormat(T("Return to %s"), name.c_str());
+            if (drawActBtn(bx, by, bw, bh, label.c_str(), returning,
+                           Color{30, 55, 45, 220}, Color{90, 180, 140, 200}) && !returning) {
+                bool sent = false;
+                if (tradePending && terms != m_pendingCeasefireTerms.end()) {
+                    terms->second.ourProvs.push_back(selPid);   // rides on the offer already made
+                    sent = true;
+                } else {
+                    CeasefireTerms t;
+                    t.ourProvs.push_back(selPid);
+                    sent = submitDealOffer(m_playerCountryId, ally->id, true, t);
+                }
+                if (sent) {
+                    Audio::get().playSfx("click_soft");
+                    addNotification(TextFormat(T("Offered %s back to %s."),
+                                               od::i18n::properName(rp->name).c_str(), name.c_str()),
+                                    Color{140, 210, 170, 255}, 5.0f);
+                } else {
+                    addNotification(TextFormat(T("Another offer to %s is already waiting for an answer."), name.c_str()),
+                                    Color{220, 170, 90, 255}, 5.0f);
+                }
             }
         }
     }
@@ -4438,6 +4500,7 @@ void Game::drawInner() {
             Color{150, 190, 140, 255},   // militia   -- green, cheap and local
             Color{225, 150, 90,  255},   // assault   -- orange, the sharp end
             Color{130, 175, 230, 255},   // mechanised-- steel blue
+            Color{200, 160, 230, 255},   // paratrooper-- lilac, the sky
         };
         static std::vector<ArmyMarker> markers;   // reused; this runs every frame
         markers.clear();

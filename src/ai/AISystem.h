@@ -5690,6 +5690,9 @@ private:
     void campaignReflex(int cid);
     void colonizeReflex(int cid);   // settle adjacent unclaimed land (OD_COLONIZE)
     void peaceReflex(int cid);
+    void capitulationReflex(int cid);   // sue for peace with 90% of the land lost
+    /** Share of its land lost to enemies at which a country gives up. */
+    static constexpr float kCapitulateAt = 0.9f;
     /** What a campaign is projected to cost and whether it can be finished.
      *  See projectCampaign: the AI's lookahead, in closed form over the
      *  campaign's whole deadline, using the resolver's own arithmetic. */

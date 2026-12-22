@@ -881,6 +881,20 @@ void buildResearchNodes(std::vector<ResearchNode>& out) {
     part("ap_rack4", "Aerial Torpedo", "Against ships only",
          "ordnance", {"ap_rack2"}, 60, 1900, 300);
 
+    // ─── Formations > Airborne: APPENDED LAST, like the nodes above ─────────
+    //
+    // Drawn in the Formations tree beside Assault Infantry, but added here so
+    // no node before it is renumbered. aiHidden like the air tree: an AI with
+    // no air module has no drop to raise paratroopers for.
+    //
+    // Raised only in a province with an airfield, and the only men a transport
+    // drops -- so it needs a transport to be worth anything.
+    add("airborne","Airborne Troops",
+        "Raise paratroopers at an airfield: 90% as strong as line infantry, and the only troops a transport can drop",
+        "formations","infantry",{"militia_levy","ap_transport1"},30,300,320);
+    m_researchNodes.back().troopType="para";
+    m_researchNodes.back().aiHidden=true;
+
     LoadLog() << "  Loaded " << m_researchNodes.size() << " research nodes" << std::endl;
 }
 
@@ -2233,6 +2247,22 @@ std::vector<TroopType> Game::unlockedTroopTypes(int countryId) const {
     // order are the same order.
     std::sort(out.begin(), out.end());
     return out;
+}
+
+bool Game::troopTypeRecruitableAt(int countryId, int pid, TroopType t) const {
+    if (!troopTypeUnlocked(countryId, t)) return false;
+    if (t != TROOP_PARATROOPER) return true;
+    // Paratroopers are trained at an airfield and wait there for a transport.
+    const odair::Structure* st = airStructureAt(pid);
+    return st && st->kind == odair::AIRFIELD && st->level > 0;
+}
+
+long long Game::paratroopersAt(int pid, int countryId) const {
+    long long n = 0;
+    if (auto a = m_provinceArmies.find(pid); a != m_provinceArmies.end())
+        for (const ArmyUnit& u : a->second)
+            if (u.countryId == countryId && u.type == TROOP_PARATROOPER && u.count > 0) n += u.count;
+    return n;
 }
 
 bool Game::troopTypeUnlocked(int countryId, TroopType t) const {
