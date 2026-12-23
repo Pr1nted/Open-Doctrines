@@ -1002,6 +1002,7 @@ void MapRenderer::updateClaimsTextureRec(const void* rectData, int x, int y, int
 }
 
 void MapRenderer::computeBorderTexture(const Image& provImage) {
+    m_borderRasterGen = 0;   // built from pixels, not a known raster generation
     m_surfaceDirty = true;   // the globe samples a composite of these
     if (provImage.data == nullptr) return;
 
@@ -1138,6 +1139,21 @@ void MapRenderer::computeBorderTexture(const Image& provImage) {
 // Color*. It is one extra pass over the raster -- a second or so on a phone,
 // once, at load -- and brings the province lines back.
 void MapRenderer::computeBorderTexture(const ProvinceMap& pm) {
+    // NOTHING MOVED, NOTHING TO DO. The layer is a function of the raster
+    // alone, and a save load built it at LOAD_INIT_RENDERER and then again in
+    // replaySaveTurns over the very same pixels: a second 67 MB texture, with
+    // the first one's storage still held by the driver (malloc_history: 201 MB
+    // live for a 67 MB layer). rasterGeneration() moves on every load, paint
+    // and compaction, so a morph or a terrain edit still rebuilds it.
+    if (m_borderTex.id > 0 && m_borderRasterGen == pm.rasterGeneration() &&
+        m_borderKeptPixels == m_keepBorderPixels && m_borderTex.width > 0)
+        return;
+    // Recorded AFTER the build: the image overload clears it on entry, since a
+    // direct call (the editor's) builds from pixels with no generation to keep.
+    struct Remember {
+        MapRenderer* r; uint64_t gen;
+        ~Remember() { r->m_borderRasterGen = gen; r->m_borderKeptPixels = r->m_keepBorderPixels; }
+    } remember{this, pm.rasterGeneration()};
     if (pm.getImage().data) { computeBorderTexture(pm.getImage()); return; }
     const int mapW = pm.getWidth(), mapH = pm.getHeight();
     if (mapW <= 0 || mapH <= 0) return;
@@ -1147,12 +1163,15 @@ void MapRenderer::computeBorderTexture(const ProvinceMap& pm) {
     const int outW = mapW / f, outH = mapH / f;
     m_borderPixels.assign((size_t)outW * outH * kBorderBpp, 0);
 
-    // provEdgeAt, from ids: not sea (0), and the id differs from a 4-neighbour.
-    // x wraps (the map is a cylinder); the poles count as edges. Matches the
-    // Color* provEdgeAt exactly.
+    // provEdgeAt, from ids: the id differs from a 4-neighbour. x wraps (the map
+    // is a cylinder); the poles count as edges. SEA IS NOT SKIPPED: provEdgeAt
+    // skips a pixel only when its whole RGBA word is 0, and a loaded province
+    // image is opaque, so sea (0,0,0,255) is tested like any province -- the
+    // line runs one pixel onto the sea side of every coast and along the top
+    // row. Skipping id 0 here drew 189k fewer border pixels than the image path
+    // on the world map (OD_MAP_PROBE).
     auto edgeAt = [&](int px, int py) -> bool {
         const int c = pm.idAt((size_t)py * mapW + px);
-        if (c == 0) return false;
         const int l = (px == 0) ? mapW - 1 : px - 1;
         const int r = (px == mapW - 1) ? 0 : px + 1;
         return pm.idAt((size_t)py * mapW + l) != c ||
@@ -1628,8 +1647,7 @@ void MapRenderer::buildCompactGlow(const ProvinceMap& provinces) {
         return provinces.idAt((size_t)py * m_mapW + px);
     };
     auto edgeAt = [&](int px, int py) -> bool {       // == provEdgeAt, from ids
-        const int c = idOf(px, py);
-        if (c == 0) return false;
+        const int c = idOf(px, py);                   // sea included: see computeBorderTexture
         const int l = (px == 0) ? m_mapW - 1 : px - 1;
         const int r = (px == m_mapW - 1) ? 0 : px + 1;
         return idOf(l, py) != c || idOf(r, py) != c ||
@@ -1656,13 +1674,15 @@ void MapRenderer::buildCompactGlow(const ProvinceMap& provinces) {
         const uint8_t* cur  = rows[1];
         const uint8_t* next = rows[2];
         for (int px = 0; px < m_mapW; ++px) {
+            // The border layer's coverage, as BorderCoverageRows reads it for the
+            // image path: one value, edge and halo alike. 180 / 50 was the layer
+            // before it narrowed to two bytes a texel, and left a compact world's
+            // selection glow fainter than the same world's with the image.
             uint8_t ba = 0;
-            if (cur[px]) {
-                ba = 180;
-            } else {
+            {
                 const int l = (px == 0) ? m_mapW - 1 : px - 1;
                 const int r = (px == m_mapW - 1) ? 0 : px + 1;
-                if (cur[l] || cur[r] || prev[px] || next[px]) ba = 50;
+                if (cur[px] || cur[l] || cur[r] || prev[px] || next[px]) ba = kBorderMarked;
             }
             if (!ba) continue;
 
@@ -1679,6 +1699,8 @@ void MapRenderer::buildCompactGlow(const ProvinceMap& provinces) {
             }
             if (foundPid > 0) {
                 const int cell = (py / f) * outW + (px / f);
+                // Full size: straight in, in scan order, as the image path does.
+                if (f == 1) { m_provinceGlow[foundPid].push_back({cell, ba}); continue; }
                 uint8_t& a = acc[foundPid][cell];
                 if (ba > a) a = ba;
             }
@@ -1694,7 +1716,46 @@ void MapRenderer::buildCompactGlow(const ProvinceMap& provinces) {
         auto& vec = m_provinceGlow[pid];
         vec.reserve(cells.size());
         for (auto& [cell, a] : cells) vec.push_back({cell, a});
+        std::sort(vec.begin(), vec.end());   // scan order, whatever the hash did
     }
+}
+
+std::string MapRenderer::layerDigest() const {
+    auto fnv = [](uint64_t h, const void* p, size_t n) {
+        const auto* b = static_cast<const uint8_t*>(p);
+        for (size_t i = 0; i < n; ++i) { h ^= b[i]; h *= 1099511628211ULL; }
+        return h;
+    };
+    auto tex = [&](const char* name, const Texture2D& t) {
+        char buf[96];
+        if (t.id == 0) { snprintf(buf, sizeof buf, " %s=none", name); return std::string(buf); }
+        Image im = LoadImageFromTexture(t);
+        const int bytes = im.data ? GetPixelDataSize(im.width, im.height, im.format) : 0;
+        const uint64_t h = fnv(1469598103934665603ULL, im.data, (size_t)bytes);
+        // OD_MAP_PROBE=<dir>/: also write the layer out, to diff two runs.
+        if (const char* d = getenv("OD_MAP_PROBE"); d && strchr(d, '/') && im.data && (!strcmp(name, "border") || !strcmp(name, "selection")))
+            ExportImage(im, (std::string(d) + name + "-" + std::to_string(++m_probeShot) + ".png").c_str());
+        snprintf(buf, sizeof buf, " %s=%dx%d:%016llx", name, t.width, t.height, (unsigned long long)h);
+        UnloadImage(im);
+        return std::string(buf);
+    };
+    std::string s;
+    s += tex("border", m_borderTex);
+    s += tex("index", m_provinceIndexTex);
+    s += tex("political", m_politicalTarget.texture);
+    s += tex("distance", m_borderDistance);
+    s += tex("selection", m_selectionTex);
+    std::vector<int> ids;
+    for (const auto& [id, v] : m_provinceGlow) ids.push_back(id);
+    std::sort(ids.begin(), ids.end());
+    uint64_t g = 1469598103934665603ULL;
+    for (int id : ids) {
+        g = fnv(g, &id, sizeof id);
+        for (const auto& [i, a] : m_provinceGlow.at(id)) { g = fnv(g, &i, sizeof i); g = fnv(g, &a, 1); }
+    }
+    char buf[96];
+    snprintf(buf, sizeof buf, " glow=%dx%d:%zu:%016llx", m_glowW, m_glowH, ids.size(), (unsigned long long)g);
+    return s + buf;
 }
 
 void MapRenderer::buildSelectionGlow() {
@@ -1707,38 +1768,21 @@ void MapRenderer::buildSelectionGlow() {
     // identical signature, no rebuild, and a globe still outlining the province
     // you had left -- while the panel named the one you had just clicked.
     m_surfaceDirty = true;
-    // ── Only the province's own box is written ──
+    // ── Only the province's own box, and only as big as that box ──
     //
-    // This used to make a transparent image the size of the whole glow grid,
-    // fill one province into it and upload all of it -- every time the
-    // selection changed. On the country picker the selection follows the
-    // pointer, so sweeping across a continent uploaded the full map raster
-    // (tens of MB) for every province it crossed, and the frame rate fell
-    // through the floor. Now the texture is made once, transparent, and a
-    // change rewrites two small rectangles: the old province's box cleared,
-    // the new one's filled. Same texture, same pixels on screen.
-    if (m_glowW <= 0 || m_glowH <= 0) {
-        if (m_selectionTex.id > 0) UnloadTexture(m_selectionTex);
-        m_selectionTex = {};
-        m_selBox = {};
-        return;
-    }
-    if (m_selectionTex.id == 0 || m_selectionTex.width != m_glowW || m_selectionTex.height != m_glowH) {
-        if (m_selectionTex.id > 0) UnloadTexture(m_selectionTex);
-        // m_glowW x m_glowH, not m_mapW x m_mapH: the same grid the glow indices
-        // were built against. In Risky RAM that is the downscaled border grid.
-        Image blank = GenImageColor(m_glowW, m_glowH, {0, 0, 0, 0});
-        m_selectionTex = LoadTextureFromImage(blank);
-        UnloadImage(blank);
-        m_selBox = {};
-    }
-    std::vector<unsigned char> buf;
-    if (m_selBox.width > 0 && m_selBox.height > 0) {
-        buf.assign((size_t)m_selBox.width * (size_t)m_selBox.height * 4, 0);
-        UpdateTextureRec(m_selectionTex, m_selBox, buf.data());
-        m_selBox = {};
-    }
-    if (m_selectedProvinceId <= 0) return;
+    // The selection used to be a texture the size of the whole glow grid --
+    // 8192x4096 RGBA, 128 MB -- that a change rewrote two rectangles of. A
+    // texture written after it is created costs about twice its size on macOS
+    // GL (malloc_history: 268 MB live for this one layer), all of it to outline
+    // one province. Now it is the province's bounding box, made fresh on each
+    // change and never written again, and the layer says where it goes
+    // (Layer::area). Making a texture that size is cheap, so a selection that
+    // follows the pointer on the country picker still costs one small upload
+    // per province crossed, which is what the box rewrite bought.
+    if (m_selectionTex.id > 0) UnloadTexture(m_selectionTex);
+    m_selectionTex = {};
+    m_selBox = {};
+    if (m_glowW <= 0 || m_glowH <= 0 || m_selectedProvinceId <= 0) return;
 
     auto it = m_provinceGlow.find(m_selectedProvinceId);
     if (it == m_provinceGlow.end() || it->second.empty()) return;
@@ -1751,7 +1795,7 @@ void MapRenderer::buildSelectionGlow() {
     }
     if (x1 < x0 || y1 < y0) return;
     const int bw = x1 - x0 + 1, bh = y1 - y0 + 1;
-    buf.assign((size_t)bw * (size_t)bh * 4, 0);
+    std::vector<unsigned char> buf((size_t)bw * (size_t)bh * 4, 0);
     for (const auto& [idx, alpha] : it->second) {
         const size_t bi = ((size_t)(idx / m_glowW - y0) * (size_t)bw + (size_t)(idx % m_glowW - x0)) * 4;
         buf[bi] = 255;
@@ -1759,8 +1803,14 @@ void MapRenderer::buildSelectionGlow() {
         buf[bi + 2] = 255;
         buf[bi + 3] = alpha;
     }
+    Image img{};
+    img.data = buf.data();   // read, not owned: LoadTextureFromImage copies it up
+    img.width = bw;
+    img.height = bh;
+    img.mipmaps = 1;
+    img.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
+    m_selectionTex = LoadTextureFromImage(img);
     m_selBox = {(float)x0, (float)y0, (float)bw, (float)bh};
-    UpdateTextureRec(m_selectionTex, m_selBox, buf.data());
 }
 
 void MapRenderer::setBulkSelection(const std::vector<int>& provinceIds, Color tint) {
@@ -1768,8 +1818,21 @@ void MapRenderer::setBulkSelection(const std::vector<int>& provinceIds, Color ti
     clearBulkSelection();
     if (provinceIds.empty() || m_glowW <= 0) return;
 
-    // Grid-sized, matching the glow indices (see buildSelectionGlow).
-    Image img = GenImageColor(m_glowW, m_glowH, {0, 0, 0, 0});
+    // The painted provinces' bounding box, not the whole grid: see
+    // buildSelectionGlow. Indices are on the glow grid.
+    int x0 = m_glowW, y0 = m_glowH, x1 = -1, y1 = -1;
+    for (int pid : provinceIds) {
+        auto it = m_provinceGlow.find(pid);
+        if (it == m_provinceGlow.end()) continue;
+        for (const auto& [idx, alpha] : it->second) {
+            const int x = idx % m_glowW, y = idx / m_glowW;
+            x0 = std::min(x0, x); x1 = std::max(x1, x);
+            y0 = std::min(y0, y); y1 = std::max(y1, y);
+        }
+    }
+    if (x1 < x0 || y1 < y0) return;
+    const int bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    Image img = GenImageColor(bw, bh, {0, 0, 0, 0});
     auto* data = static_cast<unsigned char*>(img.data);
 
     bool any = false;
@@ -1777,7 +1840,7 @@ void MapRenderer::setBulkSelection(const std::vector<int>& provinceIds, Color ti
         auto it = m_provinceGlow.find(pid);
         if (it == m_provinceGlow.end()) continue;
         for (auto& [idx, alpha] : it->second) {
-            const int bi = idx * 4;
+            const size_t bi = ((size_t)(idx / m_glowW - y0) * (size_t)bw + (size_t)(idx % m_glowW - x0)) * 4;
             data[bi]     = tint.r;
             data[bi + 1] = tint.g;
             data[bi + 2] = tint.b;
@@ -1790,7 +1853,10 @@ void MapRenderer::setBulkSelection(const std::vector<int>& provinceIds, Color ti
         }
     }
 
-    if (any) m_bulkTex = LoadTextureFromImage(img);
+    if (any) {
+        m_bulkTex = LoadTextureFromImage(img);
+        m_bulkBox = {(float)x0, (float)y0, (float)bw, (float)bh};
+    }
     UnloadImage(img);
 }
 
@@ -1826,11 +1892,17 @@ std::vector<MapRenderer::Layer> MapRenderer::layerStack(const LandSeaMap& landSe
     if (!m_showCountryNames && m_borderTex.id > 0)
         out.push_back({m_borderTex, ColorAlpha(BLACK, 0.15f)});
     // Kept loaded between selections, so only when something is in it.
-    if (m_selectionTex.id > 0 && m_selectedProvinceId > 0 && m_selBox.width > 0) out.push_back({m_selectionTex, WHITE});
+    // The glow grid's box, as a fraction of the map (the grid may be downscaled).
+    auto areaOf = [&](const Rectangle& b) {
+        return Rectangle{b.x / (float)m_glowW, b.y / (float)m_glowH,
+                         b.width / (float)m_glowW, b.height / (float)m_glowH};
+    };
+    if (m_selectionTex.id > 0 && m_selectedProvinceId > 0 && m_selBox.width > 0 && m_glowW > 0)
+        out.push_back({m_selectionTex, WHITE, false, areaOf(m_selBox)});
     // Painted for a bulk action but not committed: drawn last so a province
     // that is both selected and painted reads as painted, which is what the
     // player is deciding about.
-    if (m_bulkTex.id > 0) out.push_back({m_bulkTex, WHITE});
+    if (m_bulkTex.id > 0 && m_glowW > 0) out.push_back({m_bulkTex, WHITE, false, areaOf(m_bulkBox)});
     return out;
 }
 
@@ -2034,6 +2106,29 @@ void MapRenderer::buildSurface(const LandSeaMap& landSea) {
         // sampled. Flipping each layer on the way in cancels that exactly, and
         // costs nothing -- the alternative is a flag the globe has to carry and
         // every future consumer of this surface has to remember.
+        // A layer covering only part of the map (the selection and bulk glow)
+        // is drawn whole into where that part lands on the patch. The patch
+        // maps map u to x = (u - u0) / du * W and, flipped as above, map v to
+        // y = H * (1 - (v - v0) / dv); the layer's own flip puts its bottom
+        // edge (v = area.y + area.height) at the top of its rectangle. Once per
+        // copy of the map the window can see, since u wraps.
+        const Rectangle& a = l.area;
+        if (a.x != 0.0f || a.y != 0.0f || a.width != 1.0f || a.height != 1.0f) {
+            const float u0 = win.full ? 0.0f : win.u0, du = win.full ? 1.0f : win.du;
+            const float v0 = win.full ? 0.0f : win.v0, dv = win.full ? 1.0f : win.dv;
+            const float dstH = a.height / dv * H;
+            const float dstY = H * (1.0f - (a.y + a.height - v0) / dv);
+            const float dstW = a.width / du * W;
+            const int k0 = (int)std::floor(u0) - 1, k1 = (int)std::floor(u0 + du) + 1;
+            for (int k = k0; k <= k1; ++k) {
+                const float x = (a.x + (float)k - u0) / du * W;
+                if (x + dstW < 0.0f || x > W) continue;
+                DrawTexturePro(l.tex, {0.0f, 0.0f, tw, -th}, {x, dstY, dstW, dstH},
+                               {0.0f, 0.0f}, 0.0f, l.tint);
+            }
+            EndBlendMode();
+            continue;
+        }
         if (win.full) {
             DrawTexturePro(l.tex, {0.0f, 0.0f, tw, -th}, {0.0f, 0.0f, W, H},
                            {0.0f, 0.0f}, 0.0f, l.tint);
@@ -2529,8 +2624,10 @@ void MapRenderer::draw(const LandSeaMap& landSea, const ProvinceMap& provinces, 
         // still cover the whole world rather than a corner of it; a full-sized
         // layer maps 1:1 and is unchanged.
         const Rectangle src{0.0f, 0.0f, (float)l.tex.width, (float)l.tex.height};
+        const float mw = (float)m_mapW, mh = (float)m_mapH;
         for (int tx = tileStart; tx < tileEnd; ++tx) {
-            const Rectangle dst{(float)tx * (float)m_mapW, 0.0f, (float)m_mapW, (float)m_mapH};
+            const Rectangle dst{(float)tx * mw + l.area.x * mw, l.area.y * mh,
+                                l.area.width * mw, l.area.height * mh};
             DrawTexturePro(l.tex, src, dst, {0.0f, 0.0f}, 0.0f, l.tint);
         }
     }

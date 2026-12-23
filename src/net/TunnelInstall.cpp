@@ -6,6 +6,7 @@
 
 #include "HttpClient.h"
 #include "util/Sha256.h"
+#include "util/InstalledFiles.h"
 #include "util/RunCurl.h"
 #include "ToolRelease.h"
 
@@ -144,7 +145,11 @@ std::string TunnelInstaller::describe() {
 std::string TunnelInstaller::installedPath(const std::string& toolsDir) {
     const fs::path p = fs::path(toolsDir) / binaryName();
     std::error_code ec;
-    if (fs::exists(p, ec)) return p.string();
+    // Installed means installed BY THIS and unchanged since: see
+    // util/InstalledFiles.h. Anything else gets the install offered again.
+    if (fs::exists(p, ec) &&
+        odinstall::verify(p.string() + ".od-manifest", toolsDir, binaryName()))
+        return p.string();
     return {};
 }
 
@@ -332,6 +337,16 @@ bool TunnelInstaller::begin(const std::string& toolsDir) {
 #if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
         ::chmod(finalPath.string().c_str(), 0755);
 #endif
+
+        // Recorded now, after the publisher's checksum passed and the program
+        // is in place, so every later launch can check it is still this file.
+        if (!odinstall::record(finalPath.string() + ".od-manifest", toolsDir, {binaryName()})) {
+            fs::remove(finalPath, ec);
+            impl->set(TunnelInstallStatus::Phase::Failed,
+                      "cloudflared could not be recorded as installed, so it was removed.");
+            impl->running.store(false);
+            return;
+        }
 
         impl->set(TunnelInstallStatus::Phase::Done,
                   "cloudflared is installed. Hosting will use it from now on.", 100);

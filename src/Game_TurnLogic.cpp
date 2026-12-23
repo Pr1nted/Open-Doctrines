@@ -7610,6 +7610,14 @@ long long Game::countryTroops(int countryId) const {
     return n;
 }
 
+std::unordered_map<int, long long> Game::troopsByCountry() const {
+    std::unordered_map<int, long long> n;
+    for (const auto& b : m_battles) n[b.attackerCid] += b.attackers();
+    for (const auto& [pid, units] : m_provinceArmies)
+        for (const auto& u : units) n[u.countryId] += u.count;
+    return n;
+}
+
 Battle* Game::battleAt(int provinceId, int attackerCid) {
     for (auto& b : m_battles)
         if (b.provinceId == provinceId && b.attackerCid == attackerCid) return &b;

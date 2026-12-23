@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -32,6 +33,7 @@ struct OjhFpsRun {
     OjhClock::time_point last, warmUntil, sceneEnd;
     bool haveLast = false;
     float homeX = 0.0f, homeY = 0.0f, homeZoom = 1.0f;
+    uint64_t probeOwners = 0;   // OD_MAP_PROBE: owners before history opened
 };
 
 OjhFpsRun g_ojh;
@@ -108,6 +110,69 @@ bool Game::tickOjhFps() {
     auto home = [&](float zoom) {
         if (m_renderer) m_renderer->snapTo(g_ojh.homeX, g_ojh.homeY, zoom);
     };
+    // OD_MAP_PROBE: fingerprint every map layer and every per-pixel table at
+    // fixed points of the run. Run once with the raster compact and once with
+    // the full image: equal lines mean the two forms built the same map.
+    static const bool probeOn = OD_ENV("OD_MAP_PROBE") != nullptr;
+    auto fnv = [](uint64_t h, const void* p, size_t n) {
+        const auto* b = static_cast<const uint8_t*>(p);
+        for (size_t i = 0; i < n; ++i) { h ^= b[i]; h *= 1099511628211ULL; }
+        return h;
+    };
+    auto ownersHash = [&]() {
+        uint64_t h = 1469598103934665603ULL;
+        for (const auto& [pid, p] : m_provinces.getAllProvinces()) { h = fnv(h, &pid, 4); h = fnv(h, &p.countryId, 4); }
+        return h;
+    };
+    auto probe = [&](const char* tag) {
+        if (!probeOn || !m_renderer) return;
+        uint64_t g = 1469598103934665603ULL;
+        g = fnv(g, m_gradientDist.data(), m_gradientDist.size());
+        g = fnv(g, m_provinceEdgePixels.data(), m_provinceEdgePixels.size() * 4);
+        g = fnv(g, m_countryPixelCount.data(), m_countryPixelCount.size() * sizeof(size_t));
+        g = fnv(g, m_provinceAreaArray.data(), m_provinceAreaArray.size() * 4);
+        g = fnv(g, m_provinceBounds.data(), m_provinceBounds.size() * sizeof(PixelBox));
+        std::vector<std::pair<int, Vector2>> c(m_provinceCenters.begin(), m_provinceCenters.end());
+        std::sort(c.begin(), c.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        for (const auto& [id, v] : c) { g = fnv(g, &id, 4); g = fnv(g, &v, sizeof v); }
+        printf("PROBE %s compact=%d owners=%016llx game=%016llx%s\n", tag,
+               m_provinces.getImage().data ? 0 : 1, (unsigned long long)ownersHash(),
+               (unsigned long long)g, m_renderer->layerDigest().c_str());
+        fflush(stdout);
+    };
+    // OD_MAP_PROBE=<dir>/: the map as drawn, flat and on the globe, around a
+    // province, into PNGs -- what the screen shows, for an A/B across builds.
+    auto probeRender = [&](const char* tag, int pid) {
+        const char* dir = OD_ENV("OD_MAP_PROBE");
+        if (!dir || !strchr(dir, '/') || !m_renderer) return;
+        auto c = m_provinceCenters.find(pid);
+        if (c == m_provinceCenters.end()) return;
+        RenderTexture2D rt = LoadRenderTexture(m_screenW, m_screenH);
+        struct View { const char* name; MapRenderer::ViewMode mode; float zoom; };
+        for (const View& v : {View{"flat2", MapRenderer::ViewMode::Flat, 2.0f},
+                              View{"flat8", MapRenderer::ViewMode::Flat, 8.0f},
+                              View{"globe", MapRenderer::ViewMode::Globe, 2.0f}}) {
+            m_renderer->snapViewMode(v.mode);
+            m_renderer->snapTo(c->second.x, c->second.y, v.zoom);
+            for (int pass = 0; pass < 2; ++pass) {   // the globe composites on its first frame
+                BeginTextureMode(rt);
+                ClearBackground(BLACK);
+                m_renderer->draw(m_landSea, m_provinces, m_countries);
+                EndTextureMode();
+            }
+            Image im = LoadImageFromTexture(rt.texture);
+            ExportImage(im, (std::string(dir) + "render-" + tag + "-" + v.name + ".png").c_str());
+            UnloadImage(im);
+        }
+        m_renderer->snapViewMode(MapRenderer::ViewMode::Flat);
+        UnloadRenderTexture(rt);
+    };
+    auto probeSelect = [&](const char* tag, int pid) {
+        if (!probeOn || !m_renderer) return;
+        m_renderer->setSelectedProvince(pid);
+        m_renderer->rebuildSelectionGlow();
+        probe(tag);
+    };
 
     switch (g_ojh.stage) {
         case 0:
@@ -155,6 +220,22 @@ bool Game::tickOjhFps() {
         case 2:
             if (!finished()) return true;
             report();
+            if (probeOn) {
+                probe("load");
+                // The largest province and a small one, then a switch between
+                // them without deselecting (the path the glow box rewrite takes).
+                int big = 0, small = 0;
+                for (size_t i = 1; i < m_provinceAreaArray.size(); ++i) {
+                    if (m_provinceAreaArray[i] <= 0.0f) continue;
+                    if (!big || m_provinceAreaArray[i] > m_provinceAreaArray[(size_t)big]) big = (int)i;
+                    if (!small || m_provinceAreaArray[i] < m_provinceAreaArray[(size_t)small]) small = (int)i;
+                }
+                probeSelect("select-big", big);
+                probeRender("big", big);
+                probeSelect("select-small", small);
+                probeRender("small", small);
+                probeSelect("select-none", 0);
+            }
             home(m_renderer ? m_renderer->getMinZoom() : 1.0f);
             begin("map-out");
             g_ojh.stage = 3;
@@ -218,6 +299,28 @@ bool Game::tickOjhFps() {
         case 7:
             if (!finished()) return true;
             report();
+            if (probeOn) {
+                probe("late");
+                // History over the live game, then closed: the world must come
+                // back exactly as it was, and in the form it was in.
+                g_ojh.probeOwners = ownersHash();
+                if (!m_currentSavePath.empty()) openHistoryScreen(m_currentSavePath);
+                printf("PROBE history-open compact=%d rebuilt=%d status=%s\n",
+                       m_provinces.getImage().data ? 0 : 1, m_historyImageRebuilt ? 1 : 0,
+                       m_historyStatus.c_str());
+                m_inHistory = false;
+                g_ojh.stage = 8;
+                return true;
+            }
+            printf("[OJH] frame-rate scenes done\n");
+            fflush(stdout);
+            return false;
+
+        case 8:
+            printf("PROBE history-closed compact=%d rebuilt=%d owners-unchanged=%d\n",
+                   m_provinces.getImage().data ? 0 : 1, m_historyImageRebuilt ? 1 : 0,
+                   ownersHash() == g_ojh.probeOwners ? 1 : 0);
+            probe("after-history");
             printf("[OJH] frame-rate scenes done\n");
             fflush(stdout);
             return false;

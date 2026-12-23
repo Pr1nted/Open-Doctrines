@@ -222,7 +222,6 @@ bool Config::load(const std::string& path) {
     gdtl = findBool(json, "gdtl", false);
     goodsEconomy = findBool(json, "goodsEconomy", false);
     autoTradeSurplus = findBool(json, "autoTradeSurplus", false);
-    riskyRamOps = findBool(json, "riskyRamOps", false);
     fogTutorialSeen = findBool(json, "fogTutorialSeen", false);
     fogOfWarWorlds = findBool(json, "fogOfWarWorlds", false);
     exileWorlds = findBool(json, "exileWorlds", true);
@@ -402,7 +401,6 @@ bool Config::save(const std::string& path) {
     file << "  \"gdtl\": " << (gdtl ? "true" : "false") << ",\n";
     file << "  \"goodsEconomy\": " << (goodsEconomy ? "true" : "false") << ",\n";
     file << "  \"autoTradeSurplus\": " << (autoTradeSurplus ? "true" : "false") << ",\n";
-    file << "  \"riskyRamOps\": " << (riskyRamOps ? "true" : "false") << ",\n";
     file << "  \"fogTutorialSeen\": " << (fogTutorialSeen ? "true" : "false") << ",\n";
     file << "  \"fogOfWarWorlds\": " << (fogOfWarWorlds ? "true" : "false") << ",\n";
     file << "  \"exileWorlds\": " << (exileWorlds ? "true" : "false") << ",\n";

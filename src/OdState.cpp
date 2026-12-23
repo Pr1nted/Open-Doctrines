@@ -2,6 +2,7 @@
 #include "OdState.h"
 #include <cstdio>
 #include "miniz.h"
+#include "util/ZipLimits.h"
 #include "miniz_zip.h"
 
 #include <algorithm>
@@ -322,10 +323,11 @@ bool load(const std::string& dataDir, const std::string& archivePath,
         // miniz allocates the size the header declares, so a tiny archive
         // claiming gigabytes would exhaust memory. No file the game writes into
         // data/ comes near this; the largest are saves of tens of megabytes.
-        if (st.m_uncomp_size > (1ull << 30)) { refused++; continue; }
+        // Counted as refused here, where odZipExtract would only say no.
+        if (st.m_uncomp_size > kOdZipEntryMax) { refused++; continue; }
 
         size_t sz = 0;
-        void* data = mz_zip_reader_extract_to_heap(&zip, i, &sz, 0);
+        void* data = odZipExtract(&zip, i, &sz);
         if (!data) continue;
 
         fs::path dest = root / name;

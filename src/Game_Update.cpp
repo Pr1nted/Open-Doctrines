@@ -223,6 +223,10 @@ void Game::update(float dt) {
 
     // Turn history takes all input while open (it draws over the pause menu)
     if (m_inHistory) { updateHistoryScreen(); return; }
+    if (m_historyImageRebuilt) {         // closed: back to the compact form
+        m_provinces.releaseFullImage();
+        m_historyImageRebuilt = false;
+    }
 
     // The country finder, on the same terms: while it is open it owns the
     // keyboard, or typing "n" into it would also step to the next province.
@@ -1803,8 +1807,7 @@ void Game::update(float dt) {
                 else if (m_settingsTab == 5 && m_settingsIndex == 0) { m_config.aiLearning = false; }
                 else if (m_settingsTab == 5 && m_settingsIndex == 1) { m_config.gdtl = false; }
                 else if (m_settingsTab == 5 && m_settingsIndex == 3) { m_config.historicalAi = false; }
-                else if (m_settingsTab == 5 && m_settingsIndex == 6) { m_config.riskyRamOps = false; }
-                else if (m_settingsTab == 5 && m_settingsIndex == 7) { m_config.fogOfWarWorlds = false; }
+                else if (m_settingsTab == 5 && m_settingsIndex == 6) { m_config.fogOfWarWorlds = false; }
             } else if (m_settingsTab == 3 && items[m_settingsIndex].actionId >= 0) {
                 m_config.keybinds[items[m_settingsIndex].actionId] = DEFAULT_KEYBINDS[items[m_settingsIndex].actionId];
                 m_config.save(m_configPath);
@@ -1919,8 +1922,7 @@ void Game::update(float dt) {
                 else if (m_settingsTab == 5 && m_settingsIndex == 0) { m_config.aiLearning = false; }
                 else if (m_settingsTab == 5 && m_settingsIndex == 1) { m_config.gdtl = false; }
                 else if (m_settingsTab == 5 && m_settingsIndex == 3) { m_config.historicalAi = false; }
-                else if (m_settingsTab == 5 && m_settingsIndex == 6) { m_config.riskyRamOps = false; }
-                else if (m_settingsTab == 5 && m_settingsIndex == 7) { m_config.fogOfWarWorlds = false; }
+                else if (m_settingsTab == 5 && m_settingsIndex == 6) { m_config.fogOfWarWorlds = false; }
                 else if (isVolumeSetting(m_settingsTab, m_settingsIndex)) {
                     if (float* v = volumeSettingPtr(m_config, m_settingsTab, m_settingsIndex)) {
                         *v = VOLUME_DEFAULTS[m_settingsIndex];
@@ -2057,14 +2059,6 @@ void Game::update(float dt) {
                     m_autoTradeSurplus = m_config.autoTradeSurplus;  // live this turn
                     Audio::get().playSfx(m_config.autoTradeSurplus ? "toggle_on" : "toggle_off");
                 }
-            } else if (strcmp(s.label, "Risky RAM") == 0) {
-                // Structural, like Goods Economy: the image is freed as a world
-                // loads, so a change takes hold on the next world, not this one.
-                m_config.riskyRamOps = !m_config.riskyRamOps;
-                Audio::get().playSfx(m_config.riskyRamOps ? "toggle_on" : "toggle_off");
-                if (m_config.riskyRamOps)
-                    addNotification(T("On — fits low-memory devices; turn-rewind and the timelapse rebuild the full map on demand. From your next new world."),
-                                    Color{210, 200, 150, 255}, 6.0f);
             } else if (strcmp(s.label, "Fog of War worlds") == 0) {
                 // Only offers the choice; the world in play keeps whatever it
                 // was created with.

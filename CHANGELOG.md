@@ -70,7 +70,7 @@
 
 - **A `.odstate` backup can no longer replace game files.** Restoring one now
   refuses anything the game ships or downloads for itself -- among them the
-  tunnel and advisor programs it runs later -- as well as any entry over 1 GB.
+  tunnel and advisor programs it runs later -- as well as any entry over 512 MB.
   An archive the game exported never contains these.
 - **Maps are size-checked before they are unpacked.** A map whose files claim
   to expand past 512 MB each, or 1 GB in all, is refused instead of exhausting
@@ -78,10 +78,30 @@
 - **A multiplayer host cannot crash a client with a forged turn.** A turn's
   map-edit runs are checked against the bytes that carry them, and replayed
   runs are clamped to the map.
+- **Installed tools are checked before they run.** The tunnel (cloudflared)
+  and the advisor's runtime record every file they unpack, by SHA-256, and are
+  run only while those files still match: the runtime's libraries as well as
+  its program. An install from before this has no record and is offered again.
+- **Every zip the game reads has a size ceiling**, not just maps: saves, menu
+  themes, backups, thumbnails and the map editor's imports all go through one
+  capped reader.
 - **Web build:** file names put into the download script are escaped.
 - **Account server:** request bodies stop being read at their size limit even
   when no length is declared, and Discord interactions older than five
   minutes are refused, so a captured one cannot be replayed.
+
+### Memory
+
+- **The game needs about half the memory it did.** On a modern-day save the
+  peak while loading went from 2.1 GB to 1.0 GB, and a running game from
+  1.3 GB to 0.9 GB. Three changes, each checked layer by layer against the old
+  one on a real save:
+  - The map is always held in its compact form, a quarter of the size. This
+    was the experimental **Risky RAM** switch; it is now simply on, and the
+    switch is gone from Settings → Experimental.
+  - The selected province's highlight is a texture the size of that province,
+    not of the whole world (it was 268 MB to outline one province).
+  - Loading a save no longer builds the province border layer a second time.
 
 ### Performance
 
@@ -94,11 +114,21 @@
 - The country finder searches again only when the query, language or countries
   change, not every frame.
 - Removed leftover debug logging the relations panel wrote while open.
+- A government in exile choosing whom to appeal to counts every country's
+  troops in one pass instead of one pass per country.
+- The map editor skips off-screen building badges before building their
+  labels, and measures each label once.
 
 ### Fixes
 
 - Importing a file that is not a complete `.odmap` now says so on screen; it
   used to fail silently.
+- With Risky RAM on, opening a game's turn history reset every province to its
+  owner at the start of the game, and closing history kept that. History now
+  rebuilds the full map for as long as it is open and leaves the world alone.
+- With Risky RAM on, border shading stopped updating after a conquest, province
+  lines were missing along coasts, and the selection outline was fainter than
+  without it. All three now match the normal game exactly.
 
 ### Gearbox 1.8
 

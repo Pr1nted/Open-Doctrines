@@ -25,6 +25,7 @@
 #include "OdFile.h"
 #include "util/WebAssets.h"
 #include "miniz.h"
+#include "util/ZipLimits.h"
 #include "miniz_zip.h"
 #include "raymath.h"
 #ifdef __EMSCRIPTEN__
@@ -1530,11 +1531,13 @@ void Game::buildGradientFieldFull() {
 }
 
 void Game::rebuildGradientField() {
-    const Image& provImg = m_provinces.getImage();
-    const int w2 = provImg.width, h2 = provImg.height;
+    // getWidth / hasPixels, not the image: a compact raster has no image and
+    // the field reads ids through idAt() anyway. Testing the image here left a
+    // compact world's shading as it was at load -- conquests never re-shaded.
+    const int w2 = m_provinces.getWidth(), h2 = m_provinces.getHeight();
     // Between a map being cleared and the next population lookups there is
     // no ownership to shade (this used to test the per-pixel owner array).
-    if (m_countryPixelCount.empty() || !provImg.data || w2 <= 0 || h2 <= 0) return;
+    if (m_countryPixelCount.empty() || !m_provinces.hasPixels() || w2 <= 0 || h2 <= 0) return;
     // The field only shades the political layer; an agent load has no field
     // and nothing to shade, and it was a full-raster BFS.
     if (m_gradientDist.empty()) { m_gradientDirty = false; return; }
@@ -2727,13 +2730,20 @@ bool Game::loadFromFiles() {
 }
 
 bool Game::loadFromODM(const std::string& odmPath) {
-    // Risky RAM (experimental): load the province raster in its compact form,
-    // so the 128 MB province image is never decoded and the wasm heap never
-    // grows to hold it -- the one thing that lets a 4 GB phone tab hold a world.
-    // Set from the config each load so toggling it off takes effect; the
-    // dedicated server sets m_compactRaster itself before it ever gets here, so
-    // only the interactive game's flag is driven from here.
-    if (!m_headless) m_compactRaster = m_config.riskyRamOps;
+    // The province raster is always loaded compact: two bytes a pixel and a
+    // table of ids, never the 128 MB RGBA image. This was the experimental
+    // "Risky RAM" switch; it went on for everyone in Dec 2026 once every reader
+    // of the image had a compact path and OD_MAP_PROBE showed the two forms
+    // build identical layers, tables and glow on a real save. It took the load
+    // peak from 2.1 GB to 1.4 GB. Turn-rewind and the history screen rebuild
+    // the image on demand (ProvinceMap::ensureFullImage) and drop it after.
+    // The dedicated server sets m_compactRaster itself before it gets here.
+    // OD_COMPACT_RASTER=0 loads the full image instead, for one run: the other
+    // arm of that A/B, and the way back if a compact-only fault ever turns up.
+    if (!m_headless) {
+        const char* f = OD_ENV("OD_COMPACT_RASTER");
+        m_compactRaster = !(f && f[0] == '0');
+    }
     // The scenario's key for data keyed by scenario, taken from the archive
     // name rather than anything inside it: an author who renames their map's
     // title should not silently lose its party data, and a path is the one
@@ -2816,7 +2826,7 @@ bool Game::loadFromODM(const std::string& odmPath) {
         int idx = mz_zip_reader_locate_file(&zip, needed[fi], nullptr, 0);
         if (idx < 0) continue;
         size_t outSize = 0;
-        void* outData = mz_zip_reader_extract_to_heap(&zip, idx, &outSize, 0);
+        void* outData = odZipExtract(&zip, idx, &outSize);
         if (!outData) continue;
         entries.push_back({needed[fi], outData, outSize});
         found++;
@@ -2866,7 +2876,7 @@ bool Game::loadFromODM(const std::string& odmPath) {
                     for (auto& e : entries) if (e.name == entryName) { already = true; break; }
                     if (already) continue;
                     size_t outSize = 0;
-                    void* outData = mz_zip_reader_extract_to_heap(&zip, zi, &outSize, 0);
+                    void* outData = odZipExtract(&zip, zi, &outSize);
                     if (!outData) continue;
                     entries.push_back({entryName, outData, outSize});
                     found++;

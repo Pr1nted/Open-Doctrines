@@ -44,6 +44,7 @@
 #include "ai/AITrace.h"
 #include "renderer/FlagRenderer.h"
 #include "miniz.h"
+#include "util/ZipLimits.h"
 #include "miniz_zip.h"
 #include "raymath.h"
 #ifdef __EMSCRIPTEN__
@@ -418,20 +419,12 @@ const Setting EXPERIMENTAL_ITEMS[] = {
     // flow to allies who are short, the same redistribution the AI already does.
     // Off by default so a human's goods never leave the country unasked.
     {"Trade Surplus with Allies", false, -1},
-    // Free the province image after its texture is built -- the only thing that
-    // lets a memory-starved phone browser hold a world. Borders, selection, the
-    // claim tint and district overlay are all rebuilt from the compact id
-    // lookup, so normal play is unchanged. Turn-rewind and the timelapse export
-    // repaint from the full raster, so they rebuild it on demand (exact, from
-    // the compact lookup; ProvinceMap::ensureFullImage) for the duration of that
-    // one heavy operation and drop it again after. See Config::riskyRamOps.
-    {"Risky RAM", false, -1},
     // Offers fog of war in the New World map popup. Behind a switch while it is
     // built phase by phase; see docs/design/fog-of-war-plan.md.
     {"Fog of War worlds", false, -1},
     {"Back", false, -1},
 };
-const int EXPERIMENTAL_COUNT = 9;
+const int EXPERIMENTAL_COUNT = 8;
 
 // THE LANGUAGE TAB HAS NO ROWS.
 //
@@ -863,8 +856,6 @@ std::string makeSettingLabel(int tab, int index, const Config& cfg) {
         label += cfg.goodsEconomy ? onOff(cfg.autoTradeSurplus)
                                   : std::string(": ") + od::i18n::tr("needs Goods Economy");
     } else if (tab == 5 && index == 6) {
-        label += onOff(cfg.riskyRamOps);
-    } else if (tab == 5 && index == 7) {
         label += onOff(cfg.fogOfWarWorlds);
     } else if (tab == 3 && s.actionId >= 0) {
         label += std::string(": ") + keyName(cfg.keybinds[s.actionId]);
@@ -2050,7 +2041,7 @@ bool Game::init(int screenW, int screenH, const char* title) {
                     const std::string nm = name;
                     if (nm != lang && nm.compare(0, dlg.size(), dlg) != 0) continue;
                     size_t sz = 0;
-                    if (void* d = mz_zip_reader_extract_to_heap(&zip, i, &sz, 0)) {
+                    if (void* d = odZipExtract(&zip, i, &sz)) {
                         out.emplace_back((const char*)d, sz);
                         mz_free(d);
                     }
@@ -5554,7 +5545,6 @@ void Game::drawPauseBody() {
                 strcmp(items[i].label, "Console Window") == 0 ||
                 strcmp(items[i].label, "AI Debug") == 0 ||
                 strcmp(items[i].label, "AI Learning") == 0 ||
-                strcmp(items[i].label, "Risky RAM") == 0 ||
                 strcmp(items[i].label, "Fog of War worlds") == 0 ||
                 strcmp(items[i].label, "AI Difficulty") == 0 ||
                 strcmp(items[i].label, "Resolution") == 0 ||

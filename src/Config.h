@@ -245,14 +245,6 @@ struct Config {
     // Only meaningful with goodsEconomy on. Friendly-only, surplus-only; the
     // player's country simply joins the AI countries that already redistribute.
     bool autoTradeSurplus = false;
-    // Experimental, web/phone-facing: free the 128 MB province image the moment
-    // its GPU texture is built, keeping only the compact two-bytes-per-pixel
-    // index. It is what lets a 4 GB phone's browser tab hold a world at all --
-    // but the selected-province highlight and the live border redraw on conquest
-    // both read that image, so with it gone they stop. Off by default; a player
-    // who does not need the memory should not pay the features. Takes hold on the
-    // next world loaded.
-    bool riskyRamOps = false;
     /// The fog-of-war tutorial has been shown (once, on the first fog world).
     bool fogTutorialSeen = false;
     // Experimental: offer "Fog of War" in the New World map popup. Hidden until

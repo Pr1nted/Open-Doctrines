@@ -402,6 +402,7 @@ void Game::exileAiChoose(ExileState& e) {
             if (const Country* o = m_countries.getCountry(m_provinces.getProvinceById(pid)->countryId))
                 if (std::find(occIsos.begin(), occIsos.end(), o->isoA3) == occIsos.end())
                     occIsos.push_back(o->isoA3);
+        const auto men = troopsByCountry();   // one walk, not one per country
         for (const auto& [cid, c] : m_countries.getAll()) {
             if (!exileCanBack(e, cid)) continue;
             bool atWar = false;
@@ -411,7 +412,8 @@ void Game::exileAiChoose(ExileState& e) {
                     auto r = row->second.find(oi);
                     if (r != row->second.end() && r->second.war) atWar = true;
                 }
-            const long long t = countryTroops(cid);
+            const auto mt = men.find(cid);
+            const long long t = mt != men.end() ? mt->second : 0;
             if ((atWar && !bestAtWar) || (atWar == bestAtWar && (t > bestTroops || (t == bestTroops && cid < best)))) {
                 best = cid; bestTroops = t; bestAtWar = atWar;
             }
@@ -534,6 +536,7 @@ void Game::exileView(const ExileState& e, ExileBrain::View& v) const {
         std::vector<int> ids;
         for (const auto& [cid, c] : m_countries.getAll()) if (exileCanBack(e, cid)) ids.push_back(cid);
         std::sort(ids.begin(), ids.end());
+        const auto men = troopsByCountry();   // one walk, not one per candidate
         for (int cid : ids) {
             const Country* b = m_countries.getCountry(cid);
             bool war = false, treaty = false;
@@ -545,7 +548,8 @@ void Game::exileView(const ExileState& e, ExileBrain::View& v) const {
                     war |= r->second.war;
                     treaty |= r->second.alliance || r->second.nonAggression || r->second.guarantee;
                 }
-            const long long troops = countryTroops(cid);
+            const auto mt = men.find(cid);
+            const long long troops = mt != men.end() ? mt->second : 0;
             std::vector<float> c(ExileBrain::CAND, 0.0f);
             c[1] = 1.0f;
             c[3] = war ? 1.0f : 0.0f;

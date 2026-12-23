@@ -278,15 +278,14 @@ void Game::runAITraining(int numMaps, int turnsPerMap, int numCountries, unsigne
     std::vector<Color> miniPix((size_t)MINI_W * MINI_H, BLACK);
     Texture2D miniTex{};
     auto refreshMiniMap = [&]() {
-        const Image& img = m_provinces.getImage();
-        if (!img.data || img.width <= 0) return;
-        const Color* src = (const Color*)img.data;
+        // idAt, not the image: a world held compact has no image to read.
+        const int iw = m_provinces.getWidth(), ih = m_provinces.getHeight();
+        if (!m_provinces.hasPixels() || iw <= 0 || ih <= 0) return;
         for (int y = 0; y < MINI_H; ++y) {
-            int sy = y * img.height / MINI_H;
+            int sy = y * ih / MINI_H;
             for (int x = 0; x < MINI_W; ++x) {
-                int sx = x * img.width / MINI_W;
-                Color pc = src[(size_t)sy * img.width + sx];
-                int pid = Province::colorToId(pc.r, pc.g, pc.b);
+                int sx = x * iw / MINI_W;
+                int pid = m_provinces.idAt(sx, sy);
                 Color out = {12, 24, 40, 255}; // sea
                 if (pid > 0 && pid < (int)m_provinceCountryLookup.size()) {
                     int cid = m_provinceCountryLookup[pid];

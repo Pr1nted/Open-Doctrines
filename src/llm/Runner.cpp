@@ -3,6 +3,7 @@
 #include "../net/HttpClient.h"
 #include "../net/ToolRelease.h"
 #include "../util/RunCurl.h"
+#include "../util/InstalledFiles.h"
 #include "../util/Sha256.h"
 
 #include <algorithm>
@@ -89,10 +90,20 @@ std::string installDir(const std::string& dataDir) {
     return d + "llm";
 }
 
+/** The install's manifest: what the installer unpacked, by SHA-256. See util/InstalledFiles.h. */
+static fs::path manifestPath(const std::string& dataDir) {
+    return fs::path(installDir(dataDir)) / ".od-manifest";
+}
+
 std::string installedPath(const std::string& dataDir) {
     std::error_code ec;
     const fs::path p = fs::path(installDir(dataDir)) / "ollama";
-    return fs::exists(p, ec) ? p.string() : std::string();
+    // The binary, checked against what the installer recorded. Cheap after the
+    // first ask (cached on size and mtime); the libraries beside it are checked
+    // in full by startServer, which is the only place it is run from.
+    if (!fs::exists(p, ec)) return {};
+    if (!odinstall::verify(manifestPath(dataDir), installDir(dataDir), "ollama")) return {};
+    return p.string();
 }
 
 bool installed(const std::string& dataDir) {
@@ -317,6 +328,17 @@ Install fetch(const std::string& dataDir, const ProgressFn& progress) {
     ::chmod(finalPath.string().c_str(), 0755);
 #endif
 
+    // EVERYTHING that was unpacked, not just the program: ollama loads
+    // llama-server and the ggml libraries beside it, and a swapped library is
+    // as much code as a swapped binary. Models are data the player pulls later
+    // and change by design, so they are left out.
+    if (!odinstall::record(manifestPath(dataDir), dir,
+                           odinstall::listFiles(dir, {"models"}))) {
+        out.error = "The runner unpacked but could not be recorded as installed. "
+                    "Nothing will run until it is installed again.";
+        return out;
+    }
+
     out.path = finalPath.string();
     return out;
 }
@@ -400,6 +422,12 @@ std::string localEndpoint() { return "http://127.0.0.1:11434/v1"; }
 long long startServer(const std::string& dataDir) {
     const std::string exe = installedPath(dataDir);
     if (exe.empty()) return 0;
+    // Every recorded file, before anything is run: see the install step.
+    if (!odinstall::verify(manifestPath(dataDir), installDir(dataDir))) {
+        fprintf(stderr, "[LLM] %s no longer matches what was installed; not starting it. "
+                        "Install the runner again.\n", exe.c_str());
+        return 0;
+    }
     // OLLAMA_HOST is how ollama is told where to listen; loopback only.
 #if defined(_WIN32)
     _putenv_s("OLLAMA_HOST", "127.0.0.1:11434");

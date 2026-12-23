@@ -6,6 +6,7 @@
 #include "SaveManager.h"
 #include "util/WebPersist.h"
 #include "miniz.h"
+#include "util/ZipLimits.h"
 #include "miniz_zip.h"
 #include "libdeflate.h"
 #include "json.hpp"
@@ -839,9 +840,13 @@ static std::string zipExtract(mz_zip_archive& zip, mz_uint idx, bool& ok) {
     ok = false;
     mz_zip_archive_file_stat st;
     if (!mz_zip_reader_file_stat(&zip, idx, &st)) return {};
+    // The shared ceiling (util/ZipLimits.h), applied here too: the libdeflate
+    // path below allocates the declared size itself. The largest save entry
+    // seen is a few megabytes.
+    if (st.m_uncomp_size > kOdZipEntryMax) return {};
     if (st.m_method != MZ_DEFLATED || st.m_uncomp_size > ((mz_uint64)1 << 31) || st.m_is_encrypted) {
         size_t sz = 0;
-        void* d = mz_zip_reader_extract_to_heap(&zip, idx, &sz, 0);
+        void* d = odZipExtract(&zip, idx, &sz);
         if (!d) return {};
         std::string out((const char*)d, sz);
         mz_free(d);
@@ -1693,7 +1698,7 @@ bool SaveManager::updateLastPlayed(const std::string& odsvPath, const SaveMetada
         int idx = mz_zip_reader_locate_file(&tmpZip, "map.odmap", nullptr, 0);
         if (idx < 0) { mz_zip_reader_end(&tmpZip); return false; }
         size_t odmSz = 0;
-        void* odm = mz_zip_reader_extract_to_heap(&tmpZip, idx, &odmSz, 0);
+        void* odm = odZipExtract(&tmpZip, idx, &odmSz);
         if (odm) { odmData.assign((uint8_t*)odm, (uint8_t*)odm + odmSz); free(odm); }
         mz_zip_reader_end(&tmpZip);
     }
@@ -1947,7 +1952,7 @@ std::vector<uint8_t> SaveManager::extractODM(const std::string& odsvPath) {
     if (idx < 0) { mz_zip_reader_end(&zip); return {}; }
 
     size_t sz = 0;
-    void* d = mz_zip_reader_extract_to_heap(&zip, idx, &sz, 0);
+    void* d = odZipExtract(&zip, idx, &sz);
     mz_zip_reader_end(&zip);
 
     if (!d) return {};
@@ -2068,7 +2073,7 @@ bool SaveManager::updatePlayerCountry(const std::string& odsvPath, int playerCou
         int idx = mz_zip_reader_locate_file(&tmpZip, "map.odmap", nullptr, 0);
         if (idx < 0) { mz_zip_reader_end(&tmpZip); return false; }
         size_t odmSz = 0;
-        void* odm = mz_zip_reader_extract_to_heap(&tmpZip, idx, &odmSz, 0);
+        void* odm = odZipExtract(&tmpZip, idx, &odmSz);
         if (odm) { odmData.assign((uint8_t*)odm, (uint8_t*)odm + odmSz); free(odm); }
         mz_zip_reader_end(&tmpZip);
     }
@@ -2142,7 +2147,7 @@ bool SaveManager::writeState(const std::string& odsvPath, const std::string& sta
         int odmIdx = mz_zip_reader_locate_file(&tmpZip, "map.odmap", nullptr, 0);
         if (odmIdx >= 0) {
             size_t sz = 0;
-            void* d = mz_zip_reader_extract_to_heap(&tmpZip, odmIdx, &sz, 0);
+            void* d = odZipExtract(&tmpZip, odmIdx, &sz);
             if (d) { odmData.assign((uint8_t*)d, (uint8_t*)d + sz); free(d); }
         }
         if (odmData.empty()) { mz_zip_reader_end(&tmpZip); return false; }
@@ -2174,7 +2179,7 @@ bool SaveManager::writeState(const std::string& odsvPath, const std::string& sta
             if (overridden) continue;
 
             size_t sz = 0;
-            void* d = mz_zip_reader_extract_to_heap(&tmpZip, i, &sz, 0);
+            void* d = odZipExtract(&tmpZip, i, &sz);
             if (d) {
                 existingExtra.push_back({st.m_filename, std::vector<uint8_t>((uint8_t*)d, (uint8_t*)d + sz)});
                 free(d);

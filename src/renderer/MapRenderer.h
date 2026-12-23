@@ -237,6 +237,11 @@ public:
     // border grid. Shared by buildProvinceData and rebuildGlowMap under Risky RAM.
     void buildCompactGlow(const ProvinceMap& provinces);
     void rebuildSelectionGlow() { buildSelectionGlow(); }
+    /// A hash of every map layer this renderer built, read back from the GPU,
+    /// plus the glow lists. For OD_MAP_PROBE: two builds, or two raster forms,
+    /// that print the same digest drew the same map.
+    std::string layerDigest() const;
+    mutable int m_probeShot = 0;
     void setBottomPanelRect(Rectangle r) { m_bottomPanelRect = r; }
     void setSkipClickRect(Rectangle r) { m_skipClickRect = r; }
     void setProvincePanelRect(Rectangle r) { m_provincePanelRect = r; }
@@ -407,7 +412,10 @@ private:
     /// shader with that Overlay's colour table.
     /// scenery: the world under everything else (the land/sea layer). The
     /// globe dims scenery at night and keeps what is drawn on it readable.
-    struct Layer { Texture2D tex; Color tint; bool scenery = false; };
+    /// `area` is the part of the map the texture covers, in fractions of the
+    /// map: the whole map for every layer but the selection and bulk glow,
+    /// which are only as big as what they outline.
+    struct Layer { Texture2D tex; Color tint; bool scenery = false; Rectangle area{0.0f, 0.0f, 1.0f, 1.0f}; };
     bool overlayReady(Overlay which) const;
     /// Which overlay the current view shows, or -1.
     int wantedOverlay() const;
@@ -430,8 +438,11 @@ private:
     Texture2D m_selectionTex{};
     Rectangle m_selBox{};
     Texture2D m_bulkTex{};
+    Rectangle m_bulkBox{};   ///< the grid box m_bulkTex covers, as m_selBox
     std::vector<uint8_t> m_borderPixels;   ///< kept only with keepBorderPixels (the editor)
     bool m_keepBorderPixels = false;
+    uint64_t m_borderRasterGen = 0;         ///< ProvinceMap generation m_borderTex was built from; 0 = unknown
+    bool m_borderKeptPixels = false;        ///< m_keepBorderPixels when it was built
     bool m_bordersComputed = false;         ///< computeBorderTexture ran: the glow can be built
 
     // Precomputed glow pixels per province (built once at init). The index in

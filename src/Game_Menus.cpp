@@ -20,6 +20,7 @@
 #include "i18n/Locale.h"
 #include "SaveManager.h"
 #include "miniz.h"
+#include "util/ZipLimits.h"
 #include "miniz_zip.h"
 #include "Keybinds.h"
 #include "Game_Gdtl.h"
@@ -186,7 +187,7 @@ void Game::initMenuBackground() {
                         int idx = mz_zip_reader_locate_file(&zip, "land_sea.png", nullptr, 0);
                         if (idx >= 0) {
                             size_t sz = 0;
-                            void* pngData = mz_zip_reader_extract_to_heap(&zip, idx, &sz, 0);
+                            void* pngData = odZipExtract(&zip, idx, &sz);
                             if (pngData && sz > 0) {
                                 lsImg = LoadImageFromMemory(".png", (const unsigned char*)pngData, (int)sz);
                                 lsImgOwned = true;
@@ -4151,8 +4152,7 @@ void Game::updateSettingsFromMenu() {
             else if (m_settingsTab == 5 && m_settingsIndex == 0) { m_config.aiLearning = false; }
             else if (m_settingsTab == 5 && m_settingsIndex == 1) { m_config.gdtl = false; }
             else if (m_settingsTab == 5 && m_settingsIndex == 3) { m_config.historicalAi = false; }
-            else if (m_settingsTab == 5 && m_settingsIndex == 6) { m_config.riskyRamOps = false; }
-            else if (m_settingsTab == 5 && m_settingsIndex == 7) { m_config.fogOfWarWorlds = false; }
+            else if (m_settingsTab == 5 && m_settingsIndex == 6) { m_config.fogOfWarWorlds = false; }
             else if (isVolumeSetting(m_settingsTab, m_settingsIndex)) {
                 if (float* v = volumeSettingPtr(m_config, m_settingsTab, m_settingsIndex)) {
                     *v = VOLUME_DEFAULTS[m_settingsIndex];
@@ -4335,15 +4335,6 @@ void Game::updateSettingsFromMenu() {
             // exists, and the module is what creates one.
             openLlmSetup();
             m_inSettings = false;
-        } else if (strcmp(s.label, "Risky RAM") == 0) {
-            // Structural: the image is freed as a world loads, so the change
-            // takes hold on the next world, not one already open.
-            m_config.riskyRamOps = !m_config.riskyRamOps;
-            Audio::get().playSfx(m_config.riskyRamOps ? "toggle_on" : "toggle_off");
-            m_menuFeedback = m_config.riskyRamOps
-                ? T("On — fits low-memory devices; turn-rewind and the timelapse rebuild the full map on demand. From your next new world.")
-                : T("Off");
-            m_menuFeedbackTimer = 6.0f;
         } else if (strcmp(s.label, "Fog of War worlds") == 0) {
             m_config.fogOfWarWorlds = !m_config.fogOfWarWorlds;
             Audio::get().playSfx(m_config.fogOfWarWorlds ? "toggle_on" : "toggle_off");

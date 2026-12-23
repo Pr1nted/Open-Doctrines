@@ -6055,6 +6055,9 @@ private:
     bool m_inHistory = false;
     std::string m_historySavePath;       // save being browsed
     bool m_historyFromGame = false;      // opened over a live game vs. from the browser
+    // History opened over a live COMPACT world rebuilt the full image for the
+    // frame renderer (ProvinceMap::ensureFullImage); dropped again once closed.
+    bool m_historyImageRebuilt = false;
     int  m_historyIndex = 0;             // selected turn
     int  m_historyScroll = 0;
     int  m_historyResIndex = 1;          // index into the resolution presets
@@ -6398,6 +6401,10 @@ private:
      * fail to notice twice. A war has to be paid for while it is being fought.
      */
     long long countryTroops(int countryId) const;
+    /// countryTroops for every country at once, in one walk of the armies --
+    /// for a loop over countries, where calling countryTroops per country
+    /// walked every army once per country. Integer sums, so identical.
+    std::unordered_map<int, long long> troopsByCountry() const;
     /** Just the men in battles, for callers that already have the garrisons. */
     long long battleTroops(int countryId) const;
 

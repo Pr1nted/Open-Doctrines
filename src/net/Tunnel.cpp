@@ -1,5 +1,6 @@
 #include "Tunnel.h"
 #include "TorClient.h"
+#include "util/InstalledFiles.h"
 
 #include <cctype>
 #include <chrono>
@@ -218,7 +219,13 @@ void tunnelSetStateDir(const std::string& dir) { g_stateDir = dir; }
 std::string tunnelResolveProgram(const char* name) {
     if (!g_toolsDir.empty()) {
         const std::string own = g_toolsDir + "/" + name;
-        if (access(own.c_str(), X_OK) == 0) return own;
+        // The game's own copy only while it is still the file the installer
+        // checked and recorded: see util/InstalledFiles.h. A copy that no
+        // longer matches is not run; PATH is still tried, and the host screen
+        // offers the install again.
+        if (access(own.c_str(), X_OK) == 0 &&
+            odinstall::verify(own + ".od-manifest", g_toolsDir, name))
+            return own;
     }
     return onPath(name) ? std::string(name) : std::string();
 }

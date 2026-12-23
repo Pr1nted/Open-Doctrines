@@ -13,6 +13,7 @@
 #include "util/NativeDialog.h"
 #include "raymath.h"
 #include "miniz.h"
+#include "util/ZipLimits.h"
 #include "miniz_zip.h"
 #include <iostream>
 #include <cmath>
@@ -145,7 +146,7 @@ Texture2D Game::getThumbTextureFromODM(const std::string& odmPath) {
             int idx = mz_zip_reader_locate_file(&zip, "thumb.png", nullptr, 0);
             if (idx >= 0) {
                 size_t sz = 0;
-                void* pngData = mz_zip_reader_extract_to_heap(&zip, idx, &sz, 0);
+                void* pngData = odZipExtract(&zip, idx, &sz);
                 if (pngData && sz > 0) {
                     Image img = LoadImageFromMemory(".png", (const unsigned char*)pngData, (int)sz);
                     if (img.data) {
@@ -266,7 +267,7 @@ void Game::loadMapEntries() {
                 int metaIdx = mz_zip_reader_locate_file(&zip, "metadata.json", nullptr, 0);
                 if (metaIdx >= 0) {
                     size_t metaSize = 0;
-                    char* metaData = (char*)mz_zip_reader_extract_to_heap(&zip, metaIdx, &metaSize, 0);
+                    char* metaData = (char*)odZipExtract(&zip, metaIdx, &metaSize);
                     if (metaData && metaSize > 0) {
                         try {
                             auto j = nlohmann::json::parse(metaData, metaData + metaSize);
@@ -324,7 +325,7 @@ void Game::loadMapEntries() {
                         int metaIdx = mz_zip_reader_locate_file(&zip, "metadata.json", nullptr, 0);
                         if (metaIdx >= 0) {
                             size_t metaSize = 0;
-                            char* metaData = (char*)mz_zip_reader_extract_to_heap(&zip, metaIdx, &metaSize, 0);
+                            char* metaData = (char*)odZipExtract(&zip, metaIdx, &metaSize);
                             if (metaData && metaSize > 0) {
                                 try {
                                     auto j = nlohmann::json::parse(metaData, metaData + metaSize);
@@ -1243,7 +1244,7 @@ void Game::executeMapImport() {
             bool ok = false;
             if (idx >= 0) {
                 size_t sz = 0;
-                if (void* p = mz_zip_reader_extract_to_heap(&z, idx, &sz, 0)) {
+                if (void* p = odZipExtract(&z, idx, &sz)) {
                     out.assign((uint8_t*)p, (uint8_t*)p + sz);
                     mz_free(p);
                     ok = true;
@@ -2327,7 +2328,7 @@ void Game::drawMapBrowserBody() {
                         int idx = mz_zip_reader_locate_file(&zip, licEntry.c_str(), nullptr, 0);
                         if (idx >= 0) {
                             size_t sz = 0;
-                            char* txt = (char*)mz_zip_reader_extract_to_heap(&zip, idx, &sz, 0);
+                            char* txt = (char*)odZipExtract(&zip, idx, &sz);
                             if (txt && sz > 0) {
                                 licenseText.assign(txt, sz);
                                 mz_free(txt);

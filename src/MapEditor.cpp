@@ -43,6 +43,7 @@
 #include <sstream>
 #include "json.hpp"
 #include "miniz.h"
+#include "util/ZipLimits.h"
 #include "stb_image_write.h"
 #include "stb_image.h"
 #include "raylib.h"
@@ -457,7 +458,7 @@ void MapEditor::scanImportableMaps() {
         std::string name = fallback;
         if (idx >= 0) {
             size_t sz = 0;
-            void* p = mz_zip_reader_extract_to_heap(&zip, idx, &sz, 0);
+            void* p = odZipExtract(&zip, idx, &sz);
             if (p) {
                 try {
                     auto j = nlohmann::json::parse(std::string((char*)p, sz));
@@ -732,7 +733,7 @@ bool MapEditor::loadExistingMap(const std::string& path) {
         if (!mz_zip_reader_file_stat(&zip, i, &st)) continue;
         if (st.m_is_directory) continue;
         size_t sz = 0;
-        void* p = mz_zip_reader_extract_to_heap(&zip, i, &sz, 0);
+        void* p = odZipExtract(&zip, i, &sz);
         if (!p) continue;
         entries[st.m_filename] = std::vector<uint8_t>((uint8_t*)p, (uint8_t*)p + sz);
         mz_free(p);
@@ -2631,10 +2632,18 @@ void MapEditor::rebuildBuildingsOverlay() {
 // of one muddled tint.
 void MapEditor::drawBuildingBadges() {
     if (!m_renderer || !m_renderer->getShowEditorOverlay() || m_buildingCentroids.empty()) return;
-    struct Badge { std::string label; Color color; };
+    // Culled BEFORE the labels are built: the strings and the measuring were
+    // done for every province with a building, every frame, and then thrown
+    // away for the ones off screen -- most of them, zoomed in.
+    struct Badge { std::string label; Color color; int w = 0, tw = 0; };
     const int badgeH = 16, gap = 2;
     std::vector<Badge> row;
     for (auto& [pid, centroid] : m_buildingCentroids) {
+        float sx, sy;
+        canvasToScreen((int)centroid.x, (int)centroid.y, sx, sy);
+        if (sx < m_canvasX - 60 || sx > m_canvasX + m_canvasW + 60 ||
+            sy < m_canvasY - 20 || sy > m_canvasY + m_canvasH + 20) continue; // off-screen
+
         auto dit = m_provinceData.find(pid);
         if (dit == m_provinceData.end()) continue;
         const EditorProvinceData& d = dit->second;
@@ -2648,22 +2657,20 @@ void MapEditor::drawBuildingBadges() {
         if (d.monumentKind >= 0) row.push_back({"M" + std::to_string(d.monumentLevel), Color{240, 220, 120, 255}});
         if (row.empty()) continue;
 
-        float sx, sy;
-        canvasToScreen((int)centroid.x, (int)centroid.y, sx, sy);
-        if (sx < m_canvasX - 60 || sx > m_canvasX + m_canvasW + 60 ||
-            sy < m_canvasY - 20 || sy > m_canvasY + m_canvasH + 20) continue; // off-screen
-
+        // Measured once per badge, not twice.
         float rowW = -gap;
-        for (auto& b : row) rowW += std::max(20, MeasureText(b.label.c_str(), 10) + 8) + gap;
+        for (auto& b : row) {
+            b.tw = MeasureText(b.label.c_str(), 10);
+            b.w = std::max(20, b.tw + 8);
+            rowW += b.w + gap;
+        }
         float bx = sx - rowW / 2.0f;
         for (auto& b : row) {
-            const int w = std::max(20, MeasureText(b.label.c_str(), 10) + 8);
-            Rectangle r = {bx, sy - badgeH / 2.0f, (float)w, (float)badgeH};
+            Rectangle r = {bx, sy - badgeH / 2.0f, (float)b.w, (float)badgeH};
             DrawRectangleRounded(r, 0.3f, 4, ColorAlpha(b.color, 0.85f));
             DrawRectangleRoundedLines(r, 0.3f, 4, ColorAlpha(BLACK, 0.5f));
-            const int tw = MeasureText(b.label.c_str(), 10);
-            DrawText(b.label.c_str(), (int)(r.x + r.width / 2 - tw / 2), (int)(r.y + 3), 10, BLACK);
-            bx += w + gap;
+            DrawText(b.label.c_str(), (int)(r.x + r.width / 2 - b.tw / 2), (int)(r.y + 3), 10, BLACK);
+            bx += b.w + gap;
         }
     }
 }
@@ -3791,7 +3798,7 @@ bool MapEditor::loadProject(const std::string& path) {
         if (!mz_zip_reader_file_stat(&zip, i, &st)) continue;
         if (st.m_is_directory) continue;
         size_t sz = 0;
-        void* p = mz_zip_reader_extract_to_heap(&zip, i, &sz, 0);
+        void* p = odZipExtract(&zip, i, &sz);
         if (!p) continue;
         entries[st.m_filename] = std::vector<uint8_t>((uint8_t*)p, (uint8_t*)p + sz);
         mz_free(p);

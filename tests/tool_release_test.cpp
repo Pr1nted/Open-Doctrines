@@ -11,8 +11,12 @@
 // always passes and means nothing.
 
 #include "ToolRelease.h"
+#include "util/InstalledFiles.h"
 
+#include <chrono>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
 #include <string>
 
 static int checks = 0, fails = 0;
@@ -157,6 +161,51 @@ int main() {
         ok(c.sha256 == kGoodHex, "with ITS digest, not the other one's");
         ok(c.url.find("darwin") != std::string::npos, "and ITS url");
         ok(c.size == 1000, "and ITS size");
+    }
+
+    // ── and once installed: run only while it is still what was installed ──
+    section("an installed tool is checked against its manifest before it runs");
+    {
+        namespace fs = std::filesystem;
+        const fs::path dir = fs::temp_directory_path() / "od_installed_files_test";
+        fs::remove_all(dir);
+        fs::create_directories(dir / "lib");
+        fs::create_directories(dir / "models");
+        auto spit = [](const fs::path& p, const std::string& s) {
+            std::ofstream f(p, std::ios::binary | std::ios::trunc); f << s;
+        };
+        spit(dir / "ollama", "#!/bin/sh\necho real\n");
+        spit(dir / "lib" / "libggml.so", "real library");
+        spit(dir / "models" / "blob", "weights");
+        const fs::path man = dir / ".od-manifest";
+
+        ok(!odinstall::verify(man, dir, "ollama"), "no manifest: not installed");
+        const auto files = odinstall::listFiles(dir, {"models"});
+        ok(files.size() == 2, "models are left out of the manifest");
+        ok(odinstall::record(man, dir, files), "the manifest is written");
+        ok(odinstall::verify(man, dir, "ollama"), "the binary matches it");
+        ok(odinstall::verify(man, dir), "and so does everything listed");
+
+        spit(dir / "models" / "blob", "other weights");
+        ok(odinstall::verify(man, dir), "a model changing is not a tampered install");
+
+        // Same size, so only the content tells -- the cache must not hide it
+        // just because the length did not move. A new mtime is forced.
+        spit(dir / "lib" / "libggml.so", "evil library");
+        fs::last_write_time(dir / "lib" / "libggml.so",
+                            fs::last_write_time(dir / "ollama") + std::chrono::seconds(5));
+        ok(odinstall::verify(man, dir, "ollama"), "a swapped library does not fail the binary-only check");
+        ok(!odinstall::verify(man, dir), "but fails the full check run before launch");
+
+        spit(dir / "ollama", "#!/bin/sh\necho evil\n");
+        fs::last_write_time(dir / "ollama",
+                            fs::last_write_time(dir / "models" / "blob") + std::chrono::seconds(9));
+        ok(!odinstall::verify(man, dir, "ollama"), "a replaced binary is refused");
+        ok(!odinstall::verify(man, dir, "not-listed"), "a name the manifest does not list is refused");
+
+        spit(man, "garbage\n");
+        ok(!odinstall::verify(man, dir, "ollama"), "a malformed manifest is refused");
+        fs::remove_all(dir);
     }
 
     printf("\n%d checks, %d failed\n", checks, fails);

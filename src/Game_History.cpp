@@ -23,6 +23,7 @@
 #include <filesystem>   // create_directories, for the GIF export's parent dir
 #include "json.hpp"
 #include "miniz.h"
+#include "util/ZipLimits.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -44,7 +45,7 @@ std::string odmapEntry(const std::vector<uint8_t>& odm, const char* name) {
     std::string out;
     if (idx >= 0) {
         size_t sz = 0;
-        void* d = mz_zip_reader_extract_to_heap(&z, idx, &sz, 0);
+        void* d = odZipExtract(&z, idx, &sz);
         if (d) { out.assign((char*)d, sz); mz_free(d); }
     }
     mz_zip_reader_end(&z);
@@ -167,7 +168,7 @@ bool Game::loadHistoryMapData(const std::string& savePath) {
     int pidx = mz_zip_reader_locate_file(&z, "provinces.png", nullptr, 0);
     if (pidx >= 0) {
         size_t sz = 0;
-        void* d = mz_zip_reader_extract_to_heap(&z, pidx, &sz, 0);
+        void* d = odZipExtract(&z, pidx, &sz);
         if (d) { pngBytes.assign((uint8_t*)d, (uint8_t*)d + sz); mz_free(d); }
     }
     mz_zip_reader_end(&z);
@@ -816,6 +817,18 @@ void Game::openHistoryScreen(const std::string& savePath) {
     if (SaveManager::readMetadata(savePath).fogOfWar) {
         m_historyStatus = T("This world has fog of war: its history stays hidden.");
         return;
+    }
+    // The frame renderer reads the full RGBA image. Over a live game held
+    // compact, rebuild it from the compact lookup -- exact, and dropped again
+    // when the screen closes. Reloading the map from the save instead, as this
+    // used to, replaced the LIVE world's provinces with the map's starting
+    // owners, and closing history went back to a game that had lost them.
+    if (!m_provinces.getImage().data && m_historyFromGame && m_provinces.hasPixels()) {
+        m_historyImageRebuilt = m_provinces.ensureFullImage();
+        if (!m_historyImageRebuilt) {
+            m_historyStatus = T("Not enough memory to draw this world's history.");
+            return;
+        }
     }
     // If no game is loaded, pull the map out of the save so we can render.
     if (!m_provinces.getImage().data)
