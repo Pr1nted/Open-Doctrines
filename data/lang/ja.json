@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "このブロックはこのゲームでは適用できません。",
  "That correspondent is not a player in this game.": "その相手はこのゲームのプレイヤーではありません。",
  "That did not go through.": "それは通りませんでした。",
+ "That file is not a complete .odmap map, so it was not imported.": "このファイルは完全な .odmap マップではないため、インポートされませんでした。",
  "That invite code does not look right.": "その招待コードは正しくないようです。",
  "That is not a channel name.": "それはチャンネル名ではありません。",
  "That is not a menu theme.": "メニューテーマではありません。",

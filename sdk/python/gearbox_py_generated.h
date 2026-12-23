@@ -2201,7 +2201,7 @@ static PyObject *gbxpy_editor_set_license(PyObject *self, PyObject *args) {
 }
 #endif /* GBX_WITH_MAPEDITOR */
 
-/* ---- Military.Read (30) ---- */
+/* ---- Military.Read (31) ---- */
 #if GBX_WITH_MILITARY_READ
 
 /* gearbox:military.read "ship_count" */
@@ -2412,10 +2412,10 @@ static PyObject *gbxpy_troop_type_count(PyObject *self, PyObject *args) {
 }
 
 /* gearbox:military.read "troop_type_id" */
-/* The stable id of troop type `index` -- line, militia, assault, mech. */
-/* Never translated. Two-call sizing: call with cap 0 to learn the length, */
-/* allocate, call again. Returns the full length either way; the copy is */
-/* truncated to cap. */
+/* The stable id of troop type `index` -- line, militia, assault, mech, */
+/* para. Never translated. Two-call sizing: call with cap 0 to learn the */
+/* length, allocate, call again. Returns the full length either way; the */
+/* copy is truncated to cap. */
 /* gearbox:military.read "troop_type_id" */
 /* `(iii)i` */
 static PyObject *gbxpy_troop_type_id(PyObject *self, PyObject *args) {
@@ -2593,9 +2593,24 @@ static PyObject *gbxpy_country_aircraft(PyObject *self, PyObject *args) {
     if (!PyArg_ParseTuple(args, "I", &a0)) return NULL;
     return PyLong_FromLongLong((long long)gearbox_country_aircraft((uint32_t)a0));
 }
+
+/* gearbox:military.read "country_territory_lost" */
+/* How much of its land a country has lost to the countries it is at war */
+/* with, per mille: its claims on provinces an enemy holds, over those plus */
+/* what it still owns. 0 for a country that owns nothing (a government in */
+/* exile) or is at peace. At 900 and above the AI capitulates: it asks its */
+/* enemies for peace and accepts any peace offered. */
+/* gearbox:military.read "country_territory_lost" */
+/* `(i)i` */
+static PyObject *gbxpy_country_territory_lost(PyObject *self, PyObject *args) {
+    (void)self;
+    unsigned int a0 = 0;
+    if (!PyArg_ParseTuple(args, "I", &a0)) return NULL;
+    return PyLong_FromUnsignedLong((unsigned long)gearbox_country_territory_lost((uint32_t)a0));
+}
 #endif /* GBX_WITH_MILITARY_READ */
 
-/* ---- Military.Write (9) ---- */
+/* ---- Military.Write (10) ---- */
 #if GBX_WITH_MILITARY_WRITE
 
 /* gearbox:military.write "order_army_move" */
@@ -2753,7 +2768,10 @@ static PyObject *gbxpy_order_aircraft(PyObject *self, PyObject *args) {
 /* strike flies when the turn resolves and comes home, a patrol stays up */
 /* until it is recalled. Checked exactly as the player's is -- range there */
 /* and back, a target at war with the country, a package that can do the */
-/* job. Returns the mission's id, or 0 if refused. */
+/* job. Returns the mission's id, or 0 if refused. A PARADROP carries the */
+/* paratroopers stationed at the airfield, as many as the transports hold, */
+/* and is refused when none are there (raise them with order_recruit, kind */
+/* "para"). */
 /* gearbox:military.write "order_air_mission" */
 /* `(iiii)i` */
 static PyObject *gbxpy_order_air_mission(PyObject *self, PyObject *args) {
@@ -2764,6 +2782,25 @@ static PyObject *gbxpy_order_air_mission(PyObject *self, PyObject *args) {
     unsigned int a3 = 0;
     if (!PyArg_ParseTuple(args, "IIII", &a0, &a1, &a2, &a3)) return NULL;
     return PyLong_FromUnsignedLong((unsigned long)gearbox_order_air_mission((uint32_t)a0, (uint32_t)a1, (uint32_t)a2, (uint32_t)a3));
+}
+
+/* gearbox:military.write "order_recruit" */
+/* Raise `count` soldiers of a kind (its troop_type_id: "line", "militia", */
+/* "assault", "mech", "para") in a province the country owns. The same */
+/* check and price as the player's Recruit button and the multiplayer host: */
+/* the kind must be researched, paratroopers only where the province has an */
+/* airfield, and the money and munitions are charged now. The men arrive at */
+/* the end of the turn. Returns 1 if the order was queued, 0 if refused. */
+/* gearbox:military.write "order_recruit" */
+/* `(iiiii)i` */
+static PyObject *gbxpy_order_recruit(PyObject *self, PyObject *args) {
+    (void)self;
+    unsigned int a0 = 0;
+    unsigned int a1 = 0;
+    const char *a2 = NULL; Py_ssize_t a2_n = 0;
+    unsigned int a3 = 0;
+    if (!PyArg_ParseTuple(args, "IIs#I", &a0, &a1, &a2, &a2_n, &a3)) return NULL;
+    return PyLong_FromUnsignedLong((unsigned long)gearbox_order_recruit((uint32_t)a0, (uint32_t)a1, a2, (uint32_t)a2_n, (uint32_t)a3));
 }
 #endif /* GBX_WITH_MILITARY_WRITE */
 

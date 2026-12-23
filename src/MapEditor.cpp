@@ -146,6 +146,18 @@ void MapEditor::drawMiniLoadingScreen(float progress, const std::string& status)
     EndDrawing();
 }
 
+// armies.json "type": a troop kind's stable id ("para", "militia"). Absent
+// means line infantry, which is what every map written before kinds existed
+// holds -- so those files load unchanged, and a map with no kinds in it is
+// written back byte for byte. An unknown id (a mod's kind, a newer build's)
+// reads as line, as it does in the game.
+static ArmyUnit armyUnitFromJson(const nlohmann::json& u, int fallbackCid) {
+    ArmyUnit a{u.value("country_id", fallbackCid), u.value("count", 0)};
+    if (u.contains("type") && u["type"].is_string())
+        a.type = troopTypeFromId(u["type"].get<std::string>().c_str());
+    return a;
+}
+
 MapEditor::MapEditor() {}
 MapEditor::~MapEditor() {
     if (m_flagPreviewTex.id > 0) UnloadTexture(m_flagPreviewTex);
@@ -836,7 +848,7 @@ bool MapEditor::loadExistingMap(const std::string& path) {
                 auto& troops = m_provinceData[pid].troops;
                 troops.clear();
                 for (auto& u : units)
-                    troops.push_back(ArmyUnit{u.value("country_id", ownerCid), u.value("count", 0)});
+                    troops.push_back(armyUnitFromJson(u, ownerCid));
             }
         } catch (...) { LoadLog() << "  Bad armies.json in imported map\n"; }
     };
@@ -3193,8 +3205,11 @@ std::string MapEditor::buildArmiesJson() const {
     for (auto& [pid, d] : m_provinceData) {
         if (d.troops.empty()) continue;
         nlohmann::json arr = nlohmann::json::array();
-        for (auto& u : d.troops)
-            arr.push_back({{"country_id", u.countryId}, {"count", u.count}});
+        for (auto& u : d.troops) {
+            nlohmann::json e = {{"country_id", u.countryId}, {"count", u.count}};
+            if (u.type != TROOP_LINE) e["type"] = TROOP_TYPES[u.type].id;
+            arr.push_back(e);
+        }
         j[std::to_string(pid)] = arr;
     }
     return j.empty() ? std::string() : j.dump(2);
@@ -3880,7 +3895,7 @@ bool MapEditor::loadProject(const std::string& path) {
                         auto& troops = m_provinceData[std::stoi(pidStr)].troops;
                         troops.clear();
                         for (auto& u : units)
-                            troops.push_back(ArmyUnit{u.value("country_id", 0), u.value("count", 0)});
+                            troops.push_back(armyUnitFromJson(u, 0));
                     }
                 }
             } catch (...) { LoadLog() << "  Bad armies.json in project\n"; }
@@ -5807,7 +5822,7 @@ void MapEditor::drawProvincePanel() {
         ArmyUnit& u = d.troops[ti];
         const Country* uc = m_editCountries.getCountry(u.countryId);
         // Click the name to open a searchable allegiance picker
-        Rectangle nameBtn = {(float)px, (float)cy, (float)(listW - 118), 20};
+        Rectangle nameBtn = {(float)px, (float)cy, (float)(listW - 190), 20};
         bool nameHov = inputOk && inView && CheckCollisionPointRec(mouse, nameBtn);
         if (uc) DrawRectangle(px + 2, cy + 5, 10, 10, uc->color);
         std::string uname = uc ? uc->name : TextFormat("cid %d", u.countryId);
@@ -5816,6 +5831,18 @@ void MapEditor::drawProvincePanel() {
         DrawText(uname.c_str(), px + 16, cy + 4, 11, nameHov ? ACCENT : WHITE);
         if (nameHov && IsMouseButtonReleased(MOUSE_BUTTON_LEFT))
             openCountryPicker(m_selectedProvince, ti);
+
+        // Troop kind: click to cycle line -> militia -> ... -> paratroopers.
+        // Any kind can be placed anywhere; a map that starts paratroopers away
+        // from an airfield gives them nothing to fly from, which is the
+        // author's call, not a validation error.
+        Rectangle kindBtn = {(float)(px + listW - 186), (float)cy, 70, 20};
+        int kindFs = 10;
+        const std::string kindLabel = odText::fitToWidth(T(TROOP_TYPES[u.type].name), (int)kindBtn.width - 6, kindFs, 8);
+        if (drawButton(kindLabel.c_str(), kindBtn, false, kindFs) && inputOk && inView) {
+            u.type = (TroopType)(((int)u.type + 1) % (int)TROOP_TYPE_COUNT);
+            trackChange();
+        }
 
         // Troop count: typed numeric field
         Rectangle countRect = {(float)(px + listW - 114), (float)cy, 94, 20};

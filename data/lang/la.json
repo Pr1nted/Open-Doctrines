@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "Hunc truncum hic ludus applicare nescit.",
  "That correspondent is not a player in this game.": "Ille nuntius lusor huius ludi non est.",
  "That did not go through.": "Illud non pervenit.",
+ "That file is not a complete .odmap map, so it was not imported.": "Hic fasciculus non est tabula .odmap integra, itaque non importatus est.",
  "That invite code does not look right.": "Ille codex invitationis rectus non videtur.",
  "That is not a channel name.": "Illud nomen canalis non est.",
  "That is not a menu theme.": "Illud thema indicis non est.",

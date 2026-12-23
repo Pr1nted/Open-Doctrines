@@ -2249,6 +2249,25 @@ std::vector<TroopType> Game::unlockedTroopTypes(int countryId) const {
     return out;
 }
 
+bool Game::orderRecruitment(int countryId, int pid, int count, TroopType t, int turns) {
+    if (count <= 0 || turns <= 0 || (int)t < 0 || t >= TROOP_TYPE_COUNT) return false;
+    const Province* p = m_provinces.getProvinceById(pid);
+    if (!p || p->countryId != countryId) return false;
+    if (!troopTypeRecruitableAt(countryId, pid, t)) return false;
+    auto cit = m_countries.getAll().find(countryId);
+    if (cit == m_countries.getAll().end()) return false;
+    // conscriptionCostPct, NOT "armyCostPct" -- that name is not a real
+    // effect, so getTotalEffect returns 0 for it and the modifier silently
+    // becomes 1.0. Both currencies, through the same call the panel and the AI
+    // use. See Game::recruitPrice.
+    const WarPrice price = recruitPrice(count, countryId, t);
+    if (cit->second.treasury < price.money) return false;   // cannot afford it, so it does not happen
+    if (!payWarMaterials(countryId, price)) return false;   // no shells, no soldiers
+    cit->second.treasury -= price.money;
+    m_pendingRecruitments.push_back(PendingRecruitment{pid, count, turns, t});
+    return true;
+}
+
 bool Game::troopTypeRecruitableAt(int countryId, int pid, TroopType t) const {
     if (!troopTypeUnlocked(countryId, t)) return false;
     if (t != TROOP_PARATROOPER) return true;

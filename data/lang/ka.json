@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "ეს ბლოკი ამ თამაშმა არ იცის, როგორ გამოიყენოს.",
  "That correspondent is not a player in this game.": "ის კორესპონდენტი ამ თამაშის მოთამაშე არ არის.",
  "That did not go through.": "ეს ვერ გაიარა.",
+ "That file is not a complete .odmap map, so it was not imported.": "ეს ფაილი არ არის სრული .odmap რუკა, ამიტომ არ შემოტანილა.",
  "That invite code does not look right.": "ეს მოწვევის კოდი არასწორად გამოიყურება.",
  "That is not a channel name.": "ეს არხის სახელი არ არის.",
  "That is not a menu theme.": "ეს არ არის მენიუს თემა.",

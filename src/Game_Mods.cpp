@@ -124,6 +124,8 @@ public:
     bool buildAirStructure(uint32_t c, uint32_t p, int32_t k) override { return m_game->modBuildAirStructure((int)c, (int)p, k); }
     uint32_t orderAircraft(uint32_t c, int32_t r, uint32_t p, int32_t q) override { return (uint32_t)m_game->modOrderAircraft((int)c, r, (int)p, q); }
     uint32_t orderAirMission(uint32_t c, int32_t t, uint32_t b, uint32_t tg) override { return (uint32_t)m_game->modOrderAirMission((int)c, t, (int)b, (int)tg); }
+    bool orderRecruit(uint32_t c, uint32_t p, const std::string& t, int32_t n) override { return m_game->modOrderRecruit((int)c, (int)p, t, n); }
+    int32_t countryTerritoryLost(uint32_t c) override { return m_game->modCountryTerritoryLost((int)c); }
 
 private:
     Game* m_game;
@@ -3664,6 +3666,21 @@ static int modTroopTypeIndex(const std::string& id) {
     for (int i = 0; i < (int)TROOP_TYPE_COUNT; ++i)
         if (id == TROOP_TYPES[i].id) return i;
     return -1;
+}
+
+// ABI 1.8. Through orderRecruitment, the multiplayer host's own path, so a
+// mod is held to exactly what a client is: an owned province, a kind it has
+// researched (paratroopers only at an airfield), and the full price now.
+bool Game::modOrderRecruit(int cid, int pid, const std::string& type, int count) {
+    if (cid <= 0 || cid >= SPC_CID || !m_countries.getCountry(cid)) return false;
+    const int t = modTroopTypeIndex(type);
+    if (t < 0 || count <= 0 || count > 100000000) return false;
+    return orderRecruitment(cid, pid, count, (TroopType)t);
+}
+
+int Game::modCountryTerritoryLost(int cid) const {
+    if (cid <= 0 || cid >= SPC_CID || !m_countries.getCountry(cid)) return 0;
+    return (int)std::lround(territoryLostShare(cid) * 1000.0f);
 }
 
 long long Game::modCountryArmyOfType(int cid, const std::string& type) const {

@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "Ezt a blokkot ez a játék nem tudja alkalmazni.",
  "That correspondent is not a player in this game.": "Az a tudósító nem játékos ebben a játékban.",
  "That did not go through.": "Ez nem ment át.",
+ "That file is not a complete .odmap map, so it was not imported.": "Ez a fájl nem teljes .odmap térkép, ezért nem lett importálva.",
  "That invite code does not look right.": "Ez a meghívókód nem tűnik helyesnek.",
  "That is not a channel name.": "Ez nem csatornanév.",
  "That is not a menu theme.": "Ez nem menütéma.",

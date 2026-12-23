@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "Šo bloku šī spēle neprot piemērot.",
  "That correspondent is not a player in this game.": "Tas korespondents nav spēlētājs šajā spēlē.",
  "That did not go through.": "Tas neizgāja cauri.",
+ "That file is not a complete .odmap map, so it was not imported.": "Šis fails nav pilnīga .odmap karte, tāpēc tas netika importēts.",
  "That invite code does not look right.": "Šis ielūguma kods neizskatās pareizs.",
  "That is not a channel name.": "Tas nav kanāla nosaukums.",
  "That is not a menu theme.": "Tā nav izvēlnes tēma.",

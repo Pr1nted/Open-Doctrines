@@ -1083,6 +1083,9 @@ void Game::autoAssignOutputs(int countryId, const CountryStockpile& pool) {
 
 void Game::processProduction(int countryId) {
     if (!m_goodsEconomy) return;
+    // Garrisons plus men in battles, walked once: it is read by the fuel bill
+    // and the munitions reserve below, and each call walks every army.
+    const long long armyMen = countryTroops(countryId);
 
     CountryStockpile& pool = m_countryStockpiles[countryId];
     CountryProduction prod{};   // a rate, rebuilt from nothing every turn
@@ -1196,8 +1199,8 @@ void Game::processProduction(int countryId) {
     {
         // Garrisons AND men in battles: see Game::countryTroops. A war does not
         // stop needing fuel because the men are in the middle of a fight.
-        const long long troops = countryTroops(countryId);
-        if (troops > 0) {
+        if (armyMen > 0) {
+            const long long troops = armyMen;
             const float want = (float)((double)troops / 10000.0) * ARMY_FUEL_PER_10K *
                                maintenanceCostMod(getTotalEffect("maintenanceCostPct", countryId));
             prod.demand[GOOD_FUEL] += want;
@@ -1232,7 +1235,7 @@ void Game::processProduction(int countryId) {
     // breaks that circle the way a quartermaster does. See
     // MUNITIONS_RESERVE_PER_10K_ARMY.
     {
-        const long long troops = countryTroops(countryId);   // battles included
+        const long long troops = armyMen;   // battles included
         prod.demand[GOOD_MUNITIONS] +=
             (float)((double)troops / 10000.0) * MUNITIONS_RESERVE_PER_10K_ARMY;
         int levels = 0;

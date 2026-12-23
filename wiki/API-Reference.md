@@ -26,8 +26,8 @@ into your memory after a call returns.
 - **Diplomacy** (`gearbox:diplomacy`): [at_war](#at-war), [allied](#allied), [non_aggression](#non-aggression), [guaranteed](#guaranteed), [propose_war](#propose-war), [propose_alliance](#propose-alliance), [break_alliance](#break-alliance), [propose_non_aggression](#propose-non-aggression), [break_non_aggression](#break-non-aggression), [propose_guarantee](#propose-guarantee), [break_guarantee](#break-guarantee), [propose_ceasefire](#propose-ceasefire), [propose_trade](#propose-trade), [country_claims_province](#country-claims-province), [grant_claim](#grant-claim), [revoke_claim](#revoke-claim)
 - **GameState.Write** (`gearbox:gamestate.write`): [set_country_treasury](#set-country-treasury), [add_country_treasury](#add-country-treasury), [set_province_owner](#set-province-owner), [set_province_population](#set-province-population)
 - **Neural** (`gearbox:neural`): [feature_count](#feature-count), [features](#features), [reward_count](#reward-count), [reward_mean](#reward-mean), [module_count](#module-count), [module_name](#module-name), [action_count](#action-count), [action_name](#action-name), [country_is_ai](#country-is-ai), [update_count](#update-count), [model_loaded](#model-loaded), [ai_version](#ai-version), [ai_arch](#ai-arch), [country_stance](#country-stance), [stance_name](#stance-name), [stance_count](#stance-count)
-- **Military.Read** (`gearbox:military.read`): [ship_count](#ship-count), [ship_at](#ship-at), [ship_exists](#ship-exists), [ship_owner](#ship-owner), [ship_type](#ship-type), [ship_lon](#ship-lon), [ship_lat](#ship-lat), [ship_health](#ship-health), [ship_crew](#ship-crew), [ship_range](#ship-range), [army_stack_count](#army-stack-count), [army_stack_owner](#army-stack-owner), [army_stack_size](#army-stack-size), [country_army](#country-army), [province_fortification](#province-fortification), [province_port_level](#province-port-level), [troop_type_count](#troop-type-count), [troop_type_id](#troop-type-id), [country_army_of_type](#country-army-of-type), [province_troops_of_type](#province-troops-of-type), [province_combat_width](#province-combat-width), [province_battle_attacker](#province-battle-attacker), [country_military_budget](#country-military-budget), [country_military_bill](#country-military-bill), [ship_wear](#ship-wear), [province_air_structure](#province-air-structure), [province_air_level](#province-air-level), [province_air_damage](#province-air-damage), [province_aircraft](#province-aircraft), [country_aircraft](#country-aircraft)
-- **Military.Write** (`gearbox:military.write`): [order_army_move](#order-army-move), [order_ship_move](#order-ship-move), [order_ship_engage](#order-ship-engage), [order_ship_bombard](#order-ship-bombard), [order_withdraw](#order-withdraw), [set_country_military_budget](#set-country-military-budget), [build_air_structure](#build-air-structure), [order_aircraft](#order-aircraft), [order_air_mission](#order-air-mission)
+- **Military.Read** (`gearbox:military.read`): [ship_count](#ship-count), [ship_at](#ship-at), [ship_exists](#ship-exists), [ship_owner](#ship-owner), [ship_type](#ship-type), [ship_lon](#ship-lon), [ship_lat](#ship-lat), [ship_health](#ship-health), [ship_crew](#ship-crew), [ship_range](#ship-range), [army_stack_count](#army-stack-count), [army_stack_owner](#army-stack-owner), [army_stack_size](#army-stack-size), [country_army](#country-army), [province_fortification](#province-fortification), [province_port_level](#province-port-level), [troop_type_count](#troop-type-count), [troop_type_id](#troop-type-id), [country_army_of_type](#country-army-of-type), [province_troops_of_type](#province-troops-of-type), [province_combat_width](#province-combat-width), [province_battle_attacker](#province-battle-attacker), [country_military_budget](#country-military-budget), [country_military_bill](#country-military-bill), [ship_wear](#ship-wear), [province_air_structure](#province-air-structure), [province_air_level](#province-air-level), [province_air_damage](#province-air-damage), [province_aircraft](#province-aircraft), [country_aircraft](#country-aircraft), [country_territory_lost](#country-territory-lost)
+- **Military.Write** (`gearbox:military.write`): [order_army_move](#order-army-move), [order_ship_move](#order-ship-move), [order_ship_engage](#order-ship-engage), [order_ship_bombard](#order-ship-bombard), [order_withdraw](#order-withdraw), [set_country_military_budget](#set-country-military-budget), [build_air_structure](#build-air-structure), [order_aircraft](#order-aircraft), [order_air_mission](#order-air-mission), [order_recruit](#order-recruit)
 - **Research.Read** (`gearbox:research.read`): [node_count](#node-count), [node_id](#node-id), [node_name](#node-name), [node_category](#node-category), [node_cost](#node-cost), [country_has_researched](#country-has-researched), [country_funding](#country-funding), [country_research_groups](#country-research-groups)
 - **Research.Write** (`gearbox:research.write`): [set_country_funding](#set-country-funding), [set_country_research_groups](#set-country-research-groups)
 - **Politics.Read** (`gearbox:politics.read`): [country_compass_econ](#country-compass-econ), [country_compass_social](#country-compass-social), [province_unrest](#province-unrest), [policy_count](#policy-count), [policy_id](#policy-id), [policy_name](#policy-name), [country_has_policy](#country-has-policy), [province_minority_count](#province-minority-count), [province_minority_name](#province-minority-name), [province_minority_share](#province-minority-share), [country_district_count](#country-district-count), [country_district_name](#country-district-name), [country_district_share](#country-district-share), [country_district_province_count](#country-district-province-count), [country_district_province](#country-district-province), [country_district_law_count](#country-district-law-count), [country_district_law](#country-district-law), [district_law_count](#district-law-count), [district_law_id](#district-law-id), [district_law_name](#district-law-name), [country_discloses](#country-discloses), [country_party_count](#country-party-count), [country_party_name](#country-party-name), [country_party_short_name](#country-party-short-name), [country_party_support](#country-party-support), [country_party_compass_econ](#country-party-compass-econ), [country_party_compass_social](#country-party-compass-social), [country_party_is_historical](#country-party-is-historical), [country_ruling_party](#country-ruling-party)
@@ -2743,7 +2743,7 @@ How many kinds of soldier exist.
 
 **Returns:** `i32`
 
-The stable id of troop type `index` -- line, militia, assault, mech. Never translated. Two-call sizing: call with cap 0 to learn the length, allocate, call again. Returns the full length either way; the copy is truncated to cap.
+The stable id of troop type `index` -- line, militia, assault, mech, para. Never translated. Two-call sizing: call with cap 0 to learn the length, allocate, call again. Returns the full length either way; the copy is truncated to cap.
 
 ### country_army_of_type
 
@@ -2920,6 +2920,20 @@ Aircraft based here, of every design and owner. Aircraft only ever exist parked 
 
 Every aircraft this country has, at all of its airfields. Aircraft on order are not counted until they are delivered.
 
+### country_territory_lost
+
+```wat
+(import "gearbox:military.read" "country_territory_lost" (func (param i32) (result i32)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `country` | `i32` |  |
+
+**Returns:** `i32`
+
+How much of its land a country has lost to the countries it is at war with, per mille: its claims on provinces an enemy holds, over those plus what it still owns. 0 for a country that owns nothing (a government in exile) or is at peace. At 900 and above the AI capitulates: it asks its enemies for peace and accepts any peace offered.
+
 ## Military.Write
 
 Import module `gearbox:military.write`. Requires the `Military.Write` capability in your manifest.
@@ -3067,7 +3081,25 @@ Order aircraft for a role at one of the country's airfields. The design is the c
 
 **Returns:** `i32`
 
-Fly a mission from one of the country's airfields with the aircraft there that suit it -- the package the planning window proposes, without escorts. `target` is a PROVINCE for every mission but SHIP_STRIKE, which takes a SHIP id and flies at where that ship is now. QUEUES A MISSION: a strike flies when the turn resolves and comes home, a patrol stays up until it is recalled. Checked exactly as the player's is -- range there and back, a target at war with the country, a package that can do the job. Returns the mission's id, or 0 if refused.
+Fly a mission from one of the country's airfields with the aircraft there that suit it -- the package the planning window proposes, without escorts. `target` is a PROVINCE for every mission but SHIP_STRIKE, which takes a SHIP id and flies at where that ship is now. QUEUES A MISSION: a strike flies when the turn resolves and comes home, a patrol stays up until it is recalled. Checked exactly as the player's is -- range there and back, a target at war with the country, a package that can do the job. Returns the mission's id, or 0 if refused. A PARADROP carries the paratroopers stationed at the airfield, as many as the transports hold, and is refused when none are there (raise them with order_recruit, kind "para").
+
+### order_recruit
+
+```wat
+(import "gearbox:military.write" "order_recruit" (func (param i32 i32 i32 i32 i32) (result i32)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `country` | `i32` |  |
+| `province` | `i32` |  |
+| `troop_type` | `i32` | pointer into your memory |
+| `troop_type_len` | `i32` | byte length |
+| `count` | `i32` |  |
+
+**Returns:** `i32`
+
+Raise `count` soldiers of a kind (its troop_type_id: "line", "militia", "assault", "mech", "para") in a province the country owns. The same check and price as the player's Recruit button and the multiplayer host: the kind must be researched, paratroopers only where the province has an airfield, and the money and munitions are charged now. The men arrive at the end of the turn. Returns 1 if the order was queued, 0 if refused.
 
 ## Research.Read
 

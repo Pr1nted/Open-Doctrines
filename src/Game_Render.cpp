@@ -1072,14 +1072,6 @@ void Game::drawCountryPanel() {
             }
         }
         int relY = provY + 24 + claimSectionH;
-        static int relDebugCounter = 0;
-        if (relDebugCounter++ % 120 == 0) {
-            LoadLog() << "Panel: country=" << country->name << " iso=" << country->isoA3
-                      << " m_relations.size=" << m_relations.size() << std::endl;
-            if (m_relations.count(country->isoA3)) {
-                LoadLog() << "  FRA has " << m_relations[country->isoA3].size() << " entries" << std::endl;
-            }
-        }
         auto rt = m_relations.find(country->isoA3);
         // Also collect incoming relations for symmetric display
         std::vector<std::pair<std::string, std::string>> incoming;

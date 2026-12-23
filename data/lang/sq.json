@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "Ky bllok nuk është diçka që kjo lojë di ta zbatojë.",
  "That correspondent is not a player in this game.": "Ai korrespondent nuk është lojtar në këtë lojë.",
  "That did not go through.": "Ajo nuk kaloi.",
+ "That file is not a complete .odmap map, so it was not imported.": "Ky skedar nuk është hartë e plotë .odmap, prandaj nuk u importua.",
  "That invite code does not look right.": "Ai kod ftese nuk duket i saktë.",
  "That is not a channel name.": "Ai nuk është emër kanali.",
  "That is not a menu theme.": "Kjo nuk është temë menyje.",

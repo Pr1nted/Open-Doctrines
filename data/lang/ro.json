@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "Acel bloc nu este ceva ce acest joc știe să aplice.",
  "That correspondent is not a player in this game.": "Acel corespondent nu este jucător în acest joc.",
  "That did not go through.": "Nu a trecut.",
+ "That file is not a complete .odmap map, so it was not imported.": "Acest fișier nu este o hartă .odmap completă, așa că nu a fost importat.",
  "That invite code does not look right.": "Codul de invitație nu pare corect.",
  "That is not a channel name.": "Acela nu este un nume de canal.",
  "That is not a menu theme.": "Aceasta nu este o temă de meniu.",

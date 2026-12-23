@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "Trò chơi này không biết cách áp dụng khối đó.",
  "That correspondent is not a player in this game.": "Người đó không phải là người chơi trong ván này.",
  "That did not go through.": "Cái đó không gửi được.",
+ "That file is not a complete .odmap map, so it was not imported.": "Tệp này không phải là bản đồ .odmap hoàn chỉnh nên đã không được nhập.",
  "That invite code does not look right.": "Mã mời đó có vẻ không đúng.",
  "That is not a channel name.": "Đó không phải tên kênh.",
  "That is not a menu theme.": "Đó không phải giao diện menu.",

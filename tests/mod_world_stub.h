@@ -258,4 +258,6 @@ struct StubWorld : ModGameAccess {
     bool buildAirStructure(uint32_t, uint32_t, int32_t) override { return false; }
     uint32_t orderAircraft(uint32_t, int32_t, uint32_t, int32_t) override { return 0; }
     uint32_t orderAirMission(uint32_t, int32_t, uint32_t, uint32_t) override { return 0; }
+    bool orderRecruit(uint32_t, uint32_t, const std::string&, int32_t) override { return false; }
+    int32_t countryTerritoryLost(uint32_t) override { return 0; }
 };

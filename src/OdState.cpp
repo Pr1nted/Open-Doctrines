@@ -1,3 +1,4 @@
+#include "util/JsQuote.h"
 #include "OdState.h"
 #include <cstdio>
 #include "miniz.h"
@@ -307,6 +308,21 @@ bool load(const std::string& dataDir, const std::string& archivePath,
 
         std::string name = st.m_filename;
         if (!safeEntryName(name)) { refused++; continue; }
+        // NOTHING THE BUILD SHIPS OR DOWNLOADS FOR ITSELF. export never writes
+        // these (forEachStateFile skips them), so an archive that carries one
+        // was not made by this game -- and some are programs: tools/ holds the
+        // cloudflared the tunnel runs, llm/ the advisor's runtime, both
+        // launched later on the strength of existing. Restoring them from a
+        // file somebody sent would be running their code.
+        {
+            const std::string top = name.substr(0, name.find('/'));
+            if (isShipped(top)) { refused++; continue; }
+        }
+
+        // miniz allocates the size the header declares, so a tiny archive
+        // claiming gigabytes would exhaust memory. No file the game writes into
+        // data/ comes near this; the largest are saves of tens of megabytes.
+        if (st.m_uncomp_size > (1ull << 30)) { refused++; continue; }
 
         size_t sz = 0;
         void* data = mz_zip_reader_extract_to_heap(&zip, i, &sz, 0);
@@ -353,7 +369,7 @@ bool load(const std::string& dataDir, const std::string& archivePath,
     mz_zip_reader_end(&zip);
 
     if (written == 0) {
-        err = refused > 0 ? "that archive's entries were all rejected as unsafe"
+        err = refused > 0 ? "that archive's entries were all refused (unsafe paths, game files or oversized)"
                           : "that archive held nothing to restore";
         return false;
     }
@@ -361,7 +377,7 @@ bool load(const std::string& dataDir, const std::string& archivePath,
         // Loud, but not fatal: the rest did restore, and the player should know
         // the file was not what it claimed to be.
         err = "restored " + std::to_string(written) + " files; refused " +
-              std::to_string(refused) + " with unsafe paths";
+              std::to_string(refused) + " (unsafe paths, game files or oversized)";
     }
     if (outCount) *outCount = written;
     return true;
@@ -374,10 +390,10 @@ void webDownload(const std::string& fsPath, const std::string& filename) {
     // of MEMFS and hand the bytes to the browser, because a file written inside
     // the sandbox is not a file on the player's machine.
     std::string js =
-        "var d=FS.readFile('" + fsPath + "');"
+        "var d=FS.readFile('" + odJsQuote(fsPath) + "');"
         "var b=new Blob([d],{type:'application/zip'});"
         "var u=URL.createObjectURL(b);var a=document.createElement('a');"
-        "a.href=u;a.download='" + filename + "';document.body.appendChild(a);"
+        "a.href=u;a.download='" + odJsQuote(filename) + "';document.body.appendChild(a);"
         "a.click();document.body.removeChild(a);URL.revokeObjectURL(u);";
     emscripten_run_script(js.c_str());
 }

@@ -1951,6 +1951,17 @@ uint32_t milw_order_air_mission(ExecEnv e, uint32_t c, uint32_t t, uint32_t b, u
     MOD_GUARD(MODULE_MILITARY_WRITE, 0) return g_modGame->orderAirMission(c, (int32_t)t, b, tg);
 }
 
+// ---- military, 1.8 additions: raising troops by kind, land lost ----
+uint32_t milw_order_recruit(ExecEnv e, uint32_t c, uint32_t p, uint32_t tPtr, uint32_t tLen, uint32_t n) {
+    MOD_GUARD(MODULE_MILITARY_WRITE, 0)
+    std::string t;
+    if (!mi->readString(tPtr, tLen, t)) return 0;
+    return g_modGame->orderRecruit(c, p, t, (int32_t)n) ? 1u : 0u;
+}
+int32_t mil_country_territory_lost(ExecEnv e, uint32_t c) {
+    MOD_GUARD(MODULE_MILITARY_READ, 0) return g_modGame->countryTerritoryLost(c);
+}
+
 // ---- diplomacy, 1.4 additions ----
 #define OD_TREATY_THUNK(fn, action)                                            \
     uint32_t fn(ExecEnv e, uint32_t a, uint32_t b) {                            \
@@ -2534,6 +2545,9 @@ const ModHostFn kHostFunctions[] = {
     {"gearbox:military.write", "build_air_structure",          "(iii)i",  (void*)milw_build_air_structure,           MODULE_MILITARY_WRITE},
     {"gearbox:military.write", "order_aircraft",               "(iiii)i", (void*)milw_order_aircraft,                MODULE_MILITARY_WRITE},
     {"gearbox:military.write", "order_air_mission",            "(iiii)i", (void*)milw_order_air_mission,             MODULE_MILITARY_WRITE},
+    // ABI 1.8
+    {"gearbox:military.write", "order_recruit",                "(iiiii)i",(void*)milw_order_recruit,                 MODULE_MILITARY_WRITE},
+    {"gearbox:military.read",  "country_territory_lost",       "(i)i",    (void*)mil_country_territory_lost,         MODULE_MILITARY_READ},
     // ABI 1.4: the rest of diplomacy.
     {"gearbox:diplomacy", "propose_alliance",                  "(ii)i",   (void*)dip_propose_alliance,               MODULE_DIPLOMACY},
     {"gearbox:diplomacy", "break_alliance",                    "(ii)i",   (void*)dip_break_alliance,                 MODULE_DIPLOMACY},

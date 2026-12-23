@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "Ova igra ne zna primijeniti taj blok.",
  "That correspondent is not a player in this game.": "Taj dopisnik nije igrač u ovoj igri.",
  "That did not go through.": "To nije prošlo.",
+ "That file is not a complete .odmap map, so it was not imported.": "Ta datoteka nije potpuna .odmap mapa, pa nije uvezena.",
  "That invite code does not look right.": "Taj kod pozivnice ne izgleda ispravno.",
  "That is not a channel name.": "To nije naziv kanala.",
  "That is not a menu theme.": "To nije tema menija.",

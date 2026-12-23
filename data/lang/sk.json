@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "Tento blok táto hra nevie použiť.",
  "That correspondent is not a player in this game.": "Ten korešpondent nie je hráčom tejto hry.",
  "That did not go through.": "Toto neprešlo.",
+ "That file is not a complete .odmap map, so it was not imported.": "Tento súbor nie je úplná mapa .odmap, preto nebol importovaný.",
  "That invite code does not look right.": "Tento kód pozvánky nevyzerá správne.",
  "That is not a channel name.": "To nie je názov kanála.",
  "That is not a menu theme.": "To nie je motív ponuky.",

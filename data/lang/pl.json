@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "Ta gra nie umie zastosować tego bloku.",
  "That correspondent is not a player in this game.": "Ten korespondent nie jest graczem w tej grze.",
  "That did not go through.": "To nie przeszło.",
+ "That file is not a complete .odmap map, so it was not imported.": "Ten plik nie jest kompletną mapą .odmap, więc nie został zaimportowany.",
  "That invite code does not look right.": "Ten kod zaproszenia nie wygląda poprawnie.",
  "That is not a channel name.": "To nie jest nazwa kanału.",
  "That is not a menu theme.": "To nie jest motyw menu.",

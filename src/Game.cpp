@@ -2987,7 +2987,17 @@ void Game::updateCountryFinder() {
         m_findQuery.pop_back();
         m_findIndex = 0;
     }
-    rebuildFindMatches();
+    // Searched again only when something it depends on moved: the query, the
+    // language names are shown in, or the countries (a count and the turn,
+    // which is when countries appear, rename and fall). It used to run every
+    // frame -- every name folded, nineteen alias tables matched, then sorted.
+    {
+        std::string key = m_findQuery;
+        key += '\x1f'; key += od::i18n::language();
+        key += '\x1f'; key += std::to_string(m_countries.getAll().size());
+        key += '\x1f'; key += std::to_string(m_turnNumber);
+        if (key != m_findMatchesKey) { m_findMatchesKey = key; rebuildFindMatches(); }
+    }
 
     const int n = (int)m_findMatches.size();
     if (n > 0) {

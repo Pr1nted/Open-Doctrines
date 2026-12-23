@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "Seda plokki ei oska see mäng rakendada.",
  "That correspondent is not a player in this game.": "See korrespondent ei ole selle mängu mängija.",
  "That did not go through.": "See ei läinud läbi.",
+ "That file is not a complete .odmap map, so it was not imported.": "See fail ei ole täielik .odmap-kaart, seega seda ei imporditud.",
  "That invite code does not look right.": "See kutsekood ei tundu õige.",
  "That is not a channel name.": "See ei ole kanali nimi.",
  "That is not a menu theme.": "See ei ole menüüteema.",

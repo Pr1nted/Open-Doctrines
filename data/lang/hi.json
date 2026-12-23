@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "यह खेल उस खंड को लागू करना नहीं जानता।",
  "That correspondent is not a player in this game.": "वह संवाददाता इस खेल का खिलाड़ी नहीं है।",
  "That did not go through.": "वह नहीं गया।",
+ "That file is not a complete .odmap map, so it was not imported.": "यह फ़ाइल पूरा .odmap नक्शा नहीं है, इसलिए इसे आयात नहीं किया गया।",
  "That invite code does not look right.": "वह निमंत्रण कोड सही नहीं लगता।",
  "That is not a channel name.": "वह चैनल का नाम नहीं है।",
  "That is not a menu theme.": "यह मेनू थीम नहीं है।",

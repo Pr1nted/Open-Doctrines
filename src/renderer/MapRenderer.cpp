@@ -2160,9 +2160,24 @@ void MapRenderer::drawCountryNames() {
             // everything through.
             displayFs = std::clamp(displayFs, 14.0f, (float)label.fontSize);
 
-            // Decode UTF-8 into codepoints, determine per-char font
-            struct CharInfo { int cp; Font* font; float advance; };
-            std::vector<CharInfo> chars;
+            // Decode UTF-8 into codepoints, determine per-char font. CACHED per
+            // name and size: none of it depends on the camera, and it was redone
+            // for every label on every frame -- GetGlyphIndex is a linear search
+            // over the font, and the fallback font holds thousands of glyphs.
+            // The cache is dropped when either font's atlas changes (a language
+            // switch rebuilds it, and the advances with it).
+            if (m_labelRunFontA != baseFont.texture.id || m_labelRunFontB != m_fallbackFont.texture.id) {
+                m_labelRuns.clear();
+                m_labelRunFontA = baseFont.texture.id;
+                m_labelRunFontB = m_fallbackFont.texture.id;
+            }
+            std::string runKey = label.name;
+            runKey += '\x1f';
+            runKey += std::to_string(label.fontSize);
+            auto runIt = m_labelRuns.find(runKey);
+            if (runIt == m_labelRuns.end()) {
+            LabelRun run;
+            std::vector<LabelGlyph>& chars = run.chars;
             const unsigned char* up = (const unsigned char*)text;
             while (*up) {
                 int cp = 0, sz = 0;
@@ -2178,17 +2193,20 @@ void MapRenderer::drawCountryNames() {
                 float adv = (float)(*useFont).glyphs[gi].advanceX;
                 if (adv <= 0) adv = (*useFont).recs[gi].width;
                 float refScale = (float)label.fontSize / (float)(*useFont).baseSize;
-                chars.push_back({cp, useFont, adv * refScale});
+                chars.push_back({cp, useFont == &m_fallbackFont, adv * refScale});
                 up += sz;
             }
-            if (chars.empty()) continue;
 
             // Compute total width
-            float totalW = 0;
             for (size_t ci = 0; ci < chars.size(); ci++) {
-                totalW += chars[ci].advance;
-                if (ci < chars.size() - 1) totalW += spacing;
+                run.totalW += chars[ci].advance;
+                if (ci < chars.size() - 1) run.totalW += spacing;
             }
+            runIt = m_labelRuns.emplace(std::move(runKey), std::move(run)).first;
+            }
+            const std::vector<LabelGlyph>& chars = runIt->second.chars;
+            float totalW = runIt->second.totalW;   // a copy: the fit below may narrow it
+            if (chars.empty()) continue;
             if (totalW < 1.0f) continue;
 
             // ── As long as the letters it actually draws ──
@@ -2410,7 +2428,7 @@ void MapRenderer::drawCountryNames() {
                 else { buf[wpos++] = (char)(0xF0 | (cpv >> 18)); buf[wpos++] = (char)(0x80 | ((cpv >> 12) & 0x3F)); buf[wpos++] = (char)(0x80 | ((cpv >> 6) & 0x3F)); buf[wpos++] = (char)(0x80 | (cpv & 0x3F)); }
                 buf[wpos] = 0;
 
-                DrawTextPro(*chars[ci].font, buf, screenPos,
+                DrawTextPro(chars[ci].fallback ? m_fallbackFont : baseFont, buf, screenPos,
                             {0, displayFs * 0.5f}, deg, displayFs, 0, col);
 
                 cursor += cw;

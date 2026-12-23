@@ -210,7 +210,7 @@
     {"editorSetLicense", gbxlua_editor_set_license},
 #endif /* GBX_WITH_MAPEDITOR */
 
-/* ---- Military.Read (30) ---- */
+/* ---- Military.Read (31) ---- */
 #if GBX_WITH_MILITARY_READ
     {"shipCount", gbxlua_ship_count},
     {"shipAt", gbxlua_ship_at},
@@ -242,9 +242,10 @@
     {"provinceAirDamage", gbxlua_province_air_damage},
     {"provinceAircraft", gbxlua_province_aircraft},
     {"countryAircraft", gbxlua_country_aircraft},
+    {"countryTerritoryLost", gbxlua_country_territory_lost},
 #endif /* GBX_WITH_MILITARY_READ */
 
-/* ---- Military.Write (9) ---- */
+/* ---- Military.Write (10) ---- */
 #if GBX_WITH_MILITARY_WRITE
     {"orderArmyMove", gbxlua_order_army_move},
     {"orderShipMove", gbxlua_order_ship_move},
@@ -255,6 +256,7 @@
     {"buildAirStructure", gbxlua_build_air_structure},
     {"orderAircraft", gbxlua_order_aircraft},
     {"orderAirMission", gbxlua_order_air_mission},
+    {"orderRecruit", gbxlua_order_recruit},
 #endif /* GBX_WITH_MILITARY_WRITE */
 
 /* ---- Net (7) ---- */

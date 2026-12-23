@@ -467,4 +467,9 @@ private:
     int m_showResource = -1;  // -1 = off, 0-3 = resource index
     const std::vector<struct CountryLabel>* m_countryLabels = nullptr;
     Font m_fallbackFont{};
+    // Country-name layout, by name and size: see drawCountryNames.
+    struct LabelGlyph { int cp; bool fallback; float advance; };
+    struct LabelRun { std::vector<LabelGlyph> chars; float totalW = 0.0f; };
+    std::unordered_map<std::string, LabelRun> m_labelRuns;
+    unsigned int m_labelRunFontA = 0, m_labelRunFontB = 0;
 };

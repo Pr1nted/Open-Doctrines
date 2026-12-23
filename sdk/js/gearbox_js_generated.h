@@ -2809,7 +2809,7 @@ static JSValue gbxjs_editor_set_license(JSContext *ctx, JSValueConst this_val,
 }
 #endif /* GBX_WITH_MAPEDITOR */
 
-/* ---- Military.Read (30) ---- */
+/* ---- Military.Read (31) ---- */
 #if GBX_WITH_MILITARY_READ
 
 /* gearbox:military.read "ship_count" */
@@ -3074,10 +3074,10 @@ static JSValue gbxjs_troop_type_count(JSContext *ctx, JSValueConst this_val,
 }
 
 /* gearbox:military.read "troop_type_id" */
-/* The stable id of troop type `index` -- line, militia, assault, mech. */
-/* Never translated. Two-call sizing: call with cap 0 to learn the length, */
-/* allocate, call again. Returns the full length either way; the copy is */
-/* truncated to cap. */
+/* The stable id of troop type `index` -- line, militia, assault, mech, */
+/* para. Never translated. Two-call sizing: call with cap 0 to learn the */
+/* length, allocate, call again. Returns the full length either way; the */
+/* copy is truncated to cap. */
 /* gearbox:military.read "troop_type_id" */
 /* `(iii)i` */
 static JSValue gbxjs_troop_type_id(JSContext *ctx, JSValueConst this_val,
@@ -3306,9 +3306,27 @@ static JSValue gbxjs_country_aircraft(JSContext *ctx, JSValueConst this_val,
     uint64_t r = (uint64_t)gearbox_country_aircraft((uint32_t)a0);
     return JS_NewFloat64(ctx, (double)r);
 }
+
+/* gearbox:military.read "country_territory_lost" */
+/* How much of its land a country has lost to the countries it is at war */
+/* with, per mille: its claims on provinces an enemy holds, over those plus */
+/* what it still owns. 0 for a country that owns nothing (a government in */
+/* exile) or is at peace. At 900 and above the AI capitulates: it asks its */
+/* enemies for peace and accepts any peace offered. */
+/* gearbox:military.read "country_territory_lost" */
+/* `(i)i` */
+static JSValue gbxjs_country_territory_lost(JSContext *ctx, JSValueConst this_val,
+                        int argc, JSValueConst *argv) {
+    (void)this_val;
+    if (argc < 1) return JS_ThrowTypeError(ctx, "countryTerritoryLost expects 1 argument(s)");
+    int32_t a0 = 0;
+    if (!arg_i32(ctx, argv[0], &a0)) return JS_EXCEPTION;
+    uint64_t r = (uint64_t)gearbox_country_territory_lost((uint32_t)a0);
+    return JS_NewUint32(ctx, (uint32_t)r);
+}
 #endif /* GBX_WITH_MILITARY_READ */
 
-/* ---- Military.Write (9) ---- */
+/* ---- Military.Write (10) ---- */
 #if GBX_WITH_MILITARY_WRITE
 
 /* gearbox:military.write "order_army_move" */
@@ -3507,7 +3525,10 @@ static JSValue gbxjs_order_aircraft(JSContext *ctx, JSValueConst this_val,
 /* strike flies when the turn resolves and comes home, a patrol stays up */
 /* until it is recalled. Checked exactly as the player's is -- range there */
 /* and back, a target at war with the country, a package that can do the */
-/* job. Returns the mission's id, or 0 if refused. */
+/* job. Returns the mission's id, or 0 if refused. A PARADROP carries the */
+/* paratroopers stationed at the airfield, as many as the transports hold, */
+/* and is refused when none are there (raise them with order_recruit, kind */
+/* "para"). */
 /* gearbox:military.write "order_air_mission" */
 /* `(iiii)i` */
 static JSValue gbxjs_order_air_mission(JSContext *ctx, JSValueConst this_val,
@@ -3523,6 +3544,33 @@ static JSValue gbxjs_order_air_mission(JSContext *ctx, JSValueConst this_val,
     int32_t a3 = 0;
     if (!arg_i32(ctx, argv[3], &a3)) return JS_EXCEPTION;
     uint64_t r = (uint64_t)gearbox_order_air_mission((uint32_t)a0, (uint32_t)a1, (uint32_t)a2, (uint32_t)a3);
+    return JS_NewUint32(ctx, (uint32_t)r);
+}
+
+/* gearbox:military.write "order_recruit" */
+/* Raise `count` soldiers of a kind (its troop_type_id: "line", "militia", */
+/* "assault", "mech", "para") in a province the country owns. The same */
+/* check and price as the player's Recruit button and the multiplayer host: */
+/* the kind must be researched, paratroopers only where the province has an */
+/* airfield, and the money and munitions are charged now. The men arrive at */
+/* the end of the turn. Returns 1 if the order was queued, 0 if refused. */
+/* gearbox:military.write "order_recruit" */
+/* `(iiiii)i` */
+static JSValue gbxjs_order_recruit(JSContext *ctx, JSValueConst this_val,
+                        int argc, JSValueConst *argv) {
+    (void)this_val;
+    if (argc < 4) return JS_ThrowTypeError(ctx, "orderRecruit expects 4 argument(s)");
+    int32_t a0 = 0;
+    if (!arg_i32(ctx, argv[0], &a0)) return JS_EXCEPTION;
+    int32_t a1 = 0;
+    if (!arg_i32(ctx, argv[1], &a1)) return JS_EXCEPTION;
+    size_t a2_n = 0;
+    const char *a2 = JS_ToCStringLen(ctx, &a2_n, argv[2]);
+    if (!a2) return JS_EXCEPTION;
+    int32_t a3 = 0;
+    if (!arg_i32(ctx, argv[3], &a3)) return JS_EXCEPTION;
+    uint64_t r = (uint64_t)gearbox_order_recruit((uint32_t)a0, (uint32_t)a1, a2, (uint32_t)a2_n, (uint32_t)a3);
+    JS_FreeCString(ctx, a2);
     return JS_NewUint32(ctx, (uint32_t)r);
 }
 #endif /* GBX_WITH_MILITARY_WRITE */

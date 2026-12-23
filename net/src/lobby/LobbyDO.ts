@@ -35,6 +35,7 @@ import type { Env } from "../env.js";
 import { verify, verifySessionToken } from "../auth/token.js";
 import { audRelay, type TicketClaims } from "../auth/token.js";
 import { psidFor } from "../auth/ticket.js";
+import { readTextCapped } from "../http.js";
 import type { SessionDescriptorClaims } from "./session.js";
 import { randomId } from "../util/crypto.js";
 import { B64URL, onlyChars } from "../util/encoding.js";
@@ -212,11 +213,8 @@ function turnNumber(url: URL): number | null {
  * whatever anyone felt like putting in it.
  */
 async function readBlobBody(request: Request, turn: number): Promise<string | null> {
-    const declared = Number(request.headers.get("content-length") ?? "0");
-    if (declared > MAX_BLOB_BYTES) return null;
-
-    const text = await request.text();
-    if (text.length > MAX_BLOB_BYTES) return null;
+    const text = await readTextCapped(request, MAX_BLOB_BYTES);
+    if (text === null) return null;
 
     let parsed: { od?: unknown; turn?: unknown; data?: unknown };
     try { parsed = JSON.parse(text) as typeof parsed; } catch { return null; }

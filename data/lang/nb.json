@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "Den blokken vet ikke dette spillet hvordan det skal bruke.",
  "That correspondent is not a player in this game.": "Den korrespondenten er ikke en spiller i dette spillet.",
  "That did not go through.": "Det gikk ikke gjennom.",
+ "That file is not a complete .odmap map, so it was not imported.": "Den filen er ikke et komplett .odmap-kart, så det ble ikke importert.",
  "That invite code does not look right.": "Den invitasjonskoden ser ikke riktig ut.",
  "That is not a channel name.": "Det er ikke et kanalnavn.",
  "That is not a menu theme.": "Det er ikke et menytema.",

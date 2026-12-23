@@ -597,6 +597,11 @@ bool SaveManager::unpackTurn(const uint8_t* data, size_t size, TurnDelta& out) {
                 e.kind = *ptr++;
                 e.target = (int)readU16(ptr);
                 const uint32_t runCount = readU32(ptr);
+                // A run is 8 bytes, so a count the rest of the buffer cannot
+                // hold is a lie -- and it came over the wire from a host when
+                // this decodes a multiplayer turn. Refused, not reserved: a
+                // reserve() of four billion pairs is the crash.
+                if ((uint64_t)runCount * 8 > (uint64_t)(end - ptr)) return false;
                 e.runs.reserve(runCount);
                 for (uint32_t r = 0; r < runCount; ++r) {
                     if (ptr + 8 > end) return false;

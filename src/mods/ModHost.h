@@ -503,6 +503,9 @@ struct ModGameAccess {
     virtual bool     buildAirStructure(uint32_t cid, uint32_t pid, int32_t kind) = 0;
     virtual uint32_t orderAircraft(uint32_t cid, int32_t role, uint32_t pid, int32_t qty) = 0;
     virtual uint32_t orderAirMission(uint32_t cid, int32_t type, uint32_t base, uint32_t target) = 0;
+    // ABI 1.8 Military: raising troops by kind, and how much land is lost.
+    virtual bool     orderRecruit(uint32_t cid, uint32_t pid, const std::string& type, int32_t count) = 0;
+    virtual int32_t  countryTerritoryLost(uint32_t cid) = 0;                    // per-mille
 
     // ── Map, beyond the geometry the 1.0 module already exposes ──────────────
     virtual bool     provinceIsCoastal(uint32_t pid) = 0;

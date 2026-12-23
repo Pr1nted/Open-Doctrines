@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "Tätä lohkoa tämä peli ei osaa soveltaa.",
  "That correspondent is not a player in this game.": "Tuo kirjeenvaihtaja ei ole pelaaja tässä pelissä.",
  "That did not go through.": "Se ei mennyt läpi.",
+ "That file is not a complete .odmap map, so it was not imported.": "Tiedosto ei ole täydellinen .odmap-kartta, joten sitä ei tuotu.",
  "That invite code does not look right.": "Kutsukoodi ei näytä oikealta.",
  "That is not a channel name.": "Tuo ei ole kanavan nimi.",
  "That is not a menu theme.": "Tämä ei ole valikkoteema.",

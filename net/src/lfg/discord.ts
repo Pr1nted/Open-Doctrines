@@ -234,6 +234,9 @@ function hexToBytes(hex: string): Uint8Array {
     return out;
 }
 
+/** How old a signed interaction may be, in seconds, before it is refused. */
+export const INTERACTION_MAX_AGE_S = 300;
+
 /**
  * Verify Discord's signature over timestamp + body.
  *
@@ -244,6 +247,12 @@ export async function verifyInteraction(request: Request, env: Env): Promise<str
     const signature = request.headers.get("x-signature-ed25519");
     const timestamp = request.headers.get("x-signature-timestamp");
     if (!signature || !timestamp || !env.DISCORD_PUBLIC_KEY) return null;
+    // FRESH, as well as signed. The signature covers the timestamp, so an old
+    // interaction cannot be re-dated -- but without this it could be sent
+    // again, verbatim, as often as anyone liked: a captured "join" pressed a
+    // second time. Discord's own guidance is to refuse anything this stale.
+    const sent = Number(timestamp);
+    if (!Number.isFinite(sent) || Math.abs(Date.now() / 1000 - sent) > INTERACTION_MAX_AGE_S) return null;
     const body = await request.text();
     try {
         const key = await crypto.subtle.importKey(

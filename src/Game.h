@@ -2504,6 +2504,9 @@ public:
     bool        modBuildAirStructure(int cid, int pid, int kind);
     int         modOrderAircraft(int cid, int role, int pid, int qty); // order id, 0 = refused
     int         modOrderAirMission(int cid, int type, int basePid, int targetPid); // mission id, 0 = refused
+    // ABI 1.8
+    bool        modOrderRecruit(int cid, int pid, const std::string& type, int count);
+    int         modCountryTerritoryLost(int cid) const;   // per-mille
 
     // Backing for GameState.Write. Every one of these goes through the same
     // code the game itself uses, so a mod cannot reach a state the game could
@@ -3637,6 +3640,7 @@ public:
     // Worth revisiting when that table is reworked.
     bool m_findOpen = false;
     std::string m_findQuery;
+    std::string m_findMatchesKey;   ///< what m_findMatches was last searched for
     int m_findIndex = 0;                  // which match is highlighted
     std::vector<int> m_findMatches;       // country ids, best first
     void updateCountryFinder();
@@ -4376,6 +4380,15 @@ public:
     bool troopTypeUnlocked(int countryId, TroopType t) const;
     /** Unlocked, and raisable in this province: paratroopers only at an airfield. */
     bool troopTypeRecruitableAt(int countryId, int pid, TroopType t) const;
+    /**
+     * Raise `count` soldiers of kind `t` in a province `countryId` owns: the
+     * kind must be recruitable there, the price (Game::recruitPrice, money and
+     * munitions) is charged now, and the men arrive after `turns`. False, and
+     * nothing charged, if any of that fails. ONE place for every caller that
+     * cannot be trusted to price an order itself -- the multiplayer host and
+     * Gearbox's order_recruit -- so neither can raise an army the other refuses.
+     */
+    bool orderRecruitment(int countryId, int pid, int count, TroopType t, int turns = 1);
     /** Paratroopers `countryId` has stationed in `pid` -- what a drop from there can carry. */
     long long paratroopersAt(int pid, int countryId) const;
     /**

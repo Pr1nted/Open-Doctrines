@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "تلك الكتلة ليست شيئًا تعرف هذه اللعبة كيف تطبقه.",
  "That correspondent is not a player in this game.": "ذلك المراسل ليس لاعبًا في هذه اللعبة.",
  "That did not go through.": "لم يمرّ ذلك.",
+ "That file is not a complete .odmap map, so it was not imported.": "هذا الملف ليس خريطة .odmap كاملة، لذا لم يُستورد.",
  "That invite code does not look right.": "رمز الدعوة هذا لا يبدو صحيحًا.",
  "That is not a channel name.": "هذا ليس اسم قناة.",
  "That is not a menu theme.": "هذه ليست سمة قوائم.",

@@ -4539,24 +4539,9 @@ void Game::mpApplyOrders(int countryId, const std::vector<uint8_t>& payload) {
         const int rawType = (int)intIn(e, "troopType", 0, (int)TROOP_TYPE_COUNT - 1, 0);
         if (rejected) return;
         o.type = (TroopType)rawType;
-        if (!troopTypeRecruitableAt(countryId, o.provinceId, o.type)) return;
-        if (o.count <= 0) return;
-
-        auto cit = m_countries.getAll().find(countryId);
-        if (cit == m_countries.getAll().end()) return;
-        // conscriptionCostPct, NOT "armyCostPct" -- that name is not a real
-        // effect, so getTotalEffect returns 0 for it and the modifier silently
-        // becomes 1.0. Game_Render.cpp carries a comment about having made
-        // exactly that mistake once already; this is the same price the panel
-        // charges, which is the whole point of charging it here.
-        // Both currencies, through the same call the panel and the AI use, so a
-        // client cannot raise an army the host would have refused. See
-        // Game::recruitPrice.
-        const WarPrice price = recruitPrice(o.count, countryId, o.type);
-        if (cit->second.treasury < price.money) return;   // cannot afford it, so it does not happen
-        if (!payWarMaterials(countryId, price)) return;   // no shells, no soldiers
-        cit->second.treasury -= price.money;
-        m_pendingRecruitments.push_back(o);
+        // Checked, priced and queued by orderRecruitment, which Gearbox's
+        // order_recruit shares, so a mod and a client meet one rule.
+        orderRecruitment(countryId, o.provinceId, o.count, o.type, o.turnsRemaining);
     });
 
     each("pendingMoveOrders", [&](const nlohmann::json& e) {

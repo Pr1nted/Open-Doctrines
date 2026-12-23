@@ -2768,6 +2768,28 @@ bool Game::loadFromODM(const std::string& odmPath) {
     if (!mz_zip_reader_init_mem(&zip, zipData.data(), zipData.size(), 0))
         return false;
 
+    // A SIZE CEILING, BEFORE ANYTHING IS INFLATED. A map is a file people
+    // share, and miniz allocates whatever an entry's header says it expands
+    // to: a few-kilobyte archive declaring gigabytes would take the process
+    // down -- the web build first, with a fixed heap. The shipped world map
+    // is about 3 MB unpacked, so these leave a custom map vast room.
+    {
+        constexpr mz_uint64 kMaxEntry = 512ull << 20, kMaxTotal = 1ull << 30;
+        mz_uint64 total = 0;
+        const mz_uint nAll = mz_zip_reader_get_num_files(&zip);
+        for (mz_uint i = 0; i < nAll; ++i) {
+            mz_zip_archive_file_stat st{};
+            if (!mz_zip_reader_file_stat(&zip, i, &st)) continue;
+            total += st.m_uncomp_size;
+            if (st.m_uncomp_size > kMaxEntry || total > kMaxTotal) {
+                LoadLog() << "  Refused " << odmPath << ": \"" << st.m_filename
+                          << "\" expands past the map size limit" << std::endl;
+                mz_zip_reader_end(&zip);
+                return false;
+            }
+        }
+    }
+
     struct FileEntry { std::string name; void* data; size_t size; };
     // Dynamic — a map can carry far more than a small fixed cap once custom
     // flag SVGs and script files are added (the old fixed-size[128] array
@@ -3657,14 +3679,19 @@ bool Game::loadGameDataStep2() {
                         au.countryId = u.value("country_id", ownerCid);
                         au.count = u["count"].get<int>();
                         if (au.count <= 0) continue;
-                        // ONE STACK PER COUNTRY PER PROVINCE. A move order takes
-                        // its share of the first stack it finds with the right
-                        // owner, so a second one is an army nothing can order
-                        // about. Saves written before that was enforced can
-                        // carry them, as can a hand-edited scenario.
+                        // The kind, by its stable id; absent is line infantry,
+                        // which is every map written before kinds existed.
+                        if (u.contains("type") && u["type"].is_string())
+                            au.type = troopTypeFromId(u["type"].get<std::string>().c_str());
+                        // ONE STACK PER COUNTRY AND KIND PER PROVINCE, the rule
+                        // addTroopsTo keeps (see ArmyUnit::type). A duplicate
+                        // stack is an army nothing can order about. Saves written
+                        // before that was enforced can carry them, as can a
+                        // hand-edited scenario.
                         bool merged = false;
                         for (auto& have : vec)
-                            if (have.countryId == au.countryId) { have.count += au.count; merged = true; break; }
+                            if (have.countryId == au.countryId && have.type == au.type) {
+                                have.count += au.count; merged = true; break; }
                         if (!merged) vec.push_back(au);
                     }
                     if (!vec.empty()) m_provinceArmies[pid] = std::move(vec);
@@ -4219,9 +4246,12 @@ void Game::applyTurnDelta(const TurnDelta& delta, bool playerScalars) {
         for (const auto& e : delta.mapEdits) {
             px.clear();
             for (const auto& r : e.runs)
-                for (uint32_t k = 0; k < r.second; ++k) {
-                    const uint32_t idx = r.first + k;
-                    if ((size_t)idx < total) px.push_back(idx);
+                if ((size_t)r.first < total) {
+                    // Clamped to the map: a run is read from a save or a host's turn,
+                    // and one claiming four billion pixels was four billion steps
+                    // (with start + k wrapping back onto the map).
+                    const size_t n = std::min<size_t>(r.second, total - (size_t)r.first);
+                    for (size_t k = 0; k < n; ++k) px.push_back(r.first + (uint32_t)k);
                 }
             if (px.empty()) continue;
             if (e.kind == 0) {

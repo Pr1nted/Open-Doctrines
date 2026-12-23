@@ -3096,7 +3096,12 @@ void Game::updateMapBrowser() {
 
             if (!isValidOdomap(chosen)) {
                 LoadLog() << "Invalid or incomplete .odmap file: " << chosen << std::endl;
-                // TODO: show error overlay
+                // Said on screen, not only in the log: a refused import used to
+                // do nothing visible, which reads as a button that is broken.
+                // The feedback notice is drawn over every screen, so it is
+                // the one place a message here is sure to be seen.
+                m_feedbackNotice = T("That file is not a complete .odmap map, so it was not imported.");
+                m_feedbackNoticeUntil = GetTime() + 6.0;
                 return;
             }
 

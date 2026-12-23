@@ -60,6 +60,58 @@
   not in any branch it chooses research from. A country at peace that can
   afford a monument and has none it could still build now researches the
   cheapest one open to it. `OD_AI_MONUMENT_TECH=0` turns this off.
+- **Maps can start troops of any kind.** Each unit in `armies.json` may carry a
+  `"type"` (`"militia"`, `"assault"`, `"mech"`, `"para"`); without one it is
+  line infantry, as every existing map is. The map editor has a kind button on
+  each unit in a province's Troops list. An older build reads such a map with
+  every unit as line infantry.
+
+### Security
+
+- **A `.odstate` backup can no longer replace game files.** Restoring one now
+  refuses anything the game ships or downloads for itself -- among them the
+  tunnel and advisor programs it runs later -- as well as any entry over 1 GB.
+  An archive the game exported never contains these.
+- **Maps are size-checked before they are unpacked.** A map whose files claim
+  to expand past 512 MB each, or 1 GB in all, is refused instead of exhausting
+  memory.
+- **A multiplayer host cannot crash a client with a forged turn.** A turn's
+  map-edit runs are checked against the bytes that carry them, and replayed
+  runs are clamped to the map.
+- **Web build:** file names put into the download script are escaped.
+- **Account server:** request bodies stop being read at their size limit even
+  when no length is declared, and Discord interactions older than five
+  minutes are refused, so a captured one cannot be replayed.
+
+### Performance
+
+- Population migration does less work each turn: the claim check uses an index
+  instead of scanning every country, the policy immigration boost is built
+  once rather than per country, and the nearby-province search is done once
+  per province rather than once per community in it. AI decisions are
+  identical (same decision hash over 60 turns).
+- Country names on the map no longer re-measure every letter every frame.
+- The country finder searches again only when the query, language or countries
+  change, not every frame.
+- Removed leftover debug logging the relations panel wrote while open.
+
+### Fixes
+
+- Importing a file that is not a complete `.odmap` now says so on screen; it
+  used to fail silently.
+
+### Gearbox 1.8
+
+- **`order_recruit`** (Military.Write) raises troops of a kind in a province the
+  country owns, with the same check and price as the Recruit button and the
+  multiplayer host: the kind must be researched, paratroopers only at an
+  airfield, and the money and munitions are charged at once.
+- **`country_territory_lost`** (Military.Read): the share of its land, per
+  mille, a country has lost to the countries it is at war with. At 900 the AI
+  capitulates.
+- `troop_type_id` now also returns `para`, and `order_air_mission` documents
+  that a paradrop carries the paratroopers stationed at its airfield and is
+  refused without them.
 
 ### Air power and monuments
 

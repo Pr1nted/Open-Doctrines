@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "이 게임이 적용할 수 있는 블록이 아닙니다.",
  "That correspondent is not a player in this game.": "그 통신원은 이 게임의 플레이어가 아닙니다.",
  "That did not go through.": "전달되지 않았습니다.",
+ "That file is not a complete .odmap map, so it was not imported.": "이 파일은 완전한 .odmap 지도가 아니므로 가져오지 않았습니다.",
  "That invite code does not look right.": "초대 코드가 올바르지 않은 것 같습니다.",
  "That is not a channel name.": "그건 채널 이름이 아닙니다.",
  "That is not a menu theme.": "메뉴 테마가 아닙니다.",

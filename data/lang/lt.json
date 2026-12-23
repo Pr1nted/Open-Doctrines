@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "Šis blokas nėra tai, ką šis žaidimas moka pritaikyti.",
  "That correspondent is not a player in this game.": "Tas korespondentas nėra šio žaidimo žaidėjas.",
  "That did not go through.": "Tai nepraėjo.",
+ "That file is not a complete .odmap map, so it was not imported.": "Šis failas nėra pilnas .odmap žemėlapis, todėl jis nebuvo importuotas.",
  "That invite code does not look right.": "Šis pakvietimo kodas atrodo neteisingas.",
  "That is not a channel name.": "Tai ne kanalo pavadinimas.",
  "That is not a menu theme.": "Tai ne meniu tema.",

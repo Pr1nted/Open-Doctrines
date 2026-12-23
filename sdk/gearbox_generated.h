@@ -1611,10 +1611,10 @@ uint32_t gearbox_set_country_disclosure(uint32_t country, uint32_t field, uint32
 GEARBOX_IMPORT("military.read", "troop_type_count")
 uint32_t gearbox_troop_type_count(void);
 
-/* The stable id of troop type `index` -- line, militia, assault, mech.
- * Never translated. Two-call sizing: call with cap 0 to learn the length,
- * allocate, call again. Returns the full length either way; the copy is
- * truncated to cap.
+/* The stable id of troop type `index` -- line, militia, assault, mech,
+ * para. Never translated. Two-call sizing: call with cap 0 to learn the
+ * length, allocate, call again. Returns the full length either way; the
+ * copy is truncated to cap.
  * gearbox:military.read "troop_type_id"
  * `(iii)i`
  */
@@ -2757,12 +2757,38 @@ uint32_t gearbox_order_aircraft(uint32_t country, uint32_t role, uint32_t airfie
  * strike flies when the turn resolves and comes home, a patrol stays up
  * until it is recalled. Checked exactly as the player's is -- range there
  * and back, a target at war with the country, a package that can do the
- * job. Returns the mission's id, or 0 if refused.
+ * job. Returns the mission's id, or 0 if refused. A PARADROP carries the
+ * paratroopers stationed at the airfield, as many as the transports hold,
+ * and is refused when none are there (raise them with order_recruit, kind
+ * "para").
  * gearbox:military.write "order_air_mission"
  * `(iiii)i`
  */
 GEARBOX_IMPORT("military.write", "order_air_mission")
 uint32_t gearbox_order_air_mission(uint32_t country, uint32_t mission, uint32_t airfield, uint32_t target);
+
+/* Raise `count` soldiers of a kind (its troop_type_id: "line", "militia",
+ * "assault", "mech", "para") in a province the country owns. The same
+ * check and price as the player's Recruit button and the multiplayer host:
+ * the kind must be researched, paratroopers only where the province has an
+ * airfield, and the money and munitions are charged now. The men arrive at
+ * the end of the turn. Returns 1 if the order was queued, 0 if refused.
+ * gearbox:military.write "order_recruit"
+ * `(iiiii)i`
+ */
+GEARBOX_IMPORT("military.write", "order_recruit")
+uint32_t gearbox_order_recruit(uint32_t country, uint32_t province, const char* troop_type, uint32_t troop_type_len, uint32_t count);
+
+/* How much of its land a country has lost to the countries it is at war
+ * with, per mille: its claims on provinces an enemy holds, over those plus
+ * what it still owns. 0 for a country that owns nothing (a government in
+ * exile) or is at peace. At 900 and above the AI capitulates: it asks its
+ * enemies for peace and accepts any peace offered.
+ * gearbox:military.read "country_territory_lost"
+ * `(i)i`
+ */
+GEARBOX_IMPORT("military.read", "country_territory_lost")
+uint32_t gearbox_country_territory_lost(uint32_t country);
 
 /* --------------------------------------------------- exports -- */
 

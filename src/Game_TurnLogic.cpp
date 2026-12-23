@@ -8727,6 +8727,15 @@ void Game::processPopulation() {
 
     // Phase 1: compute unrest per province (border proximity + claims)
     std::unordered_map<int, float> provinceUnrest;
+    // ISO -> (a country holding it, how many do). A claim adds unrest when any
+    // country OTHER than the owner holds the claimant ISO, which is two holders,
+    // or one that is not the owner. Counted rather than taken from m_isoToCid,
+    // which keeps one country per ISO and would answer wrongly where two share.
+    std::unordered_map<std::string, std::pair<int, int>> isoHolders;
+    for (auto& [cid2, c2] : m_countries.getAll()) {
+        auto& h = isoHolders[c2.isoA3];
+        if (h.second++ == 0) h.first = cid2;
+    }
     for (auto& [pid, p] : m_provinces.getAllProvinces()) {
         if (p.countryId <= 0 || p.countryId == UNC_CID || p.countryId == BLC_CID) continue;
         float unrest = 0;
@@ -8741,12 +8750,12 @@ void Game::processPopulation() {
         auto bpIt = m_claimsByProvince.find(pid);
         if (bpIt != m_claimsByProvince.end()) {
             for (auto& iso : bpIt->second) {
-                for (auto& [cid2, c2] : m_countries.getAll()) {
-                    if (c2.isoA3 == iso && cid2 != p.countryId) {
-                        unrest += 5.0f;
-                        break;
-                    }
-                }
+                // "Some country other than the owner holds this ISO", read off
+                // the index below rather than a scan of every country per claim.
+                auto ic = isoHolders.find(iso);
+                if (ic != isoHolders.end() &&
+                    (ic->second.second > 1 || ic->second.first != p.countryId))
+                    unrest += 5.0f;
             }
         }
         provinceUnrest[pid] = unrest;
@@ -8971,6 +8980,21 @@ void Game::processPopulation() {
     // Phase 2b: Cross-border ethnic migration
     // Minorities migrate between countries at a reduced rate,
     // driven by unrest at source and economic opportunity at destination
+
+    // Immigration boost from policies, per destination country. Built once: it
+    // used to be rebuilt for every source country, skipping that country's own
+    // policies -- an entry never read, because a destination of the source's
+    // own country is rejected before the boost is looked up.
+    std::unordered_map<int, float> immigBoostByCountry;
+    for (auto& ap : m_activePolicies) {
+        for (auto& p : m_allPolicies) {
+            if (p.id == ap.policyId && p.effect.immigrationBoost > 0) {
+                immigBoostByCountry[ap.countryId] += p.effect.immigrationBoost;
+                break;
+            }
+        }
+    }
+
     for (auto& [cid, pids] : countryProvinces) {
         if (cid == SPC_CID) continue;
         // Rates from the SOURCE country's own research, for the same reason as
@@ -8981,16 +9005,6 @@ void Game::processPopulation() {
         const float crossBorderRefugeeRate = baseMigrationRate * 1.5f * (1.0f + migrationBonus);
 
         // Compute per-country immigration boost from policies (once per country, not per province)
-        std::unordered_map<int, float> immigBoostByCountry;
-        for (auto& ap : m_activePolicies) {
-            if (ap.countryId > 0 && ap.countryId == cid) continue;
-            for (auto& p : m_allPolicies) {
-                if (p.id == ap.policyId && p.effect.immigrationBoost > 0) {
-                    immigBoostByCountry[ap.countryId] += p.effect.immigrationBoost;
-                    break;
-                }
-            }
-        }
 
         for (int srcPid : pids) {
             auto mit = m_provinceMinorities.find(srcPid);
@@ -9008,6 +9022,14 @@ void Game::processPopulation() {
             // within-country phase above is safe precisely because it decides over a
             // pre-collected list; do the same here.
             std::vector<MinorityGroup> srcGroups = mit->second;
+            // Provinces within 2 graph steps of the source: the same for every
+            // group in it, so walked once per source, on first need. Built in
+            // the same order as before, so it iterates in the same order and
+            // ties between destinations resolve as they always did.
+            std::unordered_map<int, int> cbDist;
+            bool cbBuilt = false;
+            const Country* srcC = m_countries.getCountry(cid);
+            const auto srcRel = srcC ? m_relations.find(srcC->isoA3) : m_relations.end();
             for (auto& mg : srcGroups) {
                 if (mg.pct < 5.0f) continue;
                 long long minorityPop = (long long)(srcPop * mg.pct / 100.0f);
@@ -9023,24 +9045,25 @@ void Game::processPopulation() {
                 float bestScore = -1e9;
 
                 // Only consider destinations within 2 graph steps of source (local cross-border movement)
-                std::unordered_map<int, int> cbDist;
-                std::vector<int> cbQueue = {srcPid};
-                cbDist[srcPid] = 0;
-                int cbFront = 0;
-                while (cbFront < (int)cbQueue.size()) {
-                    int cur = cbQueue[cbFront++];
-                    int d = cbDist[cur];
-                    if (d >= 2) continue;
-                    auto nit = m_provinceNeighbors.find(cur);
-                    if (nit == m_provinceNeighbors.end()) continue;
-                    for (int nb : nit->second) {
-                        if (cbDist.count(nb)) continue;
-                        cbDist[nb] = d + 1;
-                        cbQueue.push_back(nb);
+                if (!cbBuilt) {
+                    cbBuilt = true;
+                    std::vector<int> cbQueue = {srcPid};
+                    cbDist[srcPid] = 0;
+                    int cbFront = 0;
+                    while (cbFront < (int)cbQueue.size()) {
+                        int cur = cbQueue[cbFront++];
+                        int d = cbDist[cur];
+                        if (d >= 2) continue;
+                        auto nit = m_provinceNeighbors.find(cur);
+                        if (nit == m_provinceNeighbors.end()) continue;
+                        for (int nb : nit->second) {
+                            if (cbDist.count(nb)) continue;
+                            cbDist[nb] = d + 1;
+                            cbQueue.push_back(nb);
+                        }
                     }
                 }
 
-                const Country* srcC = m_countries.getCountry(cid);
                 if (!srcC) continue;
 
                 for (auto& [dstPid, stepDist] : cbDist) {
@@ -9051,7 +9074,7 @@ void Game::processPopulation() {
                     if (cid2 == cid || cid2 == SPC_CID || cid2 <= 0) continue;
                     const Country* dstC = m_countries.getCountry(cid2);
                     if (!dstC) continue;
-                    auto ar = m_relations.find(srcC->isoA3);
+                    const auto& ar = srcRel;
                     bool atWar = false;
                     if (ar != m_relations.end()) {
                         auto dr = ar->second.find(dstC->isoA3);

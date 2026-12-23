@@ -210,7 +210,7 @@
     {"editorSetLicense", gbxpy_editor_set_license, METH_VARARGS, "Set the licence recorded in the exported .odmap. Up to 96 bytes."},
 #endif /* GBX_WITH_MAPEDITOR */
 
-/* ---- Military.Read (30) ---- */
+/* ---- Military.Read (31) ---- */
 #if GBX_WITH_MILITARY_READ
     {"shipCount", gbxpy_ship_count, METH_NOARGS, "How many ships exist in the world, across all owners."},
     {"shipAt", gbxpy_ship_at, METH_VARARGS, "The ship id at `index` in 0..ship_count-1, or 0xFFFFFFFF past the end. Ids are stable within a turn and not across turns -- do not store one."},
@@ -229,7 +229,7 @@
     {"provinceFortification", gbxpy_province_fortification, METH_VARARGS, "Fortification level, 0..5. Multiplies the defender's strength."},
     {"provincePortLevel", gbxpy_province_port_level, METH_VARARGS, "Port level, 0..3. 0 means no port, so no embarking and no ship repair."},
     {"troopTypeCount", gbxpy_troop_type_count, METH_NOARGS, "How many kinds of soldier exist."},
-    {"troopTypeId", gbxpy_troop_type_id, METH_VARARGS, "The stable id of troop type `index` -- line, militia, assault, mech. Never translated. Two-call sizing: call with cap 0 to learn the length, allocate, call again. Returns the full "},
+    {"troopTypeId", gbxpy_troop_type_id, METH_VARARGS, "The stable id of troop type `index` -- line, militia, assault, mech, para. Never translated. Two-call sizing: call with cap 0 to learn the length, allocate, call again. Returns the"},
     {"countryArmyOfType", gbxpy_country_army_of_type, METH_VARARGS, "How many soldiers of that kind this country has, everywhere. 0 for a troop type that does not exist."},
     {"provinceTroopsOfType", gbxpy_province_troops_of_type, METH_VARARGS, "How many soldiers of that kind this country has standing in that province."},
     {"provinceCombatWidth", gbxpy_province_combat_width, METH_VARARGS, "How many men either side can bring to bear in one assault on this province: its frontage, from its area, narrowed by fortification. Beyond it, numbers add depth rather than strengt"},
@@ -242,9 +242,10 @@
     {"provinceAirDamage", gbxpy_province_air_damage, METH_VARARGS, "Damage to the air structure, in per-mille. At 500 or more it is out of service: an airfield launches nothing and an AA site fires at nothing until it is repaired. 0 when there is n"},
     {"provinceAircraft", gbxpy_province_aircraft, METH_VARARGS, "Aircraft based here, of every design and owner. Aircraft only ever exist parked at an airfield; there are none in the air between turns."},
     {"countryAircraft", gbxpy_country_aircraft, METH_VARARGS, "Every aircraft this country has, at all of its airfields. Aircraft on order are not counted until they are delivered."},
+    {"countryTerritoryLost", gbxpy_country_territory_lost, METH_VARARGS, "How much of its land a country has lost to the countries it is at war with, per mille: its claims on provinces an enemy holds, over those plus what it still owns. 0 for a country t"},
 #endif /* GBX_WITH_MILITARY_READ */
 
-/* ---- Military.Write (9) ---- */
+/* ---- Military.Write (10) ---- */
 #if GBX_WITH_MILITARY_WRITE
     {"orderArmyMove", gbxpy_order_army_move, METH_VARARGS, "Move `percent` (0..100) of the troops in `from` into the adjacent province `to`. Into an enemy province this is an attack; into your own or an ally's it is a transfer. Non-adjacent"},
     {"orderShipMove", gbxpy_order_ship_move, METH_VARARGS, "Sail a ship toward (lon,lat). The resolver routes around land and clamps to ship_range, so a destination on land or beyond range moves the ship as far as it legally can rather than"},
@@ -255,6 +256,7 @@
     {"buildAirStructure", gbxpy_build_air_structure, METH_VARARGS, "Start building, or raising one level, an AIRFIELD or AA_SITE in a province the country owns. QUEUES A BUILD through the same upgrade queue as the province panel's button: it is pri"},
     {"orderAircraft", gbxpy_order_aircraft, METH_VARARGS, "Order aircraft for a role at one of the country's airfields. The design is the country's \"<Role> Mk 1\" -- the best its research allows for that role, made by the same exhaustive "},
     {"orderAirMission", gbxpy_order_air_mission, METH_VARARGS, "Fly a mission from one of the country's airfields with the aircraft there that suit it -- the package the planning window proposes, without escorts. `target` is a PROVINCE for ever"},
+    {"orderRecruit", gbxpy_order_recruit, METH_VARARGS, "Raise `count` soldiers of a kind (its troop_type_id: \"line\", \"militia\", \"assault\", \"mech\", \"para\") in a province the country owns. The same check and price as the player'"},
 #endif /* GBX_WITH_MILITARY_WRITE */
 
 /* ---- Net (7) ---- */

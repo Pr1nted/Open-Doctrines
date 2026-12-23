@@ -1399,10 +1399,10 @@ func rawSetCountryDisclosure(country uint32, field uint32, on uint32) uint32
 //go:wasmimport gearbox:military.read troop_type_count
 func rawTroopTypeCount() uint32
 
-// The stable id of troop type `index` -- line, militia, assault, mech.
-// Never translated. Two-call sizing: call with cap 0 to learn the length,
-// allocate, call again. Returns the full length either way; the copy is
-// truncated to cap.
+// The stable id of troop type `index` -- line, militia, assault, mech,
+// para. Never translated. Two-call sizing: call with cap 0 to learn the
+// length, allocate, call again. Returns the full length either way; the
+// copy is truncated to cap.
 // gearbox:military.read "troop_type_id"
 // `(iii)i`
 //go:wasmimport gearbox:military.read troop_type_id
@@ -2434,8 +2434,32 @@ func rawOrderAircraft(country uint32, role uint32, airfield uint32, quantity uin
 // strike flies when the turn resolves and comes home, a patrol stays up
 // until it is recalled. Checked exactly as the player's is -- range there
 // and back, a target at war with the country, a package that can do the
-// job. Returns the mission's id, or 0 if refused.
+// job. Returns the mission's id, or 0 if refused. A PARADROP carries the
+// paratroopers stationed at the airfield, as many as the transports hold,
+// and is refused when none are there (raise them with order_recruit, kind
+// "para").
 // gearbox:military.write "order_air_mission"
 // `(iiii)i`
 //go:wasmimport gearbox:military.write order_air_mission
 func rawOrderAirMission(country uint32, mission uint32, airfield uint32, target uint32) uint32
+
+// Raise `count` soldiers of a kind (its troop_type_id: "line", "militia",
+// "assault", "mech", "para") in a province the country owns. The same
+// check and price as the player's Recruit button and the multiplayer host:
+// the kind must be researched, paratroopers only where the province has an
+// airfield, and the money and munitions are charged now. The men arrive at
+// the end of the turn. Returns 1 if the order was queued, 0 if refused.
+// gearbox:military.write "order_recruit"
+// `(iiiii)i`
+//go:wasmimport gearbox:military.write order_recruit
+func rawOrderRecruit(country uint32, province uint32, troop_type unsafe.Pointer, troop_type_len uint32, count uint32) uint32
+
+// How much of its land a country has lost to the countries it is at war
+// with, per mille: its claims on provinces an enemy holds, over those plus
+// what it still owns. 0 for a country that owns nothing (a government in
+// exile) or is at peace. At 900 and above the AI capitulates: it asks its
+// enemies for peace and accepts any peace offered.
+// gearbox:military.read "country_territory_lost"
+// `(i)i`
+//go:wasmimport gearbox:military.read country_territory_lost
+func rawCountryTerritoryLost(country uint32) uint32

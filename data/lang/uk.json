@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "Цей блок гра не вміє застосувати.",
  "That correspondent is not a player in this game.": "Цей кореспондент не є гравцем у цій грі.",
  "That did not go through.": "Це не пройшло.",
+ "That file is not a complete .odmap map, so it was not imported.": "Цей файл не є повною мапою .odmap, тому його не імпортовано.",
  "That invite code does not look right.": "Код запрошення виглядає неправильно.",
  "That is not a channel name.": "Це не назва каналу.",
  "That is not a menu theme.": "Це не тема меню.",

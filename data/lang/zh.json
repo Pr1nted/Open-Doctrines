@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "本游戏不知道如何应用这个数据块。",
  "That correspondent is not a player in this game.": "那位通讯员不是本局游戏的玩家。",
  "That did not go through.": "那没有成功。",
+ "That file is not a complete .odmap map, so it was not imported.": "该文件不是完整的 .odmap 地图，因此未导入。",
  "That invite code does not look right.": "这个邀请码看起来不对。",
  "That is not a channel name.": "那不是频道名称。",
  "That is not a menu theme.": "这不是菜单主题。",

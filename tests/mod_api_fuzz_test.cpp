@@ -166,7 +166,7 @@ struct ModApiFuzz {
 
     // ── one random ABI call ──
     void step() {
-        switch (rng.pick(30)) {
+        switch (rng.pick(31)) {
             // Mutators -- the "gain something" surface.
             case 0: game.modSetCountryTreasury(anyCountryId(), anyDouble()); break;
             case 1: game.modAddCountryTreasury(anyCountryId(), anyDouble()); break;
@@ -218,6 +218,16 @@ struct ModApiFuzz {
             case 26: game.modSetCountryMilitaryBudget(anyCountryId(), anyIndex(), anyIndex() * 50 + 1000); break;
             case 27: game.modBuildAirStructure(anyCountryId(), anyProvinceId(), anyIndex()); break;
             case 28: game.modOrderAircraft(anyCountryId(), anyIndex(), anyProvinceId(), anyIndex()); break;
+            // ABI 1.8: recruitment by kind, and land lost. Hostile kinds,
+            // counts and provinces must be refused, never crash or charge.
+            case 30: {
+                static const char* kinds[] = {"line", "militia", "assault", "mech", "para", "", "nope"};
+                const int c = anyCountryId();
+                game.modOrderRecruit(c, anyProvinceId(), kinds[rng.pick(7)],
+                                     rng.coin() ? anyIndex() * 1000 : -anyIndex());
+                game.modCountryTerritoryLost(c);
+                break;
+            }
             case 29: {
                 const int c = anyCountryId(), p = anyProvinceId();
                 game.modOrderAirMission(c, anyIndex(), p, rng.coin() ? anyProvinceId() : anyIndex());
@@ -336,6 +346,65 @@ struct ModApiFuzz {
         return failures == before;
     }
 
+    // ── ABI 1.8: recruitment by kind, driven to success and to each refusal ──
+    bool military18() {
+        const int before = failures;
+        int cid = 0, pid = 0, other = 0;
+        for (int c : cids) {
+            int a = 0, b = 0;
+            for (int p : pids) {
+                const Province* pr = game.m_provinces.getProvinceById(p);
+                if (!pr || pr->countryId != c) continue;
+                if (!a) a = p; else if (!b) { b = p; break; }
+            }
+            if (a && b) { cid = c; pid = a; other = b; break; }
+        }
+        if (!cid) { fail("military 1.8: no country owns two provinces"); return false; }
+        auto expect = [&](bool ok, const std::string& what) { if (!ok) fail("military 1.8: " + what); };
+        auto queued = [&]() { return game.m_pendingRecruitments.size(); };
+
+        game.modSetCountryTreasury(cid, 1e6);
+        const size_t q0 = queued();
+        expect(game.modOrderRecruit(cid, pid, "line", 10000), "10,000 line infantry are raised");
+        expect(queued() == q0 + 1 && game.m_pendingRecruitments.back().type == TROOP_LINE,
+               "the order is queued as line infantry");
+        expect(game.m_countries.getCountry(cid)->treasury < 1e6, "the order was paid for");
+        expect(!game.modOrderRecruit(cid, pid, "nope", 1000), "an unknown kind is refused");
+        expect(!game.modOrderRecruit(cid, pid, "line", 0) && !game.modOrderRecruit(cid, pid, "line", -5),
+               "a count of zero or less is refused");
+        int foreign = 0;
+        for (int p : pids) {
+            const Province* pr = game.m_provinces.getProvinceById(p);
+            if (pr && pr->countryId > 0 && pr->countryId != cid) { foreign = p; break; }
+        }
+        if (foreign) expect(!game.modOrderRecruit(cid, foreign, "line", 1000), "another country's province is refused");
+
+        // Paratroopers: refused unresearched, refused away from an airfield,
+        // raised at one.
+        game.m_provinceAir.erase(pid);
+        game.m_provinceAir.erase(other);
+        expect(!game.modOrderRecruit(cid, pid, "para", 1000), "paratroopers before the research are refused");
+        game.grantResearch(cid, "airborne");
+        expect(!game.modOrderRecruit(cid, other, "para", 1000), "paratroopers away from an airfield are refused");
+        game.m_provinceAir[pid] = odair::Structure{odair::AIRFIELD, 1, 0.0f};
+        const size_t q1 = queued();
+        expect(game.modOrderRecruit(cid, pid, "para", 1000), "paratroopers at an airfield are raised");
+        expect(queued() == q1 + 1 && game.m_pendingRecruitments.back().type == TROOP_PARATROOPER,
+               "the order is queued as paratroopers");
+        game.m_provinceAir.erase(pid);
+
+        game.modSetCountryTreasury(cid, 0.0);
+        expect(!game.modOrderRecruit(cid, pid, "line", 1000000), "an order it cannot pay for is refused");
+
+        const int lost = game.modCountryTerritoryLost(cid);
+        expect(lost >= 0 && lost <= 1000, "territory lost is a per-mille");
+        expect(game.modCountryTerritoryLost(-1) == 0 && game.modCountryTerritoryLost(1 << 30) == 0,
+               "an unknown country has lost nothing");
+
+        if (failures == before) printf("  military 1.8: every write reached its success and its refusals\n");
+        return failures == before;
+    }
+
     // ── what no mod may ever make false ──
     bool invariants(const char* when) {
         const int before = failures;
@@ -427,6 +496,7 @@ struct ModApiFuzz {
         }
         printf("  baseline world is clean\n");
         military17();
+        military18();
 
         for (long long i = 0; i < iters; ++i) {
             step();

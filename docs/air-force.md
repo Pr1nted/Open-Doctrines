@@ -183,6 +183,10 @@ planner's default package). Every write calls the function the player's own
 control does, so it is priced, research-gated and range-checked the same way.
 Reference: `docs/gearbox-abi.md`. They first ship in `gearbox-v1.7`.
 
+Gearbox 1.8 adds `order_recruit`, which raises troops by kind and is how a mod
+puts paratroopers at an airfield for `order_air_mission` to drop: a paradrop
+carries the paratroopers stationed there and is refused without them.
+
 ## Multiplayer and fog
 
 - **Multiplayer.** Designs, orders and missions travel as acts, re-checked

@@ -15,6 +15,7 @@
 #include "SaveManager.h"
 
 #include <cstdint>
+#include <algorithm>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -258,6 +259,50 @@ int main() {
             }
         }
         check("every truncation of a map-edit turn stops inside the buffer", !overran);
+
+        // A LYING RUN COUNT. This decoder reads multiplayer turns from the host,
+        // and it used to reserve() whatever count the packet named -- four
+        // billion pairs, from eight bytes. The count sits just before the first
+        // run (start 1000, length 50), little-endian.
+        //
+        // WHAT THIS CAN AND CANNOT SEE: without the guard the decode still
+        // returns false once the runs run out, and on macOS the 34 GB reserve
+        // is only address space, so this passes either way there. It fails
+        // where the allocation is real -- under ASan, on Linux, in the web
+        // build's fixed heap -- which is where the crash was.
+        {
+            std::vector<uint8_t> lie = packed;
+            const uint8_t needle[] = {3, 0, 0, 0, 0xE8, 0x03, 0, 0, 50, 0, 0, 0};
+            size_t at = std::string::npos;
+            for (size_t i = 0; i + sizeof(needle) <= lie.size() && at == std::string::npos; ++i)
+                if (std::equal(needle, needle + sizeof(needle), lie.begin() + i)) at = i;
+            check("found the run count to corrupt", at != std::string::npos);
+            if (at != std::string::npos) {
+                lie[at] = lie[at + 1] = lie[at + 2] = lie[at + 3] = 0xFF;
+                TurnDelta lieOut;
+                check("a run count the packet cannot hold is refused",
+                      !SaveManager::unpackTurn(lie.data(), lie.size(), lieOut));
+            }
+        }
+        // And random corruption anywhere in it: whatever decodes must be a run
+        // list the rest of the buffer could actually have carried.
+        {
+            uint64_t x = 0x5EEDF00Dull;
+            auto next = [&]() { x ^= x << 13; x ^= x >> 7; x ^= x << 17; return x; };
+            bool absurd = false;
+            for (int it = 0; it < 20000; ++it) {
+                std::vector<uint8_t> m = packed;
+                const int flips = 1 + (int)(next() % 4);
+                for (int f = 0; f < flips; ++f) m[next() % m.size()] = (uint8_t)next();
+                TurnDelta mo;
+                if (SaveManager::unpackTurn(m.data(), m.size(), mo)) {
+                    size_t runs = 0;
+                    for (auto& e : mo.mapEdits) runs += e.runs.size();
+                    if (runs * 8 > m.size()) absurd = true;
+                }
+            }
+            check("20,000 corrupted turns decode to runs the buffer could hold", !absurd);
+        }
     }
 
     printf("\na turn with no map edits decodes to none, and older builds skip the flag\n");

@@ -210,7 +210,7 @@
     JS_CFUNC_DEF("editorSetLicense", 1, gbxjs_editor_set_license),
 #endif /* GBX_WITH_MAPEDITOR */
 
-/* ---- Military.Read (30) ---- */
+/* ---- Military.Read (31) ---- */
 #if GBX_WITH_MILITARY_READ
     JS_CFUNC_DEF("shipCount", 0, gbxjs_ship_count),
     JS_CFUNC_DEF("shipAt", 1, gbxjs_ship_at),
@@ -242,9 +242,10 @@
     JS_CFUNC_DEF("provinceAirDamage", 1, gbxjs_province_air_damage),
     JS_CFUNC_DEF("provinceAircraft", 1, gbxjs_province_aircraft),
     JS_CFUNC_DEF("countryAircraft", 1, gbxjs_country_aircraft),
+    JS_CFUNC_DEF("countryTerritoryLost", 1, gbxjs_country_territory_lost),
 #endif /* GBX_WITH_MILITARY_READ */
 
-/* ---- Military.Write (9) ---- */
+/* ---- Military.Write (10) ---- */
 #if GBX_WITH_MILITARY_WRITE
     JS_CFUNC_DEF("orderArmyMove", 3, gbxjs_order_army_move),
     JS_CFUNC_DEF("orderShipMove", 3, gbxjs_order_ship_move),
@@ -255,6 +256,7 @@
     JS_CFUNC_DEF("buildAirStructure", 3, gbxjs_build_air_structure),
     JS_CFUNC_DEF("orderAircraft", 4, gbxjs_order_aircraft),
     JS_CFUNC_DEF("orderAirMission", 4, gbxjs_order_air_mission),
+    JS_CFUNC_DEF("orderRecruit", 4, gbxjs_order_recruit),
 #endif /* GBX_WITH_MILITARY_WRITE */
 
 /* ---- Net (7) ---- */

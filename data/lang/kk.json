@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "Бұл блокты ойын қолдана алмайды.",
  "That correspondent is not a player in this game.": "Ол тілші бұл ойында ойыншы емес.",
  "That did not go through.": "Бұл өтпеді.",
+ "That file is not a complete .odmap map, so it was not imported.": "Бұл файл толық .odmap картасы емес, сондықтан импортталмады.",
  "That invite code does not look right.": "Шақыру коды дұрыс емес сияқты.",
  "That is not a channel name.": "Бұл арна атауы емес.",
  "That is not a menu theme.": "Бұл мәзір тақырыбы емес.",

@@ -15,7 +15,7 @@
 import type { Env } from "./env.js";
 import { keepaliveDue, pingKeepalive } from "./hosting/keepalive.js";
 import {
-    authenticate, bearer, fail, json, preflight, rateLimit, readJson, text, wantsHtml,
+    authenticate, bearer, fail, json, preflight, rateLimit, readJson, readTextCapped, text, wantsHtml,
     withCors,
 } from "./http.js";
 import {
@@ -1274,8 +1274,8 @@ async function moderationDecide(request: Request, env: Env): Promise<Response> {
 async function feedbackGithubHook(request: Request, env: Env): Promise<Response> {
     // The RAW text. Re-serialising a parsed object does not reproduce the bytes
     // GitHub signed, so the signature must be checked against this exact string.
-    const raw = await request.text();
-    if (raw.length > 512 * 1024) return fail(413, "too_large", "Payload too large.");
+    const raw = await readTextCapped(request, 512 * 1024);
+    if (raw === null) return fail(413, "too_large", "Payload too large.");
 
     const outcome = await handleGithubHook(
         env, raw,

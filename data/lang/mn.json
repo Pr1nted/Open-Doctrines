@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "Энэ тоглоом тэр блокыг хэрхэн хэрэгжүүлэхийг мэдэхгүй.",
  "That correspondent is not a player in this game.": "Тэр сурвалжлагч энэ тоглоомын тоглогч биш.",
  "That did not go through.": "Тэр нэвтэрсэнгүй.",
+ "That file is not a complete .odmap map, so it was not imported.": "Энэ файл бүрэн .odmap газрын зураг биш тул импортлогдсонгүй.",
  "That invite code does not look right.": "Тэр урилгын код буруу харагдаж байна.",
  "That is not a channel name.": "Энэ бол сувгийн нэр биш.",
  "That is not a menu theme.": "Энэ бол цэсний загвар биш.",

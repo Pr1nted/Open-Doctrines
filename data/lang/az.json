@@ -2821,6 +2821,7 @@
  "That block is not something this game knows how to apply.": "Bu oyun həmin bloku necə tətbiq etməyi bilmir.",
  "That correspondent is not a player in this game.": "O müxbir bu oyunun oyunçusu deyil.",
  "That did not go through.": "O keçmədi.",
+ "That file is not a complete .odmap map, so it was not imported.": "Bu fayl tam .odmap xəritəsi deyil, ona görə idxal edilmədi.",
  "That invite code does not look right.": "Bu dəvət kodu düzgün görünmür.",
  "That is not a channel name.": "Bu kanal adı deyil.",
  "That is not a menu theme.": "Bu menyu mövzusu deyil.",

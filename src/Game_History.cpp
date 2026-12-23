@@ -8,6 +8,7 @@
 // list what changed, so a turn is reconstructed by starting from the map's
 // baseline and applying every delta up to it.
 
+#include "util/JsQuote.h"
 #include "Game.h"
 #include "Sheet.h"
 #include "Theme.h"   // force-included in the client, not the server
@@ -140,9 +141,12 @@ void Game::applyHistoryMapEdits(const TurnSnapshot& snap) {
         const int paintId = (e.kind == 0) ? e.target : 0;
         px.clear();
         for (const auto& r : e.runs)
-            for (uint32_t k = 0; k < r.second; ++k) {
-                const uint32_t idx = r.first + k;
-                if ((size_t)idx < total) px.push_back(idx);
+            if ((size_t)r.first < total) {
+                // Clamped to the map: a run is read from a save or a host's turn,
+                // and one claiming four billion pixels was four billion steps
+                // (with start + k wrapping back onto the map).
+                const size_t n = std::min<size_t>(r.second, total - (size_t)r.first);
+                for (size_t k = 0; k < n; ++k) px.push_back(r.first + (uint32_t)k);
             }
         if (!px.empty()) m_provinces.paintPixels(px.data(), px.size(), paintId);
     }
@@ -633,10 +637,10 @@ bool Game::exportHistoryGif(const std::string& savePath, int outW, int outH,
         auto slash2 = fname.find_last_of('/');
         if (slash2 != std::string::npos) fname = fname.substr(slash2 + 1);
         std::string js =
-            "var d=FS.readFile('" + writePath + "');"
+            "var d=FS.readFile('" + odJsQuote(writePath) + "');"
             "var b=new Blob([d],{type:'image/gif'});"
             "var u=URL.createObjectURL(b);var a=document.createElement('a');"
-            "a.href=u;a.download='" + fname + "';document.body.appendChild(a);"
+            "a.href=u;a.download='" + odJsQuote(fname) + "';document.body.appendChild(a);"
             "a.click();document.body.removeChild(a);URL.revokeObjectURL(u);";
         emscripten_run_script(js.c_str());
         outMsg = T("Downloaded ") + fname + " (" + std::to_string(n) + " frames)";

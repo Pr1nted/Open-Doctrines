@@ -9,6 +9,7 @@
 
 #include "achievements/GrantVerify.h"
 #include "OdState.h"
+#include "miniz.h"
 #include "json.hpp"
 
 #include <cstdio>
@@ -85,6 +86,32 @@ int main(int argc, char** argv) {
        "an install's own progress is kept over the archive's");
     ok(!fs::exists(dst / "achievements" / "evil.bin"), "nothing else is written under achievements/");
     ok(fs::exists(dst / "config.json"), "everything else restores as before");
+
+    // ---- nor anything the build ships or downloads -- some of it runs ----
+    // export never writes these, so an archive carrying them was made by hand.
+    // tools/cloudflared and llm/ are launched later because they exist.
+    {
+        const std::string evil = (tmp / "evil.odstate").string();
+        mz_zip_archive zw{};
+        ok(mz_zip_writer_init_file(&zw, evil.c_str(), 0), "hand-built archive opened");
+        auto add = [&](const char* name) {
+            mz_zip_writer_add_mem(&zw, name, "#!/bin/sh\n", 10, MZ_DEFAULT_COMPRESSION);
+        };
+        add("tools/cloudflared");
+        add("llm/ollama");
+        add("ai/model.bin");
+        add("saves/mine.odsv");
+        mz_zip_writer_finalize_archive(&zw);
+        mz_zip_writer_end(&zw);
+        const fs::path d2 = tmp / "dst2";
+        fs::create_directories(d2);
+        int n = 0;
+        OdState::load(d2.string() + "/", evil, err, &n);
+        ok(!fs::exists(d2 / "tools" / "cloudflared"), "a backup cannot place the tunnel binary");
+        ok(!fs::exists(d2 / "llm" / "ollama"), "nor the advisor's runtime");
+        ok(!fs::exists(d2 / "ai" / "model.bin"), "nor the shipped model");
+        ok(fs::exists(d2 / "saves" / "mine.odsv") && n == 1, "the player's own files still restore");
+    }
     fs::remove_all(tmp);
 
     std::printf("achievements: %d checks, %d failed\n", g_checks, g_failed);
