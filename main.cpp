@@ -95,6 +95,7 @@ int main(int argc, char** argv) {
             Audio::s_disabled = true;
 
     // --export-timelapse <save.odsv> [out.gif] [WxH] [political|population|troops]
+    //                    [warmap|classic] [army|land|population|navy|nochart]
     // Headless: no window, no audio, no UI. Runs before anything is initialised.
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--export-timelapse") != 0) continue;
@@ -108,6 +109,7 @@ int main(int argc, char** argv) {
                                                                  : "timelapse.gif";
         int w = 960, h = 480;
         Game::HistoryView view = Game::HV_POLITICAL;
+        int style = -1, chart = -1;   // -1: as config.json says
         for (int k = i + 3; k < argc; ++k) {
             std::string a = argv[k];
             int pw = 0, ph = 0;
@@ -124,11 +126,28 @@ int main(int argc, char** argv) {
                 w = pw; h = ph;
             } else if (a == "population") {
                 view = Game::HV_POPULATION;
+                chart = Game::HC_POP;
             } else if (a == "troops") {
                 view = Game::HV_TROOPS;
+            } else if (a == "warmap") {
+                style = Game::HS_WARMAP;
+            } else if (a == "classic") {
+                style = Game::HS_CLASSIC;
+            } else if (a == "army") {
+                chart = Game::HC_ARMY;
+            } else if (a == "land") {
+                chart = Game::HC_LAND;
+            } else if (a == "navy") {
+                chart = Game::HC_NAVY;
+            } else if (a == "nochart") {
+                chart = Game::HC_NONE;
             }
         }
+        // A view named on the command line means the classic map it belongs to.
+        if (style < 0 && view != Game::HV_POLITICAL) style = Game::HS_CLASSIC;
         Game g;
+        if (style >= 0 || chart >= 0)
+            g.setTimelapseStyle(style >= 0 ? style : Game::HS_WARMAP, chart >= 0 ? chart : Game::HC_ARMY);
         // Turn the corner credit off for this run without editing config.json,
         // which is what a script wants when it is generating art rather than
         // sharing a playthrough.

@@ -10,6 +10,7 @@
 
 #include "util/JsQuote.h"
 #include "Game.h"
+#include "rlgl.h"
 #include "Sheet.h"
 #include "Theme.h"   // force-included in the client, not the server
 #include "util/SoftwareGlRelaunch.h"
@@ -81,12 +82,46 @@ bool Game::buildTurnSnapshots(const std::string& savePath, std::vector<TurnSnaps
     auto odm = SaveManager::extractODM(savePath);
     TurnSnapshot base;
     base.turn = 0;
+    m_historyStartDate.clear();
     try {
         auto pj = odmapEntry(odm, "provinces.json");
         if (!pj.empty()) {
             auto j = nlohmann::json::parse(pj);
             for (auto& [pidStr, e] : j.items())
                 base.owner[std::stoi(pidStr)] = e.value("country_id", 0);
+        }
+        // Who stood where at the start, by flag, and how many lived where:
+        // the war-map chart's turn-0 numbers. Without them its first frame
+        // was all zeros and every bar grew out of nothing on turn 1.
+        auto aj = odmapEntry(odm, "armies.json");
+        if (!aj.empty()) {
+            auto j = nlohmann::json::parse(aj);
+            for (auto& [pidStr, units] : j.items()) {
+                const int pid = std::stoi(pidStr);
+                auto ow = base.owner.find(pid);
+                const int ownerCid = ow == base.owner.end() ? 0 : ow->second;
+                auto& v = base.units[pid];
+                long long tot = 0;
+                for (auto& u : units) {
+                    const long long n = u.value("count", 0LL);
+                    if (n <= 0) continue;
+                    v.push_back({u.value("country_id", ownerCid), n});
+                    tot += n;
+                }
+                if (tot > 0) base.troops[pid] = tot;
+            }
+        }
+        auto popj = odmapEntry(odm, "population.json");
+        if (!popj.empty()) {
+            auto j = nlohmann::json::parse(popj);
+            if (j.is_object())
+                for (auto& [pidStr, v] : j.items())
+                    if (v.is_number()) base.population[std::stoi(pidStr)] = v.get<long long>();
+        }
+        auto mj = odmapEntry(odm, "metadata.json");
+        if (!mj.empty()) {
+            auto j = nlohmann::json::parse(mj);
+            m_historyStartDate = j.value("map_date", std::string());
         }
         auto sj = odmapEntry(odm, "ships.json");
         if (!sj.empty()) {
@@ -117,7 +152,12 @@ bool Game::buildTurnSnapshots(const std::string& savePath, std::vector<TurnSnaps
         }
         for (auto& a : d.armies) {
             long long tot = 0;
-            for (auto& u : a.units) tot += u.count;
+            auto& v = cur.units[a.provinceId];
+            v.clear();
+            for (auto& u : a.units) {
+                tot += u.count;
+                if (u.count > 0) v.push_back({u.countryId, (long long)u.count});
+            }
             cur.troops[a.provinceId] = tot;
         }
         // A per-turn state snapshot means this turn can be fully restored.
@@ -126,6 +166,18 @@ bool Game::buildTurnSnapshots(const std::string& savePath, std::vector<TurnSnaps
         cur.mapEdits = std::move(d.mapEdits);   // replayed onto the raster at render time
         out.push_back(cur);
     }
+    // The date the save itself reached, to count the chart's dates back from.
+    // Counting forward from the map's start is a month out wherever a
+    // campaign began somewhere other than turn 0's date.
+    m_historyEndDate.clear();
+    m_historyEndTurn = meta.turnCount;
+    try {
+        const std::string st = SaveManager::readState(savePath);
+        if (!st.empty()) {
+            auto j = nlohmann::json::parse(st);
+            if (j.is_object()) m_historyEndDate = j.value("mapDate", std::string());
+        }
+    } catch (...) {}
     return true;
 }
 
@@ -149,7 +201,7 @@ void Game::applyHistoryMapEdits(const TurnSnapshot& snap) {
                 const size_t n = std::min<size_t>(r.second, total - (size_t)r.first);
                 for (size_t k = 0; k < n; ++k) px.push_back(r.first + (uint32_t)k);
             }
-        if (!px.empty()) m_provinces.paintPixels(px.data(), px.size(), paintId);
+        if (!px.empty()) { m_provinces.paintPixels(px.data(), px.size(), paintId); ++m_historyRasterGen; }
     }
 }
 
@@ -521,6 +573,10 @@ bool Game::exportTimelapseHeadless(const std::string& savePath,
             if (FileExists((d + "config.json").c_str())) { m_configPath = d + "config.json"; break; }
         if (!m_configPath.empty()) m_config.load(m_configPath);
     }
+    if (!m_historyStyleForced) {
+        m_historyStyle = m_config.timelapseStyle;
+        m_historyChart = m_config.timelapseChart;
+    }
 
     if (!loadHistoryMapData(savePath)) {
         fprintf(stderr, "could not read map data out of %s\n", savePath.c_str());
@@ -542,6 +598,7 @@ bool Game::exportHistoryGif(const std::string& savePath, int outW, int outH,
         outMsg = T("Need at least 2 turns to export");
         return false;
     }
+    computeWarAction(snaps);
 
     // On web we encode to a temp path in the virtual FS, then hand the bytes
     // to the browser as a download. Natively we write straight to destPath.
@@ -582,15 +639,15 @@ bool Game::exportHistoryGif(const std::string& savePath, int outW, int outH,
     // cross-fade would quantise to the nearest endpoint and snap.
     int sampleStep = std::max<int>(1, (int)snaps.size() / 8);
     for (size_t i = 0; i < snaps.size(); i += sampleStep) {
-        renderHistoryFrame(snaps[i], snaps[i], 0.0f, outW, outH, frame, m_historyView);
+        renderTimelapseFrame(snaps[i], snaps[i], 0.0f, outW, outH, frame);
         gif.addPaletteSample(frame.data());
         if (i + 1 < snaps.size())
             for (float t : {0.25f, 0.5f, 0.75f}) {
-                renderHistoryFrame(snaps[i], snaps[i + 1], t, outW, outH, frame, m_historyView);
+                renderTimelapseFrame(snaps[i], snaps[i + 1], t, outW, outH, frame);
                 gif.addPaletteSample(frame.data());
             }
     }
-    renderHistoryFrame(snaps.back(), snaps.back(), 0.0f, outW, outH, frame, m_historyView);
+    renderTimelapseFrame(snaps.back(), snaps.back(), 0.0f, outW, outH, frame);
     gif.addPaletteSample(frame.data());
 
     // writeFrame's result is load-bearing. A GIF carries no length and no
@@ -608,7 +665,7 @@ bool Game::exportHistoryGif(const std::string& savePath, int outW, int outH,
         applyHistoryMapEdits(snaps[i]);          // geometry as of turn i
         for (int s = 0; s < subFrames; ++s) {
             float t = (float)s / (float)subFrames;
-            renderHistoryFrame(snaps[i], snaps[i + 1], t, outW, outH, frame, m_historyView);
+            renderTimelapseFrame(snaps[i], snaps[i + 1], t, outW, outH, frame);
             if (!gif.writeFrame(frame.data())) { wrote = false; break; }
             if ((++done % 8) == 0 && !m_headless) {
                 setLoadingProgress((float)done / total, "Rendering timelapse...");
@@ -618,7 +675,7 @@ bool Game::exportHistoryGif(const std::string& savePath, int outW, int outH,
     }
     if (wrote) {
         applyHistoryMapEdits(snaps.back());      // the final turn's edits
-        renderHistoryFrame(snaps.back(), snaps.back(), 0.0f, outW, outH, frame, m_historyView);
+        renderTimelapseFrame(snaps.back(), snaps.back(), 0.0f, outW, outH, frame);
         wrote = gif.writeFrame(frame.data());
     }
 
@@ -775,24 +832,92 @@ static const struct { int w, h; const char* label; } HIST_RES[] = {
 static const int HIST_RES_COUNT = 3;
 static const char* HIST_VIEW_LABELS[] = {"Political", "Population", "Troops"};
 
+// ─── OD_HISTORY_DEMO ────────────────────────────────────
+
+namespace {
+struct HistoryDemo { const char* dir = nullptr; bool read = false, opened = false; int frames = 0, phase = 0, shots = 0; };
+HistoryDemo g_hdemo;
+}
+
+void Game::historyDemoTick() {
+    if (!g_hdemo.read) { g_hdemo.read = true; g_hdemo.dir = OD_ENV("OD_HISTORY_DEMO"); }
+    if (!g_hdemo.dir || g_hdemo.opened) return;
+    if (++g_hdemo.frames < 60 || m_currentSavePath.empty()) return;
+    g_hdemo.opened = true;
+    g_hdemo.frames = 0;
+    openHistoryScreen(m_currentSavePath);
+    m_historyStyle = HS_WARMAP;
+    m_historyPlayPos = 0.0f;
+    m_historySpeed = (std::string(g_hdemo.dir) == "open") ? 1 : 4;
+    m_historyPlaying = true;
+}
+
+void Game::historyDemoShot() {
+    if (!g_hdemo.dir || !g_hdemo.opened) return;
+    // OD_HISTORY_DEMO=open: just open the screen and hand it to the player.
+    if (std::string(g_hdemo.dir) == "open") return;
+    ++g_hdemo.frames;
+    auto shot = [&](const char* tag) {
+        rlDrawRenderBatchActive();
+        Image im = LoadImageFromScreen();
+        const std::string path = TextFormat("%shistory-%02d-%s.png", g_hdemo.dir, ++g_hdemo.shots, tag);
+        ExportImage(im, path.c_str());
+        UnloadImage(im);
+        printf("HISTORYDEMO frame %s pos=%.2f\n", path.c_str(), m_historyPlayPos);
+    };
+    if (g_hdemo.phase == 0) {          // the world, playing
+        if (g_hdemo.frames % 90 == 45) shot("world");
+        if (!m_historyPlaying) { g_hdemo.phase = 1; g_hdemo.frames = 0; }
+    } else if (g_hdemo.phase == 1) {   // framed on one theatre, replayed
+        if (g_hdemo.frames == 1) {
+            const float k = (float)m_provinces.getImage().width / (2.0f * m_provinces.getImage().height);
+            m_warView[0] = 0.50f; m_warView[1] = 0.17f; m_warView[2] = 0.16f; m_warView[3] = 0.16f * k;
+            m_warViewSet = true;
+            m_historyPlayPos = 0.0f;
+            m_historySpeed = 1;
+            m_historyPlaying = true;
+        }
+        if (g_hdemo.frames % 40 == 20) shot("theatre");
+        if (g_hdemo.shots >= 18 || !m_historyPlaying) { printf("HISTORYDEMO done\n"); m_running = false; }
+    }
+}
+
 void Game::refreshHistoryPreview() {
-    if (m_historyIndex < 0 || m_historyIndex >= (int)m_historySnaps.size()) return;
-    // Render the selected turn (no interpolation) at a small preview size.
+    const int n = (int)m_historySnaps.size();
+    if (n == 0) return;
+    // The playhead, not just the selected turn: between two turns the preview
+    // is the same interpolated frame the GIF would carry at that moment.
     // 960x480: New Age shows the preview across most of the window.
     const int PW = 960, PH = 480;
+    const float pos = std::clamp(m_historyPlayPos, 0.0f, (float)(n - 1));
+    int i = (int)std::floor(pos);
+    float t = pos - (float)i;
+    if (i >= n - 1) { i = n - 1; t = 0.0f; }
+    const TurnSnapshot& a = m_historySnaps[i];
+    const TurnSnapshot& b = (t > 0.0f) ? m_historySnaps[i + 1] : a;
     std::vector<uint8_t> rgba;
-    const TurnSnapshot& s = m_historySnaps[m_historyIndex];
-    renderHistoryFrame(s, s, 0.0f, PW, PH, rgba, m_historyView);
+    renderTimelapseFrame(a, b, t, PW, PH, rgba);
 
-    if (m_historyPreviewTex.id > 0) UnloadTexture(m_historyPreviewTex);
-    Image img{};
-    img.data = rgba.data();
-    img.width = PW; img.height = PH;
-    img.mipmaps = 1; img.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
-    m_historyPreviewTex = LoadTextureFromImage(img);
-    SetTextureFilter(m_historyPreviewTex, TEXTURE_FILTER_BILINEAR);
+    // Updated in place while it plays: a new texture every frame is a GPU
+    // allocation every frame.
+    if (m_historyPreviewTex.id > 0 && m_historyPreviewTex.width == PW &&
+        m_historyPreviewTex.height == PH) {
+        UpdateTexture(m_historyPreviewTex, rgba.data());
+    } else {
+        if (m_historyPreviewTex.id > 0) UnloadTexture(m_historyPreviewTex);
+        Image img{};
+        img.data = rgba.data();
+        img.width = PW; img.height = PH;
+        img.mipmaps = 1; img.format = PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
+        m_historyPreviewTex = LoadTextureFromImage(img);
+        SetTextureFilter(m_historyPreviewTex, TEXTURE_FILTER_BILINEAR);
+    }
     m_historyPreviewTurn = m_historyIndex;
     m_historyPreviewView = m_historyView;
+    m_historyPreviewPos = pos;
+    m_historyPreviewStyle = m_historyStyle;
+    m_historyPreviewChart = m_historyChart;
+    m_historyLastRender = GetTime();
 }
 
 void Game::openHistoryScreen(const std::string& savePath) {
@@ -802,7 +927,14 @@ void Game::openHistoryScreen(const std::string& savePath) {
     m_historyConfirmRevert = false;
     m_historyEditingDest = false;
     m_historyPreviewTurn = -1;
+    m_historyPreviewPos = -1.0f;
+    m_historyPlaying = false;
+    m_historyScrubbing = false;
+    m_historyPanning = false;
+    m_warViewSet = false;
     m_historyView = HV_POLITICAL;
+    m_historyStyle = m_config.timelapseStyle;
+    m_historyChart = m_config.timelapseChart;
     m_historySavePath = savePath;
     // "From game" means a live game is running under us (currently unused, since
     // the entry point is the save browser, but revert() honours it).
@@ -835,7 +967,9 @@ void Game::openHistoryScreen(const std::string& savePath) {
         loadHistoryMapData(savePath);
 
     buildTurnSnapshots(savePath, m_historySnaps);
+    computeWarAction(m_historySnaps);
     m_historyIndex = std::max(0, (int)m_historySnaps.size() - 1);
+    m_historyPlayPos = (float)m_historyIndex;
     m_historyScroll = 0;
     m_historyDestPath = defaultTimelapsePath(savePath, HIST_RES[m_historyResIndex].w,
                                              HIST_RES[m_historyResIndex].h);
@@ -858,19 +992,92 @@ void Game::updateHistoryScreen() {
         if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_ESCAPE)) m_historyEditingDest = false;
         return;
     }
-    if (IsKeyPressed(KEY_ESCAPE)) { m_inHistory = false; return; }
+    if (IsKeyPressed(KEY_ESCAPE)) { m_inHistory = false; m_historyPlaying = false; return; }
     int n = (int)m_historySnaps.size();
     if (n > 0) {
         int prev = m_historyIndex;
-        if (IsKeyPressed(KEY_UP))   m_historyIndex = std::max(0, m_historyIndex - 1);
-        if (IsKeyPressed(KEY_DOWN)) m_historyIndex = std::min(n - 1, m_historyIndex + 1);
-        if (m_historyIndex != prev) m_historyConfirmRevert = false;
+        if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_LEFT))
+            m_historyIndex = std::max(0, m_historyIndex - 1);
+        if (IsKeyPressed(KEY_DOWN) || IsKeyPressed(KEY_RIGHT))
+            m_historyIndex = std::min(n - 1, m_historyIndex + 1);
+        if (m_historyIndex != prev) {
+            m_historyConfirmRevert = false;
+            m_historyPlaying = false;
+            m_historyPlayPos = (float)m_historyIndex;
+        }
+        if (IsKeyPressed(KEY_SPACE) && n > 1) {
+            if (!m_historyPlaying && m_historyPlayPos >= (float)(n - 1)) m_historyPlayPos = 0.0f;
+            m_historyPlaying = !m_historyPlaying;
+        }
     }
     float wheel = odScrollWheelScreen();
-    if (wheel != 0) m_historyScroll = std::max(0, m_historyScroll - (int)(wheel * 3));
+    // Over the war map's preview the wheel zooms and a drag pans: the player
+    // framing the theatre the film (and the GIF) should show.
+    const Vector2 mouse = getMouse();
+    const Rectangle pr = m_historyPreviewRect;
+    const bool overMap = m_historyStyle == HS_WARMAP && pr.width > 0 &&
+                         CheckCollisionPointRec(mouse, {pr.x, pr.y, pr.width, pr.height - 32});
+    const int mw = m_provinces.getImage().width, mh = m_provinces.getImage().height;
+    if (overMap && wheel != 0 && mw > 0 && mh > 0) {
+        float v[4];
+        std::memcpy(v, m_warLastView, sizeof v);
+        const float fx = (mouse.x - pr.x) / pr.width, fy = (mouse.y - pr.y) / pr.height;
+        const float cu = v[0] + fx * v[2], cv = v[1] + fy * v[3];
+        const float k = (float)mw * pr.height / ((float)mh * pr.width);
+        float du = std::clamp(v[2] * std::pow(0.85f, wheel), 0.10f, 1.0f);
+        float dv = du * k;
+        if (dv > 1.0f) { dv = 1.0f; du = 1.0f / k; }
+        m_warView[0] = std::clamp(cu - fx * du, 0.0f, 1.0f - du);
+        m_warView[1] = std::clamp(cv - fy * dv, 0.0f, 1.0f - dv);
+        m_warView[2] = du; m_warView[3] = dv;
+        m_warViewSet = true;
+        m_historyPreviewPos = -1.0f;   // redraw
+    } else if (wheel != 0) {
+        m_historyScroll = std::max(0, m_historyScroll - (int)(wheel * 3));
+    }
+    if (overMap && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && !m_historyScrubbing) {
+        m_historyPanning = true;
+        m_historyPanFrom = mouse;
+    }
+    if (m_historyPanning) {
+        if (!IsMouseButtonDown(MOUSE_BUTTON_LEFT)) m_historyPanning = false;
+        const float dx = mouse.x - m_historyPanFrom.x, dy = mouse.y - m_historyPanFrom.y;
+        if ((dx != 0 || dy != 0) && pr.width > 0) {
+            if (!m_warViewSet) { std::memcpy(m_warView, m_warLastView, sizeof m_warView); m_warViewSet = true; }
+            m_warView[0] = std::clamp(m_warView[0] - dx / pr.width * m_warView[2], 0.0f, 1.0f - m_warView[2]);
+            m_warView[1] = std::clamp(m_warView[1] - dy / pr.height * m_warView[3], 0.0f, 1.0f - m_warView[3]);
+            m_historyPanFrom = mouse;
+            m_historyPreviewPos = -1.0f;
+        }
+    }
 
-    // Rebuild the preview only when the selection or view actually changes.
-    if (m_historyPreviewTurn != m_historyIndex || m_historyPreviewView != m_historyView)
+    if (m_historyPlaying && n > 1) {
+        // Just under a turn a second at 1x: long enough to see a front move,
+        // short enough that a hundred-turn war is a two-minute film.
+        m_historyPlayPos += GetFrameTime() * 0.9f * (float)m_historySpeed;
+        if (m_historyPlayPos >= (float)(n - 1)) {
+            m_historyPlayPos = (float)(n - 1);
+            m_historyPlaying = false;
+        }
+        m_historyIndex = (int)std::floor(m_historyPlayPos);
+        m_historyConfirmRevert = false;
+        // Keep the playing turn in the list's window.
+        const int visible = 12;
+        if (m_historyIndex < m_historyScroll) m_historyScroll = m_historyIndex;
+        if (m_historyIndex >= m_historyScroll + visible) m_historyScroll = m_historyIndex - visible + 1;
+    } else if (!m_historyScrubbing && n > 0 &&
+               (int)std::floor(m_historyPlayPos) != m_historyIndex) {
+        // A click in the turn list: jump the playhead to that turn.
+        m_historyPlayPos = (float)m_historyIndex;
+    }
+
+    // Redraw only when what the preview shows has changed, and while it plays
+    // at most thirty times a second: the frame is drawn on the CPU.
+    const bool changed = m_historyPreviewPos != m_historyPlayPos ||
+                         m_historyPreviewView != m_historyView ||
+                         m_historyPreviewStyle != m_historyStyle ||
+                         m_historyPreviewChart != m_historyChart;
+    if (changed && (!m_historyPlaying || GetTime() - m_historyLastRender >= 1.0 / 30.0))
         refreshHistoryPreview();
 }
 
@@ -989,6 +1196,7 @@ void Game::drawHistoryScreen() {
         previewW = std::min(previewW, previewH * 2);
         px = colX + (areaW - previewW) / 2;
     }
+    m_historyPreviewRect = {(float)px, (float)py, (float)previewW, (float)previewH};
     if (m_historyPreviewTex.id > 0) {
         DrawTexturePro(m_historyPreviewTex, {0, 0, (float)m_historyPreviewTex.width, (float)m_historyPreviewTex.height},
                        {(float)px, (float)py, (float)previewW, (float)previewH}, {0, 0}, 0, WHITE);
@@ -998,7 +1206,8 @@ void Game::drawHistoryScreen() {
     }
     if (ledger) DrawRectangleLinesEx({(float)px, (float)py, (float)previewW, (float)previewH}, 1, odSheet::kEdge);
     else        DrawRectangleLines(px, py, previewW, previewH, {60, 60, 75, 255});
-    if (n > 0 && m_historyIndex < n) {
+    // The war map writes its own date into the frame, where the chart is.
+    if (n > 0 && m_historyIndex < n && m_historyStyle == HS_CLASSIC) {
         auto& s = m_historySnaps[m_historyIndex];
         const char* lbl = s.turn == 0 ? T("Start of game") : TextFormat(T("Turn %d"), s.turn);
         if (ledger) {
@@ -1009,6 +1218,77 @@ void Game::drawHistoryScreen() {
             DrawText(lbl, px + 6, py + 4, 16, accent);
         }
     }
+    // ── Transport: play, speed, and a timeline to scrub, on the map's foot ──
+    if (n > 1) {
+        const float barH = 30.0f;
+        const Rectangle bar = {(float)px + 1, (float)(py + previewH) - barH - 1,
+                               (float)previewW - 2, barH};
+        DrawRectangleRec(bar, Color{10, 12, 18, 200});
+        // Play / pause
+        const Rectangle pb = {bar.x + 6, bar.y + 3, 24, 24};
+        const bool phov = CheckCollisionPointRec(mouse, pb);
+        const Color pc = phov ? accent : ink;
+        if (m_historyPlaying) {
+            DrawRectangle((int)pb.x + 6, (int)pb.y + 5, 4, 14, pc);
+            DrawRectangle((int)pb.x + 14, (int)pb.y + 5, 4, 14, pc);
+        } else {
+            DrawTriangle({pb.x + 7, pb.y + 4}, {pb.x + 7, pb.y + 20}, {pb.x + 20, pb.y + 12}, pc);
+        }
+        if (phov && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
+            if (!m_historyPlaying && m_historyPlayPos >= (float)(n - 1)) m_historyPlayPos = 0.0f;
+            m_historyPlaying = !m_historyPlaying;
+        }
+        // Speed: 1x, 2x, 4x
+        const Rectangle sb = {pb.x + pb.width + 6, bar.y + 4, 34, 22};
+        const bool shov = CheckCollisionPointRec(mouse, sb);
+        DrawRectangleLinesEx(sb, 1, shov ? accent : Color{90, 96, 110, 255});
+        const char* sp = TextFormat("%dx", m_historySpeed);
+        DrawText(sp, (int)(sb.x + (sb.width - MeasureText(sp, 13)) / 2), (int)sb.y + 5, 13, shov ? accent : ink);
+        if (shov && IsMouseButtonReleased(MOUSE_BUTTON_LEFT))
+            m_historySpeed = m_historySpeed >= 4 ? 1 : m_historySpeed * 2;
+        // Fit: back to the automatic theatre, once the player has framed one.
+        Rectangle fb = {sb.x + sb.width + 6, sb.y, 0, sb.height};
+        if (m_historyStyle == HS_WARMAP && m_warViewSet) {
+            const char* fl = T("Fit");
+            fb.width = (float)MeasureText(fl, 13) + 14;
+            const bool fhov = CheckCollisionPointRec(mouse, fb);
+            DrawRectangleLinesEx(fb, 1, fhov ? accent : Color{90, 96, 110, 255});
+            DrawText(fl, (int)fb.x + 7, (int)fb.y + 5, 13, fhov ? accent : ink);
+            if (fhov && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
+                m_warViewSet = false;
+                m_historyPreviewPos = -1.0f;
+            }
+        }
+        // Where we are
+        // Nearest turn, as the frame's own heading flips at the midpoint.
+        const int curTurn = m_historySnaps[std::clamp((int)std::lround(m_historyPlayPos), 0, n - 1)].turn;
+        const std::string when = historyDateFor(curTurn);
+        const char* lbl = when.empty() ? TextFormat(T("Turn %d"), curTurn)
+                                       : TextFormat("%s  ·  %s", when.c_str(), TextFormat(T("Turn %d"), curTurn));
+        const int lw = MeasureText(lbl, 13);
+        DrawText(lbl, (int)(bar.x + bar.width) - lw - 10, (int)bar.y + 9, 13, ink);
+        // Timeline
+        const float tx0 = (fb.width > 0 ? fb.x + fb.width : sb.x + sb.width) + 14, tx1 = bar.x + bar.width - lw - 24;
+        if (tx1 > tx0 + 40) {
+            const float ty = bar.y + barH / 2;
+            const Rectangle hit = {tx0 - 6, bar.y, tx1 - tx0 + 12, barH};
+            const float f = m_historyPlayPos / (float)(n - 1);
+            DrawRectangle((int)tx0, (int)ty - 2, (int)(tx1 - tx0), 4, Color{60, 66, 80, 255});
+            DrawRectangle((int)tx0, (int)ty - 2, (int)((tx1 - tx0) * f), 4, accent);
+            DrawCircle((int)(tx0 + (tx1 - tx0) * f), (int)ty, 6, ink);
+            if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && CheckCollisionPointRec(mouse, hit))
+                m_historyScrubbing = true;
+            if (m_historyScrubbing) {
+                if (!IsMouseButtonDown(MOUSE_BUTTON_LEFT)) m_historyScrubbing = false;
+                const float g = std::clamp((mouse.x - tx0) / (tx1 - tx0), 0.0f, 1.0f);
+                m_historyPlaying = false;
+                m_historyPlayPos = g * (float)(n - 1);
+                m_historyIndex = (int)std::floor(m_historyPlayPos);
+                m_historyConfirmRevert = false;
+            }
+        }
+    }
+
     py += previewH + (ledger ? 18 : 8);
     if (ledger) px = colX;
     const int controlsTop = py;
@@ -1019,14 +1299,51 @@ void Game::drawHistoryScreen() {
     // Labels sit in a fixed gutter in the ledger, so the controls line up.
     const int gutter = ledger ? 130 : 0;
 
-    // View toggle buttons
-    DrawText(T("View:"), px, py + (ledger ? 6 : 4), 14, dim);
-    int vbx = px + (ledger ? gutter : 50);
-    for (int v = 0; v < 3; ++v) {
-        Rectangle r = {(float)vbx, (float)py, 100, (float)(ledger ? 26 : 24)};
-        if (chip(r, T(HIST_VIEW_LABELS[v]), m_historyView == v, 13) && IsMouseButtonReleased(MOUSE_BUTTON_LEFT))
-            m_historyView = (HistoryView)v;
-        vbx += ledger ? 100 : 106;
+    // Style: Classic or War map. Remembered, because it is also what the
+    // next export draws.
+    {
+        static const char* STYLE_LABELS[] = {"Classic", "War map"};
+        DrawText(T("Style:"), px, py + (ledger ? 6 : 4), 14, dim);
+        int sbx = px + (ledger ? gutter : 50);
+        for (int v = 0; v < 2; ++v) {
+            Rectangle r = {(float)sbx, (float)py, 100, (float)(ledger ? 26 : 24)};
+            if (chip(r, T(STYLE_LABELS[v]), m_historyStyle == v, 13) &&
+                IsMouseButtonReleased(MOUSE_BUTTON_LEFT) && m_historyStyle != v) {
+                m_historyStyle = v;
+                m_config.timelapseStyle = v;
+                if (!m_configPath.empty()) m_config.save(m_configPath);
+            }
+            sbx += ledger ? 100 : 106;
+        }
+        py += 34;
+    }
+
+    if (m_historyStyle == HS_CLASSIC) {
+        // View toggle buttons
+        DrawText(T("View:"), px, py + (ledger ? 6 : 4), 14, dim);
+        int vbx = px + (ledger ? gutter : 50);
+        for (int v = 0; v < 3; ++v) {
+            Rectangle r = {(float)vbx, (float)py, 100, (float)(ledger ? 26 : 24)};
+            if (chip(r, T(HIST_VIEW_LABELS[v]), m_historyView == v, 13) && IsMouseButtonReleased(MOUSE_BUTTON_LEFT))
+                m_historyView = (HistoryView)v;
+            vbx += ledger ? 100 : 106;
+        }
+    } else {
+        // What the chart beside the map ranks.
+        static const char* CHART_LABELS[] = {"Army size", "Territory", "Population", "Navy", "None"};
+        DrawText(T("Chart:"), px, py + (ledger ? 6 : 4), 14, dim);
+        int vbx = px + (ledger ? gutter : 50);
+        const int cw = ledger ? std::max(60, std::min(100, (colW - gutter) / HC_COUNT)) : 92;
+        for (int v = 0; v < HC_COUNT; ++v) {
+            Rectangle r = {(float)vbx, (float)py, (float)cw, (float)(ledger ? 26 : 24)};
+            if (chip(r, T(CHART_LABELS[v]), m_historyChart == v, 12) &&
+                IsMouseButtonReleased(MOUSE_BUTTON_LEFT) && m_historyChart != v) {
+                m_historyChart = v;
+                m_config.timelapseChart = v;
+                if (!m_configPath.empty()) m_config.save(m_configPath);
+            }
+            vbx += ledger ? cw : cw + 6;
+        }
     }
     py += 34;
 
@@ -1169,4 +1486,5 @@ void Game::drawHistoryScreen() {
             DrawText(m_historyStatus.c_str(), px, py, 13, accent);
         }
     }
+    historyDemoShot();
 }

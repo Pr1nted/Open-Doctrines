@@ -217,6 +217,8 @@ bool Config::load(const std::string& path) {
     if (aiDifficulty > 3) aiDifficulty = 3;
     aiDebug = findBool(json, "aiDebug", false);
     timelapseWatermark = findBool(json, "timelapseWatermark", true);
+    timelapseStyle = std::clamp(findInt(json, "timelapseStyle", 1), 0, 1);
+    timelapseChart = std::clamp(findInt(json, "timelapseChart", 0), 0, 4);
     aiLearning = findBool(json, "aiLearning", false);
     historicalAi = findBool(json, "historicalAi", false);
     gdtl = findBool(json, "gdtl", false);
@@ -397,6 +399,8 @@ bool Config::save(const std::string& path) {
     file << "  \"aiDifficulty\": " << aiDifficulty << ",\n";
     file << "  \"aiDebug\": " << (aiDebug ? "true" : "false") << ",\n";
     file << "  \"timelapseWatermark\": " << (timelapseWatermark ? "true" : "false") << ",\n";
+    file << "  \"timelapseStyle\": " << timelapseStyle << ",\n";
+    file << "  \"timelapseChart\": " << timelapseChart << ",\n";
     file << "  \"aiLearning\": " << (aiLearning ? "true" : "false") << ",\n";
     file << "  \"historicalAi\": " << (historicalAi ? "true" : "false") << ",\n";
     file << "  \"gdtl\": " << (gdtl ? "true" : "false") << ",\n";

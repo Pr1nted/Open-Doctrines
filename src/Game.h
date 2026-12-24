@@ -5922,6 +5922,10 @@ public:
         std::unordered_map<int, long long> population; // pid -> pop
         std::unordered_map<int, long long> troops;     // pid -> total troops
         std::vector<HistShip> ships;
+        // pid -> (country, men): who is standing where, so the war-map chart
+        // can total an army by the flag it serves rather than by the ground
+        // it stands on.
+        std::unordered_map<int, std::vector<std::pair<int, long long>>> units;
         bool hasState = false;   // has turns/s_NNNNN.json, so revert is faithful
         // Live geometry edits this turn carried: a reshape has to be replayed
         // onto the timelapse raster, or the whole animation shows the original
@@ -5932,6 +5936,12 @@ public:
      *  history raster, so each frame samples the geometry as of that turn. */
     void applyHistoryMapEdits(const TurnSnapshot& snap);
     enum HistoryView { HV_POLITICAL = 0, HV_POPULATION = 1, HV_TROOPS = 2 };
+    // Classic is the flat map the timelapse always drew. War map is the
+    // bird's-eye campaign map: fronts that push across a province instead of
+    // flipping it, arrows for the advances, names on the land and a ranked
+    // chart beside it (Game_WarMap.cpp).
+    enum HistoryStyle { HS_CLASSIC = 0, HS_WARMAP = 1 };
+    enum HistoryChart { HC_ARMY = 0, HC_LAND = 1, HC_POP = 2, HC_NAVY = 3, HC_NONE = 4, HC_COUNT = 5 };
     bool buildTurnSnapshots(const std::string& savePath, std::vector<TurnSnapshot>& out);
     // Loads just the province image + countries from the save's embedded
     // .odmap, so history can be browsed/previewed/exported without a full
@@ -5955,6 +5965,8 @@ public:
      * --resource-limit.
      */
     void setTimelapseWatermark(bool on) { m_watermarkOverride = on ? 1 : 0; }
+    /** Backs `--export-timelapse ... warmap|classic [army|land|population|navy|nochart]`. */
+    void setTimelapseStyle(int style, int chart) { m_historyStyle = style; m_historyChart = chart; m_historyStyleForced = true; }
 
     bool exportTimelapseHeadless(const std::string& savePath,
                                  const std::string& outPath,
@@ -5967,6 +5979,40 @@ private:
     void renderHistoryFrame(const TurnSnapshot& a, const TurnSnapshot& b, float t,
                             int outW, int outH, std::vector<uint8_t>& rgba,
                             HistoryView view = HV_POLITICAL);
+    // The one entry point every frame goes through: the preview, the playback
+    // and the GIF all pick the style here, so what plays is what exports.
+    void renderTimelapseFrame(const TurnSnapshot& a, const TurnSnapshot& b, float t,
+                              int outW, int outH, std::vector<uint8_t>& rgba);
+    void renderWarMapFrame(const TurnSnapshot& a, const TurnSnapshot& b, float t,
+                           int outW, int outH, std::vector<uint8_t>& rgba);
+    /** "March 1919" for a turn, from the map's starting date, or "" if the map has none. */
+    std::string historyDateFor(int turn, bool english = false) const;
+    struct WarMapCache;
+    // shared_ptr, not unique_ptr: the type is complete only in Game_WarMap.cpp,
+    // and a shared_ptr's deleter is fixed where it is made.
+    std::shared_ptr<WarMapCache> m_warMap;
+    int m_historyRasterGen = 0;          // bumped when a map edit repaints the raster
+    // Where the fighting was, over the whole history, as fractions of the map
+    // (x0, y0, x1, y1). The war map frames this rather than the whole world,
+    // the way a campaign map shows the theatre and not the globe.
+    float m_warAction[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+    void computeWarAction(const std::vector<TurnSnapshot>& snaps);
+    // OD_HISTORY_DEMO=<dir>/: opens Turn History over the loaded save, plays
+    // it on the war map, saves frames and quits. Test only, like OD_REPLAY_DEMO.
+    void historyDemoTick();
+    void historyDemoShot();
+    // A view the player framed on the preview (wheel to zoom, drag to pan),
+    // used instead of the automatic one -- and by the export, so the GIF is
+    // the theatre they chose. Fractions of the map: x0, y0, width, height.
+    bool  m_warViewSet = false;
+    float m_warView[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+    float m_warLastView[4] = {0.0f, 0.0f, 1.0f, 1.0f};   // what the last frame used
+    Rectangle m_historyPreviewRect{};
+    bool  m_historyPanning = false;
+    Vector2 m_historyPanFrom{};
+    std::string m_historyStartDate;      // the map's map_date, for the chart heading
+    std::string m_historyEndDate;        // the save's own date at its last turn
+    int m_historyEndTurn = 0;
     /** The small credit burned into every exported timelapse frame.
      *  Config-gated (timelapseWatermark), on by default. */
     void drawTimelapseMark(std::vector<uint8_t>& rgba, int outW, int outH) const;
@@ -6063,6 +6109,18 @@ private:
     int  m_historyResIndex = 1;          // index into the resolution presets
     int  m_historySubFrames = 4;         // interpolated frames per turn transition
     HistoryView m_historyView = HV_POLITICAL;
+    int  m_historyStyle = HS_WARMAP;     // HistoryStyle; config timelapseStyle
+    int  m_historyChart = HC_ARMY;       // HistoryChart; config timelapseChart
+    bool m_historyStyleForced = false;   // the CLI chose; config does not overrule it
+    // Playback: a playhead in turns, 2.5 = halfway from the third turn to the
+    // fourth. The preview is redrawn from it, interpolated, while it moves.
+    bool  m_historyPlaying = false;
+    float m_historyPlayPos = 0.0f;
+    int   m_historySpeed = 1;            // 1, 2 or 4
+    float m_historyPreviewPos = -1.0f;   // playhead the preview texture holds
+    int   m_historyPreviewStyle = -1, m_historyPreviewChart = -1;
+    double m_historyLastRender = 0.0;
+    bool  m_historyScrubbing = false;
     std::string m_historyStatus;
     std::vector<TurnSnapshot> m_historySnaps;
     Texture2D m_historyPreviewTex{};

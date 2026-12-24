@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### War-map timelapse
+
+- Turn History has a new **War map** style beside **Classic**, the flat map it
+  always drew. Captured ground is taken rather than recoloured: the
+  conqueror's colour pushes in from the side it held, unevenly, with the
+  contested ground hatched, the front drawn as a line and an arrow per
+  advance. Countries are named on their own land.
+- Beside the map, a ranked chart over the course of the game (army size,
+  territory, population or navy, or none), headed with the date, its bars
+  sliding past each other as the numbers cross.
+- The preview plays: play/pause (Space), 1x/2x/4x, a timeline to scrub, and
+  Left/Right to step. The wheel zooms and a drag pans to frame one theatre;
+  **Fit** goes back to the automatic framing, which already centres on where
+  the fighting was.
+- The GIF is the same picture, at the view you framed.
+  `--export-timelapse save.odsv out.gif 960x480 warmap army` from the command
+  line (`classic`, `land`, `population`, `navy`, `nochart` also work).
+
 ### Battle replays
 
 - After a turn with a near-run fight (decided by under 15%), a banner offers

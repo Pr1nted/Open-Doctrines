@@ -222,6 +222,7 @@ void Game::update(float dt) {
     if (updateRatingPrompt()) return;
 
     // Turn history takes all input while open (it draws over the pause menu)
+    historyDemoTick();
     if (m_inHistory) { updateHistoryScreen(); return; }
     if (m_historyImageRebuilt) {         // closed: back to the compact form
         m_provinces.releaseFullImage();
