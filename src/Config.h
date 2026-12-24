@@ -255,6 +255,10 @@ struct Config {
     bool exileWorlds = true;
     // Now and then a newspaper at the start of a turn (src/Game_News.cpp).
     bool breakingNews = true;
+    // After a turn with close battles: 0 never offer the replay, 1 offer it
+    // (a banner; nothing plays unless asked), 2 play it straight away.
+    // src/Game_BattleReplay.cpp.
+    int battleReplays = 1;
 
     // Where Greater Diplomacy 5 lives, if the player has told us.
     //

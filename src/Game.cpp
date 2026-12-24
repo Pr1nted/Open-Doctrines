@@ -234,8 +234,8 @@ const int RES_COUNT = 5;
 // resolution row draws wider, the FPS row cycles, the accent row opens a
 // picker -- and every one of those is a bare `i == 5`. Inserting in the
 // middle moves all of them. "Back" is found by label, so the end is free.
-const Setting DISPLAY_ITEMS[] = {{"Fullscreen", false, -1}, {"Show Actual Flags", false, -1}, {"Debug Mode", false, -1}, {"Max Zoom", true, -1}, {"Resolution", false, -1}, {"FPS", false, -1}, {"Accent Color", false, -1}, {"AI Difficulty", false, -1}, {"UI Scale", false, -1}, {"Colourblind Colours", false, -1}, {"Font", true, -1}, {"Mod Screen Effects", true, -1}, {"Date System", true, -1}, {"Breaking News", true, -1}, {"Back", false, -1}};
-const int DISPLAY_COUNT = 15;
+const Setting DISPLAY_ITEMS[] = {{"Fullscreen", false, -1}, {"Show Actual Flags", false, -1}, {"Debug Mode", false, -1}, {"Max Zoom", true, -1}, {"Resolution", false, -1}, {"FPS", false, -1}, {"Accent Color", false, -1}, {"AI Difficulty", false, -1}, {"UI Scale", false, -1}, {"Colourblind Colours", false, -1}, {"Font", true, -1}, {"Mod Screen Effects", true, -1}, {"Date System", true, -1}, {"Breaking News", true, -1}, {"Battle Replays", true, -1}, {"Back", false, -1}};
+const int DISPLAY_COUNT = 16;
 
 const char* AI_DIFFICULTY_NAMES[] = {"Easy", "Normal", "Hard", "Insane"};
 
@@ -781,6 +781,10 @@ std::string makeSettingLabel(int tab, int index, const Config& cfg) {
                        : fc == "hyperlegible" ? std::string("Hyperlegible") : fc);
     } else if (tab == 0 && index == 13) {
         label += onOff(cfg.breakingNews);
+    } else if (tab == 0 && index == 14) {
+        // Battle replays (Game_BattleReplay.cpp): never / offer / play.
+        static const char* kReplayModes[] = {"Off", "Ask", "Always"};
+        label += std::string(": ") + od::i18n::tr(kReplayModes[std::clamp(cfg.battleReplays, 0, 2)]);
     } else if (tab == 0 && index == 11) {
         label += onOff(cfg.modScreenEffects);
     } else if (tab == 0 && index == 12) {

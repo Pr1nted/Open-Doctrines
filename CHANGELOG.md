@@ -2,7 +2,18 @@
 
 ## Unreleased
 
-### Population
+### Battle replays
+
+- After a turn with a near-run fight (decided by under 15%), a banner offers
+  to show it: **Watch (B)**, or dismiss it. Settings → Display → Battle
+  Replays: Off, Ask (default) or Always.
+- The replay is the province itself, drawn as a battle map: the attacker's
+  ground spreading in from every province the attack came from, an arrow per
+  column, the front surging and stalling over uneven ground, the map's own
+  soldiers on both sides and the fallen left where they fell.
+- Landings come off ships onto the beach, airborne assaults come down under
+  parachutes, and air raids show the bombers, flak, interceptors and bombs,
+  or the strike on a ship.
 
 - **Population actions** on any province you hold (the population tab, either
   theme): an integration programme, autonomy or paid resettlement under any

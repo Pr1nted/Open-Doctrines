@@ -1,3 +1,4 @@
+#include "ArmyIcon.h"
 #include "Access.h"   // reduce motion: odAccess::wave
 #include "Game.h"
 #include "DateSystems.h"
@@ -3960,6 +3961,7 @@ void Game::draw() {
     // not frame ends and must not draw an overlay.
     if (m_currentScreen != SCREEN_PLAYING) { endFrame(); return; }
     drawInner();
+    drawBattleReplayUI();   // over everything the map drew (Game_BattleReplay.cpp)
     endFrame();
 }
 
@@ -4191,11 +4193,8 @@ void Game::drawInner() {
                 DrawRectangleRounded({badge.x + 1, badge.y + 1, badge.width, badge.height}, 0.25f, 4, Color{0, 0, 0, 90});
                 DrawRectangleRounded(badge, 0.25f, 4, Color{18, 26, 40, 225});
                 DrawRectangleRoundedLines(badge, 0.25f, 4, col);
-                // A plane, nose up: fuselage, wings, tailplane.
-                const float u = sz * 0.1f;
-                DrawRectangleRec({sp.x - u * 0.9f, sp.y - u * 7.0f, u * 1.8f, u * 13.0f}, col);
-                DrawTriangle({sp.x, sp.y - u * 2.5f}, {sp.x - u * 7.5f, sp.y + u * 1.8f}, {sp.x + u * 7.5f, sp.y + u * 1.8f}, col);
-                DrawTriangle({sp.x, sp.y + u * 3.2f}, {sp.x - u * 3.5f, sp.y + u * 6.0f}, {sp.x + u * 3.5f, sp.y + u * 6.0f}, col);
+                // A plane, nose up (ArmyIcon.h, shared with the battle replay).
+                od::army::drawPlane(sp, sz * 0.1f, 0.0f, col);
             } else {
                 // The SIDE is the badge, filled solid, because that is what has
                 // to read at a glance; the owner is a thin outer ring. At map
@@ -4487,13 +4486,9 @@ void Game::drawInner() {
         // because it is a display decision: the table in BuildCosts.h is read by
         // the resolver and the AI, neither of which has any business knowing
         // what colour a militia is. Ordered as TroopType is.
-        static const Color kTypeSwatch[TROOP_TYPE_COUNT] = {
-            Color{210, 210, 220, 255},   // line      -- plain
-            Color{150, 190, 140, 255},   // militia   -- green, cheap and local
-            Color{225, 150, 90,  255},   // assault   -- orange, the sharp end
-            Color{130, 175, 230, 255},   // mechanised-- steel blue
-            Color{200, 160, 230, 255},   // paratrooper-- lilac, the sky
-        };
+        // (The table and the soldier itself live in ArmyIcon.h, shared with
+        // the battle replay.)
+        const Color* kTypeSwatch = od::army::kTypeSwatch;
         static std::vector<ArmyMarker> markers;   // reused; this runs every frame
         markers.clear();
 
@@ -4555,17 +4550,7 @@ void Game::drawInner() {
         // is kept for the outline and the head, which is what keeps the
         // silhouette readable over a province of a similar colour.
         for (const ArmyMarker& m : markers) {
-            DrawTriangle({m.sx - m.bodyW / 2 + 2, m.topY + 2},
-                         {m.sx + 2, m.botY + 2},
-                         {m.sx + m.bodyW / 2 + 2, m.topY + 2}, Color{0, 0, 0, 80});
-            DrawTriangle({m.sx - m.bodyW / 2, m.topY},
-                         {m.sx, m.botY},
-                         {m.sx + m.bodyW / 2, m.topY}, m.accent);
-            DrawTriangleLines({m.sx - m.bodyW / 2, m.topY},
-                              {m.sx, m.botY},
-                              {m.sx + m.bodyW / 2, m.topY}, WHITE);
-            DrawCircleV({m.sx, m.topY - m.headR * 0.3f}, m.headR, WHITE);
-            DrawCircleLinesV({m.sx, m.topY - m.headR * 0.3f}, m.headR, Color{0, 0, 0, 120});
+            od::army::drawSoldier(m.sx, m.topY, m.botY, m.bodyW, m.headR, m.accent);
 
             // ── WHAT IT IS MADE OF ──
             //
@@ -5217,60 +5202,14 @@ void Game::drawInner() {
                 DrawCircleLines((int)sp.x, (int)sp.y, ringR + 5, ColorAlpha(hexToColor(m_config.accent()), 120.0f/255.0f));
             }
 
-            if (ship.type == "boat") {
-                DrawTriangle({sp.x + 1, sp.y - shipSize + 1},
-                             {sp.x - shipSize * 0.6f + 1, sp.y + shipSize * 0.4f + 1},
-                             {sp.x + shipSize * 0.6f + 1, sp.y + shipSize * 0.4f + 1},
-                             Color{0, 0, 0, 80});
-                DrawTriangle({sp.x, sp.y - shipSize},
-                             {sp.x - shipSize * 0.6f, sp.y + shipSize * 0.4f},
-                             {sp.x + shipSize * 0.6f, sp.y + shipSize * 0.4f}, shipCol);
-                if (ship.crew > 0) {
-                    const char* crewTxt = TextFormat("%s", formatPop(ship.crew).c_str());
-                    int fs = (int)(9 * cam.zoom);
-                    if (fs < 6) fs = 6;
-                    int tw = MeasureText(crewTxt, fs);
-                    DrawText(crewTxt, (int)(sp.x - tw / 2), (int)(sp.y - shipSize - fs - 2), fs, WHITE);
-                }
-            } else if (ship.type == "destroyer") {
-                DrawRectangle((int)(sp.x - shipSize * 0.5f + 1), (int)(sp.y - shipSize * 0.5f + 1),
-                              (int)shipSize, (int)shipSize, Color{0, 0, 0, 80});
-                DrawRectangle((int)(sp.x - shipSize * 0.5f), (int)(sp.y - shipSize * 0.5f),
-                              (int)shipSize, (int)shipSize, shipCol);
-            } else if (ship.type == "carrier" || ship.type == "frigate") {
-                DrawCircle((int)(sp.x + 1), (int)(sp.y + 1), shipSize * 0.6f, Color{0, 0, 0, 80});
-                DrawCircle((int)sp.x, (int)sp.y, shipSize * 0.6f, shipCol);
-                DrawCircleLines((int)sp.x, (int)sp.y, shipSize * 0.6f, WHITE);
-            } else if (ship.type == "battleship") {
-                // Biggest hull on the map, outlined so it reads as a capital.
-                const float w = shipSize * 1.6f, h = shipSize * 0.9f;
-                DrawRectangle((int)(sp.x - w * 0.5f + 1), (int)(sp.y - h * 0.5f + 1),
-                              (int)w, (int)h, Color{0, 0, 0, 80});
-                DrawRectangle((int)(sp.x - w * 0.5f), (int)(sp.y - h * 0.5f),
-                              (int)w, (int)h, shipCol);
-                DrawRectangleLines((int)(sp.x - w * 0.5f), (int)(sp.y - h * 0.5f),
-                                   (int)w, (int)h, WHITE);
-            } else {
-                // ANYTHING ELSE STILL GETS A HULL.
-                //
-                // This chain had no final branch, and the ring and health bar
-                // below it are drawn unconditionally -- so a ship of an
-                // unlisted type rendered as a floating health bar with nothing
-                // under it. The shipped scenarios carry 111 battleships, and
-                // carried 206 cruisers before those were retired; none of them
-                // had a case here, so every one was invisible.
-                //
-                // A diamond is deliberately generic: whatever a future type is
-                // called, it appears on the map from the first frame, and the
-                // worst outcome of forgetting to add a shape is a ship that
-                // looks plain rather than one that is not there.
-                const float r = shipSize * 0.6f;
-                const Vector2 d[4] = {{sp.x, sp.y - r}, {sp.x + r, sp.y},
-                                      {sp.x, sp.y + r}, {sp.x - r, sp.y}};
-                DrawTriangle(d[0], d[3], d[1], shipCol);
-                DrawTriangle(d[1], d[3], d[2], shipCol);
-                DrawTriangleLines(d[0], d[3], d[1], WHITE);
-                DrawTriangleLines(d[1], d[3], d[2], WHITE);
+            // The hull, by type (ArmyIcon.h, shared with the battle replay).
+            od::army::drawShipHull(ship.type, sp, shipSize, shipCol);
+            if (ship.type == "boat" && ship.crew > 0) {
+                const char* crewTxt = TextFormat("%s", formatPop(ship.crew).c_str());
+                int fs = (int)(9 * cam.zoom);
+                if (fs < 6) fs = 6;
+                int tw = MeasureText(crewTxt, fs);
+                DrawText(crewTxt, (int)(sp.x - tw / 2), (int)(sp.y - shipSize - fs - 2), fs, WHITE);
             }
 
             float healthPct = ship.health / 100.0f;

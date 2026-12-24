@@ -3666,6 +3666,9 @@ bool Game::stepDisplayValueRow(int index, int dir) {
     } else if (index == 13) {
         // The occasional newspaper (Game_News.cpp). A toggle, like row 11.
         m_config.breakingNews = !m_config.breakingNews;
+    } else if (index == 14) {
+        // Battle replays: Off / Ask / Always (Game_BattleReplay.cpp).
+        m_config.battleReplays = (m_config.battleReplays + step + 3) % 3;
     } else {
         return false;
     }
@@ -3693,6 +3696,8 @@ bool Game::resetDisplayValueRow(int index) {
         m_config.dateSystem = "bc_ad";
     } else if (index == 13) {
         m_config.breakingNews = true;
+    } else if (index == 14) {
+        m_config.battleReplays = 1;
     } else {
         return false;
     }

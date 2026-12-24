@@ -446,6 +446,11 @@ void Game::resolveAirMissions() {
             }
         }
         int lostTotal = 0;
+        // For the battle replay (Game_BattleReplay.cpp): what flew, and whether
+        // fighters came up as well as the guns. Read, never fed back.
+        const int planesOut = missionPackage(m).planes;
+        int interceptorsLost = 0;
+        bool intercepted = false;
         for (int q : routeProvinces(bc->second, tp)) {
             if (q == m.basePid || m.flights.empty()) continue;
             const odair::PackageStats p = missionPackage(m);
@@ -462,6 +467,8 @@ void Game::resolveAirMissions() {
                 const int n = missionPackage(pm).planes;
                 const int pl = odair::planesLost(n, frac, (float)(simRand() % 1000) / 1000.0f);
                 loseFlights(pm, pl);
+                interceptorsLost += pl;
+                intercepted = true;
             }
         }
         if (m.flights.empty()) {
@@ -473,6 +480,29 @@ void Game::resolveAirMissions() {
 
         // ── OVER THE TARGET ──
         const odair::PackageStats p = missionPackage(m);
+        // The replay's record of the raid, filled in as the load lands.
+        NotableBattle raid;
+        const bool raidRec = replayWanted() && m.type != odair::M_PARADROP;
+        if (raidRec) {
+            raid.kind = NotableBattle::AIR;
+            raid.turn = m_turnNumber;
+            raid.provinceId = m.targetPid;
+            raid.attackerCid = m.countryId;
+            if (const Province* tp0 = m_provinces.getProvinceById(m.targetPid)) raid.defenderCid = tp0->countryId;
+            raid.origin = bc->second;
+            raid.hasOrigin = true;
+            raid.target = tp;
+            raid.airMission = (int)m.type;
+            raid.planesOut = planesOut;
+            raid.planesLost = lostTotal;
+            raid.interceptorsLost = interceptorsLost;
+            raid.intercepted = intercepted;
+            raid.tonnes = p.bombload * p.reliability;
+            raid.airResult = 1;
+            // Close is the raid that lost about as many as came through.
+            raid.atkPower = planesOut - lostTotal;
+            raid.defPower = lostTotal;
+        }
         const float tonnes = p.bombload * p.reliability;
         const Province* tgt = m_provinces.getProvinceById(m.targetPid);
         const std::string where = tgt && !tgt->name.empty() ? od::i18n::properName(tgt->name)
@@ -507,6 +537,7 @@ void Game::resolveAirMissions() {
                         s.count -= (int)(s.count * e.parkedLossPct / 100.0f);
                 }
                 done = TextFormat(T("Bombed %s: %.1f t dropped, %lld troops killed."), where.c_str(), tonnes, killed);
+                raid.troopsKilled = killed;
                 if (m.countryId == m_playerCountryId) achNote("air_bombings");
                 break;
             }
@@ -515,7 +546,9 @@ void Game::resolveAirMissions() {
                 const long long men = capacityOut > 0 ? boarded * p.capacity / capacityOut : 0;
                 ForceComposition drop, survivors;
                 drop.add(TROOP_PARATROOPER, men);
+                if (replayWanted()) m_replayAssaultCtx = {true, NotableBattle::PARADROP, bc->second, std::string()};
                 const bool took = men > 0 && resolveAssault(m.countryId, m.targetPid, drop, survivors);
+                m_replayAssaultCtx = ReplayAssaultContext{};
                 if (took && m.countryId == m_playerCountryId) achNote("paradrop_captures");
                 static const bool reg = OD_ENV("OD_ACT_HIST") ? (atexit(&dumpParadrops), true) : false;
                 (void)reg;
@@ -528,6 +561,9 @@ void Game::resolveAirMissions() {
                 const int si = shipNearForStrike(m);
                 if (si < 0) { done = T("The ship was not found."); break; }
                 NavyShip& s = m_ships[(size_t)si];
+                raid.defenderCid = s.countryId;   // before a sinking makes it nobody's
+                raid.shipType = s.type;
+                raid.airResult = 2;
                 const int dmg = (int)(odair::shipDamage(p.antiShip, p.bombload) * p.reliability);
                 s.health = std::max(0, s.health - dmg);   // saved as one byte; -6 read back as 250
                 if (s.health <= 0) {
@@ -537,6 +573,7 @@ void Game::resolveAirMissions() {
                     s.countryId = UNC_CID;
                     s.crew = 0;
                     done = TextFormat(T("Sank a %s."), s.type.c_str());
+                    raid.airResult = 3;
                     if (m.countryId == m_playerCountryId) achNote("air_ships_sunk");
                 } else {
                     done = TextFormat(T("Hit a %s for %d damage."), s.type.c_str(), dmg);
@@ -564,6 +601,7 @@ void Game::resolveAirMissions() {
             }
             default: break;
         }
+        if (raidRec && lostTotal > 0) recordFight(raid);
         if (m.countryId == m_playerCountryId && !done.empty()) {
             if (lostTotal > 0) done += TextFormat(T(" %d aircraft lost."), lostTotal);
             m_airMissionReports.push_back(done);

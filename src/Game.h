@@ -7790,6 +7790,91 @@ private:
         bool walkIn = false;       ///< nobody was home
     };
     std::vector<BattleRecord> m_lastTurnBattles;
+
+    // ─── Battle replays (Game_BattleReplay.cpp) ───
+    //
+    // Every real fight of the turn, anywhere, as the resolver weighed it --
+    // so the close ones can be shown as a short cutscene the player may
+    // choose to watch. A VIEW, like m_lastTurnBattles: rebuilt every turn,
+    // never saved, read by nothing that decides anything, and not recorded at
+    // all where nobody is watching (replayWanted()).
+    struct NotableBattle {
+        /// How the attack arrived. A landing comes ashore from a hull at sea, a
+        /// paradrop from an airfield; an air raid has no ground fight at all.
+        enum Kind : unsigned char { LAND = 0, LANDING, PARADROP, AIR };
+        Kind kind = LAND;
+        Vector2 origin{0, 0};      ///< map pixel the attack came from (hull, airfield)
+        bool hasOrigin = false;
+        /// Every province the attack came from this turn: the assault's own and
+        /// any whose columns joined it as reinforcements. Filled when picked.
+        std::vector<int> fromProvinces;
+        std::string shipType;      ///< the landing's hull, or the struck ship
+        // An air raid's numbers (kind == AIR).
+        int airMission = 0;        ///< odair::MissionType
+        int planesOut = 0, planesLost = 0, interceptorsLost = 0;
+        bool intercepted = false;  ///< a patrol came up, not only the guns
+        int airResult = 0;         ///< 1 bombs on target, 2 ship damaged, 3 ship sunk
+        long long troopsKilled = 0;
+        float tonnes = 0.0f;
+        Vector2 target{0, 0};      ///< map pixel the raid was aimed at
+        int turn = 0;
+        int provinceId = 0;
+        int fromProvince = -1;     ///< where the attack came from; -1 from the sea
+        int attackerCid = 0;
+        int defenderCid = 0;
+        int round = 0;             ///< 0 = the assault itself, N = round N of a standing battle
+        int fort = 0;
+        long long atkMen[TROOP_TYPE_COUNT] = {};
+        long long defMen[TROOP_TYPE_COUNT] = {};
+        long long atkLosses = 0;
+        long long defLosses = 0;
+        double atkPower = 0.0;
+        double defPower = 0.0;
+        bool captured = false;
+        /// Taken when the fight is recorded, not when it is shown: a country
+        /// wiped out by the very battle being replayed is gone by then.
+        std::string attackerName, defenderName, place;
+        Color attackerColor{200, 80, 80, 255}, defenderColor{80, 120, 200, 255};
+        /// |atk - def| / max(atk, def): 0 is a dead heat.
+        double margin() const;
+        long long atkTotal() const;
+        long long defTotal() const;
+    };
+    std::vector<NotableBattle> m_turnFights;     ///< this turn's, all of them
+    /// (province << 16 | attacker) -> every province a column marched from
+    /// into that fight this turn. Only written while a replay could be wanted.
+    std::unordered_map<long long, std::vector<int>> m_turnFeeds;
+    std::vector<NotableBattle> m_replayBattles;  ///< the ones picked to show
+    struct ReplayState {
+        bool active = false;
+        int index = 0;
+        float t = 0.0f;            ///< seconds into the current battle
+        float bars = 0.0f;         ///< letterbox, 0..1
+        bool closing = false;
+        Vector2 camTarget{0, 0};
+        float camZoom = 1.0f;
+    } m_replay;
+    float m_replayOfferT = 0.0f;   ///< > 0 while the "watch?" banner is up
+    /// Set around a resolveAssault call that is not a march across a border, so
+    /// the record knows it was a landing or a paradrop and where it came from.
+    struct ReplayAssaultContext {
+        bool on = false;
+        NotableBattle::Kind kind = NotableBattle::LAND;
+        Vector2 origin{0, 0};
+        std::string shipType;
+    } m_replayAssaultCtx;
+    bool replayWanted() const;
+    void recordFight(const NotableBattle& b);
+    void pickReplayBattles();
+    void startBattleReplay();
+    void endBattleReplay();
+    void replayFlyTo(int index);
+    /// The province's shape and how far each pixel is from where the attack
+    /// came in, for the battle being shown (Game_BattleReplay.cpp).
+    void buildReplayField(int index);
+    void freeReplayField();
+    bool updateBattleReplay();     ///< true = it has the input this frame
+    void drawBattleReplayUI();
     /** The record for a province, or nullptr. */
     const BattleRecord* battleAt(int pid) const {
         for (const auto& b : m_lastTurnBattles)

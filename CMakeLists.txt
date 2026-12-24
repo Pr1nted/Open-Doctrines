@@ -1964,6 +1964,7 @@ set(GAME_SOURCES
     src/Game_Population.cpp
     src/Game_PopulationUI.cpp
     src/Game_News.cpp
+    src/Game_BattleReplay.cpp
     src/Game_Campaign.cpp
     src/Game_Docs.cpp
     src/Game_Nationalisation.cpp

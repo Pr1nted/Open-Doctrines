@@ -615,6 +615,8 @@ void Game::resolveTurnCore(const std::function<void(float, const char*)>& progre
 void Game::processTurn() {
     // Last turn's fights stop being last turn's the moment this one starts.
     m_lastTurnBattles.clear();
+    m_turnFights.clear();   // and the replay's record of them (Game_BattleReplay.cpp)
+    m_turnFeeds.clear();
     // An exile's homeland is what it held when the world began: taken before
     // the first turn moves anything.
     if (exileActive() && m_provinceHomeOwner.empty()) exileSnapshotHomes();
@@ -1157,6 +1159,9 @@ void Game::processTurn() {
     // The newspaper, now and then (Game_News.cpp). Reads the world, moves
     // nothing, draws on its own random stream.
     newsAfterTurn();
+    // The close fights, offered as a replay (Game_BattleReplay.cpp). Reads the
+    // record taken during the turn; moves nothing.
+    pickReplayBattles();
 
     // Resource limiter. The frame cap in Settings > Display does nothing for
     // this loop -- it is single-threaded, runs as hard as the machine allows,
@@ -3371,7 +3376,14 @@ void Game::processShipDisembarks(int countryId) {
         // not be counted as bringing the cargo home.
         const bool hostileShore = dst->countryId != countryId &&
                                   atWarCids(countryId, dst->countryId);
+        // The replay's note of where this one came from (Game_BattleReplay.cpp).
+        if (replayWanted()) {
+            int sx = 0, sy = 0;
+            m_landSea.lonLatToPixel((float)ship.lon, (float)ship.lat, sx, sy);
+            m_replayAssaultCtx = {true, NotableBattle::LANDING, {(float)sx, (float)sy}, ship.type};
+        }
         const bool took = resolveAssault(countryId, pid, crew, survivors);
+        m_replayAssaultCtx = ReplayAssaultContext{};
         if (m_ai) m_ai->noteLanding(countryId, hostileShore);
         if (took && hostileShore && countryId == m_playerCountryId) achNote("landings_won");
         if (m_config.aiDebug && took)
@@ -4161,6 +4173,8 @@ void Game::processArmyMovement(int countryId) {
         // bringing more men to bear than the ground holds -- exactly what the
         // frontage exists to prevent -- and it is also not what the player
         // meant. They meant "send more men to that fight".
+        if (replayWanted())   // where the replay draws this fight's columns from
+            m_turnFeeds[((long long)mo.toProvince << 16) | (countryId & 0xFFFF)].push_back(mo.fromProvince);
         if (Battle* b = battleAt(mo.toProvince, countryId)) {
             for (int t = 0; t < (int)TROOP_TYPE_COUNT; ++t) b->men.men[t] += moving.men[t];
             ++m_battlesReinforced;
@@ -7430,6 +7444,19 @@ bool Game::resolveAssault(int attackerCid, int pid, const ForceComposition& atta
     // assault zeroes the garrison and may change the owner, so asking
     // afterwards gets the attacker's own id back.
     const int defenderCidForRecord = dst->countryId;
+    // The replay's record (Game_BattleReplay.cpp): who stood here, by kind,
+    // read before the branches below change it. Nothing at all when nobody is
+    // watching.
+    const bool replayRec = w.defTroops > 0 && replayWanted();
+    NotableBattle fight;
+    long long defBefore = 0;
+    if (replayRec) {
+        for (const auto& u : dstArmies)
+            if (isHostile(u)) {
+                fight.defMen[std::min<int>((int)u.type, (int)TROOP_TYPE_COUNT - 1)] += u.count;
+                defBefore += u.count;
+            }
+    }
 
     // OD_ECON_TRACE=<cid>: every assault that country makes or receives.
     {
@@ -7531,6 +7558,34 @@ bool Game::resolveAssault(int attackerCid, int pid, const ForceComposition& atta
             }
         }
         if (m_ai) m_ai->noteAssaultRepulsed(attackerCid, (int)w.engagedAtk);
+    }
+
+    if (replayRec) {
+        long long defAfter = 0;
+        for (const auto& u : dstArmies) if (isHostile(u)) defAfter += u.count;
+        const bool repulsed = w.atkPower <= w.defPower;
+        const bool stands = repulsed && w.reserveAtk > 0 && !fromTheSea && fallbackPid > 0 && fallbackPid != pid;
+        fight.turn = m_turnNumber;
+        fight.provinceId = pid;
+        fight.fromProvince = fallbackPid;
+        fight.attackerCid = attackerCid;
+        fight.defenderCid = defenderCidForRecord;
+        for (int t = 0; t < (int)TROOP_TYPE_COUNT; ++t) fight.atkMen[t] = attackers.men[t];
+        fight.atkPower = w.atkPower;
+        fight.defPower = w.defPower;
+        fight.atkLosses = std::max(0LL, attackerCount - (long long)survivors -
+                                            (stands ? attackerCount - w.engagedAtk : 0LL));
+        fight.defLosses = std::max(0LL, defBefore - defAfter);
+        fight.captured = captured;
+        if (auto ind = m_provinceIndustry.find(pid); ind != m_provinceIndustry.end())
+            fight.fort = std::max(0, ind->second.fortification);
+        if (m_replayAssaultCtx.on) {   // a landing or a paradrop, set by its caller
+            fight.kind = m_replayAssaultCtx.kind;
+            fight.origin = m_replayAssaultCtx.origin;
+            fight.hasOrigin = true;
+            fight.shipType = m_replayAssaultCtx.shipType;
+        }
+        recordFight(fight);
     }
 
     // ── THE RECORD, for the player to read next turn ──
@@ -7759,6 +7814,28 @@ void Game::processBattles(int countryId) {
             return u.count > 0 && u.countryId > 0 && u.countryId != countryId &&
                    !alliedCids(countryId, u.countryId);
         };
+        // The replay's record of this round (Game_BattleReplay.cpp), taken
+        // before the round changes anything and filed once its losses are
+        // known. Nothing at all when nobody is watching.
+        NotableBattle roundRec;
+        const bool replayRec = w.defTroops > 0 && replayWanted();
+        if (replayRec) {
+            const Province* bp = m_provinces.getProvinceById(b.provinceId);
+            roundRec.turn = m_turnNumber;
+            roundRec.provinceId = b.provinceId;
+            roundRec.fromProvince = b.fromProvince;
+            roundRec.attackerCid = countryId;
+            roundRec.defenderCid = bp ? bp->countryId : 0;
+            roundRec.round = b.rounds;   // counted above; the assault itself was round 0
+            for (int t = 0; t < (int)TROOP_TYPE_COUNT; ++t) roundRec.atkMen[t] = b.men.men[t];
+            for (const auto& u : dstArmies)
+                if (isHostile(u))
+                    roundRec.defMen[std::min<int>((int)u.type, (int)TROOP_TYPE_COUNT - 1)] += u.count;
+            roundRec.atkPower = w.atkPower;
+            roundRec.defPower = w.defPower;
+            if (auto pi = m_provinceIndustry.find(b.provinceId); pi != m_provinceIndustry.end())
+                roundRec.fort = std::max(0, pi->second.fortification);
+        }
 
         if (w.defTroops <= 0 || w.atkPower > w.defPower) {
             // The line broke. Same arithmetic as a carried assault.
@@ -7778,6 +7855,13 @@ void Game::processBattles(int countryId) {
                 captureProvince(countryId, b.provinceId, /*contested=*/true);
             if (survivors > 0)
                 addTroopsTo(b.provinceId, countryId, (int)std::min(survivors, (long long)INT32_MAX));
+            if (replayRec) {
+                roundRec.atkLosses = b.lastAtkLosses;
+                roundRec.defLosses = b.lastDefLosses;
+                const Province* bp = m_provinces.getProvinceById(b.provinceId);
+                roundRec.captured = bp && bp->countryId == countryId;
+                recordFight(roundRec);
+            }
             ++m_battlesWon;
             m_battles.erase(m_battles.begin() + i);
         } else {
@@ -7802,6 +7886,11 @@ void Game::processBattles(int countryId) {
             b.lastDefLosses = defLost;
             b.totalAtkLosses += w.engagedAtk;
             b.totalDefLosses += defLost;
+            if (replayRec) {
+                roundRec.atkLosses = w.engagedAtk;
+                roundRec.defLosses = defLost;
+                recordFight(roundRec);
+            }
             if (m_ai) m_ai->noteAssaultRepulsed(countryId, (int)w.engagedAtk);
 
             // THE SAFETY RAIL, not a rule anybody should meet. See

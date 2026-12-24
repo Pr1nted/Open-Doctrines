@@ -286,6 +286,10 @@ void Game::update(float dt) {
     // it happened.
     if (m_currentScreen != SCREEN_PLAYING) return;
 
+    // A battle replay has the input while it plays, and its banner takes its
+    // own clicks (Game_BattleReplay.cpp).
+    if (updateBattleReplay()) return;
+
     if (IsKeyPressed(KEY_F9)) toggleComms();
 
     // F7 turns the world. The globe is a VIEW, not a mode: nothing about the
