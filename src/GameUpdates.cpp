@@ -57,8 +57,14 @@ std::string g_installDir;
 // The list endpoint returns published releases newest first and includes
 // prereleases. Drafts are not returned to an unauthenticated caller, which is
 // what we want: an unpublished release is not an update.
+//
+// ?per_page=1 because only the first element is ever read (firstReleaseObject).
+// Without it GitHub sends thirty releases, notes and asset lists included: 1.07
+// MB on every launch in Dec 2026 to read one version number, and growing with
+// each release, toward the 4 MB cap below that would have failed the check.
+// One release, gzipped (see fetchToFile), is about 11 KB.
 constexpr const char* kApiLatest =
-    "https://api.github.com/repos/Pr1nted/Open-Doctrines/releases";
+    "https://api.github.com/repos/Pr1nted/Open-Doctrines/releases?per_page=1";
 // Likewise: the /releases/latest PAGE 404s when every release is a prerelease.
 constexpr const char* kReleasePage =
     "https://github.com/Pr1nted/Open-Doctrines/releases";
@@ -71,7 +77,7 @@ constexpr const char* kReleasePage =
 // including after a redirect to the asset CDN.
 bool fetchToFile(const std::string& url, const std::string& dest,
                  long long maxBytes, long long expectedSize = 0,
-                 std::atomic<int>* percent = nullptr) {
+                 std::atomic<int>* percent = nullptr, bool gzip = false) {
     std::error_code ec;
     fs::remove(dest, ec);
     std::vector<std::string> args = {
@@ -85,6 +91,9 @@ bool fetchToFile(const std::string& url, const std::string& dest,
         "-o", dest,
         url,
     };
+    // curl asks for no compression unless told to. JSON gzips ~12x; the
+    // release zips are already compressed, so only the API call asks.
+    if (gzip) args.insert(args.begin() + 1, "--compressed");
     if (!odproc::runCurl(args, expectedSize, percent, dest)) { fs::remove(dest, ec); return false; }
     return fs::exists(dest, ec);
 }
@@ -723,7 +732,10 @@ void GameUpdates::check(bool enabled) {
         std::error_code ec;
         fs::path tmp = fs::temp_directory_path(ec) / "od-release-check.json";
         Status out;
-        if (!fetchToFile(kApiLatest, tmp.string(), 4u * 1024 * 1024)) {
+        // Uncompressed if that fails: a curl built without zlib refuses
+        // --compressed outright, and the check must not depend on it.
+        if (!fetchToFile(kApiLatest, tmp.string(), 4u * 1024 * 1024, 0, nullptr, true) &&
+            !fetchToFile(kApiLatest, tmp.string(), 4u * 1024 * 1024)) {
             out.stage = Stage::Failed;
             out.error = "could not reach the release server";
             setStatus(out);
