@@ -570,9 +570,6 @@ public:
      * is one that leaves the policy the last word. 0 is the shipped behaviour.
      * Set OD_WAR_STAGE_BIAS.
      */
-    /** Compare "declare from strength" against the TARGET's army, not against
-     *  2. See the note at scriptedChoice. Changes the benchmark's ruler, so it
-     *  is off unless OD_SCRIPT_DECLARE_FIX is set. */
     /**
      * ── PER-HEAD ENTROPY, BECAUSE ONE NUMBER CANNOT SERVE FIVE HEADS ──
      *
@@ -667,10 +664,6 @@ public:
      * absence of every action (see the note at `noopChosen`).
      */
     static float s_lossAversion;
-    static bool s_scriptDeclareFix;
-    /** Do not "declare from strength" while a stronger non-allied neighbour is
-     *  adjacent. The book fix the user asked for. OD_SCRIPT_LOOM_FIX=0 disables. */
-    static bool s_scriptLoomFix;
     static float s_warBias[8];   // WAR_ACTIONS wide; see s_warStageBias note above
     /// OD_NAVY_BIAS: the same per-action logit bias for the NAVY head, 7 wide
     /// (hold, move, bombard, embark, land, scrap, engage). Added to measure

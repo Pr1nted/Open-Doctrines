@@ -271,7 +271,6 @@ A/B switches from the AI loop (docs/ai/LOOP.md). Unset is the shipped AI; each o
 | `OD_AI_REL_ABLATE_VALUE` | `src/ai/AISystem.cpp:2766` | value to pin the ablated relational feature to |
 | `OD_AI_REL_ABLATE_WHERE` | `src/ai/AISystem.cpp:2943` | which reads the treasury ablation destroys |
 | `OD_AI_SURROGATE` | `src/Game_Llm.cpp:2155` | apply LLM surrogate-advisor leans to AI decisions |
-| `OD_ALLOC_PLAN` | `src/Game_Economy.cpp:1000` | =0 restores old per-province goods output rule (A/B arm) |
 | `OD_ANCHOR_K` | `src/ai/AISystem.h:1969` | training anchor regularisation weight (0 off) |
 | `OD_ANCHOR_MODEL` | `src/Game_AITrain.cpp:558` | training: anchor to a fixed opponent model file |
 | `OD_ATTACK_MAX_COMMIT` | `src/ai/AISystem.cpp:8099` | max share of a garrison sent (default 0.85) |
@@ -284,15 +283,11 @@ A/B switches from the AI loop (docs/ai/LOOP.md). Unset is the shipped AI; each o
 | `OD_BC_MODULES` | `src/ai/AISystem.cpp:14928` | which modules get behaviour cloning |
 | `OD_BC_OBSERVE` | `src/ai/AISystem.cpp:14769` | behaviour cloning observe mode |
 | `OD_BIG_PROVINCES` | `src/Game_TurnLogic.cpp:3646` | AI second campaign only for countries with N provinces |
-| `OD_CALL_PICK` | `src/ai/AISystem.cpp:9360` | =army picks ally call by army only |
 | `OD_CALL_REFLEX` | `src/ai/AISystem.cpp:9341` | AI calls allies into wars (off; user decision) |
 | `OD_CALM_GATE` | `src/ai/AISystem.cpp:7313` | calm gate on AI politics (bench cannot resolve) |
 | `OD_CAMPAIGNS` | `src/ai/AISystem.cpp:9727` | AI twelve-turn campaigns (default on; =0 off) |
 | `OD_CAMPAIGN_DEADLINE` | `src/ai/AISystem.cpp:9902` | campaign deadline turns |
-| `OD_CAMPAIGN_DEFENSIVE` | `src/ai/AISystem.cpp:9805` | defensive campaign candidates |
-| `OD_CAMPAIGN_ECON` | `src/ai/AISystem.cpp:6749` | campaign steers economy decisions |
 | `OD_CAMPAIGN_HOMEFIRST` | `src/ai/AISystem.cpp:7736` | campaign defends home first |
-| `OD_CAMPAIGN_LABS` | `src/ai/AISystem.cpp:6908` | campaign cuts research funding |
 | `OD_CAMPAIGN_MAX` | `src/Game_TurnLogic.cpp:3648` | AI max open campaigns (default 1) |
 | `OD_CAMPAIGN_MIN_VICTIM` | `src/ai/AISystem.cpp:9837` | min victim gate for campaigns (default 1 = off) |
 | `OD_CAMPAIGN_PROJECT` | `src/ai/AISystem.cpp:9860` | exact lookahead for campaigns (off) |
@@ -376,8 +371,6 @@ A/B switches from the AI loop (docs/ai/LOOP.md). Unset is the shipped AI; each o
 | `OD_RESEARCH_FORK_LAST` | `src/Game_Research.cpp:286` | research fork tie-break rule (backlog 100 / journal 515) |
 | `OD_RESEARCH_MUTEX_FIX` | `src/Game_Research.cpp:81` | =0 restores old research mutex rule (on since journal 382) |
 | `OD_RGROUPS_OFF` | `src/Game_Research.cpp:253` | turn off AI research groups (control arm) |
-| `OD_SCRIPT_DECLARE_FIX` | `src/ai/AISystem.cpp:14857` | scripted rung declare fix (default on; =0 restores bug) |
-| `OD_SCRIPT_LOOM_FIX` | `src/ai/AISystem.cpp:14853` | scripted rung loom fix (default on; =0 restores bug) |
 | `OD_SEARCH_DEPTH` | `src/ai/AISystem.cpp:3665` | override lookahead depth (search ships off) |
 | `OD_SEARCH_LATENT` | `src/ai/AISystem.cpp:1686` | force old latent search path for A/B |
 | `OD_SEARCH_RELBLEND` | `src/ai/AISystem.cpp:1398` | search score relative blend factor |
@@ -385,13 +378,11 @@ A/B switches from the AI loop (docs/ai/LOOP.md). Unset is the shipped AI; each o
 | `OD_SECOND_FRONT_BAR` | `src/ai/AISystem.h:1245` | AI second-front war bar override |
 | `OD_SIEGE_FORT` | `src/ai/AISystem.cpp:9949` | siege reflex buys forts (default on) |
 | `OD_SIEGE_REFLEX` | `src/ai/AISystem.cpp:9936` | force siege reflex on/off for measurement |
-| `OD_SIEGE_RESEARCH` | `src/ai/AISystem.cpp:6916` | =1 restores besieged AI cutting research (old behaviour) |
 | `OD_SIEGE_SHARE` | `src/ai/AISystem.cpp:9297` | besieged threshold share of army (default 0.25) |
 | `OD_STAGNATION_TURNS` | `src/Game_AITrain.cpp:538` | training: turns without conquest before a map is cut (default 400) |
 | `OD_STANCE_FORCE` | `src/ai/AISystem.cpp:4299` | force a fixed AI stance for measurement |
 | `OD_TARGET_WARMUP` | `src/ai/AISystem.h:3792` | training target head warmup updates |
 | `OD_THREAT_POWER` | `src/ai/AISystem.cpp:8844` | threat-power rule for reinforcements |
-| `OD_THREAT_POWER_RECRUIT` | `src/ai/AISystem.cpp:7676` | threat-power rule for where to recruit |
 | `OD_TRAIN_SCRIPTED_SHARE` | `src/Game_AITrain.cpp:587` | training: fraction of countries playing the scripted rung |
 | `OD_TRAIN_UNCLAIMED` | `src/Game_AITrain.cpp:440` | training: scatter unclaimed/blocked land (=0 off) |
 | `OD_TROOP_KINDS` | `src/ai/AISystem.cpp:9452` | AI recruits mixed unit kinds |
@@ -405,12 +396,11 @@ A/B switches from the AI loop (docs/ai/LOOP.md). Unset is the shipped AI; each o
 | `OD_WAR_BIAS` | `src/ai/AISystem.cpp:14901` | per-action logit bias on war head |
 | `OD_WAR_STAGE_BIAS` | `src/ai/AISystem.cpp:14909` | logit bias on war stage action (journal 11 sweep) |
 | `OD_WEARY_BLOCK` | `src/ai/AISystem.cpp:5918` | war-weariness level blocking new wars |
-| `OD_WIDTH_MARGIN` | `src/ai/AISystem.cpp:758` | combat-width-aware assault margin (off by default from v22) |
 
 ## Removed in Dec 2026
 
-AI experiments that were off by default and measured as losses or refuted. The
-reasoning stays as a comment where each one was read. Removing them changed no
+AI experiments that were off and measured as losses, and switches whose only use
+was to put back an old rule or a fixed bug. The reasoning stays as a comment where each one was read. Removing them changed no
 decision: the AI decision hash (`OD_DECISION_HASH=1`) was identical before and after.
 
 | Variable | Result |
@@ -424,3 +414,12 @@ decision: the AI decision hash (`OD_DECISION_HASH=1`) was identical before and a
 | `OD_LOSS_FREEZE` | freeze doctrine upkeep after a loss: -71.7 rung rating (journal 428) |
 | `OD_WITHDRAW_REFLEX`, `_ROUNDS`, `_GRIND` | withdraw from losing battles: a loss on both models (journal 46) |
 | `OD_PEACE_WARS`, `OD_PEACE_BAR` | gates on the peace reflex: five narrowings, five losses (journal 225) |
+| `OD_WIDTH_MARGIN` | width-capped assault score: -15 mean once depth paid for the reserve (journal 43a) |
+| `OD_CAMPAIGN_ECON` | a campaign chooses where factories go: mean 229 -> 189 |
+| `OD_CAMPAIGN_LABS` | a campaign holds research: 349/96/74 -> 274/87/29 at 400 turns |
+| `OD_CAMPAIGN_DEFENSIVE` | campaigns while threatened at home: -31.4, same sign as an earlier -53 |
+| `OD_THREAT_POWER_RECRUIT` | power-ranked recruiting: 41 rating worse than reinforcement-only |
+| `OD_SIEGE_RESEARCH` | restored the besieged research cut that shipping removed (+71/+42, journal 239) |
+| `OD_CALL_PICK=army` | restored asking the biggest ally every turn, which halved the answer rate |
+| `OD_SCRIPT_DECLARE_FIX`, `OD_SCRIPT_LOOM_FIX` | `=0` restored a scripted-rung bug fixed by decision on 2026-09-04 |
+| `OD_ALLOC_PLAN` | `=0` restored the old goods rule, under which every factory made consumer goods |

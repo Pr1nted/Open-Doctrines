@@ -994,31 +994,10 @@ void Game::autoAssignOutputs(int countryId, const CountryStockpile& pool) {
     // is the hundredth factory in a row to pick the same one. The country-wide
     // split is the thing worth getting right, so it lives where a test can
     // reach it. See planOutputs in GameStructs.h.
-    // ONE BINARY, TWO ARMS. The old per-province rule is kept behind a switch
-    // so a bench can run both without two builds -- a stored result that
-    // tests the patch AND the build tests neither.
-    static const bool usePlan = !OD_ENV("OD_ALLOC_PLAN") ||
-                                atoi(OD_ENV("OD_ALLOC_PLAN")) != 0;
+    // The old per-province rule stayed behind OD_ALLOC_PLAN=0 so a bench could
+    // run both arms on one binary; it was removed in Dec 2026.
     int quota[GOOD_COUNT] = {0, 0, 0, 0};
-    if (usePlan) {
-        planOutputs(need, stock, feasible, (int)undirected.size(), quota);
-    } else {
-        // The rule as it was: every factory independently picks the worst
-        // unmet fraction, ties to the lowest good id.
-        // -1.0f, NOT -1e9f. The original's initialiser is load bearing: a good
-        // more than 1x oversupplied scores below it and is not chosen, so a
-        // country with full shelves directs nothing rather than topping up the
-        // least-full one. A twin that gets this wrong is not a control.
-        int want = -1; float worstFrac = -1.0f;
-        for (int g = 0; g < GOOD_COUNT; ++g) {
-            if (!feasible[g]) continue;
-            float frac = -1e9f;
-            if (need[g] > 0.0001f)
-                frac = std::min(1.0f, (need[g] - stock[g]) / need[g]);
-            if (frac > worstFrac) { worstFrac = frac; want = g; }
-        }
-        if (want >= 0) quota[want] = (int)undirected.size();
-    }
+    planOutputs(need, stock, feasible, (int)undirected.size(), quota);
 
     // Provinces are visited in the ordered index, so which factory gets which
     // good is decided the same way every run -- see the determinism note above.

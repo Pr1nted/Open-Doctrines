@@ -744,31 +744,15 @@ AISystem::attackCandidates(int cid) const {
             auto ind = g.m_provinceIndustry.find(nid);
             const float fort = ind != g.m_provinceIndustry.end()
                                  ? (float)ind->second.fortification : 0.0f;
-            // ── SCORE THE ASSAULT THE WAY resolveAssault SCORES IT ──
-            //
-            // OD_WIDTH_MARGIN=1: both sides are capped at the province's
-            // combat width, so past the cap extra men add nothing to the
-            // fight, and an even contest is decided by the modifiers alone --
-            // with every engaged attacker forfeited on a repulse. Norway,
-            // 1939, one rushing Sweden (seed 20260801): 174,800 men sent at a
-            // 177,769 garrison, 72,673 engaged each, atkPower 72,673 vs
-            // defPower 77,033, repulsed, a third of the army gone on turn 1.
-            // The old score (attackers over defenders, no cap) read that as a
-            // fair fight; this one reads it as 0.94.
-            static const bool widthMargin = OD_ENV("OD_WIDTH_MARGIN") && atoi(OD_ENV("OD_WIDTH_MARGIN")) != 0;   // OFF by default from v22: it was worth 20-50 on the OLD resolver, where an above-frontage repulse deleted the engaged men; depth pays for the reserve, and with it the gate costs 15 mean (journal 43a). OD_WIDTH_MARGIN=1 restores it.
+            // A width-aware score (OD_WIDTH_MARGIN) capped both sides at the
+            // province's combat width. It paid on the old resolver, where an
+            // above-frontage repulse deleted the engaged men; once depth paid
+            // for the reserve it cost 15 mean (journal 43a). Removed Dec 2026.
             const float sent = myG * 0.75f;
-            const float width = widthMargin ? (float)g.combatWidth(nid) : 1e30f;
-            // Men beyond the frontage are the reserve: they do not widen the
-            // fight, they deepen it (Game::depthFactor, both sides). The gate
-            // mirrors the resolver's comparison, so it carries the same term
-            // -- without it the gate refuses 2:1 attacks above the frontage
-            // that now carry.
-            const float atkDepth = widthMargin ? Game::depthFactor((long long)sent, (long long)width) : 1.0f;
-            const float defDepth = widthMargin ? Game::depthFactor((long long)defG, (long long)width) : 1.0f;
-            const float atk = std::min(sent, width) * atkMod * atkDepth;
+            const float atk = sent * atkMod;
             // Mirrors processArmyMovement: fortification AND the defender's own
             // defensive research.
-            const float def = std::min((float)defG, width) * defDepth * (1.0f + fort * 0.1f) *
+            const float def = (float)defG * (1.0f + fort * 0.1f) *
                               (1.0f + g.getTotalEffect("armyDefPct", nOwner) / 100.0f);
             // ── SUPPLY, WHICH THE RESOLVER APPLIES AND THIS DID NOT ──
             //
@@ -6746,15 +6730,7 @@ std::string AISystem::execEconomy(int cid, int action) {
             // campaign's horizon is twelve turns and industry's is a hundred.
             // A commitment may steer decisions that pay back inside its own
             // deadline, and no others.
-            static const bool warEcon = OD_ENV("OD_CAMPAIGN_ECON") &&
-                                        atoi(OD_ENV("OD_CAMPAIGN_ECON")) != 0;
-            if (warEcon)
-                if (const Game::Campaign* camp = g.campaignOf(cid)) {
-                    int lv = 0; float c2 = 0.0f;
-                    if (industryBuyAt(cid, camp->stagingProvince, lv, c2)) {
-                        bestPid = camp->stagingProvince; nextLv = lv; cost = c2;
-                    }
-                }
+            // The switch, OD_CAMPAIGN_ECON, was removed in Dec 2026.
             if (c.treasury < cost) return didNothing("industry: cannot afford");
             if (c.treasury - cost < siegeEarmark(cid)) return didNothing("industry: earmarked for the front");
             c.treasury -= cost;
@@ -6905,21 +6881,12 @@ std::string AISystem::execEconomy(int cid, int action) {
                 // forced the same cut on a cash threshold failed the same way
                 // (N24 325 -> 181). The lever is "fund a specific expense",
                 // not "spend less on research while busy".
-                static const bool campLabs = OD_ENV("OD_CAMPAIGN_LABS") &&
-                                             atoi(OD_ENV("OD_CAMPAIGN_LABS")) != 0;
-                if (campLabs && g.campaignOf(cid))
-                    return didNothing("research: the campaign first");
+                // The switch, OD_CAMPAIGN_LABS, was removed in Dec 2026.
             }
-            {
-                // Same knob as siegeReflex, same sense: default OFF is what
-                // ships, OD_SIEGE_RESEARCH=1 restores the old behaviour.
-                static const bool cutResearch = OD_ENV("OD_SIEGE_RESEARCH") && atoi(OD_ENV("OD_SIEGE_RESEARCH")) != 0;
-                // Gated on the EARMARK (a fort is owed), not on the siege alone:
-                // refusing fund-up whenever besieged measured 67.9 world
-                // survival against 69.8 for this form on the peer's aggregate
-                // (seed 4242, 60 turns); the 69.8 build is the v19 record.
-                if (cutResearch && siegeEarmark(cid) > 0.0f) return didNothing("research: the front first");
-            }
+            // A besieged country used to refuse research funding while a fort
+            // was owed (OD_SIEGE_RESEARCH=1). Keeping research out of the siege
+            // shipped (+71/+42 rating, journal 239); the switch that restored
+            // the old cut was removed in Dec 2026.
             float& alloc = g.m_countryResearchAllocation[cid];
             // THE CEILING. 0.5 is a bare constant with no note and nothing
             // measured against it. The head takes this action on 96.4% of the
@@ -7673,30 +7640,8 @@ std::string AISystem::execWar(int cid, int action) {
         // So it is not how OFTEN the correction fires, it is WHICH decision
         // it governs. Where reinforcements go is a question about threat;
         // where new men are raised apparently is not, at least not only.
-        static const bool threatPower = OD_ENV("OD_THREAT_POWER_RECRUIT") &&
-                                        atoi(OD_ENV("OD_THREAT_POWER_RECRUIT")) != 0;
-        float s;
-        if (threatPower) {
-            const auto ind = g.m_provinceIndustry.find(pid);
-            const float fort = ind != g.m_provinceIndustry.end()
-                                 ? (float)ind->second.fortification : 0.0f;
-            const double ours = (double)garrisonOf(pid, cid) * (1.0 + fort * 0.1) *
-                                (1.0 + g.getTotalEffect("armyDefPct", cid) / 100.0) *
-                                (double)g.supplyFactor(cid, pid);
-            double theirs = 0.0;
-            if (nIt != g.m_provinceNeighbors.end())
-                for (int nid : nIt->second) {
-                    const int nOwner = (nid >= 0 && nid < (int)g.m_provinceCountryLookup.size())
-                                           ? g.m_provinceCountryLookup[nid] : 0;
-                    if (nOwner <= 0 || nOwner == cid || !atWarWith(nOwner)) continue;
-                    theirs += (double)garrisonOf(nid, nOwner) *
-                              (1.0 + g.getTotalEffect("armyAtkPct", nOwner) / 100.0) *
-                              (double)g.supplyFactor(nOwner, pid);
-                }
-            s = (float)(theirs - ours);
-        } else {
-            s = (float)enemy - (float)garrisonOf(pid, cid);
-        }
+        // The switch, OD_THREAT_POWER_RECRUIT, was removed in Dec 2026.
+        const float s = (float)enemy - (float)garrisonOf(pid, cid);
         // Any province with a live enemy opposite outranks every quiet one.
         return enemy > 0 ? s + 1.0e6f : s;
     };
@@ -9351,13 +9296,12 @@ void AISystem::callToArmsReflex(int cid) {
     if (friends.empty()) return;
     static const int traceCid = OD_ENV("OD_ECON_TRACE") ? atoi(OD_ENV("OD_ECON_TRACE")) : -1;
     // WHO TO ASK. Only one call a turn, so the choice is the whole decision.
-    // Strength alone (OD_CALL_PICK=army) asks the biggest friend every turn
+    // Strength alone (OD_CALL_PICK=army, removed Dec 2026) asked the biggest friend every turn
     // until the cooldown bites, and the peer measured the answer rate halving
     // from 33% to 17% when the reflex started asking often. So the default
     // weighs the army the call would bring by the chance it is answered --
     // predictAcceptance runs the diplomacy net on THEIR features, which is
     // the same estimate the pact head already trusts.
-    static const bool byArmyOnly = OD_ENV("OD_CALL_PICK") && std::string(OD_ENV("OD_CALL_PICK")) == "army";
     const std::string* best = nullptr; double bestScore = -1; long long bestArmy = 0;
     const std::string* byArmyBest = nullptr; long long byArmyBestArmy = -1;
     for (const std::string& iso : friends) {
@@ -9375,7 +9319,7 @@ void AISystem::callToArmsReflex(int cid) {
         // So weigh the army by that, and keep a busy friend as a last
         // resort rather than dropping them.
         const bool busy = const_cast<AISystem*>(this)->foreignWarCount(fcid) > 0;
-        const double p = byArmyOnly ? 1.0 : (busy ? 0.2 : 1.0);
+        const double p = busy ? 0.2 : 1.0;
         const double score = std::log1p((double)army) * p;
         if (traceCid == cid)
             fprintf(stderr, "[CALL-PICK] turn %d cid=%d cand %s army=%lld p=%.3f score=%.3f\n",
@@ -9802,15 +9746,8 @@ void AISystem::campaignReflex(int cid) {
         // What it DOES do, measured: candidates 5,683 -> 24,700 and scored
         // 36.6% -> 94.6%, because the early return below is what discards 59.5%
         // of all campaign candidates (journal 441). Real, large, and not money.
-        static const bool defensive = OD_ENV("OD_CAMPAIGN_DEFENSIVE") &&
-                                      atoi(OD_ENV("OD_CAMPAIGN_DEFENSIVE")) != 0;
-        if (homeThreatened && !defensive) return;
-        if (homeThreatened) {
-            bool isTheThreat = false;
-            for (const auto& fr : st.frontiers)
-                if (fr.enemyCid == ch.enemyCid) { isTheThreat = true; break; }
-            if (!isTheThreat) { ++s_campRej[5]; continue; }
-        }
+        // The switch, OD_CAMPAIGN_DEFENSIVE, was removed in Dec 2026.
+        if (homeThreatened) return;
         const auto es = m_stats.find(ch.enemyCid);
         if (es == m_stats.end() || es->second.provinces <= 0) { ++s_campRej[6]; continue; }
         // ── A VICTIM WORTH COMMITTING TO ──
@@ -9973,26 +9910,10 @@ void AISystem::siegeReflex(int cid) {
     const CountryStat& st = sIt->second;
     if (!besieged(st)) return;
     static const int traceCid = OD_ENV("OD_ECON_TRACE") ? atoi(OD_ENV("OD_ECON_TRACE")) : -1;
-    // OD_SIEGE_RESEARCH=1 puts the research slider back INTO the reflex.
-    //
-    // The default is OFF, and off is what shipped: keeping the slider out of
-    // the reflex (the fort and its earmark stay) is worth +71 rating on
-    // hold-out C and +42 on D, paired with austerityResearchLast. Journal 239.
-    //
-    // This comment used to read "OD_SIEGE_RESEARCH=0 keeps the slider out",
-    // which was true at 4cea3bc when the gate defaulted ON. c06b3cc flipped
-    // the default to ship the win and left the comment describing the old
-    // semantics, so =0 became a no-op that looks like a control. Anyone
-    // following it would disable something already disabled, see no change,
-    // and conclude the research half is free.
-    static const bool cutResearch = OD_ENV("OD_SIEGE_RESEARCH") && atoi(OD_ENV("OD_SIEGE_RESEARCH")) != 0;
-    auto raIt = g.m_countryResearchAllocation.find(cid);
-    if (cutResearch && raIt != g.m_countryResearchAllocation.end() && raIt->second > 0.10f) {
-        raIt->second = std::max(0.10f, raIt->second - 0.15f);
-        if (traceCid == cid)
-            fprintf(stderr, "[SIEGE] turn %d cid=%d research funding down to %.0f%% (deficit %lld at prov %d)\n",
-                    m_turn, cid, raIt->second * 100.0f, st.worstDeficit, st.worstThreatPid);
-    }
+    // The research slider stays out of this reflex (the fort and its earmark
+    // stay): +71 rating on hold-out C and +42 on D, paired with
+    // austerityResearchLast (journal 239). OD_SIEGE_RESEARCH, which put the
+    // cut back, was removed in Dec 2026.
     // OD_SIEGE_FORT=0: no fort and no earmark (the research cut alone).
     static const bool buyFort = !OD_ENV("OD_SIEGE_FORT") || atoi(OD_ENV("OD_SIEGE_FORT")) != 0;   // ON by default: +5 mean rating and +3.8 world survival for -35 on the China seat (journal 39h); OD_SIEGE_FORT=0 to drop it
     if (!buyFort) return;
@@ -11009,12 +10930,15 @@ int AISystem::scriptedChoice(int module, int cid, const std::vector<bool>& valid
             // findWarTarget is what the mask already asks and what exec issues,
             // so this measures the strength the comment always claimed to.
             //
-            // Behind OD_SCRIPT_DECLARE_FIX because the script is the BENCHMARK'S
-            // RULER — the rung every seat is scored against — and changing it
-            // silently would make every stored rating incomparable. Off is the
-            // shipped behaviour, bug and all.
+            // The script is the BENCHMARK'S RULER, the rung every seat is
+            // scored against, so this fix moved every stored rating. It has
+            // shipped since 2026-09-04 by the user's decision: a peaceful
+            // country declaring on a neighbour because "do I have more than
+            // two soldiers" is behaviour a player sees as broken. The switches
+            // that restored the bug (OD_SCRIPT_DECLARE_FIX, OD_SCRIPT_LOOM_FIX)
+            // were removed in Dec 2026.
             bool strongEnough = st.army > (long long)(std::max(1LL, st.enemyAdjArmy) * 2);
-            if (strongEnough && s_scriptDeclareFix) {
+            if (strongEnough) {
                 WarTarget wt;
                 if (const_cast<AISystem*>(this)->findWarTarget(cid, wt) && wt.cid >= 0) {
                     auto tIt = m_stats.find(wt.cid);
@@ -11042,8 +10966,7 @@ int AISystem::scriptedChoice(int module, int cid, const std::vector<bool>& valid
                     // out-armies us. Twice the target, once the bloc.
                     // BOOK TURNS ONLY, for the reason journal 34b gives: the
                     // rung keeps its wars so every number stays comparable.
-                    // OD_SCRIPT_LOOM_FIX=0 disables it for a comparison.
-                    if (strongEnough && s_scriptLoomFix && bookTurn) {
+                    if (strongEnough && bookTurn) {
                         const Country* tc = g.m_countries.getCountry(wt.cid);
                         long long bloc = theirs;
                         if (tc) for (const auto& kv : m_stats) {
@@ -14841,22 +14764,6 @@ float AISystem::entropyFor(int head) {
     return ppoEntropy();
 }
 
-// See the note at "declare from strength". ON by default as of 2026-09-04 --
-// the user's decision: a peaceful country declaring war on a random neighbour
-// because "do I have more than two soldiers" is behaviour a player sees as
-// broken, whatever the benchmark preferred. This changes the RULER (the rung
-// every seat is scored against), so every rating stored before this date is on
-// the old scale; the journal re-baselines. OD_SCRIPT_DECLARE_FIX=0 restores the
-// bug for a comparison.
-// See the "nobody stronger is standing next to us" note. ON by default.
-bool AISystem::s_scriptLoomFix = [] {
-    const char* e = OD_ENV("OD_SCRIPT_LOOM_FIX");
-    return !(e && *e == '0');
-}();
-bool AISystem::s_scriptDeclareFix = [] {
-    const char* e = OD_ENV("OD_SCRIPT_DECLARE_FIX");
-    return !(e && *e == '0');
-}();
 // See s_lossAversion. 1.0 leaves the land term exactly symmetric, as shipped.
 float AISystem::s_lossAversion = [] {
     const char* e = OD_ENV("OD_LOSS_AVERSION");

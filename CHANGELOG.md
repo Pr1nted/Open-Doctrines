@@ -50,9 +50,11 @@
 - `docs/env-vars.md` lists every `OD_*` environment variable the code reads,
   what each does and where, and `tools/check_env_vars.py` fails the suite when
   one is added without a row. There was no list before.
-- Fifteen AI experiment switches that were off and measured as losses were
-  removed, with their reasoning kept as comments. The AI makes the same
-  decisions as before: its decision hash is unchanged.
+- Twenty-five AI switches were removed: experiments that were off and measured
+  as losses, and switches whose only use was to put back an old rule or a fixed
+  bug. Their reasoning stays as comments, and `docs/env-vars.md` records each
+  result. The AI makes the same decisions as before: its decision hash is
+  unchanged over 30 turns.
 - The sector tax book (`src/SpecTaxBook.h`) is the first piece of state moved
   out of `Game` into a class of its own, with a test that needs no world
   loaded (`SpecTaxBookTest`).
