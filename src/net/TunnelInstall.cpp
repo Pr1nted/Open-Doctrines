@@ -174,8 +174,10 @@ bool TunnelInstaller::begin(const std::string& toolsDir) {
     m_impl->set(TunnelInstallStatus::Phase::Asking,
                 "Asking Cloudflare which version is current...", 0, 0);
 
-#if defined(OD_NO_THREADS)
-    // Nothing to download with on a build with no threads (DOS has no network).
+#if defined(OD_NO_THREADS) || defined(__EMSCRIPTEN__)
+    // Nothing to download with on a build with no threads (DOS has no network),
+    // and nothing to run in a browser, which cannot start a process and hosts
+    // through the relay instead.
     (void)toolsDir;
     m_impl->running.store(false);
     m_impl->set(TunnelInstallStatus::Phase::Failed, "This build cannot download the tunnel.");

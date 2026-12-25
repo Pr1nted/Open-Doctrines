@@ -1696,6 +1696,25 @@ set(OD_NET_BACKEND "none")
 if(OD_ENABLE_NET)
     if(EMSCRIPTEN)
         set(OD_NET_BACKEND "browser")
+        # The browser does TLS, so the web build needs none of mbedTLS's TLS --
+        # but it does need its CRYPTO, to seal a long-form game's orders
+        # (src/net/TurnSeal.cpp). Without it a browser could not host long-form
+        # at all. The same library and the same TurnSeal.cpp as every other
+        # build, rather than a WebCrypto twin: a second implementation of a
+        # format is a second chance to disagree about it, and WebCrypto is
+        # async, which this synchronous call site could only meet by unwinding.
+        # Only mbedcrypto is linked; the linker drops what sealing does not use.
+        include(FetchContent)
+        set(ENABLE_PROGRAMS   OFF CACHE BOOL "" FORCE)
+        set(ENABLE_TESTING    OFF CACHE BOOL "" FORCE)
+        set(MBEDTLS_FATAL_WARNINGS OFF CACHE BOOL "" FORCE)
+        FetchContent_Declare(mbedtls
+            GIT_REPOSITORY https://github.com/Mbed-TLS/mbedtls.git
+            GIT_TAG v3.6.7
+            GIT_SHALLOW TRUE
+            EXCLUDE_FROM_ALL
+        )
+        FetchContent_MakeAvailable(mbedtls)
     else()
         include(FetchContent)
         # TLS only. No programs, no tests, no self-test binaries: this is
@@ -2627,7 +2646,8 @@ if(OD_NET_BACKEND STREQUAL "mbedtls")
     target_link_libraries(OpenDoctrines MbedTLS::mbedtls MbedTLS::mbedx509 MbedTLS::mbedcrypto)
     target_compile_definitions(OpenDoctrines PRIVATE OD_ENABLE_NET=1)
 elseif(OD_NET_BACKEND STREQUAL "browser")
-    target_compile_definitions(OpenDoctrines PRIVATE OD_ENABLE_NET=1)
+    target_link_libraries(OpenDoctrines MbedTLS::mbedcrypto)
+    target_compile_definitions(OpenDoctrines PRIVATE OD_ENABLE_NET=1 OD_WEB_SEAL=1)
 endif()
 
 # The account service is NOT passed as a define. It reaches the compiler as

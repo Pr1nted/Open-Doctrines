@@ -354,6 +354,17 @@ TAIL = [
     'extern "C" int         OdAudioListBackends(char*, int, int) { return 0; }',
     'extern "C" const char* OdAudioLog(void) { return ""; }',
     "",
+    "// rlgl immediate mode, which the battle replay uses to draw a textured",
+    "// province shape (Game_BattleReplay.cpp). raylib.h does not declare these, so",
+    "// the list above never had them, and the server stopped linking the day the",
+    "// replay landed. Nothing draws here.",
+    'extern "C" void rlBegin(int) { }',
+    'extern "C" void rlEnd(void) { }',
+    'extern "C" void rlColor4ub(unsigned char, unsigned char, unsigned char, unsigned char) { }',
+    'extern "C" void rlSetTexture(unsigned int) { }',
+    'extern "C" void rlTexCoord2f(float, float) { }',
+    'extern "C" void rlVertex2f(float, float) { }',
+    "",
 ]
 
 

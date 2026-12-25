@@ -1970,8 +1970,15 @@ private:
     int  m_mpStore     = 0;     // TurnStoreKind index; see mpStoreKind()
     bool m_mpAnonymous = false;
     bool m_mpDedicated = false;
-    /// Host through the account service's relay rather than listening.
+    /// Host through the account service's relay rather than listening. Off by
+    /// default on desktop (game traffic stays off Cloudflare unless the host
+    /// asks; see docs/multiplayer-hosting.md), always on in a browser, which
+    /// cannot listen. A dedicated server takes its config's `relay`.
+#ifdef __EMSCRIPTEN__
+    bool m_mpViaRelay = true;
+#else
     bool m_mpViaRelay = false;
+#endif
     /** Which page of host settings is showing: 0 basics, 1 rules, 2 turns. */
     int  m_mpSetupTab = 0;
 

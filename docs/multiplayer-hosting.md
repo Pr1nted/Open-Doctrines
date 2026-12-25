@@ -360,10 +360,13 @@ The joiner offers and the host answers. That is not arbitrary: the offerer
 creates the data channel, so a host sitting in a lobby does no work until
 somebody actually arrives.
 
-**For the web build this is not a fallback.** A page cannot open a listening
-socket and cannot run a tunnel, so WebRTC is the only way a browser can host or
-join at all — and it happens to be the one transport that costs zero bytes to
-distribute.
+**For the web build this would not be a fallback.** A page cannot open a
+listening socket and cannot run a tunnel. Until this transport is wired, a
+browser hosts through the relay (`LobbyDO`), which is the one exception to
+"Cloudflare carries no game traffic": the web build has no other way to host,
+and a desktop host only goes that way when it picks **Through the account
+service**. WebRTC would take browser hosts off the relay too, and it is the one
+transport that costs zero bytes to distribute.
 
 Threading is the whole difficulty on the desktop side: libdatachannel calls back
 on its own ICE and SCTP threads, and may do so while we are inside one of its

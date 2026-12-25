@@ -127,6 +127,15 @@ const server = createServer(async (req, res) => {
     const url = new URL(req.url, ISSUER);
     const path = url.pathname;
 
+    // CORS, as the real service sends it, so the WEB build can be pointed at
+    // this too: a browser host or joiner on another port is refused before
+    // its request leaves the tab otherwise, and the refusal reads exactly like
+    // an unreachable server. See the browser backend in src/net/HttpClient.cpp.
+    res.setHeader("access-control-allow-origin", "*");
+    res.setHeader("access-control-allow-headers", "authorization, content-type");
+    res.setHeader("access-control-allow-methods", "GET, POST, PUT, OPTIONS");
+    if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
+
     // WHO IS ASKING.
     //
     // The real service derives a psid from the account behind the bearer. So

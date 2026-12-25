@@ -113,6 +113,8 @@ jobs:
         run: python3 tools/check_release_names.py
       - name: No regex
         run: python3 tools/check_no_regex.py
+      - name: No threads in the browser build
+        run: python3 tools/check_threads.py
       - id: p
         name: Which tiers
         run: python3 tools/ci_plan.py

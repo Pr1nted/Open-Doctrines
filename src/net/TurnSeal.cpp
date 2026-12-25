@@ -10,7 +10,9 @@
 #include <sys/stat.h>
 #endif
 
-#if !defined(__EMSCRIPTEN__) && defined(OD_ENABLE_NET)
+// The browser links mbedcrypto too (OD_WEB_SEAL, CMakeLists.txt), so a browser
+// host can seal a long-form game's orders with exactly this code.
+#if defined(OD_ENABLE_NET) && (!defined(__EMSCRIPTEN__) || defined(OD_WEB_SEAL))
 
 #include <mbedtls/ctr_drbg.h>
 #include <mbedtls/entropy.h>

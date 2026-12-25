@@ -343,7 +343,10 @@ public:
 
 private:
     struct Impl;
-    std::unique_ptr<Impl> m_impl;
+    // Shared, not unique: in the browser the opener and keeper run as queued
+    // jobs rather than joined threads, and each holds the Impl alive until it
+    // returns. See NetHost::open.
+    std::shared_ptr<Impl> m_impl;
 };
 
 const char* netHostPhaseName(NetHost::Phase p);

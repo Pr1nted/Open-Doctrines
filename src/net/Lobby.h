@@ -45,6 +45,8 @@ enum class LobbyDenial : uint8_t {
     GameInProgress,
     IssuerNotAccepted,
     Banned,            // told to go, and told not to come back
+    AlreadyHosting,    // this account holds the host's own seat; appended, so
+                       // every earlier value keeps its number on the wire
 };
 
 const char* lobbyDenialText(LobbyDenial d);

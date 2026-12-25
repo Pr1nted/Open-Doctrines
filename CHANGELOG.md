@@ -2,6 +2,45 @@
 
 ## Unreleased
 
+### Hosting from a browser
+
+- The web build can host a game. A browser tab cannot accept connections, so it
+  hosts through the account service's relay, which the desktop host has been
+  able to use since 1.2.0a: everyone, the host included, connects out to it, and
+  players join with the code alone. Opening the session, renewing it and the
+  long-form turn store used threads, which abort the web build; there they now
+  run on the main loop between frames.
+- **Who can reach it**, on the host screen's first page, gained a third answer:
+  **Anyone, through the account service (no port)**, next to this computer
+  only (with a tunnel, still the desktop default) and anyone on my network. It
+  used to be a checkbox on the Rules page. Choosing it hides the port and the
+  tunnel settings.
+- A browser can host a long-form game too. Long-form seals every player's
+  orders, and the web build now links the same AES-GCM code the desktop uses
+  (mbedTLS's crypto half, 118 KB), so a browser host seals and opens them
+  exactly as a desktop one does.
+- A browser player in a long-form game no longer crashes when the turn store
+  starts. It used the same thread.
+- Joining a game your own account is hosting is refused, with a message saying
+  why. It used to take over the host's seat, because both connections carry
+  the same player id; the host lost their country without being told. A
+  dedicated host ("Host only") is not a seat, so playing from another device
+  that way still works.
+- `tools/check_threads.py` fails the suite and CI if anything could start a
+  thread in the browser build, where doing so aborts the game. Three places
+  could: the updater, the AI's worker pool and the tunnel installer.
+
+### Discord Activity
+
+- **Maps, music and the AI model load inside Discord again.** Since the game
+  moved to /play/ in September, every file the Activity streamed was asked for
+  at the site's root and came back 404: "This world could not be downloaded:
+  data/STDmaps/1939.odmap". Discord's URL patch resolves relative addresses
+  against the origin rather than the page, so the same page worked in a browser
+  and every deploy check passed. The page now makes those addresses absolute
+  before Discord's patch sees them, and `packaging/web/discord/relative.test.mjs`
+  runs Discord's real patch against a page at /play/ on every push.
+
 ### War-map timelapse
 
 - Turn History has a new **War map** style beside **Classic**, the flat map it

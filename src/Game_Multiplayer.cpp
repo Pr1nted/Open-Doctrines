@@ -59,6 +59,7 @@
 #include "net/TurnSeal.h"
 #include "net/TurnStore.h"
 #include "net/TurnStoreRunner.h"
+#include "util/Async.h"
 #include "net/WorldSync.h"
 #include "SaveManager.h"
 
@@ -218,7 +219,10 @@ void Game::openMultiplayerMenu() {
                                               : info.nickname + "'s game";
     }
     if (m_mpPortField.empty()) m_mpPortField = "27015";
-    if (m_mpTurnField.empty()) m_mpTurnField = "0";
+    // Long-form (0, no timer) needs orders sealed, and a build without the
+    // sealing code cannot host one; see mpStartHosting. Five minutes there,
+    // so the default is a game it can actually open.
+    if (m_mpTurnField.empty()) m_mpTurnField = turnSealAvailable() ? "0" : "300";
 
     // Asked once, on the way in, so the hub can say how many games are open
     // instead of offering a board that might be empty. It is not polled from
@@ -364,6 +368,15 @@ void Game::mpNote(const std::string& text, bool error) {
 // ------------------------------------------------------------------ actions --
 
 void Game::mpStartHosting() {
+    // Said before anything is registered or opened. A long-form game seals
+    // every player's orders (TurnSeal.h), and a build without mbedTLS has
+    // nothing to seal with, so the key could never be made -- which used to
+    // surface as "could not create the key" after the whole game was set up.
+    // The web build links mbedcrypto for this (OD_WEB_SEAL), so it passes.
+    if (mpTurnSeconds() == 0 && !turnSealAvailable()) {
+        mpNote(T("This build can only host games with timed turns. Set the seconds per turn on the Turns tab."), true);
+        return;
+    }
     AccountClient& account = AccountClient::get();
     if (account.status() != AccountClient::Status::SignedIn) {
         mpNote(T("Please log in to proceed"), true);
@@ -410,6 +423,11 @@ void Game::mpStartHosting() {
         };
 #if defined(OD_NO_THREADS)
         registerServer();   // no threads (DOS): inline, and it fails at once offline
+#elif defined(__EMSCRIPTEN__)
+        // No threads in a browser either, but a network: queued for odasync,
+        // whose request hands the tab back while it waits. Picked up in
+        // updateMultiplayerMenu() exactly as the thread's result is.
+        odasync::run(std::move(registerServer));
 #else
         m_mpRegisterThread = std::thread(std::move(registerServer));
 #endif
@@ -1578,63 +1596,41 @@ void Game::drawMpHub(Vector2 mouse, bool click) {
         y += boardH + 22;
     }
 
-#ifdef __EMSCRIPTEN__
-    // Say it here, before the buttons, rather than letting a player find out by
-    // pressing them. Neither works in a browser, and for two DIFFERENT reasons
-    // that are worth stating separately -- one is a limit of browsers and the
-    // other is unfinished work:
+    // Both builds offer both now. The browser used to be told it could not
+    // host, because NetHost::open() began by binding a listening socket and a
+    // tab cannot accept a connection. It hosts through the relay instead --
+    // everyone, host included, dials out to the account service -- so the
+    // only thing a browser host lacks is the option to listen, which nobody
+    // there could have used anyway. See docs/multiplayer.md.
     //
-    //   Host  a browser tab cannot accept an inbound connection, and
-    //         NetHost::open() begins by binding a listening socket. No amount
-    //         of work on this build changes that; it needs the relay described
-    //         in docs/multiplayer.md, which the host does not use yet.
-    //   Join  WORKS NOW. It needs a signed join ticket, which needs an HTTPS
-    //         call to the account service; httpRequest() has a browser backend
-    //         built on fetch() as of this change, so the button below is real.
-    //
-    // Only the host half is still a limit, so only the host half is said.
-    const int btnW = 260, btnH = 52;
-    const MpButton joinWeb = buttonAt((float)(centerX - btnW / 2), (float)y,
-                                      (float)btnW, (float)btnH, mouse);
-    drawButton(joinWeb, T("Join by code"), 20, Color{40, 52, 68, 230},
-               Color{120, 150, 190, 210});
-    if (click && joinWeb.hovered) {
-        m_mpCodeField.clear();
-        m_mpAddressField.clear();
-        m_mpJoinEntryName.clear();
-        m_mpPage = MpPage::Join;
-        m_mpIpWarningAccepted = false;
-        m_mpFocus = 0;
-    }
-    y += btnH + 18;
-
-    const char* h1 = "A browser tab cannot listen for players, so it cannot host.";
-    const char* h2 = "Join a game someone else is hosting, or host from the desktop build.";
-    DrawText(h1, centerX - MeasureText(h1, 15) / 2, y, 15, Color{150, 160, 180, 255});
-    y += 21;
-    DrawText(h2, centerX - MeasureText(h2, 15) / 2, y, 15, Color{130, 140, 160, 255});
-    y += 21;
-#else
+    // Side by side where there is room for two, stacked on a phone.
     const int btnW = 260, btnH = 52, gap = 16;
-    const MpButton join = buttonAt((float)(centerX - btnW - gap / 2), (float)y,
-                                   (float)btnW, (float)btnH, mouse);
+    const bool stack = GetScreenWidth() < 2 * btnW + gap + 40;
+    const MpButton join = buttonAt(stack ? (float)(centerX - btnW / 2)
+                                         : (float)(centerX - btnW - gap / 2),
+                                   (float)y, (float)btnW, (float)btnH, mouse);
     drawButton(join, T("Join by code"), 20, Color{40, 52, 68, 230}, Color{120, 150, 190, 210});
     if (click && join.hovered) {
+#ifdef __EMSCRIPTEN__
+        m_mpCodeField.clear();
+        m_mpAddressField.clear();
+#endif
         m_mpJoinEntryName.clear();
         m_mpPage = MpPage::Join;
         m_mpIpWarningAccepted = false;
         m_mpFocus = 0;
     }
+    if (stack) y += btnH + gap;
 
-    const MpButton host = buttonAt((float)(centerX + gap / 2), (float)y,
-                                   (float)btnW, (float)btnH, mouse);
+    const MpButton host = buttonAt(stack ? (float)(centerX - btnW / 2)
+                                         : (float)(centerX + gap / 2),
+                                   (float)y, (float)btnW, (float)btnH, mouse);
     drawButton(host, T("Host a game"), 20, Color{44, 62, 50, 230}, Color{130, 190, 140, 210});
     if (click && host.hovered) {
         m_mpPage = MpPage::HostSetup;
         m_mpFocus = 2;
     }
     y += btnH;
-#endif
 
     // The way out.
     //
@@ -2065,22 +2061,55 @@ void Game::drawMpHostSetup(Vector2 mouse, bool click) {
         if (click && CheckCollisionPointRec(mouse, name)) m_mpFocus = 2;
         y += fieldH + 12;
 
-        DrawText(T("Port|the network port the host listens on"), centerX - fieldW / 2, y, 15,
-                 Color{160, 170, 190, 255});
-        DrawText(T("Who can reach it"), centerX - fieldW / 2 + 150, y, 15,
+        // ── WHO CAN REACH IT, AND HOW ──
+        //
+        // One button, three answers, because the page has no room for a fourth
+        // row and they are one question anyway:
+        //
+        //   This computer only   the host listens on loopback; a tunnel the
+        //                        game opens makes it reachable (the default)
+        //   Anyone on my network listens on every interface: a LAN, or a
+        //                        forwarded port
+        //   Through the account  everyone, the host included, dials OUT to the
+        //   service              relay: no port, nothing to install, the code is
+        //                        the whole invite, and the only way in for a
+        //                        player inside a Discord Activity. The game then
+        //                        needs the account service while it runs.
+        //
+        // Listening is the default because game traffic then never touches the
+        // account service -- the decision docs/multiplayer-hosting.md opens
+        // with. The relay used to be a checkbox on the Rules page. A browser
+        // tab cannot listen at all, so there it is the only answer.
+#ifdef __EMSCRIPTEN__
+        m_mpViaRelay = true;
+#endif
+        if (!m_mpViaRelay)
+            DrawText(T("Port|the network port the host listens on"), centerX - fieldW / 2, y, 15,
+                     Color{160, 170, 190, 255});
+        const int reachX = m_mpViaRelay ? 0 : 150;
+        DrawText(T("Who can reach it"), centerX - fieldW / 2 + reachX, y, 15,
                  Color{160, 170, 190, 255});
         y += 19;
-        const Rectangle port{(float)(centerX - fieldW / 2), (float)y, 130.0f, (float)fieldH};
-        drawField(port.x, port.y, port.width, port.height, m_mpPortField, "27015",
-                  m_mpFocus == 3);
-        if (click && CheckCollisionPointRec(mouse, port)) m_mpFocus = 3;
+        if (!m_mpViaRelay) {
+            const Rectangle port{(float)(centerX - fieldW / 2), (float)y, 130.0f, (float)fieldH};
+            drawField(port.x, port.y, port.width, port.height, m_mpPortField, "27015",
+                      m_mpFocus == 3);
+            if (click && CheckCollisionPointRec(mouse, port)) m_mpFocus = 3;
+        }
 
-        const MpButton reach = buttonAt((float)(centerX - fieldW / 2 + 150), (float)y,
-                                        (float)(fieldW - 150), (float)fieldH, mouse);
-        drawButton(reach, m_mpBindAll ? "Anyone on my network"
-                                      : "This computer only (use a tunnel)",
-                   15, Color{34, 40, 52, 230}, Color{100, 120, 150, 200});
-        if (click && reach.hovered) m_mpBindAll = !m_mpBindAll;
+        const MpButton reach = buttonAt((float)(centerX - fieldW / 2 + reachX), (float)y,
+                                        (float)(fieldW - reachX), (float)fieldH, mouse);
+        const char* reachLabel = m_mpViaRelay ? T("Anyone, through the account service (no port)")
+                               : m_mpBindAll  ? "Anyone on my network"
+                                              : "This computer only (use a tunnel)";
+        drawButton(reach, reachLabel, 15, Color{34, 40, 52, 230}, Color{100, 120, 150, 200});
+#ifndef __EMSCRIPTEN__
+        if (click && reach.hovered) {
+            if (m_mpViaRelay)     { m_mpViaRelay = false; m_mpBindAll = false; }
+            else if (m_mpBindAll) { m_mpViaRelay = true;  m_mpBindAll = false; }
+            else                  { m_mpBindAll = true; }
+        }
+#endif
         y += fieldH + 14;
 
         const MpButton fewer = buttonAt((float)(centerX - fieldW / 2), (float)y, 38.0f, 34.0f, mouse);
@@ -2133,7 +2162,7 @@ void Game::drawMpHostSetup(Vector2 mouse, bool click) {
         // Only relevant when bound to loopback. Binding to the network is the
         // other way to be reachable, and offering both at once invites a host
         // to turn on something that does nothing.
-        if (!m_mpBindAll) {
+        if (!m_mpBindAll && !m_mpViaRelay) {
             tunnelSetToolsDir(mpToolsDir());
             const std::vector<TunnelProvider> providers = tunnelProvidersAvailable();
             const bool haveAuto = !providers.empty() && providers[0] != TunnelProvider::Tor &&
@@ -2345,28 +2374,6 @@ void Game::drawMpHostSetup(Vector2 mouse, bool click) {
                  (int)ded.rect.y + 4, 15, Color{200, 205, 215, 255});
         if (click && ded.hovered) m_mpDedicated = !m_mpDedicated;
         y += 30;
-
-        // ── THE ONLY WAY A BROWSER PLAYER CAN GET IN ──
-        //
-        // A listening host is unreachable from a Discord Activity whatever the
-        // player types: the Activity may only talk to the hosts in its URL
-        // mappings, and somebody's home connection is not one of them. Hosting
-        // through the account service puts both ends on the same relay, so
-        // there is no port to forward and the code is the whole invite.
-        const MpButton rel = buttonAt((float)(centerX - fieldW / 2), (float)y, 24.0f, 24.0f, mouse);
-        DrawRectangleRounded(rel.rect, 0.2f, 6,
-                             m_mpViaRelay ? Color{80, 130, 90, 240} : Color{30, 32, 40, 230});
-        DrawRectangleRoundedLines(rel.rect, 0.2f, 6, Color{150, 160, 175, 200});
-        if (m_mpViaRelay) DrawText("x", (int)rel.rect.x + 8, (int)rel.rect.y + 3, 17, WHITE);
-        DrawText(T("Host through the account service"), (int)rel.rect.x + 32,
-                 (int)rel.rect.y + 4, 15, Color{200, 205, 215, 255});
-        if (click && rel.hovered) m_mpViaRelay = !m_mpViaRelay;
-        y += 28;
-        y = drawWrapped("No port to forward and no tunnel, and players join with the "
-                        "code alone. Required for anyone playing in a browser or in "
-                        "Discord. The game then needs the account service for as long "
-                        "as it runs, where a listening host only needs it to start.",
-                        centerX - fieldW / 2, y, fieldW, 13, Color{130, 138, 152, 255}) + 6;
 
         // ── Mail and advisors, for the host who decides them ──
         //

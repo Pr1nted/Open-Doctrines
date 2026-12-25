@@ -4,6 +4,9 @@
 #include <deque>
 #include <mutex>
 #include <thread>
+#if defined(__EMSCRIPTEN__)
+#include "../util/Async.h"
+#endif
 
 namespace {
 
@@ -19,7 +22,7 @@ struct Job {
 
 }  // namespace
 
-struct TurnStoreRunner::Impl {
+struct TurnStoreRunner::Impl : std::enable_shared_from_this<TurnStoreRunner::Impl> {
     mutable std::mutex      mutex;
     std::condition_variable wake;
 
@@ -44,44 +47,59 @@ struct TurnStoreRunner::Impl {
                 job = std::move(jobs.front());
                 jobs.pop_front();
             }
+            runJob(std::move(job));
+        }
+    }
 
-            // A fresh client per job, configured from the snapshot taken when
-            // the job was queued. Reconfiguring a shared one from another
-            // thread mid-request is the kind of race that shows up once a
-            // fortnight and never in a test.
-            TurnStoreClient client;
-            client.configure(job.config);
+    /** The browser's run(): one queued job, from an odasync job of its own. */
+    void runNext() {
+        Job job;
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            if (stopping || jobs.empty()) return;
+            job = std::move(jobs.front());
+            jobs.pop_front();
+        }
+        runJob(std::move(job));
+    }
 
-            TurnStoreResult result;
-            result.kind       = job.kind;
-            result.turnNumber = job.turnNumber;
-            result.psid       = job.psid;
+    void runJob(Job job) {
+        // A fresh client per job, configured from the snapshot taken when
+        // the job was queued. Reconfiguring a shared one from another
+        // thread mid-request is the kind of race that shows up once a
+        // fortnight and never in a test.
+        TurnStoreClient client;
+        client.configure(job.config);
 
-            switch (job.kind) {
-                case TurnStoreResult::Kind::TurnPublished:
-                    result.ok = client.publishTurn(job.turnNumber, job.payload,
-                                                   result.ref, result.error);
-                    break;
-                case TurnStoreResult::Kind::OrdersPublished:
-                    result.ok = client.publishOrders(job.turnNumber, job.psid,
-                                                     job.payload, result.ref,
-                                                     result.error);
-                    break;
-                case TurnStoreResult::Kind::TurnFetched:
-                    result.ref = job.ref;
-                    result.ok  = client.fetchTurn(job.ref, result.payload, result.error);
-                    break;
-                case TurnStoreResult::Kind::OrdersFetched:
-                    result.ref = job.ref;
-                    result.ok  = client.fetchOrders(job.ref, result.payload, result.error);
-                    break;
-            }
+        TurnStoreResult result;
+        result.kind       = job.kind;
+        result.turnNumber = job.turnNumber;
+        result.psid       = job.psid;
 
-            {
-                std::lock_guard<std::mutex> lock(mutex);
-                results.push_back(std::move(result));
-                if (outstanding > 0) outstanding--;
-            }
+        switch (job.kind) {
+            case TurnStoreResult::Kind::TurnPublished:
+                result.ok = client.publishTurn(job.turnNumber, job.payload,
+                                               result.ref, result.error);
+                break;
+            case TurnStoreResult::Kind::OrdersPublished:
+                result.ok = client.publishOrders(job.turnNumber, job.psid,
+                                                 job.payload, result.ref,
+                                                 result.error);
+                break;
+            case TurnStoreResult::Kind::TurnFetched:
+                result.ref = job.ref;
+                result.ok  = client.fetchTurn(job.ref, result.payload, result.error);
+                break;
+            case TurnStoreResult::Kind::OrdersFetched:
+                result.ref = job.ref;
+                result.ok  = client.fetchOrders(job.ref, result.payload, result.error);
+                break;
+        }
+
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            results.push_back(std::move(result));
+            if (outstanding > 0) outstanding--;
         }
     }
 
@@ -93,11 +111,18 @@ struct TurnStoreRunner::Impl {
             outstanding++;
         }
         wake.notify_one();
+#if defined(__EMSCRIPTEN__)
+        // No worker thread in a browser. One odasync job per queued job, each
+        // holding the Impl alive, so a runner destroyed mid-request is not
+        // resumed into. Jobs still run one at a time and in order: odasync
+        // runs its queue from the main loop, one job per pump.
+        odasync::run([self = shared_from_this()] { self->runNext(); });
+#endif
     }
 };
 
-TurnStoreRunner::TurnStoreRunner() : m_impl(new Impl()) {
-#if !defined(OD_NO_THREADS)
+TurnStoreRunner::TurnStoreRunner() : m_impl(std::make_shared<Impl>()) {
+#if !defined(OD_NO_THREADS) && !defined(__EMSCRIPTEN__)
     m_impl->worker = std::thread([this] { m_impl->run(); });
 #endif
     // With no threads there is no worker, and with no network (DOS, the only

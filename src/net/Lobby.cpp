@@ -19,6 +19,9 @@ const char* lobbyDenialText(LobbyDenial d) {
         case LobbyDenial::Banned:
             return "the host has barred you from this game";
         case LobbyDenial::IssuerNotAccepted: return "This server does not accept that account service.";
+        case LobbyDenial::AlreadyHosting:
+            return "You are already in this game: this account is hosting it. "
+                   "To play from another device, host with \"Host only -- I am not playing\".";
     }
     return "";
 }
@@ -78,6 +81,18 @@ LobbyDenial Lobby::admit(uint16_t peerId, const std::string& psid,
     // handle that happens to change.
     for (auto& m : m_members) {
         if (m.psid == psid) {
+            // EXCEPT THE HOST'S OWN SEAT. A psid is account + server, so the
+            // host's account joining from a second tab or device presents the
+            // host's psid -- and this path used to hand it the host's seat. The
+            // host was then a member of nothing: every claim it made answered
+            // "That player is not here", and the two collapsed into one roster
+            // row. The host never reaches this loop to reconnect (its seat is
+            // local and taken in takeHostSeat), so a match on a live host seat
+            // is always a second connection, never the host coming back. One
+            // account holds one seat; a dedicated host holds none, and there
+            // the same account joins as a player normally.
+            if (m_hostPeerId != 0 && m.peerId == m_hostPeerId && m.connected)
+                return LobbyDenial::AlreadyHosting;
             // Any offer aimed at the old handle is dropped rather than
             // silently re-pointed at the new one.
             dropOffers(m.peerId);

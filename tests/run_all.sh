@@ -528,6 +528,9 @@ check "server raylib stubs vs raylib.h" \
 check "tool index" $PY "$root/tools/help.py" --check
 # Regex is banned (CONTRIBUTING.md); a kept one carries the marker comment.
 check "no regex" $PY "$root/tools/check_no_regex.py"
+# A std::thread started in the web build aborts the tab; every one must be shut
+# out of it at compile time, or the work routed through odasync.
+check "no threads in the browser build" $PY "$root/tools/check_threads.py"
 # The updater's asset names, the release workflows' artifacts and the download
 # page's buttons are three hand-kept lists of platforms; this keeps them one.
 check "release names: updater vs workflows vs page" $PY "$root/tools/check_release_names.py"

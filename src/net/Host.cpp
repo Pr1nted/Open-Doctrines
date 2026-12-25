@@ -18,6 +18,10 @@
 #include <mutex>
 #include <random>
 #include <thread>
+#if defined(__EMSCRIPTEN__)
+#include "../util/Async.h"
+#include <emscripten/emscripten.h>
+#endif
 
 namespace {
 
@@ -56,6 +60,16 @@ long long nowSeconds() {
 double nowMonotonic() {
     return std::chrono::duration<double>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// A short wait inside a blocking job. In the browser that job runs on the main
+// thread, so it must hand the thread back rather than spin.
+void napMs(int ms) {
+#if defined(__EMSCRIPTEN__)
+    emscripten_sleep(ms);
+#else
+    std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+#endif
 }
 
 /**
@@ -173,6 +187,19 @@ struct NetHost::Impl {
     std::atomic<bool> relayRecovering{false};
     double relayLostAt = 0.0;
     void keeperLoop();
+    // The keeper's schedule, kept here rather than in keeperLoop's frame so a
+    // browser host -- which has no thread to loop on -- can run the same step
+    // from update(). See keeperStep.
+    double keeperRenewEvery = 12.0 * 3600.0;
+    double keeperLastRenew = 0.0;
+    double keeperNextRelayTry = 0.0;
+    double keeperRelayBackoff = 2.0;
+    void keeperInit();
+    void keeperStep();
+#if defined(__EMSCRIPTEN__)
+    bool   keeperQueued = false;     ///< a step is waiting in odasync, or running
+    double keeperNextAt = 0.0;
+#endif
     bool mintRelayHello(const Config& c, const std::string& code,
                         const std::string& descriptor, std::string& why);
     bool renewSession(const Config& c);
@@ -409,7 +436,7 @@ struct NetHost::Impl {
     static constexpr double kLobbyBroadcastMinGap = 0.25;   // seconds
 };
 
-NetHost::NetHost() : m_impl(std::make_unique<Impl>()) {}
+NetHost::NetHost() : m_impl(std::make_shared<Impl>()) {}
 NetHost::~NetHost() { close(); }
 
 NetHost::Phase NetHost::phase() const { return m_impl->phase.load(); }
@@ -487,6 +514,11 @@ bool NetHost::open(const Config& config) {
     m_impl->abandon.store(false);
 
     m_impl->viaRelay = config.viaRelay;
+#if defined(__EMSCRIPTEN__)
+    // A browser tab cannot accept a connection, so in a browser the relay is
+    // not one way of hosting, it is the only one.
+    m_impl->viaRelay = true;
+#endif
 
     // Bind BEFORE talking to the account service. A port that cannot be opened
     // is the most common way hosting fails, and finding out first means the
@@ -494,7 +526,7 @@ bool NetHost::open(const Config& config) {
     //
     // A relayed host binds nothing: there is no port for anyone to reach, which
     // is the whole point of going that way.
-    if (!config.viaRelay) {
+    if (!m_impl->viaRelay) {
         std::string why;
         if (!m_impl->server.listen(config.port, config.bindAll, why)) {
             if (config.portFallback && config.port != 0 &&
@@ -528,12 +560,18 @@ bool NetHost::open(const Config& config) {
     m_impl->fail("This build cannot host a game.");
     return false;
 #else
-    m_impl->opener = std::thread([impl = m_impl.get()] {
+    // The opener: one blocking pass through the account service. Run on its own
+    // thread on desktop. The browser has none to give it -- constructing a
+    // std::thread there aborts the module -- so it is queued for odasync, which
+    // runs it from the main loop and lets each request hand the tab back to
+    // the browser while it waits.
+    auto openWork = [impl = m_impl.get()] {
         Config c;
         {
             std::lock_guard<std::mutex> lock(impl->mutex);
             c = impl->config;
         }
+
         const bool local = c.issuer.rfind("http://localhost", 0) == 0 ||
                            c.issuer.rfind("http://127.0.0.1", 0) == 0;
 
@@ -603,7 +641,7 @@ bool NetHost::open(const Config& config) {
                 impl->issuerClock.observe(res.serverTime, nowSeconds());
             } else if (attempt < 2) {
                 // One dropped request should not cost somebody their game.
-                std::this_thread::sleep_for(std::chrono::milliseconds(400));
+                napMs(400);
             }
         }
         if (parsed.empty()) {
@@ -647,8 +685,17 @@ bool NetHost::open(const Config& config) {
 
         impl->phase.store(Phase::Live);
         impl->push({NetHostEvent::Kind::Opened, 0, code, {}});
-    });
+    };
+#if defined(__EMSCRIPTEN__)
+    // The job holds the Impl alive: closing the host while a request is in
+    // flight must not leave the job to resume into freed memory. The keeper
+    // has no thread either; update() queues its steps. See keeperStep.
+    odasync::run([self = m_impl, openWork] { openWork(); });
+    m_impl->keeperInit();
+#else
+    m_impl->opener = std::thread(openWork);
     m_impl->keeper = std::thread([impl = m_impl.get()] { impl->keeperLoop(); });
+#endif
     return true;
 #endif
 }
@@ -772,61 +819,71 @@ bool NetHost::Impl::renewSession(const Config& c) {
     return true;
 }
 
-void NetHost::Impl::keeperLoop() {
+void NetHost::Impl::keeperInit() {
     // How often the descriptor is renewed. Half its 24-hour life, so a single
     // failed attempt still leaves a whole retry before joins start failing.
     // The environment override exists for tests, which cannot wait 12 hours.
-    double renewEvery = 12.0 * 3600.0;
+    keeperRenewEvery = 12.0 * 3600.0;
     if (const char* e = std::getenv("OD_SESSION_RENEW_SECONDS")) {
         const double v = std::atof(e);
-        if (v >= 1.0) renewEvery = v;
+        if (v >= 1.0) keeperRenewEvery = v;
     }
-    double lastRenew = nowMonotonic();
-    double nextRelayTry = 0.0;
-    double relayBackoff = 2.0;
+    keeperLastRenew = nowMonotonic();
+    keeperNextRelayTry = 0.0;
+    keeperRelayBackoff = 2.0;
+}
 
+void NetHost::Impl::keeperLoop() {
+    keeperInit();
     while (!abandon.load()) {
         std::this_thread::sleep_for(std::chrono::milliseconds(250));
         if (abandon.load()) return;
         const Phase p = phase.load();
         if (p == Phase::Closed) return;
         if (p != Phase::Live && !relayRecovering.load()) continue;
+        keeperStep();
+    }
+}
 
-        Config c;
-        std::string currentCode, desc;
-        {
+// One pass of the keeper: renew the descriptor if it is due, and re-mint the
+// relay ticket if the relay socket was lost. Blocking -- both are round trips
+// to the account service -- so it runs on the keeper thread on desktop and as
+// an odasync job in the browser, never on the frame.
+void NetHost::Impl::keeperStep() {
+    Config c;
+    std::string currentCode, desc;
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        c = config;
+        currentCode = code;
+        desc = descriptor;
+    }
+    const double now = nowMonotonic();
+
+    if (now - keeperLastRenew >= keeperRenewEvery) {
+        // A failure is retried in ten minutes rather than a whole period.
+        keeperLastRenew = renewSession(c) ? now : now - keeperRenewEvery + 600.0;
+    }
+
+    if (relayWanted.load() && now >= keeperNextRelayTry) {
+        std::string why;
+        // The descriptor may be the reason the relay refused us: renew it
+        // first when it is old, so a server that lost its relay on day two
+        // does not retry forever with a ticket for a dead descriptor.
+        if (now - keeperLastRenew > 6.0 * 3600.0 && renewSession(c)) {
+            keeperLastRenew = now;
             std::lock_guard<std::mutex> lock(mutex);
-            c = config;
             currentCode = code;
             desc = descriptor;
         }
-        const double now = nowMonotonic();
-
-        if (now - lastRenew >= renewEvery) {
-            // A failure is retried in ten minutes rather than a whole period.
-            lastRenew = renewSession(c) ? now : now - renewEvery + 600.0;
-        }
-
-        if (relayWanted.load() && now >= nextRelayTry) {
-            std::string why;
-            // The descriptor may be the reason the relay refused us: renew it
-            // first when it is old, so a server that lost its relay on day two
-            // does not retry forever with a ticket for a dead descriptor.
-            if (now - lastRenew > 6.0 * 3600.0 && renewSession(c)) {
-                lastRenew = now;
-                std::lock_guard<std::mutex> lock(mutex);
-                currentCode = code;
-                desc = descriptor;
-            }
-            if (mintRelayHello(c, currentCode, desc, why)) {
-                relayWanted.store(false);
-                relayBackoff = 2.0;
-            } else {
-                // Backed off to a minute: the service may be redeploying, and
-                // hammering it would only make that slower.
-                nextRelayTry = now + relayBackoff;
-                relayBackoff = std::min(60.0, relayBackoff * 2.0);
-            }
+        if (mintRelayHello(c, currentCode, desc, why)) {
+            relayWanted.store(false);
+            keeperRelayBackoff = 2.0;
+        } else {
+            // Backed off to a minute: the service may be redeploying, and
+            // hammering it would only make that slower.
+            keeperNextRelayTry = now + keeperRelayBackoff;
+            keeperRelayBackoff = std::min(60.0, keeperRelayBackoff * 2.0);
         }
     }
 }
@@ -842,6 +899,27 @@ void NetHost::update() {
 
     impl.server.update();
     impl.pumpRelay();
+
+#if defined(__EMSCRIPTEN__)
+    // The keeper, without a thread: a step every quarter second, queued for
+    // odasync rather than run here, because both of its jobs are round trips
+    // and update() is called from deep enough in the frame that unwinding
+    // from it is the thing Async.h says not to do.
+    {
+        const double now = nowMonotonic();
+        const Phase kp = impl.phase.load();
+        if (!impl.keeperQueued && now >= impl.keeperNextAt &&
+            (kp == Phase::Live || impl.relayRecovering.load())) {
+            impl.keeperNextAt = now + 0.25;
+            impl.keeperQueued = true;
+            odasync::run([self = m_impl] {
+                if (!self->abandon.load() && self->phase.load() != Phase::Closed)
+                    self->keeperStep();
+                self->keeperQueued = false;
+            });
+        }
+    }
+#endif
 
     WsServerEvent e;
     while (impl.server.nextEvent(e)) {

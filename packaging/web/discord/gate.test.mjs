@@ -56,6 +56,7 @@ function boot({ search = '?frame_id=f1&instance_id=i1', sdk = 'ok',
             // The paste bridge subscribes here at load, same as the beacon
             // does on window. Recorded so a test can assert it.
             addEventListener: (ev, fn) => log.listeners.push('document:' + ev),
+            baseURI: 'https://' + PROXY_HOST + '/play/' + search,
         },
         // The usage beacon posts through this on pagehide. It is never called
         // at load -- only registering is -- but a stub that lacks it would
@@ -68,6 +69,10 @@ function boot({ search = '?frame_id=f1&instance_id=i1', sdk = 'ok',
         // page, not a broken gate. Recorded rather than swallowed, so a test
         // can assert what the prologue subscribes to.
         addEventListener: (ev, fn) => log.listeners.push(ev),
+        // odKeepRelativeUrls wraps these after the SDK's patch, so a page
+        // without them fails setup -- a fake-page gap, not a gate bug.
+        fetch: () => Promise.resolve(),
+        XMLHttpRequest: function () {},
         addRunDependency: (n) => log.deps.push('+' + n),
         removeRunDependency: (n) => log.deps.push('-' + n),
         window: {},

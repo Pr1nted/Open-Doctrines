@@ -486,6 +486,34 @@ function odLoadScript(src) {
   });
 }
 
+// ── A RELATIVE URL IS RELATIVE TO THE PAGE, WHICH DISCORD'S PATCH FORGETS ──
+//
+// patchUrlMappings resolves every URL against the ORIGIN (its Tn() is
+// `new URL(u, protocol + '//' + host)`), not against the page. While the game
+// sat at the root the two were the same. Since it moved to /play/, every
+// streamed file -- "data/STDmaps/1939.odmap", the music, the AI model -- was
+// asked for at /data/... inside Discord and answered 404, while the same page
+// opened in a browser worked. Players saw "This world could not be
+// downloaded" and the deploy's checks, which fetch from outside, all passed.
+//
+// Installed AFTER the SDK's patch so it runs first: the URL is made absolute
+// against document.baseURI, and the SDK's wrapper then sees nothing relative
+// to misplace. A Request already carries an absolute URL; only strings need
+// it. packaging/web/discord/relative.test.mjs runs this against the real SDK.
+function odKeepRelativeUrls(w) {
+  var abs = function (u) {
+    return typeof u === 'string' ? new URL(u, w.document.baseURI).toString() : u;
+  };
+  var fetchPatched = w.fetch;
+  w.fetch = function (input, init) { return fetchPatched(abs(input), init); };
+  var openPatched = w.XMLHttpRequest.prototype.open;
+  w.XMLHttpRequest.prototype.open = function (method, url) {
+    var args = Array.prototype.slice.call(arguments);
+    args[1] = abs(url);
+    return openPatched.apply(this, args);
+  };
+}
+
 function odDiscordSetup() {
   if (!odActivity.mappings.length)
     return Promise.reject(new Error('this build has no account service to map'));
@@ -504,6 +532,7 @@ function odDiscordSetup() {
       throw new Error('discord-sdk.js loaded but exported nothing usable');
     // Before anything asks for a socket or a URL, and before main() runs.
     api.patchUrlMappings(odActivity.mappings);
+    odKeepRelativeUrls(window);
     window.odDiscordPatched = true;
     var sdk = new api.DiscordSDK(odActivity.clientId);
     window.odDiscordSdk = sdk;

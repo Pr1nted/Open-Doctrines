@@ -796,7 +796,7 @@ void GameUpdates::beginUpdate() {
     s.stage = Stage::Downloading;
     s.percent = 0;
     setStatus(s);
-#if defined(OD_NO_THREADS)
+#if defined(OD_NO_THREADS) || defined(__EMSCRIPTEN__)
     runUpdate();   // fails at once: see below
 #else
     std::thread([this]() { runUpdate(); }).detach();
@@ -804,8 +804,11 @@ void GameUpdates::beginUpdate() {
 }
 
 void GameUpdates::runUpdate() {
-#if defined(OD_NO_THREADS)
-    // Never reached: check() finds nothing to update to without a network.
+#if defined(OD_NO_THREADS) || defined(__EMSCRIPTEN__)
+    // Never reached: check() finds nothing to update to without a network,
+    // and a browser is updated by its page, not by this (canSelfInstall()).
+    // Shut out at compile time all the same -- the body starts two threads,
+    // which abort the web build (tools/check_threads.py).
     Status s = status();
     s.stage = Stage::Failed;
     s.error = "this build cannot download updates";

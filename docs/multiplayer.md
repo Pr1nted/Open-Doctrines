@@ -6,7 +6,7 @@ list at the bottom says what is not built.
 
 ## The shape of it
 
-**Players dial out. The host listens.**
+**Players dial out. The host listens -- or, if it chooses, dials out too.**
 
 ```
   player ─┐
@@ -18,30 +18,50 @@ list at the bottom says what is not built.
                               Worker + KV: accounts, nicknames, badges, tokens
 ```
 
-A joiner needs no router configuration and can be a browser tab. A host binds a
-socket (`NetHost::open` -> `WsServer::listen`) and is reachable either by a
-forwarded port, a LAN address, or — the intended path — a tunnel the game can
-install and open for itself, so the host does not configure anything either.
-See [multiplayer-hosting.md](multiplayer-hosting.md).
+A joiner needs no router configuration and can be a browser tab. By default a
+host binds a socket (`NetHost::open` -> `WsServer::listen`) and is reachable by
+a forwarded port, a LAN address, or a tunnel the game can install and open for
+itself. See [multiplayer-hosting.md](multiplayer-hosting.md), which also says
+why this is the default: game traffic stays off the account service.
 
-**Hosting therefore needs a desktop build.** A browser cannot accept an inbound
-connection, so the web build can join a game and cannot start one.
+### Hosting through the relay
 
-### The relay that is not wired up
+`net/src/lobby/LobbyDO.ts` is the other shape: everyone, the host included,
+dials **out** to a Durable Object that forwards bytes between them. The host
+has used it since 1.2.0a (`NetHost::Config::viaRelay`, `pumpRelay` in
+`Host.cpp`), and it is one of the three answers to **Who can reach it** on the
+host screen's first page:
 
-`net/src/lobby/LobbyDO.ts` implements a different and better shape — everyone,
-including the host, dialling **out** to a Durable Object that forwards bytes
-between them. Its header still describes the game that way. That relay is
-deployed and works; the C++ host simply never adopted it and listens instead.
+- **This computer only (use a tunnel)** (desktop default) and **Anyone on my
+  network**. The host listens. The account service is needed to open the
+  session and never again.
+- **Anyone, through the account service (no port).** No port, nothing to
+  install, and the code is the whole invite. The only way in for a player
+  inside a Discord Activity. The relay authenticates joiners, so the game runs
+  only while the account service is reachable.
 
-The difference is worth knowing before reading either side:
+**A browser hosts through the relay, and only through it.** A tab cannot accept
+a connection, so the web build offers no choice. What made browser hosting
+impossible before was not the transport -- `WebSocket`, which `WsWeb.cpp`
+implements, is all a relayed host needs -- but threads: `NetHost::open` started
+an opener and a keeper `std::thread`, and constructing one in the
+single-threaded web build aborts the module. In a browser those run as
+`odasync` jobs instead (`src/util/Async.h`), as do server registration and the
+long-form turn store (`TurnStoreRunner`), each holding its owner alive with a
+`shared_ptr` so closing mid-request cannot resume into freed memory.
 
-- the tunnel exists **because** the host listens. Adopting the relay would
-  remove the cloudflared install path from hosting on every platform.
-- browser hosting is impossible under the current shape and straightforward
-  under the relay's, because `WebSocket` — the class `Session` already uses,
-  and which `WsWeb.cpp` already implements for browsers — is all a relay host
-  would need.
+A browser host can run a **long-form** game. Long-form seals every player's
+orders (`TurnSeal.h`) with mbedTLS's AES-GCM, and the web build links
+`MbedTLS::mbedcrypto` (`OD_WEB_SEAL`) so the same `TurnSeal.cpp` runs in both;
+its randomness comes from `/dev/urandom`, which emscripten backs with
+`crypto.getRandomValues`. WebCrypto was the alternative, but it is
+asynchronous and would have been a second implementation of the format to keep
+in step with the first. `mpStartHosting` still refuses long-form on any build
+where `turnSealAvailable()` is false.
+
+A joiner whose account is the one hosting is refused (`AlreadyHosting`): both
+carry the same psid, and the reconnect path would otherwise hand them the
+host's seat.
 
 Whichever is used, the relay is deliberately stupid: it never parses a game
 payload. Game rules live in the C++ host, in one place, where they are

@@ -371,7 +371,7 @@ void testDenialsAllSpeak() {
         LobbyDenial::NoSuchCountry, LobbyDenial::NoSuchPeer, LobbyDenial::NotYours,
         LobbyDenial::HostOnly, LobbyDenial::SelfSwap, LobbyDenial::NoOffer,
         LobbyDenial::SessionFull, LobbyDenial::GameInProgress,
-        LobbyDenial::IssuerNotAccepted,
+        LobbyDenial::IssuerNotAccepted, LobbyDenial::Banned, LobbyDenial::AlreadyHosting,
     };
     bool allSpeak = true;
     for (auto d : all) if (std::string(lobbyDenialText(d)).empty()) allSpeak = false;
@@ -379,6 +379,42 @@ void testDenialsAllSpeak() {
     check("and None says nothing", std::string(lobbyDenialText(LobbyDenial::None)).empty());
 }
 
+
+// The host's account joining its own game from a second tab or device. A psid
+// is account + server, so the second connection presents the host's psid, and
+// the reconnect path used to give it the host's seat: the host then belonged to
+// nothing and every claim it made was "That player is not here". Found by
+// hosting from a browser against the real account service, Dec 2026.
+void testHostsOwnAccountJoining() {
+    printf("\n=== the host's own account joining ===\n");
+
+    Lobby l = makeLobby();
+    const uint16_t host = join(l, "same-account", "Hosty");
+    l.setHost(host);
+    check("the host is seated", host != 0);
+
+    const uint16_t second = g_nextRelayId++;
+    check("a second connection on the host's account is refused",
+          l.admit(second, "same-account", "Hosty", "", kOfficial, true)
+              == LobbyDenial::AlreadyHosting);
+    check("and does not take the host's seat",
+          l.find(host) != nullptr && l.find(second) == nullptr);
+    check("so the host can still claim a country",
+          l.claimCountry(host, 40) == LobbyDenial::None);
+    check("and the roster still has one row for it", l.members().size() == 1);
+
+    // An ordinary player reconnecting is untouched by this.
+    const uint16_t a = join(l, "a", "Alice");
+    l.disconnect(a);
+    check("a returning player still gets their seat back", rejoin(l, "a", "Alice") != 0);
+
+    // A dedicated host holds no seat (Host.cpp gives it 0xFFFF), and there the
+    // same account playing from another device is the whole point.
+    Lobby d = makeLobby();
+    d.setHost(0xFFFF);
+    check("with a dedicated host, its account joins as a player",
+          join(d, "same-account", "Hosty") != 0);
+}
 
 // -------------------------------------------------------------- turn loop ----
 
@@ -604,6 +640,7 @@ int main() {
     testSpectatorsHoldNothing();
     testStartRequiresEveryone();
     testDenialsAllSpeak();
+    testHostsOwnAccountJoining();
     testTurnClock();
     testResolution();
     testAbsentPolicy();

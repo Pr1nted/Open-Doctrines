@@ -14717,9 +14717,10 @@ void AISystem::runLearningWork() {
         }
     }
     } else {
-#if defined(OD_NO_THREADS)
+#if defined(OD_NO_THREADS) || defined(__EMSCRIPTEN__)
         // Never reached (learningThreads() is 1), and must not compile: a
-        // library with no threads has no std::thread to start.
+        // library with no threads has no std::thread to start, and in a
+        // browser starting one aborts the tab (tools/check_threads.py).
         runRange(0, m_work.size(), m_scratch[0]);
 #else
         std::vector<std::thread> pool;
