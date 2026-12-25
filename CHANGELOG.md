@@ -41,6 +41,22 @@
   before Discord's patch sees them, and `packaging/web/discord/relative.test.mjs`
   runs Discord's real patch against a page at /play/ on every push.
 
+### Maintenance
+
+- Text is drawn one way. The 30 calls to the older `drawHybridText`, whose
+  glyphs ran a pixel wider each than `MeasureText` measured them, now use the
+  same `DrawText` as the rest of the game, so labels fit the width they were
+  laid out for (the mod list's version lines were visibly uneven).
+- `docs/env-vars.md` lists every `OD_*` environment variable the code reads,
+  what each does and where, and `tools/check_env_vars.py` fails the suite when
+  one is added without a row. There was no list before.
+- Fifteen AI experiment switches that were off and measured as losses were
+  removed, with their reasoning kept as comments. The AI makes the same
+  decisions as before: its decision hash is unchanged.
+- The sector tax book (`src/SpecTaxBook.h`) is the first piece of state moved
+  out of `Game` into a class of its own, with a test that needs no world
+  loaded (`SpecTaxBookTest`).
+
 ### War-map timelapse
 
 - Turn History has a new **War map** style beside **Classic**, the flat map it

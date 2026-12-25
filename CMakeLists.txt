@@ -4304,6 +4304,10 @@ add_executable(DateSystemsTest EXCLUDE_FROM_ALL
     src/DateSystems.cpp)
 target_include_directories(DateSystemsTest PRIVATE src)
 
+# The sector tax book (src/SpecTaxBook.h), header-only, without a Game.
+add_executable(SpecTaxBookTest EXCLUDE_FROM_ALL tests/spec_tax_book_test.cpp)
+target_include_directories(SpecTaxBookTest PRIVATE src)
+
 add_executable(MonumentsTest EXCLUDE_FROM_ALL
     tests/monuments_test.cpp
     src/Monuments.cpp

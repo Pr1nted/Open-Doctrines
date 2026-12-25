@@ -2876,7 +2876,6 @@ public:
 
     // ── Training progress feed (cheap, for the trainer dashboard) ──
     struct TrainStats {
-        int withdrawsOrdered = 0;       ///< battles pulled out of; see withdrawReflex
         /// Behavioural cloning: how often the teacher was consulted, and how
         /// often the policy already agreed with it. The agreement rate is the
         /// evidence that cloning is doing something -- see the note on
@@ -4786,20 +4785,11 @@ private:
     // Province count at the END of last turn, so "did I just lose ground?" is
     // answerable from a single turn's stats.
     std::unordered_map<int, int> m_prevProvinces;
-    // The turn each country last lost a province; m_stats is rebuilt every
-    // turn, so it lives beside m_prevProvinces. See losingGround().
-    std::unordered_map<int, int> m_lastLossTurn;
     // cid -> the turn its current, unbroken run of being at war began. Erased
     // the moment it is at peace, so the entry always describes ONE war period
     // and Experience::warTurns is its age. Maintained in beginTurn only:
     // refreshStats runs twice a turn and counting there would double.
     std::unordered_map<int, int> m_warSince;
-    // cid -> province count at the moment its current war began, snapshotted
-    // beside m_warSince. The stalled-war reflex (OD_STALL_SUE) reads it to tell a
-    // war a country is LOSING ground in from one it is holding or winning: the
-    // journals (477-479) traced France bleeding provinces to a small opponent for
-    // ~90 turns while its one war slot stayed full. Erased with m_warSince.
-    std::unordered_map<int, int> m_provAtWarStart;
     // (defender<<20 | attacker) -> how many times that asker has begged a
     // costless ceasefire while this country was plainly winning. The winning
     // guard (OD_CEASEFIRE_WINNING) lets the head answer the first and refuses
@@ -5720,12 +5710,10 @@ private:
                                int targetPid, long long committed) const;
     /// Which kind of soldier to raise now; see OD_TROOP_KINDS.
     TroopType chooseTroopType(int cid) const;
-    void withdrawReflex(int cid);
     void callToArmsReflex(int cid);
     float siegeEarmark(int cid) const;
     bool besieged(const CountryStat& st) const;
     bool underSiege(int cid) const;
-    bool losingGround(int cid) const;
     /** Buys the fort the economy head never buys. See the definition. */
     void fortifyReflex(int cid);
     /**
@@ -5770,16 +5758,6 @@ private:
      * bankruptcy cascade, which is the thing this exists to avoid.
      */
     static constexpr double AI_AUSTERITY_RUNWAY_TURNS = 8.0;
-
-    /** LOSING GROUND: a province was lost within this many turns. While it
-     *  holds, no action may add per-turn upkeep -- the income that would pay
-     *  for it is the thing being taken. Norway, 1939, one rushing neighbour
-     *  (seed 20260801): income 48 -> 13 in four turns while the politics head
-     *  added 12 of doctrine upkeep and 7.5 of minority programmes against a
-     *  projected budget; bankrupt at turn 5, minority cut, rebellion, East and
-     *  Central Norway seceded. Without those two additions the books balance
-     *  (expenses 11 against income 13) and the cascade never starts. */
-    static constexpr int    AI_LOSS_FREEZE_TURNS = 8;
 
     /** A campaign commits this share of the national army to one target,
      *  for this many turns, and only against a target the ordinary attack

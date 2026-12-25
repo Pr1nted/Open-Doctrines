@@ -26,9 +26,9 @@
  *
  * Anything else is drawn glyph by glyph out of the atlas built from the active
  * language (see od::i18n::glyphs), with one advance calculation shared between
- * drawing and measuring -- the older drawHybridText has its own, a pixel wider
- * per glyph than MeasureText's, which is exactly the kind of drift that puts a
- * translated label half over the button beside it.
+ * drawing and measuring. The older Game::drawHybridText had its own, a pixel
+ * wider per glyph than MeasureText's -- exactly the drift that puts a
+ * translated label half over the button beside it -- and was removed.
  */
 namespace odText {
 

@@ -2228,8 +2228,8 @@ void Game::installModBridges() {
     // ── UI ── the three things the mod host cannot do without raylib ──────────
     ModUiBridge ui;
 
-    // Measured with drawHybridText's own font, so a mod centring a string gets
-    // the width the game will actually draw and not an estimate.
+    // MeasureText and DrawText are the same odText pair (i18n/Text.h), so a
+    // mod centring a string gets the width the game will actually draw.
     ui.measureText = [](const std::string& t, int size) -> uint32_t {
         return (uint32_t)MeasureText(t.c_str(), size);
     };
@@ -2352,7 +2352,7 @@ void Game::drawModPanels() {
             if (c.kind == ModDrawCmd::Rect) {
                 DrawRectangle((int)cx, (int)cyy, c.w, c.h, colorFromRGBA(c.rgba));
             } else if (c.kind == ModDrawCmd::Text) {
-                drawHybridText((int)cx, (int)cyy, c.fontSize, c.text.c_str(),
+                DrawText(c.text.c_str(), (int)cx, (int)cyy, c.fontSize,
                                colorFromRGBA(c.rgba));
             } else if (c.kind == ModDrawCmd::Line) {
                 DrawLineEx({cx, cyy}, {p.x + (float)c.x2, (float)cy + (float)c.y2},
@@ -2375,8 +2375,7 @@ void Game::drawModPanels() {
                                                : Color{40, 45, 65, 255});
                 DrawRectangleRoundedLines(b, 0.2f, 6, Color{90, 95, 125, 255});
                 int tw = MeasureText(c.text.c_str(), 13);
-                drawHybridText((int)(cx + (c.w - tw) / 2), (int)(cyy + (c.h - 13) / 2),
-                               13, c.text.c_str(), WHITE);
+                DrawText(c.text.c_str(), (int)(cx + (c.w - tw) / 2), (int)(cyy + (c.h - 13) / 2), 13, WHITE);
             }
         }
         EndScissorMode();
@@ -2515,7 +2514,7 @@ void Game::drawModsMenuBody() {
 
         float textX = tx + thumb + 14;
         std::string name = e.manifestValid ? e.manifest.name : e.fileName;
-        drawHybridText((int)textX, (int)row.y + 10, 22, name.c_str(),
+        DrawText(name.c_str(), (int)textX, (int)row.y + 10, 22,
                        e.state == ModState::Failed ? Color{230, 150, 140, 255} : WHITE);
 
         std::string sub;
@@ -2526,7 +2525,7 @@ void Game::drawModsMenuBody() {
         } else {
             sub = e.fileName;
         }
-        drawHybridText((int)textX, (int)row.y + 38, 13, sub.c_str(), Color{155, 155, 168, 255});
+        DrawText(sub.c_str(), (int)textX, (int)row.y + 38, 13, Color{155, 155, 168, 255});
 
         std::string status = modStateName(e.state);
         if (e.state == ModState::PendingReload)
@@ -2538,7 +2537,7 @@ void Game::drawModsMenuBody() {
         else if (e.state == ModState::Failed)   sc = Color{225, 110, 100, 255};
         else if (e.state == ModState::Disabled) sc = Color{130, 130, 140, 255};
         if (status.size() > 96) status.resize(96);
-        drawHybridText((int)textX, (int)row.y + 58, 13, status.c_str(), sc);
+        DrawText(status.c_str(), (int)textX, (int)row.y + 58, 13, sc);
 
         // Badges, left to right after the status line. A conflict the host
         // OBSERVED is shown even while the mod runs: it is not grounds to
@@ -2701,7 +2700,7 @@ void Game::drawModAdvanced() {
                               Color{70, 70, 100, 220});
 
     std::string t = "Permissions — " + (e.manifestValid ? e.manifest.name : e.fileName);
-    drawHybridText(x + 24, y + 20, 22, t.c_str(), accent);
+    DrawText(t.c_str(), x + 24, y + 20, 22, accent);
     DrawText(T("Only what the mod requested can be granted."), x + 24, y + 50, 13,
              Color{150, 150, 160, 255});
 
@@ -2731,7 +2730,7 @@ void Game::drawModAdvanced() {
 
         Rectangle b = pl.toggle(i);
         Color labelCol = requested ? WHITE : Color{95, 95, 105, 255};
-        drawHybridText(pl.labelX(i), (int)b.y + 5, 14, label.c_str(), labelCol);
+        DrawText(label.c_str(), pl.labelX(i), (int)b.y + 5, 14, labelCol);
 
         bool locked = !requested || bit == MODULE_CORE;
         bool bh = !locked && CheckCollisionPointRec(mouse, b);
@@ -2754,7 +2753,7 @@ void Game::drawModAdvanced() {
     ry += 6;
     DrawLine(x + 24, ry, x + w - 24, ry, Color{60, 60, 80, 200});
     ry += 12;
-    drawHybridText(x + 28, ry, 16, "Conflicts", accent);
+    DrawText("Conflicts", x + 28, ry, 16, accent);
     ry += 26;
 
     int shown = 0;
@@ -2784,7 +2783,7 @@ void Game::drawModAdvanced() {
             std::string label = other.manifest.name;
             if (label.size() > 26) label.resize(26);
             label += declared ? "  (declared)" : "  (observed)";
-            drawHybridText(x + 28, ry + 5, 14, label.c_str(),
+            DrawText(label.c_str(), x + 28, ry + 5, 14,
                            bridgedPair || overridden ? Color{150, 150, 160, 255}
                                                      : Color{255, 200, 130, 255});
 
@@ -2833,8 +2832,7 @@ void Game::drawModDeleteConfirm() {
     DrawRectangleRoundedLines({(float)x, (float)y, (float)w, (float)h}, 0.06f, 10,
                               Color{70, 70, 100, 220});
     DrawText(T("Delete this mod?"), x + 24, y + 22, 22, WHITE);
-    drawHybridText(x + 24, y + 58, 15,
-                   (e.manifestValid ? e.manifest.name : e.fileName).c_str(),
+    DrawText((e.manifestValid ? e.manifest.name : e.fileName).c_str(), x + 24, y + 58, 15,
                    Color{190, 190, 200, 255});
     DrawText(T("The .odmod file is removed from disk."), x + 24, y + 82, 13,
              Color{150, 150, 160, 255});

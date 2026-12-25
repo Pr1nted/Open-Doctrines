@@ -2450,21 +2450,21 @@ void Game::drawMapBrowserBody() {
             }
         }
 
-        // Clip region for text (per-character hybrid rendering via drawHybridText)
+        // Clip region for text (DrawText draws non-ASCII from the Unicode atlas)
         BeginScissorMode(textAreaX, textAreaY, textAreaW, textAreaH);
         int textY = textAreaY - m_licenseScroll * lineH;
         size_t pos = ledger ? licenseText.size() : 0;   // the reflowed lines instead
         if (ledger)
             for (size_t li = 0; li < reflowed.size(); ++li, textY += lineH)
                 if (textY > textAreaY - lineH && textY < textAreaY + textAreaH)
-                    drawHybridText(textAreaX, textY, fontSize, reflowed[li].c_str(), odSheet::kInk);
+                    DrawText(reflowed[li].c_str(), textAreaX, textY, fontSize, odSheet::kInk);
         while (pos < licenseText.size()) {
             size_t remaining = licenseText.size() - pos;
             if (remaining == 0) break;
             size_t lineLen = std::min(remaining, (size_t)charsPerLine);
             size_t nl = licenseText.find('\n', pos);
             if (nl != std::string::npos && nl - pos < lineLen) {
-                drawHybridText(textAreaX, textY, fontSize, licenseText.substr(pos, nl - pos).c_str(), ledger ? odSheet::kInk : LIGHTGRAY);
+                DrawText(licenseText.substr(pos, nl - pos).c_str(), textAreaX, textY, fontSize, ledger ? odSheet::kInk : LIGHTGRAY);
                 pos = nl + 1;
                 textY += lineH;
                 continue;
@@ -2472,7 +2472,7 @@ void Game::drawMapBrowserBody() {
             size_t end = pos + lineLen;
             size_t space = licenseText.rfind(' ', end);
             if (space != std::string::npos && space > pos) end = space;
-            drawHybridText(textAreaX, textY, fontSize, licenseText.substr(pos, end - pos).c_str(), ledger ? odSheet::kInk : LIGHTGRAY);
+            DrawText(licenseText.substr(pos, end - pos).c_str(), textAreaX, textY, fontSize, ledger ? odSheet::kInk : LIGHTGRAY);
             pos = (space != std::string::npos && space > pos) ? space + 1 : end;
             textY += lineH;
         }

@@ -819,12 +819,8 @@ AISystem::attackCandidates(int cid) const {
             // that this margin cannot carry the correction while it is also the
             // divisor for force size. Anyone fixing it properly should separate
             // the two uses FIRST, then re-apply the supply term to the gate
-            // alone.
-            static const bool supplyMargin = OD_ENV("OD_SUPPLY_MARGIN") &&
-                                             atoi(OD_ENV("OD_SUPPLY_MARGIN")) != 0;
-            const float atkSup = supplyMargin ? g.supplyFactor(cid, nid)    : 1.0f;
-            const float defSup = supplyMargin ? g.supplyFactor(nOwner, nid) : 1.0f;
-            float margin = (def * defSup) > 0 ? (atk * atkSup) / (def * defSup) : 10.0f;
+            // alone. (The switch, OD_SUPPLY_MARGIN, was removed in Dec 2026.)
+            float margin = def > 0 ? atk / def : 10.0f;
             // Both sides above the frontage: the resolver's comparison is the
             // modifiers alone, and numbers -- ours or a reinforcement's --
             // cannot change it. A margin over 1.0 is then a certain carry, so
@@ -963,16 +959,9 @@ AISystem::attackCandidates(int cid) const {
             // ratio, which is the separation journal 443 said was required. It
             // simply does not pay. Anyone reopening this needs a different
             // reason than "the margin should be accurate", because that reason
-            // has now been tried on both sides of the split.
-            static const bool supplyGate = OD_ENV("OD_SUPPLY_GATE") &&
-                                           atoi(OD_ENV("OD_SUPPLY_GATE")) != 0;
-            float gateMargin = margin;
-            if (supplyGate) {
-                const float aS = g.supplyFactor(cid, nid);
-                const float dS = g.supplyFactor(nOwner, nid);
-                if (dS > 0.0f) gateMargin = margin * (aS / dS);
-            }
-            if (gateMargin <= 1.05f) continue;   // the winnability bar
+            // has now been tried on both sides of the split. (The switch,
+            // OD_SUPPLY_GATE, was removed in Dec 2026.)
+            if (margin <= 1.05f) continue;   // the winnability bar
             slot.cands.push_back({fromPid, nid, nOwner, margin, fromAlly, myG, defG,
                                   (int)fort,
                                   ind != g.m_provinceIndustry.end()
@@ -1105,9 +1094,6 @@ const Policy* AISystem::enactablePolicy(int cid) const {
     Game& g = *m_g;
     const Country* c = g.m_countries.getCountry(cid);
     if (!c || g.m_allPolicies.empty()) return nullptr;
-    // No new upkeep while the map moves against us: the projection below
-    // still counts the provinces about to be lost. See AI_LOSS_FREEZE_TURNS.
-    if (losingGround(cid)) { ++s_enactGate[0]; return nullptr; }
     const CountryIncomeSnapshot inc = g.projectIncome(cid, planHorizon());
     // Both numbers come from Game, which owns the share and the bank. This
     // gate is what [ENACTGATE] showed refusing 53.0% of asks, so it is also
@@ -2195,14 +2181,8 @@ void AISystem::beginTurn() {
         auto w = m_warWith.find(cid);
         if (w != m_warWith.end() && !w->second.empty()) {
             m_warSince.emplace(cid, m_turn);
-            // Snapshot the ground held at war's start, once, beside the age. The
-            // stalled-war reflex compares it to the current count to tell losing
-            // from holding. emplace leaves the first snapshot alone, so it marks
-            // the start of THIS war period, like m_warSince.
-            m_provAtWarStart.emplace(cid, (int)m_g->provincesOf(cid).size());
         } else {
             m_warSince.erase(cid);
-            m_provAtWarStart.erase(cid);
         }
     }
 }
@@ -2518,7 +2498,6 @@ void AISystem::refreshStats() {
         auto prev = m_prevProvinces.find(cid);
         if (prev != m_prevProvinces.end() && prev->second > st.provinces) {
             st.provincesLost = prev->second - st.provinces;
-            m_lastLossTurn[cid] = m_turn;
         }
     }
     // Claims: one pass over the reverse index. A claim only matters while the
@@ -4707,52 +4686,9 @@ void AISystem::takeTurn(int cid) {
                     act = modAct;
                 }
             }
-            // ── THE STALLED-WAR REFLEX (OD_STALL_SUE=<turns>, off by default) ──
-            //
-            // A country LOSING ground in a long war sues for peace, rather than
-            // leaving the exit to a policy head that the journals (477-490)
-            // measured never taking it: France bled ~160 provinces to an 8-province
-            // Switzerland over ~90 turns with its one war slot held the whole time,
-            // and the "offer ceasefire" action was sampled zero times. This forces
-            // war action 6 (offer ceasefire to the strongest reachable enemy) when
-            // the war has run >= <turns> AND the country has gained no ground since
-            // it began -- a stalemate, the direct signal, not an army ratio the
-            // combat cap makes meaningless (journal 480). It unmasks the offer the
-            // ratio clause wrongly suppresses, but the cooldown and reachability
-            // still live in the executor, so this cannot offer to nobody. A reflex,
-            // it overrides the pick, the way a mod may above. Gated off, so a run
-            // without OD_STALL_SUE is byte-identical.
-            static const int stallSueTurns = [] {
-                const char* e = OD_ENV("OD_STALL_SUE");
-                return e ? atoi(e) : 0;
-            }();
-            if (stallSueTurns > 0 && mod == MOD_WAR &&
-                (int)valid.size() > 6 && act != 6) {
-                auto ws = m_warSince.find(cid);
-                auto pw = m_provAtWarStart.find(cid);
-                if (ws != m_warSince.end() && pw != m_provAtWarStart.end() &&
-                    m_turn - ws->second >= stallSueTurns &&
-                    (int)m_g->provincesOf(cid).size() <= pw->second) {
-                    // A war held >= stallSueTurns with NO net territorial gain is
-                    // stalled -- the slot is full and nothing is coming of it
-                    // (journals 477-479; a surviving country GAINS in a long war,
-                    // so <= is the discriminator, not strict loss). Sue for peace.
-                    // UNMASK, then force. valid[6] is suppressed for exactly this
-                    // case -- journal 490: the offer's army-ratio clause reads a
-                    // big-army loser as "winning" and never offers it. The
-                    // executor's case 6 still guards cooldown and reachability
-                    // (it no-ops with "no war to end"), so unmasking cannot offer
-                    // to nobody; it only overrides the ratio misjudgment.
-                    valid[6] = true;
-                    act = 6;
-                    static std::atomic<long long> stallSues{0};
-                    static const bool reg = (atexit([] {
-                        fprintf(stderr, "[STALLSUE] ceasefires forced by the stall reflex: %lld\n",
-                                stallSues.load()); }), true);
-                    (void)reg;
-                    ++stallSues;
-                }
-            }
+            // A stalled-war reflex (OD_STALL_SUE) forced a ceasefire offer after
+            // N turns of war with no net gain. Journal 564 measured it RED and it
+            // was removed in Dec 2026; journals 477-490 have the reasoning.
             // ── THE VISUALISER'S RECORD (groundwork item 6) ──
             // Here because `act` is final from this line on: book, search,
             // policy and a mod's override have all had their say, and the
@@ -5142,8 +5078,6 @@ void AISystem::takeTurn(int cid) {
     if (!reflexAblated("airborne")) airborneReflex(cid);
     if (!reflexAblated("pacification") && !m_g->llmSuppressesReflex(cid, "pacification"))
         pacificationReflex(cid);
-    if (!reflexAblated("withdraw") && !m_g->llmSuppressesReflex(cid, "withdraw"))
-        withdrawReflex(cid);
     if (!reflexAblated("callToArms")) callToArmsReflex(cid);
     // Finish any crossing already under way. Runs BEFORE the navy action is
     // sampled so that action sees the move orders it has already issued.
@@ -6433,13 +6367,9 @@ void AISystem::validWar(int cid, std::vector<bool>& v) {
     // reinforce decisions (63%) in an 80-turn eval, the largest single waste
     // left in any head. attackAvailable already does exactly this with
     // preOrdered; this is the same rule for the same reason.
-    // OFF by default for the same reason as the bombard gate above: the
-    // no-ops are real but removing them is measured worse. OD_REINFORCE_GATE=1.
-    static const bool reinforceGate = OD_ENV("OD_REINFORCE_GATE") && atoi(OD_ENV("OD_REINFORCE_GATE")) != 0;
-    std::unordered_set<int> preOrderedSrc;
-    if (reinforceGate)
-        for (const auto& mo : g.m_pendingMoveOrders)
-            if (mo.countryId == cid) preOrderedSrc.insert(mo.fromProvince);
+    // Not applied, for the same reason as the bombard gate above: the no-ops
+    // are real but removing them measured worse (journal 52). The switch,
+    // OD_REINFORCE_GATE, was removed in Dec 2026.
     bool canReinforce = false;
     for (auto& fr : st.frontiers) {
         auto nIt = g.m_provinceNeighbors.find(fr.pid);
@@ -6447,7 +6377,6 @@ void AISystem::validWar(int cid, std::vector<bool>& v) {
         for (int nid : nIt->second) {
             if (nid < 0 || nid >= (int)g.m_provinceCountryLookup.size() ||
                 g.m_provinceCountryLookup[nid] != cid) continue;
-            if (preOrderedSrc.count(nid)) continue;
             if (garrisonOf(nid, cid) >= 200) { canReinforce = true; break; }
         }
         if (canReinforce) break;
@@ -6611,16 +6540,16 @@ void AISystem::validNavy(int cid, std::vector<bool>& v) {
     v[1] = ships > 0 && navyMoveAvailable(cid);
     // A warship, ammunition it can afford, and something in range: see
     // bombardAvailable. Was "own a warship", which no-opped 99.9% of the time.
-    // OFF by default. Gating the action on "the executor would fire" cut the
+    // Not gated. Gating the action on "the executor would fire" cut the
     // no-ops from 1123/1124 to 3/4 and lifted three trained models, but
     // isolated on ONE binary it costs: shipped 148 -> 89 (Sweden and China
     // annihilated, survival 82 -> 48) and N24 249 -> 239. Same lesson the
     // war head's reinforce mask already carries in this file -- mask out a
     // head's favourite safe action and the freed probability goes to the
     // next safe one, which is worse. A wasted action is not free, but it is
-    // cheaper than the action that replaces it. OD_BOMBARD_GATE=1 to test.
-    static const bool bombardGate = OD_ENV("OD_BOMBARD_GATE") && atoi(OD_ENV("OD_BOMBARD_GATE")) != 0;
-    v[2] = st.destroyers + st.carriers > 0 && (!bombardGate || bombardAvailable(cid));
+    // cheaper than the action that replaces it. The switch, OD_BOMBARD_GATE,
+    // was removed in Dec 2026.
+    v[2] = st.destroyers + st.carriers > 0;
     // Embarking must have somewhere to go. Without this the AI loaded half the
     // garrison of its best port onto boats every time the action came up, with
     // no invasion target anywhere — ~90% of embarkations never produced a
@@ -7382,7 +7311,7 @@ std::string AISystem::execPolitics(int cid, int action) {
             // argument puts it, and do not re-derive it from the old number.
             // OD_CALM_GATE=1 to measure it again.
             static const bool calmGate = OD_ENV("OD_CALM_GATE") && atoi(OD_ENV("OD_CALM_GATE")) != 0;
-            const float calmHeadroom = !calmGate ? 1e9f : losingGround(cid) ? 0.0f
+            const float calmHeadroom = !calmGate ? 1e9f
                                      : std::max(0.0f, inc.total - inc.expenses);
             for (auto& p : g.m_allPolicies) {
                 if (!g.aiMayEnactPolicy(cid, p)) continue;
@@ -7463,10 +7392,7 @@ std::string AISystem::execPolitics(int cid, int action) {
             // Best single change: the largest move in the wanted direction per
             // unit of extra cost. Ties on cost break toward the bigger move.
             const CountryIncomeSnapshot inc = g.computeCountryIncome(cid);
-            // Nothing that costs more while losing ground; the free options
-            // are still on the table. See AI_LOSS_FREEZE_TURNS.
-            const float headroom = losingGround(cid) ? 0.0f
-                                 : std::max(0.0f, inc.total - inc.expenses);
+            const float headroom = std::max(0.0f, inc.total - inc.expenses);
             std::string target;
             size_t bestCat = 0; int bestOpt = -1;
             for (const auto& [rank, name] : candidates) {
@@ -8412,39 +8338,10 @@ std::string AISystem::execWar(int cid, int action) {
                 return didNothing("war: no suitable target");
             const Country* ec = g.m_countries.getCountry(wt.cid);
             if (!ec) return didNothing("war: target vanished");
-            // [EXPERIMENT] OD_NO_OPP_UNDER_SIEGE: refuse an OPPORTUNISTIC
-            // (unclaimed) war while a far stronger power is already at war
-            // with us OR has a declaration pending against us. The SWE floor
-            // seat declares a naval war on Panama the same turn Russia (20x its
-            // army) invades; this keeps a besieged small power's army at home.
-            // Inert when unset (byte-identical). mult via OD_SIEGE_MULT (def 3).
-            if (!wt.claimed && OD_ENV("OD_NO_OPP_UNDER_SIEGE")) {
-                const double mult = OD_ENV("OD_SIEGE_MULT")
-                                  ? atof(OD_ENV("OD_SIEGE_MULT")) : 3.0;
-                const auto me = m_stats.find(cid);
-                const long long myArmy = me != m_stats.end() ? me->second.army : 0;
-                const double need = mult * (double)(myArmy > 1 ? myArmy : 1);
-                bool besieged = false;
-                auto w = m_warWith.find(cid);
-                if (w != m_warWith.end())
-                    for (int e : w->second) {
-                        if (e >= Game::REBEL_CID_MIN) continue;
-                        const auto es = m_stats.find(e);
-                        if (es != m_stats.end() && (double)es->second.army >= need) {
-                            besieged = true; break;
-                        }
-                    }
-                if (!besieged)
-                    for (const auto& da : g.m_pendingDiplomaticActions) {
-                        if (da.action != "declare_war" || da.targetIso != c.isoA3) continue;
-                        const int s = g.cidForIso(da.sourceIso);
-                        const auto es = m_stats.find(s);
-                        if (es != m_stats.end() && (double)es->second.army >= need) {
-                            besieged = true; break;
-                        }
-                    }
-                if (besieged) return didNothing("war: under siege, no opportunism");
-            }
+            // An experiment refused opportunistic wars while a far stronger
+            // power was attacking us (OD_NO_OPP_UNDER_SIEGE). It cost 94 rating
+            // points on the shipped model and was removed in Dec 2026: the
+            // dumb-looking overseas war while invaded is load-bearing.
 
             // A NON-AGGRESSION PACT IS BROKEN BEFORE IT IS IGNORED.
             //
@@ -8539,24 +8436,11 @@ std::string AISystem::execWar(int cid, int action) {
                 use = &a2; usePrice = p2; break;
             }
             if (!use) return didNothing("artillery: no researched ammo");
-            // ── SHELLS GO WHERE THE WAR IS (OD_CAMPAIGN_GUNS) ──
-            //
-            // A shell is spent this turn and its effect lands this turn, so
-            // by the horizon rule a twelve-turn commitment may direct it --
-            // unlike a factory, which outlives the campaign and measured a
-            // 40-point loss when the campaign chose its province. The
-            // ordinary rule fires at the first at-war neighbour the frontier
-            // list happens to reach; while a campaign is open, the target's
-            // ground is shelled first and everything else is the fallback.
-            // MEASURED AND OFF: N24 265 -> 234, N37 238 -> 218. Shells were
-            // already going where they were needed; see journal 66.
-            static const bool campGuns = OD_ENV("OD_CAMPAIGN_GUNS") &&
-                                         atoi(OD_ENV("OD_CAMPAIGN_GUNS")) != 0;
-            const Game::Campaign* guncamp = campGuns ? g.campaignOf(cid) : nullptr;
-            for (int pass = guncamp ? 0 : 1; pass < 2; ++pass)
+            // Shelling a campaign's target first (OD_CAMPAIGN_GUNS) measured
+            // N24 265 -> 234 and N37 238 -> 218: shells were already going where
+            // they were needed (journal 66). Removed in Dec 2026.
             for (auto& fr : st.frontiers) {
                 if (!atWarWith(fr.enemyCid)) continue;
-                if (pass == 0 && fr.enemyCid != guncamp->targetCountry) continue;
                 auto nIt = g.m_provinceNeighbors.find(fr.pid);
                 if (nIt == g.m_provinceNeighbors.end()) continue;
                 for (int nid : nIt->second) {
@@ -9158,31 +9042,11 @@ void AISystem::fortifyReflex(int cid) {
     issueOrder(PendingUpgrade{bestPid, "fortification", nextLv, 1});
 }
 
-// OD_LOSS_FREEZE (turns, default AI_LOSS_FREEZE_TURNS; 0 = off) and
-// OD_CRASH_CUTS (default AI_AUSTERITY_MAX_CUTS; 1 = one cut a turn, as before)
-// exist so the two rules can be benched separately on one binary.
-static int lossFreezeTurns() {
-    // OFF by default, and the reason recorded here was stale for a long time.
-    //
-    // The old note said "measured neutral (211 vs 209) and it blocks
-    // conciliation". That measurement predates every rule this project has
-    // since shipped, and journal 428 re-ran it against the shipped game:
-    // 32 rung seeds, two arms on one binary, OD_LOSS_FREEZE=8 against unset.
-    //
-    //     rung rating 399.9 -> 328.2,  -71.7 against a floor of 45.0, CLEARS
-    //     1914:FRA:rush      14/32 collapsed -> 15/32, Fisher p 1.000
-    //     decisions on the gate seat 130,092 -> 111,540, one in seven removed
-    //
-    // So it is not neutral: enabling it costs about seventy rating points and
-    // buys nothing measurable. It stays off, and the four conditions that read
-    // it -- the enact-doctrine gate, the doctrine reflex's own early return,
-    // and the two calm-headroom terms -- therefore NEVER EXECUTE. They are
-    // written as safety checks and they are disabled features; journal 426
-    // found that out by trying to narrow a rule with one of them.
-    static const int v = OD_ENV("OD_LOSS_FREEZE") ? atoi(OD_ENV("OD_LOSS_FREEZE"))
-                                                       : 0;
-    return v;
-}
+// A loss freeze (OD_LOSS_FREEZE) blocked new doctrine upkeep for N turns after
+// losing a province. Journal 428 measured it at -71.7 rung rating for nothing,
+// so it was off, and the four checks reading it never executed; removed in
+// Dec 2026. OD_CRASH_CUTS (default AI_AUSTERITY_MAX_CUTS; 1 = one cut a turn)
+// remains so austerity can be benched on one binary.
 // OD_AUSTERITY_RESEARCH_LAST=1 moves the research cut from FIRST to LAST.
 //
 // The stated reason research comes down first is that it "comes back up for
@@ -9203,12 +9067,6 @@ static int crashCuts() {
     static const int v = OD_ENV("OD_CRASH_CUTS") ? atoi(OD_ENV("OD_CRASH_CUTS"))
                                                       : 1;   // one cut a turn: 6 measured 181 vs 209 -- the deep cascade destroys more than it saves
     return v;
-}
-
-bool AISystem::losingGround(int cid) const {
-    if (lossFreezeTurns() <= 0) return false;
-    auto it = m_lastLossTurn.find(cid);
-    return it != m_lastLossTurn.end() && m_turn - it->second <= lossFreezeTurns();
 }
 
 void AISystem::austerityReflex(int cid) {
@@ -9547,60 +9405,11 @@ void AISystem::callToArmsReflex(int cid) {
     }
 }
 
-// ── WITHDRAW REFLEX (OD_WITHDRAW_REFLEX, OFF by default) ──
-//
-// A repulsed assault above the frontage no longer ends: the reserve stands
-// as a battle and fights a round a turn until somebody pulls it out. No
-// head has a withdraw action, so a frozen model commits and grinds --
-// the peer measured frozen models losing 15/17/42 battles against 13/9/14
-// won. This reads the resolver's OWN last comparison (Battle::lastAtkPower
-// vs lastDefPower, which already carries frontage, fort, depth, supply and
-// both sides' research) rather than re-deriving it from troop counts:
-// pull out when the fight has gone against us for OD_WITHDRAW_ROUNDS
-// rounds AND the gap is not closing. A landing (fromProvince < 0) has
-// nowhere to go, so it is never withdrawn -- it fights or it drowns.
-void AISystem::withdrawReflex(int cid) {
-    // OFF by default: measured a LOSS on both models tried (N24 250 vs 257,
-    // N37 211 vs 249, floors 18/8 vs 28/28). A repulse grinds the defender
-    // too, so "losing this round" is not "losing this battle", and pulling
-    // out forfeits fights that persistence wins. See journal 46; a better
-    // rule would compare the TREND in lastDefPower across rounds.
-    static const bool on = OD_ENV("OD_WITHDRAW_REFLEX") && atoi(OD_ENV("OD_WITHDRAW_REFLEX")) != 0;
-    if (!on) return;
-    static const int minRounds = OD_ENV("OD_WITHDRAW_ROUNDS") ? atoi(OD_ENV("OD_WITHDRAW_ROUNDS")) : 2;
-    Game& g = *m_g;
-    static const int traceCid = OD_ENV("OD_ECON_TRACE") ? atoi(OD_ENV("OD_ECON_TRACE")) : -1;
-    for (const Battle& b : g.m_battles) {
-        if (b.attackerCid != cid) continue;
-        if (b.fromProvince < 0) continue;                 // a landing cannot fall back
-        if (b.rounds < minRounds) continue;               // give it a chance to turn
-        if (g.hasPendingWithdraw(b.provinceId)) continue;
-        // ── ONE ROUND IS NOT A TREND ──
-        //
-        // The first version of this rule read the LAST round only ("losing
-        // and our losses were not smaller") and measured 7-38 points worse
-        // than doing nothing: province 824 is four repulses in a row, each
-        // killing about as many defenders as attackers, and the fourth
-        // carries. So this asks the two questions the whole battle can
-        // answer, and quits only when BOTH say no:
-        //   1. is the grind working -- has the defence been worn below
-        //      OD_WITHDRAW_GRIND of what it was worth on round one; and
-        //   2. is the exchange ours -- totalDefLosses against
-        //      totalAtkLosses over every round, which counts what the fight
-        //      has cost them however many times they reinforce (a RISING
-        //      lastDefPower may be the enemy feeding a fight it is losing).
-        static const double grind = OD_ENV("OD_WITHDRAW_GRIND") ? atof(OD_ENV("OD_WITHDRAW_GRIND")) : 0.9;
-        const bool grindWorking = b.openingDefPower > 0.0 &&
-                                  b.lastDefPower < b.openingDefPower * grind;
-        const bool exchangeOurs = b.totalDefLosses >= b.totalAtkLosses;
-        if (grindWorking || exchangeOurs) continue;
-        g.queueWithdraw(b.provinceId);
-        statsFor(cid).withdrawsOrdered++;
-        if (traceCid == cid)
-            fprintf(stderr, "[WITHDRAW] turn %d cid=%d prov=%d after %d rounds (def %.0f of opening %.0f; total losses ours %lld theirs %lld)\n",
-                    m_turn, cid, b.provinceId, b.rounds, b.lastDefPower, b.openingDefPower, b.totalAtkLosses, b.totalDefLosses);
-    }
-}
+// A withdraw reflex (OD_WITHDRAW_REFLEX, _ROUNDS, _GRIND) pulled the AI out of
+// battles it was losing. It measured a loss on both models tried (N24 250 vs
+// 257, N37 211 vs 249): a repulse grinds the defender too, so losing a round
+// is not losing the battle (journal 46). Removed in Dec 2026; the advisor may
+// still name "withdraw" as a reflex to suppress, which was already a no-op.
 
 // ── CAMPAIGN REFLEX (OD_CAMPAIGNS, off until measured) ──
 //
@@ -9821,39 +9630,16 @@ void AISystem::peaceReflex(int cid) {
     if (!c) return;
     auto relIt = g.m_relations.find(c->isoA3);
     if (relIt == g.m_relations.end()) return;
-    // OD_PEACE_BAR: sue for peace only while genuinely OUTMATCHED.
-    //
     // Enabling this reflex globally is +3.86 land but a redistribution:
     // FRA-under-a-rusher +4.57 against CHN -5.30. Ending side wars is
     // survival for a country being overrun and a forfeited conquest for one
     // that is winning, so the same rule has opposite value depending on who
-    // runs it. The bar is enemy army over ours; 0 keeps the ungated
-    // behaviour that produced those numbers.
-    {
-        // OD_PEACE_WARS: fire only while carrying at least N foreign wars.
-        //
-        // The strength gate (OD_PEACE_BAR) was measured and INVERTED the
-        // result: FRA-under-a-rusher went 5.60 -> 0.97 because a bar of 1.5x
-        // only fires once the enemy already outnumbers you, which is past the
-        // point where a ceasefire buys anything. The value of ending side wars
-        // is PREVENTIVE. So condition on over-extension -- how many wars are
-        // open -- rather than on how badly they are going.
-        static const int peaceWars = OD_ENV("OD_PEACE_WARS")
-                                   ? atoi(OD_ENV("OD_PEACE_WARS")) : 0;
-        if (peaceWars > 0 && foreignWarCount(cid) < peaceWars) return;
-        static const double peaceBar = OD_ENV("OD_PEACE_BAR")
-                                     ? atof(OD_ENV("OD_PEACE_BAR")) : 0.0;
-        if (peaceBar > 0.0) {
-            const long long ours = m_stats.count(cid) ? m_stats[cid].army : 0;
-            long long theirs = 0;
-            for (const auto& [iso2, r2] : relIt->second) {
-                if (!r2.war) continue;
-                const int oc = g.cidForIso(iso2);
-                if (oc >= 0 && m_stats.count(oc)) theirs += m_stats[oc].army;
-            }
-            if ((double)theirs < peaceBar * (double)std::max(1LL, ours)) return;
-        }
-    }
+    // runs it.
+    // Two gates on this were tried and removed in Dec 2026: OD_PEACE_BAR (fire
+    // only once the enemy outnumbers us) inverted the result, FRA-under-a-rusher
+    // 5.60 -> 0.97, because by then a ceasefire buys nothing; OD_PEACE_WARS
+    // (fire only while carrying N wars) was one of five narrowings, five losses
+    // (journal 225). The value of ending side wars is preventive.
     static const int traceCid = OD_ENV("OD_ECON_TRACE") ? atoi(OD_ENV("OD_ECON_TRACE")) : -1;
     // The weakest enemy first: a small war is the cheapest one to be rid of,
     // and being rid of it frees the most army per offer made.
@@ -9944,40 +9730,11 @@ void AISystem::campaignReflex(int cid) {
     const auto sIt = m_stats.find(cid);
     if (sIt == m_stats.end()) return;
     const CountryStat& st = sIt->second;
-    // ── COME HOME ──
-    //
-    // A campaign holds a third of the army pointed at somebody else's
-    // country. That is the right bet until the war arrives here: N47's rush
-    // seat fell 187 -> 69 and N35 lost 22 rating with campaigns on, which is
-    // what a commitment abroad costs a country being invaded at home. So the
-    // one decision anybody makes after opening is to abandon: the moment an
-    // adjacent enemy army outnumbers one of our garrisons, or we lose
-    // ground, the campaign closes and the ordinary defensive rules take the
-    // army back. OD_CAMPAIGN_RECALL=0 keeps the old behaviour.
-    // OFF by default: mean 229 -> 215 and the worst seat 50 -> 23 across
-    // four models. It does exactly what it was written for -- N47, the model
-    // that lost most to campaigns, recovers 202 -> 238 -- and it takes more
-    // from the models campaigns helped than it gives back (N24 265 -> 222,
-    // floor 110 -> 23). A commitment that can be abandoned when things get
-    // difficult is not a commitment, and the floor was the whole gain.
-    // OD_CAMPAIGN_RECALL=1 to measure again.
-    static const bool recall = OD_ENV("OD_CAMPAIGN_RECALL") && atoi(OD_ENV("OD_CAMPAIGN_RECALL")) != 0;
+    // A recall rule (OD_CAMPAIGN_RECALL) closed a campaign when home was
+    // threatened by someone else. Off and removed in Dec 2026: mean 229 -> 215,
+    // worst seat 50 -> 23, N24 265 -> 222. A commitment that can be abandoned
+    // when things get difficult is not a commitment, and the floor was the gain.
     const bool homeThreatened = st.provincesLost > 0 || st.worstDeficit > 0;
-    if (recall && homeThreatened) {
-        if (const Game::Campaign* open = g.campaignOf(cid)) {
-            // ...unless the country threatening us IS the one we are
-            // campaigning against. Then the campaign is the defence: Norway
-            // holds because it commits against the neighbour invading it,
-            // and recalling there would abandon the only fight that matters.
-            bool targetIsTheThreat = false;
-            for (const auto& fr : st.frontiers)
-                if (fr.enemyCid == open->targetCountry) { targetIsTheThreat = true; break; }
-            if (!targetIsTheThreat) {
-                g.closeCampaign(cid, "recalled: home threatened elsewhere");
-                return;
-            }
-        }
-    }
     // The cap itself lives in Game::openCampaign (OD_CAMPAIGN_MAX), so the
     // reflex simply tries and is refused; asking twice would be two rules
     // for one fact.
@@ -17056,7 +16813,6 @@ void AISystem::doctrineReflex(int cid) {
             if (q.id == ap.policyId) { if (atkOf(q) > 0.0f) return; break; }
     }
     // The same budget the mask costs the head's own doctrine action with.
-    if (losingGround(cid)) return;
     const CountryIncomeSnapshot inc = g.projectIncome(cid, planHorizon());
     const float committed = inc.policyCosts + inc.minorityCosts + inc.pacificationCost;
     const float budget = std::max(0.0f, inc.total * AI_DOCTRINE_BUDGET_SHARE);

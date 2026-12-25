@@ -83,6 +83,8 @@ GROUPS = [
         # A std::thread in the web build aborts the tab. Every start must be
         # shut out of it at compile time; this reads the #if nesting to check.
         "check_threads.py",
+        # Every OD_* variable the code reads must be listed in docs/env-vars.md.
+        "check_env_vars.py",
         # The newest Objective Judge Horizon benchmark run, copied in as one
         # JSON for the website's benchmark tab, which cannot reach that repo.
         "ojh_snapshot.py",

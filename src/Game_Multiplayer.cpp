@@ -4128,8 +4128,7 @@ std::vector<uint8_t> Game::mpSerializeOrders(int countryId) const {
     // All five, zeros included: a rate put back to nothing has to reach the
     // host too, or its copy keeps the old one.
     for (int r = 0; r < 5; ++r) {
-        auto it = m_specTaxPct.find(countryId);
-        const float pct = (it != m_specTaxPct.end()) ? it->second[(size_t)r] : 0.0f;
+        const float pct = m_specTax.target(countryId, r);
         j["specTax"].push_back({{"resource", SPEC_RESOURCES[r]}, {"pct", (int)std::lround(pct)}});
     }
     // ── MONUMENTS ──

@@ -10,6 +10,7 @@
 // T(): both war-goal tables below are sentences the player reads.
 #include "i18n/Locale.h"
 #include "BuildCosts.h"   // TroopType: an army is made of something now
+#include "SpecTaxBook.h"
 
 // ─── Credits ─────────────────────────────────────────────────
 struct CreditEntry {

@@ -2623,8 +2623,7 @@ void Game::applyFontStyle() {
     // swap; m_gameFont is the vector atlas reloadFonts built from the chosen
     // outline (DejaVuSans, or an imported font). "pixel" keeps the bitmap for
     // ASCII; every other choice points the default at m_gameFont -- which
-    // reaches all 276 ASCII call sites and drawHybridText's ASCII path, with no
-    // change to any of them.
+    // reaches all 276 ASCII call sites with no change to any of them.
     if (m_config.fontChoice != "pixel" && m_gameFont.texture.id > 0)
         SetFontDefault(m_gameFont);
     else if (m_defaultFont.texture.id > 0)
@@ -3240,19 +3239,19 @@ void Game::drawDebugOverlay() {
         int fps = GetFPS();
         const char* fpsStr = TextFormat(T("FPS: %d"), fps);
         Color fpsColor = fps >= 55 ? Color{100, 255, 100, 220} : (fps >= 30 ? Color{255, 255, 100, 220} : Color{255, 100, 100, 220});
-        // drawHybridText, not DrawText: every one of these is a TRANSLATED
-        // string, and raylib's default font carries ASCII 32-126 and nothing
-        // else -- so in Ukrainian the overlay read "?????????: 1298". The
-        // hybrid renderer sends each character to a font that has it.
-        drawHybridText(10, 10, 18, fpsStr, fpsColor);
+        // Every one of these is a TRANSLATED string. raylib's own font has
+        // ASCII 32-126 and nothing else -- in Ukrainian the overlay once read
+        // "?????????: 1298" -- but DrawText here is odText::drawText
+        // (i18n/Text.h), which draws anything else from the Unicode atlas.
+        DrawText(fpsStr, 10, 10, 18, fpsColor);
     }
 
     if (m_config.showZoom) {
         int provCount = (int)m_provinces.getAllProvinces().size();
         float zoom = m_renderer ? m_renderer->getZoom() : 1.0f;
-        drawHybridText(10, 32, 14, TextFormat(T("Provinces: %d"), provCount), Color{180, 220, 255, 200});
-        drawHybridText(10, 48, 14, TextFormat(T("Zoom: %.2f"), zoom), Color{180, 220, 255, 200});
-        drawHybridText(10, 64, 14, TextFormat(T("DPI: %.2f"), m_dpiScale), Color{140, 160, 180, 160});
+        DrawText(TextFormat(T("Provinces: %d"), provCount), 10, 32, 14, Color{180, 220, 255, 200});
+        DrawText(TextFormat(T("Zoom: %.2f"), zoom), 10, 48, 14, Color{180, 220, 255, 200});
+        DrawText(TextFormat(T("DPI: %.2f"), m_dpiScale), 10, 64, 14, Color{140, 160, 180, 160});
         // The fog's own count of what the player sees, before anything draws it.
         if (m_fogOfWar) DrawText(fogDebugLine().c_str(), 10, 1 + 64 + 16, 12, Color{150, 190, 230, 210});
     }
@@ -3265,14 +3264,12 @@ void Game::drawDebugOverlay() {
         static const std::string build = od::buildArch();
         static const std::string machine = od::machineArch();
         static const bool mismatch = !od::buildMismatchNote().empty();
-        drawHybridText(10, y, 14,
-                       TextFormat(T("Build: %s, machine: %s"), build.c_str(),
-                                  machine.empty() ? "?" : machine.c_str()),
+        DrawText(TextFormat(T("Build: %s, machine: %s"), build.c_str(),
+                                  machine.empty() ? "?" : machine.c_str()), 10, y, 14,
                        mismatch ? Color{255, 190, 90, 235} : Color{140, 160, 180, 160});
         y += 16;
         if (mismatch) {
-            drawHybridText(10, y, 14,
-                           T("Wrong download for this machine: the 64-bit or native build fits it (details in the log)."),
+            DrawText(T("Wrong download for this machine: the 64-bit or native build fits it (details in the log)."), 10, y, 14,
                            Color{255, 190, 90, 235});
             y += 16;
         }
@@ -3282,9 +3279,8 @@ void Game::drawDebugOverlay() {
     // AI decision feed: last decisions from the ring buffer, newest first
     if (m_config.aiDebug && m_ai) {
         // Translated, and the em dash is already non-ASCII in English.
-        drawHybridText(10, y, 14,
-                       TextFormat(T("AI decisions (turn, country, module, action) — %d this turn"),
-                                  m_ai->decisionsThisTurn()), {255, 220, 140, 230});
+        DrawText(TextFormat(T("AI decisions (turn, country, module, action) — %d this turn"),
+                                  m_ai->decisionsThisTurn()), 10, y, 14, {255, 220, 140, 230});
         y += 18;
         for (const auto& line : m_ai->debugLines(24)) {
             DrawText(line.c_str(), 10, y, 12, {220, 220, 180, 210});
@@ -3348,7 +3344,7 @@ void Game::drawAiNeuronPanel() {
     int iy = py + 10;
     const Country* c = m_countries.getCountry(d.cid);
     const char* mn = (d.module >= 0 && d.module < 4) ? MODN[d.module] : "?";
-    drawHybridText(ix, iy, 14, "Neural activity", {255, 220, 140, 235});
+    DrawText("Neural activity", ix, iy, 14, {255, 220, 140, 235});
     DrawText(TextFormat("replaying decision %d / %d   (F8 or x closes)", step + 1, n),
              ix + 150, iy + 2, 11, Color{150, 150, 170, 200});
     // Legend (shifted left to clear the close-x in the corner).
@@ -3365,8 +3361,7 @@ void Game::drawAiNeuronPanel() {
     DrawLineEx({xl, xt}, {xl + xs, xt + xs}, 1.8f, xcol);
     DrawLineEx({xl + xs, xt}, {xl, xt + xs}, 1.8f, xcol);
     iy += 20;
-    drawHybridText(ix, iy, 12,
-                   TextFormat("t%d  %s  [%s]", d.turn, c ? c->name.c_str() : "?", mn),
+    DrawText(TextFormat("t%d  %s  [%s]", d.turn, c ? c->name.c_str() : "?", mn), ix, iy, 12,
                    Color{205, 220, 250, 225});
     iy += 18;
 
@@ -3454,12 +3449,12 @@ void Game::drawAiTracePanel() {
                               hexToColor(m_config.accent()));
     const int ix = px + 12;
     int iy = py + 10;
-    drawHybridText(ix, iy, 14, "AI decision trace", {255, 220, 140, 235});
+    DrawText("AI decision trace", ix, iy, 14, {255, 220, 140, 235});
     iy += 22;
 
     // Fast player-adaptation read (OD_AI_ADAPT), when it has seen the human seat.
     if (const float pa = m_ai->playerAggressionEstimate(); pa >= 0.0f) {
-        drawHybridText(ix, iy, 11, TextFormat("player aggression (adapt): %.2f", pa),
+        DrawText(TextFormat("player aggression (adapt): %.2f", pa), ix, iy, 11,
                        Color{235, 170, 150, 215});
         iy += 15;
     }
@@ -3482,21 +3477,19 @@ void Game::drawAiTracePanel() {
     const AIDecisionTrace& d = recent.front();
     const Country* c = m_countries.getCountry(d.cid);
     const char* mn = (d.module >= 0 && d.module < 4) ? MODN[d.module] : "?";
-    drawHybridText(ix, iy, 13,
-                   TextFormat("t%d  %s  [%s]  val %.2f  (%s)", d.turn,
+    DrawText(TextFormat("t%d  %s  [%s]  val %.2f  (%s)", d.turn,
                               c ? c->name.c_str() : "?", mn, d.valueEstimate,
-                              d.source ? d.source : "policy"),
+                              d.source ? d.source : "policy"), ix, iy, 13,
                    Color{210, 225, 255, 230});
     iy += 18;
-    drawHybridText(ix, iy, 13, (std::string("-> ") + labelFor(d)).c_str(),
+    DrawText((std::string("-> ") + labelFor(d)).c_str(), ix, iy, 13,
                    hexToColor(m_config.accent()));
     iy += 18;
     // Personality, when the experimental system has assigned one (src/Personality.h).
     if (c && c->personality.set) {
-        drawHybridText(ix, iy, 11,
-                       TextFormat("agg %.2f  tact %.2f  mind %.2f  par %.2f",
+        DrawText(TextFormat("agg %.2f  tact %.2f  mind %.2f  par %.2f",
                                   c->personality.aggressiveness, c->personality.tactfulness,
-                                  c->personality.mindfulness, c->personality.paranoia),
+                                  c->personality.mindfulness, c->personality.paranoia), ix, iy, 11,
                        Color{205, 180, 140, 215});
         iy += 15;
     }
@@ -3516,9 +3509,8 @@ void Game::drawAiTracePanel() {
         };
         const float chosenSteer = steerFor(d.action);
         if (!d.qbias.empty() && std::fabs(chosenSteer) > 0.001f) {
-            drawHybridText(ix, iy, 11,
-                           TextFormat("steering on chosen: %+.2f  (stance+coalition+LLM+search+critic)",
-                                      chosenSteer),
+            DrawText(TextFormat("steering on chosen: %+.2f  (stance+coalition+LLM+search+critic)",
+                                      chosenSteer), ix, iy, 11,
                            chosenSteer >= 0 ? Color{150, 220, 160, 220}
                                             : Color{230, 160, 150, 220});
             iy += 15;
@@ -3558,10 +3550,9 @@ void Game::drawAiTracePanel() {
         const AIDecisionTrace& e = recent[k];
         const Country* ec = m_countries.getCountry(e.cid);
         const char* emn = (e.module >= 0 && e.module < 4) ? MODN[e.module] : "?";
-        drawHybridText(ix, iy, 11,
-                       TextFormat("t%d %s [%s] a%d (%s)", e.turn,
+        DrawText(TextFormat("t%d %s [%s] a%d (%s)", e.turn,
                                   ec ? ec->name.c_str() : "?", emn, e.action,
-                                  e.source ? e.source : "policy"),
+                                  e.source ? e.source : "policy"), ix, iy, 11,
                        Color{175, 175, 195, 195});
         iy += 13;
     }
@@ -5812,51 +5803,6 @@ void Game::drawPauseBody() {
             }
         }
     }
-}
-
-void Game::drawHybridText(int x, int y, int fontSize, const char* text, Color color) {
-    if (!text) return;
-    Font defFont = GetFontDefault();
-    int penX = x;
-    for (const char* p = text; *p; ) {
-        int codepoint = 0;
-        int sz = 1;
-        unsigned char c = (unsigned char)*p;
-        if (c < 0x80) { codepoint = c; sz = 1; }
-        else if (c < 0xE0 && p[1]) { codepoint = ((c & 0x1F) << 6) | (p[1] & 0x3F); sz = 2; }
-        else if (c < 0xF0 && p[1] && p[2]) { codepoint = ((c & 0x0F) << 12) | ((p[1] & 0x3F) << 6) | (p[2] & 0x3F); sz = 3; }
-        else if (p[1] && p[2] && p[3]) { codepoint = ((c & 0x07) << 18) | ((p[1] & 0x3F) << 12) | ((p[2] & 0x3F) << 6) | (p[3] & 0x3F); sz = 4; }
-        bool isAscii = (codepoint >= 32 && codepoint <= 126);
-        Font& f = isAscii ? defFont : m_gameFont;
-        if (f.texture.id <= 0) f = defFont;
-        int gi = GetGlyphIndex(f, codepoint);
-        float advance = 0;
-        float scale = f.baseSize > 0 ? (float)fontSize / (float)f.baseSize : 1.0f;
-        if (gi >= 0 && gi < f.glyphCount) {
-            // Both advanceX and the fallback glyph width are in the font's BASE
-            // units and must be scaled to fontSize -- exactly as raylib's own
-            // DrawTextEx does. The old code scaled the width path but used the
-            // raw advanceX. That was harmless while the default font was the
-            // bitmap one (its advanceX is 0, so the width path ran), but the
-            // readable vector font has a real advanceX, so every glyph advanced
-            // by base-size units instead of pixels and the text bunched up.
-            advance = (float)f.glyphs[gi].advanceX * scale;
-            if (advance <= 0) advance = (float)f.recs[gi].width * scale;
-        }
-        if (advance <= 0) advance = (float)fontSize * 0.6f;
-        DrawTextCodepoint(f, codepoint, {(float)penX, (float)y}, (float)fontSize, color);
-        penX += (int)(advance + 1);
-        p += sz;
-    }
-}
-
-float Game::glyphAdvance(Font font, int glyphIndex, int fontSize) {
-    if (glyphIndex >= 0 && glyphIndex < font.glyphCount) {
-        float adv = (float)font.glyphs[glyphIndex].advanceX;
-        if (adv > 0) return adv * fontSize / (float)font.baseSize;
-        return (float)font.recs[glyphIndex].width * fontSize / (float)font.baseSize;
-    }
-    return (float)fontSize * 0.6f;
 }
 
 std::string flagPatternToSvg(const FlagPattern& fp, int w, int h, const std::unordered_map<std::string, std::string>* odmData) {

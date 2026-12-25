@@ -231,7 +231,7 @@ void Game::drawPopup() {
             };
             auto row = [&](const char* label, const std::string& value) {
                 DrawText(label, tx + 12, ty, 14, Color{150, 150, 165, 255});
-                drawHybridText(tx + 150, ty, 14, value.c_str(), WHITE);
+                DrawText(value.c_str(), tx + 150, ty, 14, WHITE);
                 ty += 20;
             };
 
@@ -1767,14 +1767,10 @@ std::string Game::saveStateJson() {
     // are applied when a rate is read, so a save keeps what the player chose.
     // See Game.h.
     {
-        std::set<int> cids;
-        for (const auto& [cid, _] : m_specTaxPct) cids.insert(cid);
-        for (const auto& [cid, _] : m_specTaxNow) cids.insert(cid);
-        for (int cid : cids) {
-            auto nt = m_specTaxNow.find(cid);
+        for (int cid : m_specTax.countries()) {
             for (int r = 0; r < 5; ++r) {
-                const float target = specTaxTargetPct(cid, r);
-                const float now = nt != m_specTaxNow.end() ? nt->second[(size_t)r] : 0.0f;
+                const float target = m_specTax.target(cid, r);
+                const float now = m_specTax.storedInForce(cid, r);
                 if (target == 0.0f && now == 0.0f) continue;
                 j["specTax"].push_back({{"countryId", cid}, {"resource", SPEC_RESOURCES[r]},
                                         {"pct", target}, {"now", now}});
@@ -3109,12 +3105,10 @@ void Game::loadStateJsonBody(const std::string& json) {
     // Sector tax rates. Clamped to the widest ceiling any doctrines can give,
     // so an edited save cannot set one beyond it; the country's own ceiling is
     // applied whenever the rate is read.
-    m_specTaxPct.clear();
-    m_specTaxNow.clear();
+    m_specTax.clear();
     if (j.contains("specTax") && j["specTax"].is_array()) {
         auto num = [](const nlohmann::json& t, const char* key) {
-            const float v = (t.contains(key) && t[key].is_number()) ? t[key].get<float>() : 0.0f;
-            return std::isfinite(v) ? std::clamp(v, -kSpecTaxRoomMax, kSpecTaxRoomMax) : 0.0f;
+            return (t.contains(key) && t[key].is_number()) ? t[key].get<float>() : 0.0f;
         };
         for (const auto& t : j["specTax"]) {
             if (!t.is_object() || !t.contains("countryId") || !t.contains("resource")) continue;
@@ -3122,8 +3116,7 @@ void Game::loadStateJsonBody(const std::string& json) {
             const int res = specResourceIndex(t["resource"].get<std::string>());
             if (res < 0) continue;
             const int cid = t["countryId"].get<int>();
-            if (const float pct = num(t, "pct"); pct != 0.0f) m_specTaxPct[cid][(size_t)res] = pct;
-            if (const float now = num(t, "now"); now != 0.0f) m_specTaxNow[cid][(size_t)res] = now;
+            m_specTax.load(cid, res, num(t, "pct"), num(t, "now"), kSpecTaxRoomMax);
         }
     }
     m_countryIncomeCache.clear();

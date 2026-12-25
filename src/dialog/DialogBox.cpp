@@ -18,7 +18,7 @@ bool isRtlCodepoint(unsigned cp);
 namespace dlg {
 namespace {
 
-// UTF-8 in, codepoints out. The same decoder shape as Game::drawHybridText,
+// UTF-8 in, codepoints out. The same decoder shape as odText::drawText,
 // which is where the hybrid-font idea comes from.
 std::vector<int> decodeUtf8(const std::string& s) {
     std::vector<int> out;

@@ -1643,8 +1643,7 @@ struct PolicyRules {
         printf("\nsector taxes\n");
         Game& g = game;
         reset();
-        g.m_specTaxPct.clear();
-        g.m_specTaxNow.clear();
+        g.m_specTax.clear();
         auto fresh = [&]() { g.m_countryIncomeCache.clear(); g.invalidateIncomeCache();
                              return g.computeCountryIncome(cid); };
         // Enough turns for any rate in force to reach its target (60 points at 2 a turn).
@@ -1682,7 +1681,7 @@ struct PolicyRules {
         const bool quoted = spare && g.specializationQuote(spare, "Oil", baseSwitch, res, cid);
 
         g.setSpecTaxPct(cid, oil, 33.0f);
-        check(g.m_specTaxPct[cid][(size_t)oil] == 30.0f, "33% snaps to the step and is held at the 30% ceiling");
+        check(g.m_specTax.target(cid, oil) == 30.0f, "33% snaps to the step and is held at the 30% ceiling");
 
         // PHASED IN. Setting a rate charges nothing yet; each turn moves the rate
         // in force kSpecTaxDrift points, and it stops at the target.
@@ -1827,7 +1826,7 @@ struct PolicyRules {
         g.m_activePolicies.push_back({"flat_tax", cid, 0});
         check(g.specTaxRoom(cid) == 0.0f, "Flat Tax leaves no room to tax a sector");
         check(g.specTaxRate(cid, oil) == 0.0f && fresh().specTax == 0.0f, "and a tax already set stops being charged");
-        check(g.m_specTaxPct[cid][(size_t)oil] == 30.0f, "while the rate the player chose is kept");
+        check(g.m_specTax.target(cid, oil) == 30.0f, "while the rate the player chose is kept");
         reset();
         g.m_activePolicies.push_back({"wealth_tax", cid, 0});
         check(g.specTaxRoom(cid) == 50.0f, "a Progressive Wealth Tax raises the ceiling to 50%");
@@ -1837,15 +1836,13 @@ struct PolicyRules {
         reset();
 
         // A save keeps both the target and how far the rate in force has got.
-        g.m_specTaxPct.clear();
-        g.m_specTaxNow.clear();
+        g.m_specTax.clear();
         g.setSpecTaxPct(cid, oil, 15.0f);
         g.advanceSpecTaxes(); g.advanceSpecTaxes(); g.advanceSpecTaxes();
         const std::string saved = g.saveStateJson();
-        g.m_specTaxPct.clear();
-        g.m_specTaxNow.clear();
+        g.m_specTax.clear();
         g.loadStateJson(saved);
-        check(g.m_specTaxPct.count(cid) && g.m_specTaxPct[cid][(size_t)oil] == 15.0f &&
+        check(g.m_specTax.hasTarget(cid) && g.m_specTax.target(cid, oil) == 15.0f &&
               std::fabs(g.specTaxRate(cid, oil) - 0.06f) < 1e-6f,
               "a save keeps the target and the rate in force");
         {
@@ -1854,7 +1851,7 @@ struct PolicyRules {
                                                      {"pct", "lots"}, {"now", 1e9}}});
             g.loadStateJson(bad.dump());
         }
-        check(g.specTaxTargetPct(cid, oil) == 0.0f && g.m_specTaxNow[cid][(size_t)oil] == Game::kSpecTaxRoomMax,
+        check(g.specTaxTargetPct(cid, oil) == 0.0f && g.m_specTax.storedInForce(cid, oil) == Game::kSpecTaxRoomMax,
               "a save with a bad target or a huge rate is held to what any doctrine allows");
         g.loadStateJson(saved);
 
@@ -1862,16 +1859,16 @@ struct PolicyRules {
         // refuses one that is not a number.
         g.mpApplyOrders(cid, [] { std::string o = R"({"specTax":[{"resource":"Oil","pct":60}]})";
                                    return std::vector<uint8_t>(o.begin(), o.end()); }());
-        check(g.m_specTaxPct[cid][(size_t)oil] == 30.0f, "a client asking for 60% gets the 30% it is allowed");
+        check(g.m_specTax.target(cid, oil) == 30.0f, "a client asking for 60% gets the 30% it is allowed");
         g.mpApplyOrders(cid, [] { std::string o = R"({"specTax":[{"resource":"Oil","pct":"lots"}]})";
                                    return std::vector<uint8_t>(o.begin(), o.end()); }());
-        check(g.m_specTaxPct[cid][(size_t)oil] == 30.0f, "and a rate that is not a number changes nothing");
+        check(g.m_specTax.target(cid, oil) == 30.0f, "and a rate that is not a number changes nothing");
 
         g.setSpecTaxPct(cid, oil, 0.0f);
-        check(!g.m_specTaxPct.count(cid) && g.specTaxRate(cid, oil) > 0.0f,
+        check(!g.m_specTax.hasTarget(cid) && g.specTaxRate(cid, oil) > 0.0f,
               "a target of zero still has the old rate to unwind");
         settle();
-        check(!g.m_specTaxNow.count(cid) && fresh().specTax == 0.0f, "back to zero leaves nothing behind");
+        check(!g.m_specTax.anyInForce(cid) && fresh().specTax == 0.0f, "back to zero leaves nothing behind");
     }
 };
 

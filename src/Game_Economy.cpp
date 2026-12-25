@@ -84,78 +84,33 @@ float Game::specSubsidyRoom(int cid) const {
 }
 
 float Game::specTaxRate(int cid, int res) const {
-    if (res < 0 || res >= 5) return 0.0f;
-    auto it = m_specTaxNow.find(cid);
-    if (it == m_specTaxNow.end()) return 0.0f;
-    const float pct = it->second[(size_t)res];
-    if (pct == 0.0f) return 0.0f;
-    return std::clamp(pct, -specSubsidyRoom(cid), specTaxRoom(cid)) / 100.0f;
+    return m_specTax.inForce(cid, res, specTaxRoomFor(cid)) / 100.0f;
 }
 
 void Game::setSpecTaxPct(int cid, int res, float pct) {
-    if (res < 0 || res >= 5 || cid <= 0) return;
-    pct = std::round(pct / kSpecTaxStep) * kSpecTaxStep;
-    pct = std::clamp(pct, -specSubsidyRoom(cid), specTaxRoom(cid));
-    auto& rates = m_specTaxPct[cid];   // zero-initialised on first use
-    if (rates[(size_t)res] == pct) return;
-    rates[(size_t)res] = pct;
-    if (std::all_of(rates.begin(), rates.end(), [](float v) { return v == 0.0f; }))
-        m_specTaxPct.erase(cid);
     // Nothing charged changes here: only the target moved, and the rate in
     // force follows it a turn at a time (advanceSpecTaxes).
+    m_specTax.setTarget(cid, res, pct, specTaxRoomFor(cid));
 }
 
 void Game::setSpecTaxInForce(int cid, int res, float pct) {
     if (res < 0 || res >= 5 || cid <= 0) return;
-    setSpecTaxPct(cid, res, pct);                  // the target, through the rule
-    const float target = specTaxTargetPct(cid, res);   // as it clamped and stepped it
-    auto& now = m_specTaxNow[cid];
-    now[(size_t)res] = target;
-    if (std::all_of(now.begin(), now.end(), [](float v) { return v == 0.0f; }))
-        m_specTaxNow.erase(cid);
+    m_specTax.setInForce(cid, res, pct, specTaxRoomFor(cid));
     m_countryIncomeCache.erase(cid);
     invalidateIncomeCache();
 }
 
 float Game::specTaxTargetPct(int cid, int res) const {
-    if (res < 0 || res >= 5) return 0.0f;
-    auto it = m_specTaxPct.find(cid);
-    return it == m_specTaxPct.end() ? 0.0f : it->second[(size_t)res];
+    return m_specTax.target(cid, res);
 }
 
-// Both the target and the rate in force are read through today's ceilings, so
-// a doctrine that narrows them takes effect at once -- it is a law -- and the
-// walk resumes from there.
-static float clampRoom(float pct, float sub, float tax) { return std::clamp(pct, -sub, tax); }
-
 int Game::specTaxTurnsLeft(int cid, int res) const {
-    const float sub = specSubsidyRoom(cid), tax = specTaxRoom(cid);
-    const float target = clampRoom(specTaxTargetPct(cid, res), sub, tax);
-    const float now = specTaxRate(cid, res) * 100.0f;
-    return (int)std::ceil(std::fabs(target - now) / kSpecTaxDrift - 1e-4f);
+    return m_specTax.turnsLeft(cid, res, specTaxRoomFor(cid));
 }
 
 void Game::advanceSpecTaxes() {
-    std::vector<int> cids;
-    for (const auto& [cid, _] : m_specTaxPct) cids.push_back(cid);
-    for (const auto& [cid, _] : m_specTaxNow) if (!m_specTaxPct.count(cid)) cids.push_back(cid);
-    for (int cid : cids) {
-        const float sub = specSubsidyRoom(cid), tax = specTaxRoom(cid);
-        std::array<float, 5> now{};
-        if (auto it = m_specTaxNow.find(cid); it != m_specTaxNow.end()) now = it->second;
-        const std::array<float, 5> was = now;
-        for (int r = 0; r < 5; ++r) {
-            const float target = clampRoom(specTaxTargetPct(cid, r), sub, tax);
-            float& n = now[(size_t)r];
-            n = clampRoom(n, sub, tax);
-            n = target > n ? std::min(target, n + kSpecTaxDrift) : std::max(target, n - kSpecTaxDrift);
-        }
-        if (now == was) continue;
-        if (std::all_of(now.begin(), now.end(), [](float v) { return v == 0.0f; })) m_specTaxNow.erase(cid);
-        else m_specTaxNow[cid] = now;
-        // Both income caches: the turn's snapshot and the last-asked one.
-        m_countryIncomeCache.erase(cid);
-    }
+    for (int cid : m_specTax.advance([this](int c) { return specTaxRoomFor(c); }))
+        m_countryIncomeCache.erase(cid);   // the turn's snapshot; the next line, the last-asked one
     invalidateIncomeCache();
 }
 
@@ -177,7 +132,7 @@ Game::SpecTaxSector Game::specTaxSector(int cid, int res) const {
 
 void Game::specTaxMoneyRaw(int cid, float& collected, float& paid) const {
     collected = paid = 0.0f;
-    if (m_specTaxNow.find(cid) == m_specTaxNow.end()) return;   // every AI country
+    if (!m_specTax.anyInForce(cid)) return;   // every AI country
     for (int r = 0; r < 5; ++r) {
         const float rate = specTaxRate(cid, r);
         if (rate == 0.0f) continue;
@@ -187,7 +142,7 @@ void Game::specTaxMoneyRaw(int cid, float& collected, float& paid) const {
 }
 
 float Game::specTaxUpkeepMul(int cid) const {
-    if (m_specTaxNow.find(cid) == m_specTaxNow.end()) return 1.0f;
+    if (!m_specTax.anyInForce(cid)) return 1.0f;
     int totalLevels = 0;
     for (int pid : provincesOf(cid)) {
         const Province* p = m_provinces.getProvinceById(pid);
