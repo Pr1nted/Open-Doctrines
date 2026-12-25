@@ -5918,14 +5918,29 @@ public:
     struct HistShip { double lat = 0, lon = 0; int countryId = 0; };
     struct TurnSnapshot {
         int turn = 0;
-        std::unordered_map<int, int> owner;            // pid -> cid
-        std::unordered_map<int, long long> population; // pid -> pop
-        std::unordered_map<int, long long> troops;     // pid -> total troops
+        // Indexed by province id, 0 where there is nothing. Flat rather than
+        // hashed: one of these is kept per turn, and a thousand-turn save held
+        // as hash maps was most of a gigabyte.
+        std::vector<int32_t> owner;                 // pid -> cid
+        std::vector<long long> population;          // pid -> pop
+        std::vector<long long> troops;              // pid -> total troops
         std::vector<HistShip> ships;
-        // pid -> (country, men): who is standing where, so the war-map chart
-        // can total an army by the flag it serves rather than by the ground
-        // it stands on.
-        std::unordered_map<int, std::vector<std::pair<int, long long>>> units;
+        // Who is standing where, by flag, sorted by pid: the war-map chart
+        // totals an army by the flag it serves, not the ground it stands on.
+        struct UnitRec { int pid; int cid; long long men; };
+        std::vector<UnitRec> units;
+        // pid -> income, resource income, population income: the economy
+        // chart totals them by owner, as the economy screen does.
+        std::vector<std::array<float, 3>> income;
+        template <class T> static T get(const std::vector<T>& v, int pid) {
+            return (pid >= 0 && pid < (int)v.size()) ? v[pid] : T{};
+        }
+        template <class T> static T& put(std::vector<T>& v, int pid) {
+            static T sink{};
+            if (pid < 0 || pid >= 65536) { sink = T{}; return sink; }   // ids are uint16 in a save
+            if (pid >= (int)v.size()) v.resize(pid + 1);
+            return v[pid];
+        }
         bool hasState = false;   // has turns/s_NNNNN.json, so revert is faithful
         // Live geometry edits this turn carried: a reshape has to be replayed
         // onto the timelapse raster, or the whole animation shows the original
@@ -5941,7 +5956,8 @@ public:
     // flipping it, arrows for the advances, names on the land and a ranked
     // chart beside it (Game_WarMap.cpp).
     enum HistoryStyle { HS_CLASSIC = 0, HS_WARMAP = 1 };
-    enum HistoryChart { HC_ARMY = 0, HC_LAND = 1, HC_POP = 2, HC_NAVY = 3, HC_NONE = 4, HC_COUNT = 5 };
+    // HC_ARMY is the army pie with income per turn under it; the rest are ranked bars.
+    enum HistoryChart { HC_ARMY = 0, HC_LAND = 1, HC_POP = 2, HC_NAVY = 3, HC_COUNT = 4 };
     bool buildTurnSnapshots(const std::string& savePath, std::vector<TurnSnapshot>& out);
     // Loads just the province image + countries from the save's embedded
     // .odmap, so history can be browsed/previewed/exported without a full
@@ -5965,8 +5981,10 @@ public:
      * --resource-limit.
      */
     void setTimelapseWatermark(bool on) { m_watermarkOverride = on ? 1 : 0; }
-    /** Backs `--export-timelapse ... warmap|classic [army|land|population|navy|nochart]`. */
-    void setTimelapseStyle(int style, int chart) { m_historyStyle = style; m_historyChart = chart; m_historyStyleForced = true; }
+    /** Backs `--export-timelapse ... warmap|classic [army|economy|land|population|navy|nochart]`. */
+    void setTimelapseStyle(int style, int chart, bool stats) {
+        m_historyStyle = style; m_historyChart = chart; m_historyStats = stats; m_historyStyleForced = true;
+    }
 
     bool exportTimelapseHeadless(const std::string& savePath,
                                  const std::string& outPath,
@@ -5997,6 +6015,12 @@ private:
     // the way a campaign map shows the theatre and not the globe.
     float m_warAction[4] = {0.0f, 0.0f, 1.0f, 1.0f};
     void computeWarAction(const std::vector<TurnSnapshot>& snaps);
+    // The whole game at once, for what one pair of turns cannot show: the
+    // trend lines, the event banners, who is at war or allied, and where the
+    // fighting was. Built when history opens or an export starts.
+    struct WarStory;
+    std::shared_ptr<WarStory> m_warStory;
+    void prepareWarStory(const std::vector<TurnSnapshot>& snaps, const std::string& savePath);
     // OD_HISTORY_DEMO=<dir>/: opens Turn History over the loaded save, plays
     // it on the war map, saves frames and quits. Test only, like OD_REPLAY_DEMO.
     void historyDemoTick();
@@ -6111,6 +6135,7 @@ private:
     HistoryView m_historyView = HV_POLITICAL;
     int  m_historyStyle = HS_WARMAP;     // HistoryStyle; config timelapseStyle
     int  m_historyChart = HC_ARMY;       // HistoryChart; config timelapseChart
+    bool m_historyStats = true;          // the statistics panel at all; config timelapseStats
     bool m_historyStyleForced = false;   // the CLI chose; config does not overrule it
     // Playback: a playhead in turns, 2.5 = halfway from the third turn to the
     // fourth. The preview is redrawn from it, interpolated, while it moves.

@@ -20,6 +20,34 @@
   `--export-timelapse save.odsv out.gif 960x480 warmap army` from the command
   line (`classic`, `land`, `population`, `navy`, `nochart` also work).
 
+### Turn history: armies, pie chart, economy
+
+- The war map labels the big armies with their strength ("1.9M", "562k") in
+  their owner's colour, gliding from province to province with the fronts.
+  Where labels would overlap, the larger army's is kept.
+- Ships no longer fly across the oceans between turns. A sunk ship closed up
+  the list, so every ship after it was paired with its neighbour's position;
+  ships are now matched by owner and distance, and fade in or out where they
+  have no partner.
+- **Army & economy** replaces the army chart: a ring of every country's share
+  of the men under arms, the largest slices carrying their flags and the
+  total in the centre; the leading three with flag, number and share; and
+  under them, income per turn.
+- **Statistics** On/Off draws the map with or without the panel; the panel
+  sits on the right. A hint over the preview says how to zoom onto one part
+  of the map, and the GIF exports that framing.
+- **Event banners** name what happened as it happens: a country falls or
+  rises, two go to war, make peace or ally. Up to three a turn, with flags.
+- **Battle bursts**: a flash and a ring where a province changed hands or a
+  battle was fought, sized by the men lost.
+- **War and alliance lines** between neighbours and regional blocs: red for
+  war, dashed blue for alliances, fading in and out as they start and end.
+- **Trend lines** under the panel: the leading five over the whole game, with
+  a cursor at the current turn.
+- All of this works in both the New Age and Classic menus. The Classic chart
+  buttons are now as wide as their labels.
+- About twice as fast per frame; the preview redraws at up to 60 fps.
+
 ### Battle replays
 
 - After a turn with a near-run fight (decided by under 15%), a banner offers

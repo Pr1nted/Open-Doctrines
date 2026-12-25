@@ -182,9 +182,11 @@ struct Config {
     bool timelapseWatermark = true;
     // The timelapse's look: 0 Classic (the flat map), 1 War map (fronts,
     // arrows, names and a ranked chart). The chart: 0 army, 1 territory,
-    // 2 population, 3 navy, 4 none.
+    // 2 population, 3 navy (0 is the army pie with income per turn under it).
+    // timelapseStats false draws no chart.
     int timelapseStyle = 1;
     int timelapseChart = 0;
+    bool timelapseStats = true;
 
     // Audio, 0..1. What reaches the device is master * category, so pulling
     // master to zero silences the game without disturbing the two settings

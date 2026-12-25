@@ -2268,6 +2268,37 @@ std::string SaveManager::readState(const std::string& odsvPath) {
     return readEntry(odsvPath, "state.json");
 }
 
+// Every turn's state in order, 1..lastTurn, opening the archive once. A diff
+// whose base is the turn just read is applied to that state directly, so a
+// pass over the whole game decodes each diff once -- where reading turns one
+// at a time replays the chain back to its keyframe for every turn.
+void SaveManager::forEachTurnState(const std::string& odsvPath, int lastTurn,
+                                   const std::function<void(int, const std::string&)>& fn) {
+    mz_zip_archive zip{};
+    if (!openSaveFile(zip, odsvPath)) return;
+    std::string prev;
+    int prevTurn = -1;
+    for (int t = 1; t <= lastTurn; ++t) {
+        std::string state = extractEntry(zip, fullStateName(t).c_str());
+        if (state.empty()) {
+            const std::string d = extractEntry(zip, diffStateName(t).c_str());
+            int baseTurn = 0;
+            if (diffHeader(d, baseTurn) && baseTurn == prevTurn && !prev.empty() &&
+                getU32(d, 9) == prev.size()) {
+                std::string next;
+                if (savedelta::decode(prev, d.substr(kDiffHeader), next) && getU32(d, 17) == next.size() &&
+                    getU32(d, 21) == crcOf(next))
+                    state.swap(next);
+            }
+            if (state.empty() && !d.empty()) state = turnStateFrom(zip, t);
+        }
+        fn(t, state);
+        if (!state.empty()) { prev.swap(state); prevTurn = t; }
+        else { prev.clear(); prevTurn = -1; }
+    }
+    mz_zip_reader_end(&zip);
+}
+
 std::string SaveManager::readTurnState(const std::string& odsvPath, int turn) {
     mz_zip_archive zip{};
     if (!openSaveFile(zip, odsvPath)) return {};

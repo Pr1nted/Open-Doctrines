@@ -88,7 +88,7 @@ bool Game::buildTurnSnapshots(const std::string& savePath, std::vector<TurnSnaps
         if (!pj.empty()) {
             auto j = nlohmann::json::parse(pj);
             for (auto& [pidStr, e] : j.items())
-                base.owner[std::stoi(pidStr)] = e.value("country_id", 0);
+                TurnSnapshot::put(base.owner, std::stoi(pidStr)) = e.value("country_id", 0);
         }
         // Who stood where at the start, by flag, and how many lived where:
         // the war-map chart's turn-0 numbers. Without them its first frame
@@ -98,25 +98,34 @@ bool Game::buildTurnSnapshots(const std::string& savePath, std::vector<TurnSnaps
             auto j = nlohmann::json::parse(aj);
             for (auto& [pidStr, units] : j.items()) {
                 const int pid = std::stoi(pidStr);
-                auto ow = base.owner.find(pid);
-                const int ownerCid = ow == base.owner.end() ? 0 : ow->second;
-                auto& v = base.units[pid];
+                const int ownerCid = TurnSnapshot::get(base.owner, pid);
                 long long tot = 0;
                 for (auto& u : units) {
                     const long long n = u.value("count", 0LL);
                     if (n <= 0) continue;
-                    v.push_back({u.value("country_id", ownerCid), n});
+                    base.units.push_back({pid, u.value("country_id", ownerCid), n});
                     tot += n;
                 }
-                if (tot > 0) base.troops[pid] = tot;
+                if (tot > 0) TurnSnapshot::put(base.troops, pid) = tot;
             }
+        }
+        auto rj = odmapEntry(odm, "resources.json");
+        if (!rj.empty()) {
+            auto j = nlohmann::json::parse(rj);
+            if (j.is_object())
+                for (auto& [pidStr, e] : j.items()) {
+                    if (!e.is_object() || !e.contains("industry") || !e["industry"].is_object()) continue;
+                    const auto& ind = e["industry"];
+                    TurnSnapshot::put(base.income, std::stoi(pidStr)) = {ind.value("income", 0.0f), ind.value("resourceIncome", 0.0f),
+                                                      ind.value("popIncome", 0.0f)};
+                }
         }
         auto popj = odmapEntry(odm, "population.json");
         if (!popj.empty()) {
             auto j = nlohmann::json::parse(popj);
             if (j.is_object())
                 for (auto& [pidStr, v] : j.items())
-                    if (v.is_number()) base.population[std::stoi(pidStr)] = v.get<long long>();
+                    if (v.is_number()) TurnSnapshot::put(base.population, std::stoi(pidStr)) = v.get<long long>();
         }
         auto mj = odmapEntry(odm, "metadata.json");
         if (!mj.empty()) {
@@ -131,6 +140,9 @@ bool Game::buildTurnSnapshots(const std::string& savePath, std::vector<TurnSnaps
                                       e.value("country_id", 0)});
         }
     } catch (...) { LoadLog() << "  History: bad baseline map data" << std::endl; }
+    std::stable_sort(base.units.begin(), base.units.end(),
+                     [](const TurnSnapshot::UnitRec& l, const TurnSnapshot::UnitRec& r) { return l.pid < r.pid; });
+    out.reserve((size_t)std::max(0, meta.turnCount) + 1);
     out.push_back(base);
 
     // Apply each turn's delta on top of the previous snapshot.
@@ -140,8 +152,14 @@ bool Game::buildTurnSnapshots(const std::string& savePath, std::vector<TurnSnaps
         cur.turn = t;
         TurnDelta d = reader.readTurn(t);
         for (auto& p : d.provinces) {
-            if (p.ownerChanged) cur.owner[p.provinceId] = p.newOwner;
-            if (p.populationChanged) cur.population[p.provinceId] = p.newPopulation;
+            if (p.ownerChanged) TurnSnapshot::put(cur.owner, p.provinceId) = p.newOwner;
+            if (p.populationChanged) TurnSnapshot::put(cur.population, p.provinceId) = p.newPopulation;
+            if (p.incomeChanged || p.resourceIncomeChanged || p.popIncomeChanged) {
+                auto& inc = TurnSnapshot::put(cur.income, p.provinceId);
+                if (p.incomeChanged) inc[0] = p.newIncome;
+                if (p.resourceIncomeChanged) inc[1] = p.newResourceIncome;
+                if (p.popIncomeChanged) inc[2] = p.newPopIncome;
+            }
         }
         for (auto& s : d.ships) {
             if (s.shipIndex < 0) continue;
@@ -150,15 +168,29 @@ bool Game::buildTurnSnapshots(const std::string& savePath, std::vector<TurnSnaps
             if (s.lonChanged) cur.ships[s.shipIndex].lon = s.newLon;
             if (s.countryIdChanged) cur.ships[s.shipIndex].countryId = s.newCountryId;
         }
-        for (auto& a : d.armies) {
-            long long tot = 0;
-            auto& v = cur.units[a.provinceId];
-            v.clear();
-            for (auto& u : a.units) {
-                tot += u.count;
-                if (u.count > 0) v.push_back({u.countryId, (long long)u.count});
+        if (!d.armies.empty()) {
+            // A province named in the delta has its whole garrison replaced.
+            std::vector<uint8_t> named;
+            std::vector<TurnSnapshot::UnitRec> fresh;
+            for (auto& a : d.armies) {
+                if (a.provinceId < 0 || a.provinceId >= 65536) continue;
+                if (a.provinceId >= (int)named.size()) named.resize(a.provinceId + 1, 0);
+                named[a.provinceId] = 1;
+                long long tot = 0;
+                for (auto& u : a.units) {
+                    tot += u.count;
+                    if (u.count > 0) fresh.push_back({a.provinceId, u.countryId, (long long)u.count});
+                }
+                TurnSnapshot::put(cur.troops, a.provinceId) = tot;
             }
-            cur.troops[a.provinceId] = tot;
+            std::vector<TurnSnapshot::UnitRec> merged;
+            merged.reserve(cur.units.size() + fresh.size());
+            for (auto& u : cur.units)
+                if (u.pid >= (int)named.size() || !named[u.pid]) merged.push_back(u);
+            merged.insert(merged.end(), fresh.begin(), fresh.end());
+            std::stable_sort(merged.begin(), merged.end(),
+                             [](const TurnSnapshot::UnitRec& l, const TurnSnapshot::UnitRec& r) { return l.pid < r.pid; });
+            cur.units = std::move(merged);
         }
         // A per-turn state snapshot means this turn can be fully restored.
         // Present is enough; this used to inflate the whole snapshot to ask.
@@ -223,6 +255,15 @@ bool Game::loadHistoryMapData(const std::string& savePath) {
         void* d = odZipExtract(&z, pidx, &sz);
         if (d) { pngBytes.assign((uint8_t*)d, (uint8_t*)d + sz); mz_free(d); }
     }
+    // The map's own flags, for the war map's pie: a custom map's flags live
+    // only in its archive, which is where FlagRenderer looks first.
+    for (mz_uint i = 0, n = mz_zip_reader_get_num_files(&z); i < n; ++i) {
+        char name[512];
+        if (!mz_zip_reader_get_filename(&z, i, name, sizeof name) || strncmp(name, "flags/", 6) != 0) continue;
+        size_t sz = 0;
+        void* d = odZipExtract(&z, (int)i, &sz);
+        if (d) { m_odmJsonData[name] = std::string((const char*)d, sz); mz_free(d); }
+    }
     mz_zip_reader_end(&z);
 
     std::string provJson = odmapEntry(odm, "provinces.json");
@@ -251,22 +292,22 @@ void Game::renderHistoryFrame(const TurnSnapshot& a, const TurnSnapshot& b, floa
 
     const Color SEA = {10, 15, 40, 255};
     std::unordered_map<int, Color> colorCache;
-    auto ownerColor = [&](const std::unordered_map<int, int>& owners, int pid) -> Color {
+    auto ownerColor = [&](const std::vector<int32_t>& owners, int pid) -> Color {
         if (pid == 0) return SEA;
-        auto it = owners.find(pid);
-        if (it == owners.end() || it->second == 0) return SEA;
-        auto cc = colorCache.find(it->second);
+        const int cid = TurnSnapshot::get(owners, pid);
+        if (cid == 0) return SEA;
+        auto cc = colorCache.find(cid);
         if (cc != colorCache.end()) return cc->second;
-        const Country* c = m_countries.getCountry(it->second);
+        const Country* c = m_countries.getCountry(cid);
         Color col = c ? c->color : Color{80, 80, 80, 255};
-        colorCache[it->second] = col;
+        colorCache[cid] = col;
         return col;
     };
 
     // For the heatmap views, find the max so colours span the full range.
-    auto peak = [](const std::unordered_map<int, long long>& m) -> long long {
+    auto peak = [](const std::vector<long long>& m) -> long long {
         long long mx = 1;
-        for (auto& [k, v] : m) if (v > mx) mx = v;
+        for (long long v : m) if (v > mx) mx = v;
         return mx;
     };
     long long popMaxA = 1, popMaxB = 1, trMaxA = 1, trMaxB = 1;
@@ -274,11 +315,10 @@ void Game::renderHistoryFrame(const TurnSnapshot& a, const TurnSnapshot& b, floa
     if (view == HV_TROOPS)     { trMaxA = peak(a.troops);      trMaxB = peak(b.troops); }
 
     // A blue→red heat ramp for the value views.
-    auto heat = [&](const std::unordered_map<int, long long>& m, long long mx, int pid,
+    auto heat = [&](const std::vector<long long>& m, long long mx, int pid,
                     bool onLand) -> Color {
         if (!onLand) return SEA;
-        auto it = m.find(pid);
-        double v = (it == m.end()) ? 0.0 : (double)it->second / (double)mx;
+        double v = (double)TurnSnapshot::get(m, pid) / (double)mx;
         v = v < 0 ? 0 : (v > 1 ? 1 : v);
         // sqrt so small-but-nonzero values are visible
         v = std::sqrt(v);
@@ -298,7 +338,7 @@ void Game::renderHistoryFrame(const TurnSnapshot& a, const TurnSnapshot& b, floa
     // into mush. Ownership is taken from whichever snapshot the frame is
     // weighted toward, so borders flip at the midpoint of a transition rather
     // than smearing.
-    const std::unordered_map<int, int>& ownerNow = (t < 0.5f) ? a.owner : b.owner;
+    const std::vector<int32_t>& ownerNow = (t < 0.5f) ? a.owner : b.owner;
 
     // Owner per OUTPUT pixel, computed once. Used for the border pass and the
     // gradient below, both of which would otherwise re-sample the source image
@@ -309,8 +349,7 @@ void Game::renderHistoryFrame(const TurnSnapshot& a, const TurnSnapshot& b, floa
         for (int x = 0; x < outW; ++x) {
             int sx = (int)((int64_t)x * mapW / outW);
             const Color& c = src[(size_t)sy * mapW + sx];
-            auto it = ownerNow.find(Province::colorToId(c.r, c.g, c.b));
-            cidOut[(size_t)y * outW + x] = (it == ownerNow.end()) ? 0 : it->second;
+            cidOut[(size_t)y * outW + x] = TurnSnapshot::get(ownerNow, Province::colorToId(c.r, c.g, c.b));
         }
     }
     auto ownerAtOut = [&](int ox, int oy) -> int {
@@ -373,13 +412,13 @@ void Game::renderHistoryFrame(const TurnSnapshot& a, const TurnSnapshot& b, floa
             int pid = Province::colorToId(pc.r, pc.g, pc.b);
             Color ca, cb;
             if (view == HV_POPULATION) {
-                bool land = a.owner.count(pid) && a.owner.at(pid) != 0;
-                bool landB = b.owner.count(pid) && b.owner.at(pid) != 0;
+                bool land = TurnSnapshot::get(a.owner, pid) != 0;
+                bool landB = TurnSnapshot::get(b.owner, pid) != 0;
                 ca = heat(a.population, popMaxA, pid, land);
                 cb = heat(b.population, popMaxB, pid, landB);
             } else if (view == HV_TROOPS) {
-                bool land = a.owner.count(pid) && a.owner.at(pid) != 0;
-                bool landB = b.owner.count(pid) && b.owner.at(pid) != 0;
+                bool land = TurnSnapshot::get(a.owner, pid) != 0;
+                bool landB = TurnSnapshot::get(b.owner, pid) != 0;
                 ca = heat(a.troops, trMaxA, pid, land);
                 cb = heat(b.troops, trMaxB, pid, landB);
             } else {
@@ -415,8 +454,7 @@ void Game::renderHistoryFrame(const TurnSnapshot& a, const TurnSnapshot& b, floa
             // Draw the edge on the owned side only, so coastlines and country
             // borders both come out as a single clean line rather than a
             // double-width one straddling the boundary.
-            auto oit = ownerNow.find(pid);
-            int ownHere = (oit == ownerNow.end()) ? 0 : oit->second;
+            int ownHere = TurnSnapshot::get(ownerNow, pid);
             if (ownHere != 0 &&
                 (ownerAtOut(x + 1, y) != ownHere || ownerAtOut(x, y + 1) != ownHere)) {
                 rgba[o + 0] = (uint8_t)(rgba[o + 0] * 0.45f);
@@ -576,6 +614,7 @@ bool Game::exportTimelapseHeadless(const std::string& savePath,
     if (!m_historyStyleForced) {
         m_historyStyle = m_config.timelapseStyle;
         m_historyChart = m_config.timelapseChart;
+        m_historyStats = m_config.timelapseStats;
     }
 
     if (!loadHistoryMapData(savePath)) {
@@ -599,6 +638,7 @@ bool Game::exportHistoryGif(const std::string& savePath, int outW, int outH,
         return false;
     }
     computeWarAction(snaps);
+    prepareWarStory(snaps, savePath);
 
     // On web we encode to a temp path in the virtual FS, then hand the bytes
     // to the browser as a download. Natively we write straight to destPath.
@@ -785,15 +825,18 @@ bool Game::applyTurnRewind(const std::string& savePath, int turn) {
     }
 
     restoreRebels(savePath);
-    for (auto& [pid, cid] : s.owner) {
+    for (int pid = 1; pid < (int)s.owner.size(); ++pid) {
         Province* p = m_provinces.getProvinceById(pid);
-        if (p) p->countryId = cid;
+        if (!p) continue;
+        const int cid = s.owner[pid];
+        p->countryId = cid;
         if (pid >= 0 && pid < (int)m_provinceCountryLookup.size())
             m_provinceCountryLookup[pid] = cid;
     }
     // Scrubbing to an arbitrary turn rewrites ownership wholesale.
     rebuildCountryProvinceIndex();
-    for (auto& [pid, pop] : s.population) m_provincePopulations[pid] = pop;
+    for (int pid = 1; pid < (int)s.population.size(); ++pid)
+        if (m_provinces.getProvinceById(pid)) m_provincePopulations[pid] = s.population[pid];
     for (size_t i = 0; i < s.ships.size() && i < m_ships.size(); ++i) {
         m_ships[i].lat = s.ships[i].lat;
         m_ships[i].lon = s.ships[i].lon;
@@ -849,6 +892,7 @@ void Game::historyDemoTick() {
     m_historyStyle = HS_WARMAP;
     m_historyPlayPos = 0.0f;
     m_historySpeed = (std::string(g_hdemo.dir) == "open") ? 1 : 4;
+    if (std::string(g_hdemo.dir) != "open") { m_historyStats = true; m_historyChart = HC_ARMY; }   // shots show the panel; not saved
     m_historyPlaying = true;
 }
 
@@ -935,6 +979,7 @@ void Game::openHistoryScreen(const std::string& savePath) {
     m_historyView = HV_POLITICAL;
     m_historyStyle = m_config.timelapseStyle;
     m_historyChart = m_config.timelapseChart;
+    m_historyStats = m_config.timelapseStats;
     m_historySavePath = savePath;
     // "From game" means a live game is running under us (currently unused, since
     // the entry point is the save browser, but revert() honours it).
@@ -968,6 +1013,7 @@ void Game::openHistoryScreen(const std::string& savePath) {
 
     buildTurnSnapshots(savePath, m_historySnaps);
     computeWarAction(m_historySnaps);
+    prepareWarStory(m_historySnaps, savePath);
     m_historyIndex = std::max(0, (int)m_historySnaps.size() - 1);
     m_historyPlayPos = (float)m_historyIndex;
     m_historyScroll = 0;
@@ -1077,7 +1123,7 @@ void Game::updateHistoryScreen() {
                          m_historyPreviewView != m_historyView ||
                          m_historyPreviewStyle != m_historyStyle ||
                          m_historyPreviewChart != m_historyChart;
-    if (changed && (!m_historyPlaying || GetTime() - m_historyLastRender >= 1.0 / 30.0))
+    if (changed && (!m_historyPlaying || GetTime() - m_historyLastRender >= 1.0 / 60.0))
         refreshHistoryPreview();
 }
 
@@ -1161,7 +1207,7 @@ void Game::drawHistoryScreen() {
             m_historyConfirmRevert = false;
         }
         std::unordered_map<int, int> seen;
-        for (auto& [pid, cid] : s.owner) if (cid > 0 && cid < SPC_CID) seen[cid]++;
+        for (int cid : s.owner) if (cid > 0 && cid < SPC_CID) seen[cid]++;
         const char* name = s.turn == 0 ? T("Turn 0 (start)") : TextFormat(T("Turn %d"), s.turn);
         if (ledger) {
             int fy = y + (rowH - 15) / 2;
@@ -1259,6 +1305,11 @@ void Game::drawHistoryScreen() {
                 m_historyPreviewPos = -1.0f;
             }
         }
+        // How to frame a theatre, until the player has.
+        if (m_historyStyle == HS_WARMAP && !m_warViewSet && n > 1) {
+            const char* hint = T("Wheel to zoom, drag to pan");
+            DrawText(hint, (int)(px + 8), (int)(py + 8), 12, Color{230, 232, 238, 200});
+        }
         // Where we are
         // Nearest turn, as the frame's own heading flips at the midpoint.
         const int curTurn = m_historySnaps[std::clamp((int)std::lround(m_historyPlayPos), 0, n - 1)].turn;
@@ -1329,23 +1380,44 @@ void Game::drawHistoryScreen() {
             vbx += ledger ? 100 : 106;
         }
     } else {
-        // What the chart beside the map ranks.
-        static const char* CHART_LABELS[] = {"Army size", "Territory", "Population", "Navy", "None"};
-        DrawText(T("Chart:"), px, py + (ledger ? 6 : 4), 14, dim);
-        int vbx = px + (ledger ? gutter : 50);
-        const int cw = ledger ? std::max(60, std::min(100, (colW - gutter) / HC_COUNT)) : 92;
-        for (int v = 0; v < HC_COUNT; ++v) {
-            Rectangle r = {(float)vbx, (float)py, (float)cw, (float)(ledger ? 26 : 24)};
-            if (chip(r, T(CHART_LABELS[v]), m_historyChart == v, 12) &&
-                IsMouseButtonReleased(MOUSE_BUTTON_LEFT) && m_historyChart != v) {
-                m_historyChart = v;
-                m_config.timelapseChart = v;
-                if (!m_configPath.empty()) m_config.save(m_configPath);
+        // The statistics panel at all, then what it shows.
+        DrawText(T("Statistics:"), px, py + (ledger ? 6 : 4), 14, dim);
+        int vbx = px + (ledger ? gutter : 80);
+        {
+            static const char* ONOFF[] = {"Off", "On"};
+            for (int v = 0; v < 2; ++v) {
+                Rectangle r = {(float)vbx, (float)py, 60, (float)(ledger ? 26 : 24)};
+                if (chip(r, T(ONOFF[v]), (int)m_historyStats == v, 12) &&
+                    IsMouseButtonReleased(MOUSE_BUTTON_LEFT) && (int)m_historyStats != v) {
+                    m_historyStats = v == 1;
+                    m_config.timelapseStats = m_historyStats;
+                    if (!m_configPath.empty()) m_config.save(m_configPath);
+                }
+                vbx += ledger ? 60 : 64;
             }
-            vbx += ledger ? cw : cw + 6;
+        }
+        py += 34;
+        if (m_historyStats) {
+            static const char* CHART_LABELS[] = {"Army & economy", "Territory", "Population", "Navy"};
+            DrawText(T("Chart:"), px, py + (ledger ? 6 : 4), 14, dim);
+            vbx = px + (ledger ? gutter : 50);
+            const int cwL = std::max(60, std::min(100, (colW - gutter) / HC_COUNT));
+            for (int v = 0; v < HC_COUNT; ++v) {
+                // Classic: each chip as wide as its label needs.
+                const int cw = std::max(ledger ? cwL : 92, MeasureText(T(CHART_LABELS[v]), 12) + (ledger ? 14 : 18));
+                Rectangle r = {(float)vbx, (float)py, (float)cw, (float)(ledger ? 26 : 24)};
+                if (chip(r, T(CHART_LABELS[v]), m_historyChart == v, 12) &&
+                    IsMouseButtonReleased(MOUSE_BUTTON_LEFT) && m_historyChart != v) {
+                    m_historyChart = v;
+                    m_config.timelapseChart = v;
+                    if (!m_configPath.empty()) m_config.save(m_configPath);
+                }
+                vbx += ledger ? cw : cw + 6;
+            }
+            py += 34;
         }
     }
-    py += 34;
+    if (m_historyStyle == HS_CLASSIC) py += 34;
 
     // ── Export controls ──
     DrawText(T("GIF resolution:"), px, py + (ledger ? 2 : 0), 14, dim);

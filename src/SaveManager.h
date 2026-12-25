@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <string>
 #include <vector>
 #include <cstdint>
@@ -254,6 +255,9 @@ public:
     // whichever way the archive stores it. "" when the save has none for that
     // turn (older saves, or a snapshot that cannot be rebuilt exactly).
     static std::string readTurnState(const std::string& odsvPath, int turn);
+    // Every turn's state, 1..lastTurn, in order: "" for a turn that has none.
+    static void forEachTurnState(const std::string& odsvPath, int lastTurn,
+                                 const std::function<void(int, const std::string&)>& fn);
     // Estimate size of a delta in bytes
     static size_t estimateDeltaSize(const TurnDelta& delta);
     // Estimate total save growth over N turns
