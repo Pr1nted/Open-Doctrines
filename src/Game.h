@@ -2520,6 +2520,14 @@ public:
     // ABI 1.8
     bool        modOrderRecruit(int cid, int pid, const std::string& type, int count);
     int         modCountryTerritoryLost(int cid) const;   // per-mille
+    // ABI 1.8, the army changes of Dec 2026: kinds' stats and unlocks, a move
+    // of one kind, the attack forecast, and last turn's battles.
+    double      modTroopTypeStat(const std::string& type, int stat) const;
+    bool        modCountryTroopTypeUnlocked(int cid, const std::string& type) const;
+    bool        modOrderArmyMoveKind(int fromPid, int toPid, int pct, const std::string& type);
+    long long   modForecastAssault(int cid, int fromPid, int toPid, int pct, int what) const;
+    int         modBattleCount() const;
+    long long   modBattleField(int index, int field) const;
 
     // Backing for GameState.Write. Every one of these goes through the same
     // code the game itself uses, so a mod cannot reach a state the game could
@@ -6566,6 +6574,10 @@ private:
     bool m_assaultFromAir = false;
     long long m_exploitations = 0;   ///< pushes made, for the bench and the tests
     long long m_exploitChances = 0;  ///< captures with armour among the survivors
+    long long m_armourSpearheads = 0; ///< AI attacks sent as armour alone
+    long long m_armourHeldBack = 0;   ///< AI mixed orders split to leave armour behind
+    long long m_armourGathers = 0;    ///< AI armour steps towards a staging province
+    long long m_armourProgrammeLevies = 0; ///< AI levies the armour programme placed
     /// Weighings each kind's rule changed (forecasts and AI looks included).
     mutable long long m_ruleHomeGuard = 0, m_ruleBreakthrough = 0, m_ruleAirSupply = 0;
 

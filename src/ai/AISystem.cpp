@@ -3997,6 +3997,13 @@ void AISystem::takeTurn(int cid, sim::OrderSink& orders) {
 // what ImmediateOrderSink does too -- so both paths are the old push_back.
 template <class T>
 void AISystem::issueOrder(T&& order) {
+    // ARMOUR MOVES AS ITS OWN FORCE (OD_AI_ARMOUR_MASS=0 to disable). A mixed
+    // move from a province holding our armour is issued kind by kind without
+    // it, so the tanks stay and gather instead of being spread a slice at a
+    // time through every attack. See armourReflex.
+    if constexpr (std::is_same_v<std::decay_t<T>, PendingMoveOrder>) {
+        if (order.troopType < 0 && armourMassOn() && splitAroundArmour(order)) return;
+    }
     if (m_orderSink) { m_orderSink->issue(sim::Order(std::forward<T>(order))); return; }
     sim::apply(*m_g, sim::Order(std::forward<T>(order)));
 }
@@ -4515,6 +4522,7 @@ void AISystem::takeTurn(int cid) {
         // See Experience::ExtraAction::features.
         std::vector<float> curFeat;
         std::vector<float> curEmb;
+        std::vector<float> lastFeat;   // what curEmb was computed from
         // ── POLITICS IS RATIONED, AND THE OTHER THREE ARE NOT ──
         //
         // Measured 2026-09-02 on 1914 over 25 deterministic turns, by
@@ -4570,8 +4578,21 @@ void AISystem::takeTurn(int cid) {
             score = 0.0f;   // a book or scripted pick has none; see the declaration
             if (k > 0) {
                 buildFeatures(cid, curFeat);
-                curEmb = m_leagueThisCountry ? m_leagueTrunk.forward(curFeat)
-                                             : m_trunk.forward(curFeat);
+                // The trunk is a pure function of its input, and 39% of these
+                // re-reads find the world exactly as the previous pick left it
+                // (measured over 20,000 picks on --eval-ai 2 40 520103): the
+                // pick queued an order the features do not see yet. Comparing
+                // 148 floats is far cheaper than a 240k multiply-add pass, and
+                // equal input gives the bit-identical embedding, so no decision
+                // moves.
+                const std::vector<float>& prevFeat = (k == 1) ? exp.features : lastFeat;
+                if (curFeat == prevFeat) {
+                    if (k == 1) curEmb = emb;
+                } else {
+                    curEmb = m_leagueThisCountry ? m_leagueTrunk.forward(curFeat)
+                                                 : m_trunk.forward(curFeat);
+                }
+                lastFeat = curFeat;
             }
             const std::vector<float>& useEmb = (k == 0) ? emb : curEmb;
             switch (mod) {
@@ -5060,6 +5081,7 @@ void AISystem::takeTurn(int cid) {
         peaceReflex(cid);
     if (!reflexAblated("capitulation")) capitulationReflex(cid);
     if (!reflexAblated("airborne")) airborneReflex(cid);
+    if (!reflexAblated("armour")) armourReflex(cid);
     if (!reflexAblated("pacification") && !m_g->llmSuppressesReflex(cid, "pacification"))
         pacificationReflex(cid);
     if (!reflexAblated("callToArms")) callToArmsReflex(cid);
@@ -7769,6 +7791,10 @@ std::string AISystem::execWar(int cid, int action) {
                 }
             }
             if (pid < 0) return didNothing("recruit: no province");
+            // The armour programme, while it runs, places this levy where it
+            // can raise the most tanks and makes it armour. See armourProgrammeSite.
+            const int progSite = armourProgrammeSite(cid);
+            if (progSite >= 0) pid = progSite;
             // What is left to conscript, not the headcount: see
             // Game::availableManpower. Orders already placed this turn have
             // spent part of the pool even though the men have not arrived yet.
@@ -7809,8 +7835,17 @@ std::string AISystem::execWar(int cid, int action) {
             const double recruitShare = kRecruitShare * persMult;
             long long budgetCount = (long long)std::min((double)INT32_MAX,
                                                         c.treasury * recruitShare * 10000.0);
+            // WHICH KIND, then HOW MANY OF IT. The order used to be sized as
+            // line infantry and then priced as the kind, so a mechanised order
+            // cost 3.5x the treasury share and could drive the treasury below
+            // zero. The budget buys budgetCount LINE men; a kind costs `money`
+            // times as much per man and draws `manpower` times the people.
+            const TroopType kind = progSite >= 0 ? TROOP_MECHANISED
+                                                 : chooseTroopType(cid, pid, budgetCount, maxRecruit);
+            const TroopCost& kc = troopCost(kind);
             int count = (int)std::min((long long)INT32_MAX,
-                                      std::min(maxRecruit, budgetCount));
+                                      std::min((long long)((double)maxRecruit / kc.manpower),
+                                               (long long)((double)budgetCount / kc.money)));
             if (count < 1000) return didNothing("recruit: too poor/small");
             // ONE PRICE, ASKED IN ONE PLACE. This used to apply
             // conscriptionCostMod itself -- correctly, after the "armyCostPct
@@ -7818,7 +7853,6 @@ std::string AISystem::execWar(int cid, int action) {
             // separately -- and a recruit now costs MUNITIONS as well, which
             // would have been a third place to get it right. Game::recruitPrice
             // carries the modifier, the $1 floor and the materials together.
-            const TroopType kind = chooseTroopType(cid);
             Game::WarPrice price = g.recruitPrice(count, cid, kind);
             // ── SIZE THE ORDER BY MUNITIONS TOO (OD_RECRUIT_MUN_CLAMP=0 to disable) ──
             //
@@ -8173,6 +8207,20 @@ std::string AISystem::execWar(int cid, int action) {
                         s_reatkRatio[ckey] = {m_turn, ratio};
                     }
                 }
+                // ── ARMOUR AS A SPEARHEAD (OD_AI_SPEARHEAD=0 to disable) ──
+                //
+                // Exploitation (BuildCosts.h) pushes only the ARMOUR that
+                // survives a capture, and only where the armour alone would
+                // win. A mixed order sends a share of every kind, so the tanks
+                // are a sliver of an infantry force and the sliver can never
+                // push: two chances in four 80-turn games, none taken. Where
+                // the armour standing here would carry this target on its own,
+                // by the resolver's weighing, it goes alone -- it takes the
+                // province, survives as armour, and can push on -- and the
+                // infantry stay to hold. Where it would not, the ordinary order.
+                if (spearheadOn() && issueSpearhead(cid, ch.fromPid, ch.toPid)) {
+                    // the armour order is placed; the infantry stay
+                } else
                 issueOrder(PendingMoveOrder{ch.fromPid, ch.toPid, pct, cid});
                 // OD_ROBUST_DIAG: record dizzy's worst-case verdict for this
                 // launch -- could the defender reinforce from its neighbours
@@ -9392,12 +9440,14 @@ void AISystem::callToArmsReflex(int cid) {
 // Affordability is checked against what the country actually has, because
 // the expensive kinds cost money, munitions AND four times the people
 // (the manpower multiplier is on the population draw, not in the price).
-TroopType AISystem::chooseTroopType(int cid) const {
-    static const bool on = OD_ENV("OD_TROOP_KINDS") && atoi(OD_ENV("OD_TROOP_KINDS")) != 0;
+TroopType AISystem::chooseTroopType(int cid, int pid, long long lineMen, long long people) const {
+    // ON BY DEFAULT since Dec 2026, when each kind got a rule of its own;
+    // OD_TROOP_KINDS=0 restores line infantry everywhere.
+    static const bool on = !OD_ENV("OD_TROOP_KINDS") || atoi(OD_ENV("OD_TROOP_KINDS")) != 0;
     if (!on) return TROOP_LINE;
     Game& g = *m_g;
     const Country* c = g.m_countries.getCountry(cid);
-    if (!c) return TROOP_LINE;
+    if (!c || lineMen <= 0) return TROOP_LINE;
     const std::vector<TroopType> unlocked = g.unlockedTroopTypes(cid);
     if (unlocked.size() <= 1) return TROOP_LINE;
     const auto sIt = m_stats.find(cid);
@@ -9407,19 +9457,61 @@ TroopType AISystem::chooseTroopType(int cid) const {
     const bool attacking = camp != nullptr;
     const bool besieged  = st.worstDeficit > 0 || st.provincesLost > 0;
     if (!attacking && !besieged) return TROOP_LINE;
-    // One yardstick, so the two cases differ only in which column they read:
-    // value per unit of money, on the axis this situation needs.
-    TroopType best = TROOP_LINE; float bestScore = -1.0f;
+
+    // WHAT THE ARMY WOULD BE WORTH WITH THIS ORDER IN IT, by the resolver's own
+    // terms (weighAssault): the men already standing where the order is placed
+    // plus the order, how many of them fit the frontage given what they are,
+    // the depth bonus for the rest, their average attack or defence -- and the
+    // kinds' rules (an assault on a fort meets less of it in proportion to its
+    // share of the attack; militia defend their own ground at x1.3).
+    //
+    // The ARMY, not the order alone. An order is usually small next to the
+    // front, and alone it never fills it, so attack per dollar decides and line
+    // infantry always win. Joined to a garrison that already fills the front,
+    // more of the same adds only depth and better men add power per metre --
+    // which is the choice a player makes and the one this could not see.
+    const int where = attacking ? (camp->targetProvince > 0 ? camp->targetProvince : camp->stagingProvince) : pid;
+    const long long width = std::max(1LL, g.combatWidth(where));
+    double fort = 0.0;
+    if (attacking) {
+        auto fi = g.m_provinceIndustry.find(where);
+        if (fi != g.m_provinceIndustry.end()) fort = fi->second.fortification * 0.10;
+    }
+    ForceComposition standing;
+    if (auto ai = g.m_provinceArmies.find(pid); ai != g.m_provinceArmies.end())
+        for (const auto& u : ai->second)
+            if (u.countryId == cid) standing.add(u.type, u.count);
+    auto worth = [&](const ForceComposition& f) {
+        const long long total = f.total();
+        if (total <= 0) return 0.0;
+        const double need = f.frontageNeeded();
+        const long long fits = std::max(1LL, (long long)((double)width * (double)total / std::max(1e-9, need)));
+        const double engaged = (double)std::min(total, fits);
+        const double depth = (double)Game::depthFactor(total, fits);
+        if (attacking) {
+            const double all = f.weighted(&TroopCost::atk);
+            const double share = all > 0.0 ? (double)f.men[TROOP_ASSAULT] * troopCost(TROOP_ASSAULT).atk / all : 0.0;
+            const double fortSeen = fort * (1.0 - (double)ASSAULT_FORT_IGNORED * share);
+            return engaged * (all / (double)total) * depth / (1.0 + fortSeen);
+        }
+        double def = 0.0;
+        for (int t = 0; t < (int)TROOP_TYPE_COUNT; ++t)
+            def += (double)f.men[t] * troopCost((TroopType)t).def * (t == TROOP_MILITIA ? MILITIA_HOME_DEF : 1.0f);
+        return engaged * (def / (double)total) * depth;
+    };
+    TroopType best = TROOP_LINE;
+    double bestPower = -1.0;
     for (TroopType t : unlocked) {
         if (t == TROOP_PARATROOPER) continue;   // raised for a drop, not for a front
         const TroopCost& tc = troopCost(t);
-        if (tc.money <= 0.0f) continue;
-        // Affordable at all: a kind that costs four times the people is not
-        // a kind a small country can raise in numbers that matter.
-        if (attacking && tc.manpower > 3.0f && st.population < 20000000) continue;
-        const float axis = attacking ? tc.atk : tc.def;
-        const float score = axis / tc.money;
-        if (score > bestScore) { bestScore = score; best = t; }
+        if (tc.money <= 0.0f || tc.manpower <= 0.0f || tc.frontage <= 0.0f) continue;
+        const long long n = std::min((long long)((double)lineMen / tc.money),
+                                     (long long)((double)people / tc.manpower));
+        if (n < 1000) continue;
+        ForceComposition f = standing;
+        f.add(t, n);
+        const double power = worth(f);
+        if (power > bestPower * (1.0 + 1e-9)) { bestPower = power; best = t; }
     }
     return best;
 }
@@ -17148,7 +17240,7 @@ static bool airborneRuleOn() {
     return on;
 }
 static std::atomic<long long> s_abResearch{0}, s_abRecruits{0}, s_abMen{0}, s_abDrops{0},
-                              s_abNoTarget{0}, s_monResearch{0};
+                              s_abNoTarget{0}, s_monResearch{0}, s_formResearch{0};
 
 // Transport capacity this country has free at an airfield, and the flights
 // that carry it.
@@ -17189,6 +17281,47 @@ int AISystem::ruleResearchPick(int cid) const {
             }
         }
     }
+    // Formations: at war, the cheapest node that unlocks a troop kind. The
+    // research head reaches them only by accident -- its army focus names the
+    // "army" category and formations are a category of their own, and the fix
+    // for that (OD_RESEARCH_FOCUS) costs every frozen model, see there. Without
+    // this, 80 turns of four maps ended with militia in 2-5 countries and
+    // assault infantry and armour nowhere, so chooseTroopType had nothing to
+    // choose from.
+    //
+    // OFF by default, measured (Dec 2026, 8 fresh seeds x 6 seats x 120
+    // turns): with it the rating fell 139 -> 123 and land 42.4% -> 38.1%;
+    // the chooser alone held, 141 and 44.7%. Wartime research spent on
+    // formations is research not spent on what the head would have picked.
+    // OD_AI_FORMATIONS_TECH=1 turns that form on.
+    //
+    // The DEFAULT (=2) is the narrow form: only while the army staged for its
+    // campaign already fills the target's frontage, where more line infantry
+    // would only queue behind the front and better troops are the one way to
+    // add power. Measured on the same 8 fresh seeds: 146 +/- 8 against 141 +/- 6
+    // with the rule off, land 44.5% against 44.7% -- level, and armour appears
+    // (0.65M tanks in 4 countries over 80 turns of the 1914 map, none without).
+    // =0 turns the rule off.
+    static const int formMode = OD_ENV("OD_AI_FORMATIONS_TECH") ? atoi(OD_ENV("OD_AI_FORMATIONS_TECH")) : 2;
+    auto frontFull = [&]() {
+        const Game::Campaign* camp = g.campaignOf(cid);
+        if (!camp || camp->targetProvince <= 0 || camp->stagingProvince <= 0) return false;
+        long long mine = 0;
+        if (auto ai = g.m_provinceArmies.find(camp->stagingProvince); ai != g.m_provinceArmies.end())
+            for (const auto& u : ai->second) if (u.countryId == cid) mine += u.count;
+        return mine >= g.combatWidth(camp->targetProvince);
+    };
+    if ((formMode == 1 && const_cast<AISystem*>(this)->foreignWarCount(cid) > 0) ||
+        (formMode == 2 && frontFull())) {
+        int best = -1, bestCost = INT32_MAX;
+        for (int i = 0; i < (int)g.m_researchNodes.size(); ++i) {
+            const ResearchNode& n = g.m_researchNodes[i];
+            if (n.troopType.empty() || n.troopType == "para" || n.aiHidden || n.infinite) continue;
+            if (!g.isNodeAvailableFor(n, cid)) continue;
+            if (n.cost < bestCost || (n.cost == bestCost && i < best)) { best = i; bestCost = n.cost; }
+        }
+        if (best >= 0) { ++s_formResearch; return best; }
+    }
     // Monuments: the cheapest monument node open to it, when it can afford one
     // AND IS AT PEACE. Without the peace condition the rule rated 157 against
     // 210 (8 seeds x 400 turns) and 1914:FRA under a rush held 0.3% of the
@@ -17216,6 +17349,7 @@ void AISystem::dumpAirborne() {
                     "turns with paratroopers ready and no winnable target %lld; monument research picks %lld\n",
             s_abResearch.load(), s_abRecruits.load(), s_abMen.load(), s_abDrops.load(),
             s_abNoTarget.load(), s_monResearch.load());
+    fprintf(stderr, "[FORMATIONS] research picks %lld\n", s_formResearch.load());
 }
 
 void AISystem::airborneReflex(int cid) {
@@ -17571,4 +17705,171 @@ void AISystem::researchAusterityReflex(int cid) {
 
 int AISystem::airResearchWish(int cid) const {
     return (m_air && AirBrain::enabled()) ? m_air->researchWish(cid) : -1;
+}
+
+// ── ARMOUR AS A SPEARHEAD ──
+//
+// See the call in the attack executor. True when an armour-only order was
+// placed instead of the mixed one.
+bool AISystem::spearheadOn() {
+    static const bool on = !OD_ENV("OD_AI_SPEARHEAD") || atoi(OD_ENV("OD_AI_SPEARHEAD")) != 0;
+    return on;
+}
+
+bool AISystem::issueSpearhead(int cid, int fromPid, int toPid) {
+    Game& g = *m_g;
+    auto ai = g.m_provinceArmies.find(fromPid);
+    if (ai == g.m_provinceArmies.end()) return false;
+    long long armour = 0;
+    for (const auto& u : ai->second)
+        if (u.countryId == cid && u.type == TROOP_MECHANISED) armour += u.count;
+    if (armour < 1000) return false;
+    ForceComposition f;
+    f.add(TROOP_MECHANISED, armour);
+    const Game::AssaultPowers w = g.weighAssault(cid, toPid, f, false);
+    if (w.defTroops > 0 && w.atkPower <= w.defPower) return false;
+    PendingMoveOrder mo{fromPid, toPid, 100, cid};
+    mo.troopType = (int)TROOP_MECHANISED;
+    issueOrder(mo);
+    ++g.m_armourSpearheads;
+    return true;
+}
+
+// ── ARMOUR MASSED INTO ONE FORCE ──
+//
+// Exploitation pushes only the armour that survives a capture, and only where
+// that armour alone would win. The AI raises tanks a few thousand at a time
+// at its staging province, and every mixed order used to carry a slice of
+// them off with the infantry: a probe of 80 turns found two attacks that set
+// out from a province holding even 1,000 tanks, each outnumbered 20 to 1.
+// So: armour never rides in a mixed order (splitAroundArmour), armour away
+// from the campaign's staging province walks one province a turn towards it
+// (armourReflex), and the massed armour attacks alone once it would carry the
+// target (issueSpearhead).
+bool AISystem::armourMassOn() {
+    static const bool on = !OD_ENV("OD_AI_ARMOUR_MASS") || atoi(OD_ENV("OD_AI_ARMOUR_MASS")) != 0;
+    return on;
+}
+
+bool AISystem::splitAroundArmour(const PendingMoveOrder& order) {
+    Game& g = *m_g;
+    auto ai = g.m_provinceArmies.find(order.fromProvince);
+    if (ai == g.m_provinceArmies.end()) return false;
+    long long men[TROOP_TYPE_COUNT] = {};
+    for (const auto& u : ai->second)
+        if (u.countryId == order.countryId && u.type >= 0 && u.type < TROOP_TYPE_COUNT) men[u.type] += u.count;
+    if (men[TROOP_MECHANISED] <= 0) return false;
+    ++g.m_armourHeldBack;
+    for (int t = 0; t < (int)TROOP_TYPE_COUNT; ++t) {
+        if (t == TROOP_MECHANISED || men[t] <= 0) continue;
+        PendingMoveOrder part = order;
+        part.troopType = t;
+        issueOrder(part);
+    }
+    return true;
+}
+
+// Breadth-first over our own provinces from the staging province; each
+// province's parent is its next step towards it.
+std::unordered_map<int, int> AISystem::stagingTree(int cid, int staging, int maxDepth) const {
+    const Game& g = *m_g;
+    auto owned = [&](int p) {
+        return p >= 0 && p < (int)g.m_provinceCountryLookup.size() && g.m_provinceCountryLookup[p] == cid;
+    };
+    std::unordered_map<int, int> parent;
+    std::vector<int> frontier{staging};
+    parent[staging] = staging;
+    for (int depth = 0; depth < maxDepth && !frontier.empty(); ++depth) {
+        std::vector<int> next;
+        for (int p : frontier) {
+            auto nb = g.m_provinceNeighbors.find(p);
+            if (nb == g.m_provinceNeighbors.end()) continue;
+            std::vector<int> ns(nb->second.begin(), nb->second.end());
+            std::sort(ns.begin(), ns.end());
+            for (int q : ns)
+                if (owned(q) && !parent.count(q)) { parent[q] = p; next.push_back(q); }
+        }
+        frontier.swap(next);
+    }
+    return parent;
+}
+
+// ── THE ARMOUR PROGRAMME (OD_AI_ARMOUR_PROGRAMME=0 to disable) ──
+//
+// A levy chosen on its own merits buys armour only once the front is already
+// full, a few thousand at a time at a staging province with ~2,000 people to
+// spare -- 0.25M tanks over four 80-turn games, never one force. The
+// programme is a commitment instead: while a campaign is open and the armour
+// within six steps of its staging province would not carry the target alone,
+// by the resolver's weighing, every levy is armour, raised in whichever of
+// those provinces has the most people to spare, and armourReflex walks it up.
+// Once the armour would carry, the programme stops and the spearhead goes.
+// Returns the province to raise armour in, or -1 when the programme is idle.
+int AISystem::armourProgrammeSite(int cid) {
+    static const bool on = !OD_ENV("OD_AI_ARMOUR_PROGRAMME") || atoi(OD_ENV("OD_AI_ARMOUR_PROGRAMME")) != 0;
+    if (!on || !armourMassOn()) return -1;
+    Game& g = *m_g;
+    if (!g.troopTypeUnlocked(cid, TROOP_MECHANISED)) return -1;
+    const Game::Campaign* camp = g.campaignOf(cid);
+    if (!camp || camp->stagingProvince <= 0 || camp->targetProvince <= 0) return -1;
+    const int staging = camp->stagingProvince;
+    if (staging >= (int)g.m_provinceCountryLookup.size() || g.m_provinceCountryLookup[staging] != cid) return -1;
+    const std::unordered_map<int, int> tree = stagingTree(cid, staging, 6);
+    std::vector<int> ps;
+    for (const auto& [p, par] : tree) ps.push_back(p);
+    std::sort(ps.begin(), ps.end());
+    long long armour = 0;
+    for (int p : ps) {
+        auto ai = g.m_provinceArmies.find(p);
+        if (ai == g.m_provinceArmies.end()) continue;
+        for (const auto& u : ai->second)
+            if (u.countryId == cid && u.type == TROOP_MECHANISED) armour += u.count;
+    }
+    if (armour > 0) {
+        ForceComposition f;
+        f.add(TROOP_MECHANISED, armour);
+        const Game::AssaultPowers w = g.weighAssault(cid, camp->targetProvince, f, false);
+        if (w.defTroops <= 0 || w.atkPower > w.defPower) return -1;   // enough: strike
+    }
+    int best = -1; long long bestPop = 0;
+    for (int p : ps) {
+        if (!g.troopTypeRecruitableAt(cid, p, TROOP_MECHANISED)) continue;
+        const long long pop = g.availableManpower(p);
+        if (pop > bestPop) { bestPop = pop; best = p; }
+    }
+    if (best < 0 || bestPop < 2000) return -1;
+    ++g.m_armourProgrammeLevies;
+    return best;
+}
+
+void AISystem::armourReflex(int cid) {
+    if (!armourMassOn()) return;
+    Game& g = *m_g;
+    const Game::Campaign* camp = g.campaignOf(cid);
+    if (!camp || camp->stagingProvince <= 0) return;
+    const int staging = camp->stagingProvince;
+    auto owned = [&](int p) {
+        return p >= 0 && p < (int)g.m_provinceCountryLookup.size() && g.m_provinceCountryLookup[p] == cid;
+    };
+    if (!owned(staging)) return;
+    std::unordered_map<int, int> parent = stagingTree(cid, staging, 10);
+    std::vector<int> order;
+    for (const auto& [p, par] : parent) if (p != staging) order.push_back(p);
+    std::sort(order.begin(), order.end());
+    for (int p : order) {
+        auto ai = g.m_provinceArmies.find(p);
+        if (ai == g.m_provinceArmies.end()) continue;
+        long long armour = 0;
+        for (const auto& u : ai->second)
+            if (u.countryId == cid && u.type == TROOP_MECHANISED) armour += u.count;
+        if (armour < 1000) continue;
+        bool moving = false;
+        for (const auto& mo : g.m_pendingMoveOrders)
+            if (mo.fromProvince == p && mo.countryId == cid && mo.troopType == (int)TROOP_MECHANISED) { moving = true; break; }
+        if (moving) continue;
+        PendingMoveOrder mo{p, parent[p], 100, cid};
+        mo.troopType = (int)TROOP_MECHANISED;
+        issueOrder(mo);
+        ++g.m_armourGathers;
+    }
 }

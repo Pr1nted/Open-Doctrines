@@ -11,6 +11,7 @@
 #include "../BuildCosts.h"   // TroopType, for chooseTroopType
 
 struct NavyShip;   // GameStructs.h; only referenced by pointer/reference here
+struct PendingMoveOrder;   // GameStructs.h; by reference only
 #include <cstdio>
 #include <cstdlib>
 #include <chrono>
@@ -5702,7 +5703,16 @@ private:
     Projection projectCampaign(int cid, int enemyCid, int stagingPid,
                                int targetPid, long long committed) const;
     /// Which kind of soldier to raise now; see OD_TROOP_KINDS.
-    TroopType chooseTroopType(int cid) const;
+    TroopType chooseTroopType(int cid, int pid, long long lineMen, long long people) const;
+    /// Armour as a spearhead: an armour-only attack where the armour alone carries.
+    static bool spearheadOn();
+    bool issueSpearhead(int cid, int fromPid, int toPid);
+    /// Armour massed into one force: kept out of mixed orders, gathered at staging.
+    static bool armourMassOn();
+    bool splitAroundArmour(const PendingMoveOrder& order);
+    void armourReflex(int cid);
+    std::unordered_map<int, int> stagingTree(int cid, int staging, int maxDepth) const;
+    int armourProgrammeSite(int cid);
     void callToArmsReflex(int cid);
     float siegeEarmark(int cid) const;
     bool besieged(const CountryStat& st) const;

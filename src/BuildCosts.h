@@ -381,7 +381,15 @@ inline constexpr TroopCost TROOP_TYPES[] = {
     // (see TROOP_* rules below the table) so the choice reads as a choice.
     {"militia",  "Militia",         0.35f, 0.40f, 0.50f, 1.00f, 0.50f, 1.15f, 0.80f},
     {"assault",  "Assault Infantry",2.00f, 2.00f, 2.50f, 0.80f, 1.60f, 0.90f, 1.20f},
-    {"mech",     "Mechanised",      3.50f, 3.00f, 4.00f, 0.60f, 1.50f, 1.20f, 3.00f},
+    // Mechanised money 3.50 -> 2.00 and manpower 4.0 -> 2.0 (Dec 2026). The
+    // AI's levies are bound by PEOPLE, not money (900 of 900 attack levies in
+    // a probe: a median treasury good for 11.7M men against 2,100 people to
+    // spare), so what decides a kind is power per person drawn. On a full
+    // front -- two thirds of those levies -- armour at 4.0 added 0.23 per
+    // person against assault's 0.32 and was never bought; at 2.0 it adds 0.45.
+    // Assault keeps the fort, where breakthrough wins. Fuel 3.0 is the cost
+    // that remains.
+    {"mech",     "Mechanised",      2.00f, 3.00f, 2.00f, 0.60f, 1.50f, 1.20f, 3.00f},
     // PARATROOPERS ARE WORSE THAN LINE ON THE GROUND, ON PURPOSE: 90% of its
     // attack and defence, a little dearer. What they buy is the drop -- an
     // airdrop takes its men from the paratroopers stationed at the airfield

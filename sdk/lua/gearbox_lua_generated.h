@@ -2087,7 +2087,7 @@ static int gbxlua_editor_set_license(lua_State *L) {
 }
 #endif /* GBX_WITH_MAPEDITOR */
 
-/* ---- Military.Read (31) ---- */
+/* ---- Military.Read (43) ---- */
 #if GBX_WITH_MILITARY_READ
 
 /* gearbox:military.read "ship_count" */
@@ -2465,9 +2465,161 @@ static int gbxlua_country_territory_lost(lua_State *L) {
     lua_pushinteger(L, (lua_Integer)gearbox_country_territory_lost((uint32_t)(a1)));
     return 1;
 }
+
+/* gearbox:military.read "troop_type_stat" */
+/* One column of a kind's row in the troop table, as multipliers on line */
+/* infantry (whose every column is 1, except frontage): what it costs in */
+/* money, munitions, people and fuel per man, how much of the combat width */
+/* a man takes, and his attack and defence. The table the recruit panel's */
+/* comparison card and the battle resolver read. 0 for an unknown kind or */
+/* stat. */
+/* gearbox:military.read "troop_type_stat" */
+/* `(iii)F` */
+static int gbxlua_troop_type_stat(lua_State *L) {
+    size_t a1_n = 0;
+    const char *a1 = luaL_checklstring(L, 1, &a1_n);
+    lua_Integer a2 = luaL_checkinteger(L, 2);
+    lua_pushnumber(L, (lua_Number)gearbox_troop_type_stat(a1, (uint32_t)a1_n, (uint32_t)(a2)));
+    return 1;
+}
+
+/* gearbox:military.read "country_troop_type_unlocked" */
+/* 1 if the country has researched that kind and may raise it, 0 if not. */
+/* Line infantry is always 1. Paratroopers also need an airfield where they */
+/* are raised; this does not check that. */
+/* gearbox:military.read "country_troop_type_unlocked" */
+/* `(iii)i` */
+static int gbxlua_country_troop_type_unlocked(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    size_t a2_n = 0;
+    const char *a2 = luaL_checklstring(L, 2, &a2_n);
+    lua_pushboolean(L, (int)gearbox_country_troop_type_unlocked((uint32_t)(a1), a2, (uint32_t)a2_n));
+    return 1;
+}
+
+/* gearbox:military.read "forecast_assault" */
+/* What an attack of `percent` of the country's soldiers in `from` on `to` */
+/* would do if the turn resolved now, by the same weighing the move panel's */
+/* forecast shows and the battle resolver uses: nobody to fight, carried, */
+/* repulsed with a battle left standing, or repulsed. It does not see what */
+/* anyone else will order this turn. */
+/* gearbox:military.read "forecast_assault" */
+/* `(iiii)i` */
+static int gbxlua_forecast_assault(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    lua_Integer a2 = luaL_checkinteger(L, 2);
+    lua_Integer a3 = luaL_checkinteger(L, 3);
+    lua_Integer a4 = luaL_checkinteger(L, 4);
+    lua_pushinteger(L, (lua_Integer)gearbox_forecast_assault((uint32_t)(a1), (uint32_t)(a2), (uint32_t)(a3), (uint32_t)(a4)));
+    return 1;
+}
+
+/* gearbox:military.read "forecast_assault_losses" */
+/* The men that attack would lose, on the attacker's or the defender's */
+/* side, by the forecast_assault weighing. 0 when there is nothing to send. */
+/* gearbox:military.read "forecast_assault_losses" */
+/* `(iiiii)I` */
+static int gbxlua_forecast_assault_losses(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    lua_Integer a2 = luaL_checkinteger(L, 2);
+    lua_Integer a3 = luaL_checkinteger(L, 3);
+    lua_Integer a4 = luaL_checkinteger(L, 4);
+    lua_Integer a5 = luaL_checkinteger(L, 5);
+    lua_pushinteger(L, (lua_Integer)gearbox_forecast_assault_losses((uint32_t)(a1), (uint32_t)(a2), (uint32_t)(a3), (uint32_t)(a4), (uint32_t)(a5)));
+    return 1;
+}
+
+/* gearbox:military.read "forecast_men_to_carry" */
+/* How many more men, of the same mix, would make that attack carry. 0 if */
+/* it already does. */
+/* gearbox:military.read "forecast_men_to_carry" */
+/* `(iiii)I` */
+static int gbxlua_forecast_men_to_carry(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    lua_Integer a2 = luaL_checkinteger(L, 2);
+    lua_Integer a3 = luaL_checkinteger(L, 3);
+    lua_Integer a4 = luaL_checkinteger(L, 4);
+    lua_pushinteger(L, (lua_Integer)gearbox_forecast_men_to_carry((uint32_t)(a1), (uint32_t)(a2), (uint32_t)(a3), (uint32_t)(a4)));
+    return 1;
+}
+
+/* gearbox:military.read "battle_count" */
+/* How many assaults the last turn resolved, everybody's: the record the */
+/* battles-this-turn panel and the replays are drawn from. Indexes */
+/* 0..count-1 for the battle_* calls below; rebuilt every turn. */
+/* gearbox:military.read "battle_count" */
+/* `()i` */
+static int gbxlua_battle_count(lua_State *L) {
+    (void)L;
+    lua_pushinteger(L, (lua_Integer)gearbox_battle_count());
+    return 1;
+}
+
+/* gearbox:military.read "battle_province" */
+/* Where that assault was. 0 for an index out of range. */
+/* gearbox:military.read "battle_province" */
+/* `(i)i` */
+static int gbxlua_battle_province(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    lua_pushinteger(L, (lua_Integer)gearbox_battle_province((uint32_t)(a1 - 1)));
+    return 1;
+}
+
+/* gearbox:military.read "battle_attacker" */
+/* Who attacked. 0 for an index out of range. */
+/* gearbox:military.read "battle_attacker" */
+/* `(i)i` */
+static int gbxlua_battle_attacker(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    lua_pushinteger(L, (lua_Integer)gearbox_battle_attacker((uint32_t)(a1 - 1)));
+    return 1;
+}
+
+/* gearbox:military.read "battle_defender" */
+/* Who held the province when it was attacked. 0 for an index out of range. */
+/* gearbox:military.read "battle_defender" */
+/* `(i)i` */
+static int gbxlua_battle_defender(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    lua_pushinteger(L, (lua_Integer)gearbox_battle_defender((uint32_t)(a1 - 1)));
+    return 1;
+}
+
+/* gearbox:military.read "battle_captured" */
+/* 1 if the assault took the province. */
+/* gearbox:military.read "battle_captured" */
+/* `(i)i` */
+static int gbxlua_battle_captured(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    lua_pushboolean(L, (int)gearbox_battle_captured((uint32_t)(a1 - 1)));
+    return 1;
+}
+
+/* gearbox:military.read "battle_walk_in" */
+/* 1 if nobody was there to fight: the province was simply occupied. */
+/* gearbox:military.read "battle_walk_in" */
+/* `(i)i` */
+static int gbxlua_battle_walk_in(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    lua_pushboolean(L, (int)gearbox_battle_walk_in((uint32_t)(a1 - 1)));
+    return 1;
+}
+
+/* gearbox:military.read "battle_men" */
+/* A count from that assault: the men who marched, how many of them the */
+/* ground let fight (the combat width), the defenders, and the attackers */
+/* who survived it. 0 for an index or `which` out of range. */
+/* gearbox:military.read "battle_men" */
+/* `(ii)I` */
+static int gbxlua_battle_men(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    lua_Integer a2 = luaL_checkinteger(L, 2);
+    lua_pushinteger(L, (lua_Integer)gearbox_battle_men((uint32_t)(a1 - 1), (uint32_t)(a2)));
+    return 1;
+}
 #endif /* GBX_WITH_MILITARY_READ */
 
-/* ---- Military.Write (10) ---- */
+/* ---- Military.Write (11) ---- */
 #if GBX_WITH_MILITARY_WRITE
 
 /* gearbox:military.write "order_army_move" */
@@ -2649,6 +2801,24 @@ static int gbxlua_order_recruit(lua_State *L) {
     const char *a3 = luaL_checklstring(L, 3, &a3_n);
     lua_Integer a4 = luaL_checkinteger(L, 4);
     lua_pushinteger(L, (lua_Integer)gearbox_order_recruit((uint32_t)(a1), (uint32_t)(a2), a3, (uint32_t)a3_n, (uint32_t)(a4)));
+    return 1;
+}
+
+/* gearbox:military.write "order_army_move_kind" */
+/* Like order_army_move, limited to one kind: move `percent` (0..100) of */
+/* that kind's soldiers in `from` into the adjacent province `to`, leaving */
+/* the other kinds where they are -- what the player's move panel does with */
+/* a kind's tab selected. Queued for the owner of `from`. Returns 1 if */
+/* queued, 0 for an unknown kind or province. */
+/* gearbox:military.write "order_army_move_kind" */
+/* `(iiiii)i` */
+static int gbxlua_order_army_move_kind(lua_State *L) {
+    lua_Integer a1 = luaL_checkinteger(L, 1);
+    lua_Integer a2 = luaL_checkinteger(L, 2);
+    lua_Integer a3 = luaL_checkinteger(L, 3);
+    size_t a4_n = 0;
+    const char *a4 = luaL_checklstring(L, 4, &a4_n);
+    lua_pushboolean(L, (int)gearbox_order_army_move_kind((uint32_t)(a1), (uint32_t)(a2), (uint32_t)(a3), a4, (uint32_t)a4_n));
     return 1;
 }
 #endif /* GBX_WITH_MILITARY_WRITE */

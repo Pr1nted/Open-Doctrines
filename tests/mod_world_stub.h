@@ -260,4 +260,10 @@ struct StubWorld : ModGameAccess {
     uint32_t orderAirMission(uint32_t, int32_t, uint32_t, uint32_t) override { return 0; }
     bool orderRecruit(uint32_t, uint32_t, const std::string&, int32_t) override { return false; }
     int32_t countryTerritoryLost(uint32_t) override { return 0; }
+    double troopTypeStat(const std::string&, int32_t) override { return 0.0; }
+    bool countryTroopTypeUnlocked(uint32_t, const std::string&) override { return false; }
+    bool orderArmyMoveKind(uint32_t, uint32_t, uint32_t, const std::string&) override { return false; }
+    int64_t forecastAssault(uint32_t, uint32_t, uint32_t, uint32_t, int32_t w) override { return w == 0 ? -1 : 0; }
+    int32_t battleCount() override { return 0; }
+    int64_t battleField(uint32_t, int32_t) override { return 0; }
 };

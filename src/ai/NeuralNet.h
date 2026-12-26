@@ -97,10 +97,11 @@ public:
      * one from that partial and runs the rest normally. At sixteen candidates
      * the work drops about 1.9x.
      *
-     * BIT-IDENTICAL TO forward(), and not by luck: the scalar loop sums
-     * i = 0..in-1 in order, which is the prefix and then the suffix, so
-     * splitting the sum at that boundary performs exactly the same additions in
-     * exactly the same sequence. The benchmark and the decision hash depend on
+     * BIT-IDENTICAL TO forward(), and not by luck: each dot product keeps
+     * sixteen lane sums, and a term goes to the lane its GLOBAL index picks
+     * (see dotLanes in NeuralNet.cpp), so splitting the sum at the prefix
+     * boundary performs exactly the same additions into exactly the same lanes,
+     * folded in the same order. The benchmark and the decision hash depend on
      * that, which is why the Accelerate path below declines to split -- BLAS
      * chooses its own summation order (see the note in forward()).
      *

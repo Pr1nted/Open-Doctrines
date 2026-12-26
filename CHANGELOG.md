@@ -39,11 +39,33 @@
   - **Mechanised: exploitation.** After a move order takes a province, the
     surviving armour pushes on into one more enemy neighbour the same turn,
     choosing the one it beats most easily, and only where it would win.
-    Attack 1.50 (was 1.25), defence 1.20.
+    Attack 1.50 (was 1.25), defence 1.20, and now twice the money and twice
+    the people of line infantry (were three and a half and four times); still
+    three times the fuel.
   - **Paratroopers: air-supplied.** A drop is fought at full supply.
 
   The forecast and the AI read the same rules. Line infantry are unchanged,
   and so is a game in which nobody fields the other kinds.
+- **The AI raises the other kinds it has researched.** It picks each levy by
+  what the army where it is raised would be worth with it, by the battle
+  rules themselves:
+  militia to hold its own ground cheaply, armour where more men would only queue
+  behind a full front, assault infantry where a fort stands in the way.
+  It researches the formations only while an army it has staged already fills
+  its front, where more line infantry would only queue; researching them
+  whenever at war cost the benchmark 16 points, this costs nothing.
+  `OD_TROOP_KINDS=0` and `OD_AI_FORMATIONS_TECH=0` restore the old behaviour.
+- **The AI builds an armoured force and exploits with it.** Once a campaign
+  is open and it has mechanised troops, its levies are tanks, raised in the
+  provinces behind the front with the most people to spare, until the armour
+  gathered near the staging province would take the target on its own. Tanks
+  no longer ride along in mixed orders a slice at a time; they walk to the
+  staging province and attack alone, so the armour that takes a province is
+  the armour that can push on. Each part has its own switch
+  (`OD_AI_ARMOUR_PROGRAMME`, `OD_AI_ARMOUR_MASS`, `OD_AI_SPEARHEAD`).
+- An AI recruitment of an expensive kind was sized as if it were line infantry
+  and then charged at the kind's price, which could push the treasury below
+  zero. It is now sized at the kind's own price and manpower.
 
 ### Hosting from a browser
 
@@ -101,6 +123,12 @@
 - The sector tax book (`src/SpecTaxBook.h`) is the first piece of state moved
   out of `Game` into a class of its own, with a test that needs no world
   loaded (`SpecTaxBookTest`).
+- **AI turns are faster**: the AI's decisions take 19% less time and a whole
+  turn 15% less. The network's forward pass works on four outputs at once in
+  a fixed summation order, and an AI that re-reads the world between two picks
+  and finds it unchanged reuses the answer it already has instead of running
+  the network again (39% of those re-reads). The games played are the same:
+  400 turns on two seeds came out line for line identical.
 
 ### War-map timelapse
 
@@ -299,6 +327,17 @@
 - `troop_type_id` now also returns `para`, and `order_air_mission` documents
   that a paradrop carries the paratroopers stationed at its airfield and is
   refused without them.
+- **The army changes, for mods** (Military.Read unless noted):
+  - `troop_type_stat` reads a kind's row of the troop table -- money,
+    munitions, people, frontage, attack, defence, fuel -- and
+    `country_troop_type_unlocked` whether a country may raise it.
+  - `order_army_move_kind` (Military.Write) moves one kind and leaves the
+    rest, as the move panel does with a kind's tab selected.
+  - `forecast_assault`, `forecast_assault_losses` and `forecast_men_to_carry`
+    give the attack forecast the move panel shows, from the same weighing.
+  - `battle_count` and `battle_province` / `_attacker` / `_defender` /
+    `_captured` / `_walk_in` / `_men` read last turn's assaults, the record the
+    battles-this-turn panel is drawn from.
 
 ### Air power and monuments
 

@@ -126,6 +126,12 @@ public:
     uint32_t orderAirMission(uint32_t c, int32_t t, uint32_t b, uint32_t tg) override { return (uint32_t)m_game->modOrderAirMission((int)c, t, (int)b, (int)tg); }
     bool orderRecruit(uint32_t c, uint32_t p, const std::string& t, int32_t n) override { return m_game->modOrderRecruit((int)c, (int)p, t, n); }
     int32_t countryTerritoryLost(uint32_t c) override { return m_game->modCountryTerritoryLost((int)c); }
+    double troopTypeStat(const std::string& t, int32_t s) override { return m_game->modTroopTypeStat(t, s); }
+    bool countryTroopTypeUnlocked(uint32_t c, const std::string& t) override { return m_game->modCountryTroopTypeUnlocked((int)c, t); }
+    bool orderArmyMoveKind(uint32_t f, uint32_t t, uint32_t pct, const std::string& k) override { return m_game->modOrderArmyMoveKind((int)f, (int)t, (int)std::min<uint32_t>(pct, 100), k); }
+    int64_t forecastAssault(uint32_t c, uint32_t f, uint32_t t, uint32_t pct, int32_t w) override { return m_game->modForecastAssault((int)c, (int)f, (int)t, (int)std::min<uint32_t>(pct, 100), w); }
+    int32_t battleCount() override { return m_game->modBattleCount(); }
+    int64_t battleField(uint32_t i, int32_t f) override { return m_game->modBattleField((int)i, f); }
 
 private:
     Game* m_game;
@@ -3674,6 +3680,88 @@ bool Game::modOrderRecruit(int cid, int pid, const std::string& type, int count)
     const int t = modTroopTypeIndex(type);
     if (t < 0 || count <= 0 || count > 100000000) return false;
     return orderRecruitment(cid, pid, count, (TroopType)t);
+}
+
+// ── ABI 1.8: the army changes of Dec 2026 ──
+
+// One column of a kind's row in TROOP_TYPES, the table the recruit panel's
+// comparison card and the battle resolver both read. troop_stat order.
+double Game::modTroopTypeStat(const std::string& type, int stat) const {
+    const int t = modTroopTypeIndex(type);
+    if (t < 0) return 0.0;
+    const TroopCost& c = troopCost((TroopType)t);
+    switch (stat) {
+        case 0: return c.money;
+        case 1: return c.munitions;
+        case 2: return c.manpower;
+        case 3: return c.frontage;
+        case 4: return c.atk;
+        case 5: return c.def;
+        case 6: return c.fuel;
+        default: return 0.0;
+    }
+}
+
+bool Game::modCountryTroopTypeUnlocked(int cid, const std::string& type) const {
+    const int t = modTroopTypeIndex(type);
+    if (t < 0 || cid <= 0 || cid >= SPC_CID || !m_countries.getCountry(cid)) return false;
+    return troopTypeUnlocked(cid, (TroopType)t);
+}
+
+// The same queue and the same owner rule as modOrderArmyMove, limited to one
+// kind: what the player's move panel does with a kind tab selected.
+bool Game::modOrderArmyMoveKind(int fromPid, int toPid, int pct, const std::string& type) {
+    const int t = modTroopTypeIndex(type);
+    if (t < 0) return false;
+    const Province* f = m_provinces.getProvinceById(fromPid);
+    const Province* d = m_provinces.getProvinceById(toPid);
+    if (!f || !d || f->countryId <= 0) return false;
+    PendingMoveOrder mo{fromPid, toPid, std::clamp(pct, 0, 100), f->countryId};
+    mo.troopType = t;
+    m_pendingMoveOrders.push_back(mo);
+    return true;
+}
+
+// The forecast the move panel shows, from the same functions: weighAssault on
+// `pct` of the country's men in `from`, then forecastAssault and menToCarry.
+// what: 0 the outcome (assault_outcome, -1 when there is nothing to send),
+// 1 attacker losses, 2 defender losses, 3 men more to carry (-1 never).
+long long Game::modForecastAssault(int cid, int fromPid, int toPid, int pct, int what) const {
+    const Province* f = m_provinces.getProvinceById(fromPid);
+    const Province* d = m_provinces.getProvinceById(toPid);
+    const bool ok = f && d && cid > 0 && cid < SPC_CID && f->countryId == cid && fromPid != toPid;
+    const ForceComposition atk = ok ? garrisonForce(fromPid, cid, -1, std::clamp(pct, 0, 100)) : ForceComposition{};
+    if (atk.empty()) return what == 0 ? -1 : 0;
+    const AssaultPowers w = weighAssault(cid, toPid, atk, false);
+    const AssaultForecast fc = forecastAssault(w, atk.total(), false);
+    switch (what) {
+        case 0: return !fc.contested ? 0 : fc.carries ? 1 : fc.battleOpens ? 2 : 3;
+        case 1: return fc.atkLoss;
+        case 2: return fc.defLoss;
+        case 3: return menToCarry(cid, toPid, atk);
+        default: return 0;
+    }
+}
+
+int Game::modBattleCount() const { return (int)m_lastTurnBattles.size(); }
+
+// field: 0 province, 1 attacker, 2 defender, 3 captured, 4 walk-in,
+// 10 + battle_men (sent, engaged, defenders, survivors).
+long long Game::modBattleField(int index, int field) const {
+    if (index < 0 || index >= (int)m_lastTurnBattles.size()) return 0;
+    const BattleRecord& b = m_lastTurnBattles[(size_t)index];
+    switch (field) {
+        case 0:  return b.provinceId;
+        case 1:  return b.attackerCid;
+        case 2:  return b.defenderCid;
+        case 3:  return b.captured ? 1 : 0;
+        case 4:  return b.walkIn ? 1 : 0;
+        case 10: return b.sent;
+        case 11: return b.engaged;
+        case 12: return b.defenders;
+        case 13: return b.survivors;
+        default: return 0;
+    }
 }
 
 int Game::modCountryTerritoryLost(int cid) const {

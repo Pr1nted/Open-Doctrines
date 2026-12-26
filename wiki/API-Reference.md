@@ -26,8 +26,8 @@ into your memory after a call returns.
 - **Diplomacy** (`gearbox:diplomacy`): [at_war](#at-war), [allied](#allied), [non_aggression](#non-aggression), [guaranteed](#guaranteed), [propose_war](#propose-war), [propose_alliance](#propose-alliance), [break_alliance](#break-alliance), [propose_non_aggression](#propose-non-aggression), [break_non_aggression](#break-non-aggression), [propose_guarantee](#propose-guarantee), [break_guarantee](#break-guarantee), [propose_ceasefire](#propose-ceasefire), [propose_trade](#propose-trade), [country_claims_province](#country-claims-province), [grant_claim](#grant-claim), [revoke_claim](#revoke-claim)
 - **GameState.Write** (`gearbox:gamestate.write`): [set_country_treasury](#set-country-treasury), [add_country_treasury](#add-country-treasury), [set_province_owner](#set-province-owner), [set_province_population](#set-province-population)
 - **Neural** (`gearbox:neural`): [feature_count](#feature-count), [features](#features), [reward_count](#reward-count), [reward_mean](#reward-mean), [module_count](#module-count), [module_name](#module-name), [action_count](#action-count), [action_name](#action-name), [country_is_ai](#country-is-ai), [update_count](#update-count), [model_loaded](#model-loaded), [ai_version](#ai-version), [ai_arch](#ai-arch), [country_stance](#country-stance), [stance_name](#stance-name), [stance_count](#stance-count)
-- **Military.Read** (`gearbox:military.read`): [ship_count](#ship-count), [ship_at](#ship-at), [ship_exists](#ship-exists), [ship_owner](#ship-owner), [ship_type](#ship-type), [ship_lon](#ship-lon), [ship_lat](#ship-lat), [ship_health](#ship-health), [ship_crew](#ship-crew), [ship_range](#ship-range), [army_stack_count](#army-stack-count), [army_stack_owner](#army-stack-owner), [army_stack_size](#army-stack-size), [country_army](#country-army), [province_fortification](#province-fortification), [province_port_level](#province-port-level), [troop_type_count](#troop-type-count), [troop_type_id](#troop-type-id), [country_army_of_type](#country-army-of-type), [province_troops_of_type](#province-troops-of-type), [province_combat_width](#province-combat-width), [province_battle_attacker](#province-battle-attacker), [country_military_budget](#country-military-budget), [country_military_bill](#country-military-bill), [ship_wear](#ship-wear), [province_air_structure](#province-air-structure), [province_air_level](#province-air-level), [province_air_damage](#province-air-damage), [province_aircraft](#province-aircraft), [country_aircraft](#country-aircraft), [country_territory_lost](#country-territory-lost)
-- **Military.Write** (`gearbox:military.write`): [order_army_move](#order-army-move), [order_ship_move](#order-ship-move), [order_ship_engage](#order-ship-engage), [order_ship_bombard](#order-ship-bombard), [order_withdraw](#order-withdraw), [set_country_military_budget](#set-country-military-budget), [build_air_structure](#build-air-structure), [order_aircraft](#order-aircraft), [order_air_mission](#order-air-mission), [order_recruit](#order-recruit)
+- **Military.Read** (`gearbox:military.read`): [ship_count](#ship-count), [ship_at](#ship-at), [ship_exists](#ship-exists), [ship_owner](#ship-owner), [ship_type](#ship-type), [ship_lon](#ship-lon), [ship_lat](#ship-lat), [ship_health](#ship-health), [ship_crew](#ship-crew), [ship_range](#ship-range), [army_stack_count](#army-stack-count), [army_stack_owner](#army-stack-owner), [army_stack_size](#army-stack-size), [country_army](#country-army), [province_fortification](#province-fortification), [province_port_level](#province-port-level), [troop_type_count](#troop-type-count), [troop_type_id](#troop-type-id), [country_army_of_type](#country-army-of-type), [province_troops_of_type](#province-troops-of-type), [province_combat_width](#province-combat-width), [province_battle_attacker](#province-battle-attacker), [country_military_budget](#country-military-budget), [country_military_bill](#country-military-bill), [ship_wear](#ship-wear), [province_air_structure](#province-air-structure), [province_air_level](#province-air-level), [province_air_damage](#province-air-damage), [province_aircraft](#province-aircraft), [country_aircraft](#country-aircraft), [country_territory_lost](#country-territory-lost), [troop_type_stat](#troop-type-stat), [country_troop_type_unlocked](#country-troop-type-unlocked), [forecast_assault](#forecast-assault), [forecast_assault_losses](#forecast-assault-losses), [forecast_men_to_carry](#forecast-men-to-carry), [battle_count](#battle-count), [battle_province](#battle-province), [battle_attacker](#battle-attacker), [battle_defender](#battle-defender), [battle_captured](#battle-captured), [battle_walk_in](#battle-walk-in), [battle_men](#battle-men)
+- **Military.Write** (`gearbox:military.write`): [order_army_move](#order-army-move), [order_ship_move](#order-ship-move), [order_ship_engage](#order-ship-engage), [order_ship_bombard](#order-ship-bombard), [order_withdraw](#order-withdraw), [set_country_military_budget](#set-country-military-budget), [build_air_structure](#build-air-structure), [order_aircraft](#order-aircraft), [order_air_mission](#order-air-mission), [order_recruit](#order-recruit), [order_army_move_kind](#order-army-move-kind)
 - **Research.Read** (`gearbox:research.read`): [node_count](#node-count), [node_id](#node-id), [node_name](#node-name), [node_category](#node-category), [node_cost](#node-cost), [country_has_researched](#country-has-researched), [country_funding](#country-funding), [country_research_groups](#country-research-groups)
 - **Research.Write** (`gearbox:research.write`): [set_country_funding](#set-country-funding), [set_country_research_groups](#set-country-research-groups)
 - **Politics.Read** (`gearbox:politics.read`): [country_compass_econ](#country-compass-econ), [country_compass_social](#country-compass-social), [province_unrest](#province-unrest), [policy_count](#policy-count), [policy_id](#policy-id), [policy_name](#policy-name), [country_has_policy](#country-has-policy), [province_minority_count](#province-minority-count), [province_minority_name](#province-minority-name), [province_minority_share](#province-minority-share), [country_district_count](#country-district-count), [country_district_name](#country-district-name), [country_district_share](#country-district-share), [country_district_province_count](#country-district-province-count), [country_district_province](#country-district-province), [country_district_law_count](#country-district-law-count), [country_district_law](#country-district-law), [district_law_count](#district-law-count), [district_law_id](#district-law-id), [district_law_name](#district-law-name), [country_discloses](#country-discloses), [country_party_count](#country-party-count), [country_party_name](#country-party-name), [country_party_short_name](#country-party-short-name), [country_party_support](#country-party-support), [country_party_compass_econ](#country-party-compass-econ), [country_party_compass_social](#country-party-compass-social), [country_party_is_historical](#country-party-is-historical), [country_ruling_party](#country-ruling-party)
@@ -2934,6 +2934,185 @@ Every aircraft this country has, at all of its airfields. Aircraft on order are 
 
 How much of its land a country has lost to the countries it is at war with, per mille: its claims on provinces an enemy holds, over those plus what it still owns. 0 for a country that owns nothing (a government in exile) or is at peace. At 900 and above the AI capitulates: it asks its enemies for peace and accepts any peace offered.
 
+### troop_type_stat
+
+```wat
+(import "gearbox:military.read" "troop_type_stat" (func (param i32 i32 i32) (result f64)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `troop_type` | `i32` | pointer into your memory |
+| `troop_type_len` | `i32` | byte length |
+| `stat` | `i32` |  |
+
+**Returns:** `f64`
+
+One column of a kind's row in the troop table, as multipliers on line infantry (whose every column is 1, except frontage): what it costs in money, munitions, people and fuel per man, how much of the combat width a man takes, and his attack and defence. The table the recruit panel's comparison card and the battle resolver read. 0 for an unknown kind or stat.
+
+### country_troop_type_unlocked
+
+```wat
+(import "gearbox:military.read" "country_troop_type_unlocked" (func (param i32 i32 i32) (result i32)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `country` | `i32` |  |
+| `troop_type` | `i32` | pointer into your memory |
+| `troop_type_len` | `i32` | byte length |
+
+**Returns:** `i32`
+
+1 if the country has researched that kind and may raise it, 0 if not. Line infantry is always 1. Paratroopers also need an airfield where they are raised; this does not check that.
+
+### forecast_assault
+
+```wat
+(import "gearbox:military.read" "forecast_assault" (func (param i32 i32 i32 i32) (result i32)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `country` | `i32` |  |
+| `from` | `i32` |  |
+| `to` | `i32` |  |
+| `percent` | `i32` |  |
+
+**Returns:** `i32`
+
+What an attack of `percent` of the country's soldiers in `from` on `to` would do if the turn resolved now, by the same weighing the move panel's forecast shows and the battle resolver uses: nobody to fight, carried, repulsed with a battle left standing, or repulsed. It does not see what anyone else will order this turn.
+
+### forecast_assault_losses
+
+```wat
+(import "gearbox:military.read" "forecast_assault_losses" (func (param i32 i32 i32 i32 i32) (result i64)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `country` | `i32` |  |
+| `from` | `i32` |  |
+| `to` | `i32` |  |
+| `percent` | `i32` |  |
+| `side` | `i32` |  |
+
+**Returns:** `i64`
+
+The men that attack would lose, on the attacker's or the defender's side, by the forecast_assault weighing. 0 when there is nothing to send.
+
+### forecast_men_to_carry
+
+```wat
+(import "gearbox:military.read" "forecast_men_to_carry" (func (param i32 i32 i32 i32) (result i64)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `country` | `i32` |  |
+| `from` | `i32` |  |
+| `to` | `i32` |  |
+| `percent` | `i32` |  |
+
+**Returns:** `i64`
+
+How many more men, of the same mix, would make that attack carry. 0 if it already does.
+
+### battle_count
+
+```wat
+(import "gearbox:military.read" "battle_count" (func (result i32)))
+```
+
+**Returns:** `i32`
+
+How many assaults the last turn resolved, everybody's: the record the battles-this-turn panel and the replays are drawn from. Indexes 0..count-1 for the battle_* calls below; rebuilt every turn.
+
+### battle_province
+
+```wat
+(import "gearbox:military.read" "battle_province" (func (param i32) (result i32)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `index` | `i32` |  |
+
+**Returns:** `i32`
+
+Where that assault was. 0 for an index out of range.
+
+### battle_attacker
+
+```wat
+(import "gearbox:military.read" "battle_attacker" (func (param i32) (result i32)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `index` | `i32` |  |
+
+**Returns:** `i32`
+
+Who attacked. 0 for an index out of range.
+
+### battle_defender
+
+```wat
+(import "gearbox:military.read" "battle_defender" (func (param i32) (result i32)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `index` | `i32` |  |
+
+**Returns:** `i32`
+
+Who held the province when it was attacked. 0 for an index out of range.
+
+### battle_captured
+
+```wat
+(import "gearbox:military.read" "battle_captured" (func (param i32) (result i32)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `index` | `i32` |  |
+
+**Returns:** `i32`
+
+1 if the assault took the province.
+
+### battle_walk_in
+
+```wat
+(import "gearbox:military.read" "battle_walk_in" (func (param i32) (result i32)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `index` | `i32` |  |
+
+**Returns:** `i32`
+
+1 if nobody was there to fight: the province was simply occupied.
+
+### battle_men
+
+```wat
+(import "gearbox:military.read" "battle_men" (func (param i32 i32) (result i64)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `index` | `i32` |  |
+| `which` | `i32` |  |
+
+**Returns:** `i64`
+
+A count from that assault: the men who marched, how many of them the ground let fight (the combat width), the defenders, and the attackers who survived it. 0 for an index or `which` out of range.
+
 ## Military.Write
 
 Import module `gearbox:military.write`. Requires the `Military.Write` capability in your manifest.
@@ -3100,6 +3279,24 @@ Fly a mission from one of the country's airfields with the aircraft there that s
 **Returns:** `i32`
 
 Raise `count` soldiers of a kind (its troop_type_id: "line", "militia", "assault", "mech", "para") in a province the country owns. The same check and price as the player's Recruit button and the multiplayer host: the kind must be researched, paratroopers only where the province has an airfield, and the money and munitions are charged now. The men arrive at the end of the turn. Returns 1 if the order was queued, 0 if refused.
+
+### order_army_move_kind
+
+```wat
+(import "gearbox:military.write" "order_army_move_kind" (func (param i32 i32 i32 i32 i32) (result i32)))
+```
+
+| Parameter | Type | |
+|---|---|---|
+| `from` | `i32` |  |
+| `to` | `i32` |  |
+| `percent` | `i32` |  |
+| `troop_type` | `i32` | pointer into your memory |
+| `troop_type_len` | `i32` | byte length |
+
+**Returns:** `i32`
+
+Like order_army_move, limited to one kind: move `percent` (0..100) of that kind's soldiers in `from` into the adjacent province `to`, leaving the other kinds where they are -- what the player's move panel does with a kind's tab selected. Queued for the owner of `from`. Returns 1 if queued, 0 for an unknown kind or province.
 
 ## Research.Read
 
@@ -5391,3 +5588,11 @@ that many bytes, so an older mod is safe against a newer host.
 **`air_role`** — `$comment`=Appended to, never reordered. Mirrors odair::Role in src/AirParts.h., `INTERCEPT`=0, `ESCORT`=1, `BOMBING`=2, `SHIP_STRIKE`=3, `PARADROP`=4
 
 **`air_mission`** — `$comment`=Appended to, never reordered. Mirrors odair::MissionType in src/AirMissions.h., `PATROL`=0, `BOMB`=1, `PARADROP`=2, `SHIP_STRIKE`=3, `MONUMENT`=4
+
+**`troop_stat`** — `$comment`=Appended to, never reordered. The columns of TroopCost in src/BuildCosts.h., `MONEY`=0, `MUNITIONS`=1, `MANPOWER`=2, `FRONTAGE`=3, `ATTACK`=4, `DEFENCE`=5, `FUEL`=6
+
+**`assault_outcome`** — `$comment`=Appended to, never reordered. Game::AssaultForecast., `NO_DEFENDERS`=0, `CARRIES`=1, `BATTLE_OPENS`=2, `REPULSED`=3
+
+**`battle_side`** — `$comment`=Appended to, never reordered., `ATTACKER`=0, `DEFENDER`=1
+
+**`battle_men`** — `$comment`=Appended to, never reordered. Game::BattleRecord., `SENT`=0, `ENGAGED`=1, `DEFENDERS`=2, `SURVIVORS`=3

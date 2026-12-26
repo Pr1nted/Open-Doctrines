@@ -2809,7 +2809,7 @@ static JSValue gbxjs_editor_set_license(JSContext *ctx, JSValueConst this_val,
 }
 #endif /* GBX_WITH_MAPEDITOR */
 
-/* ---- Military.Read (31) ---- */
+/* ---- Military.Read (43) ---- */
 #if GBX_WITH_MILITARY_READ
 
 /* gearbox:military.read "ship_count" */
@@ -3324,9 +3324,221 @@ static JSValue gbxjs_country_territory_lost(JSContext *ctx, JSValueConst this_va
     uint64_t r = (uint64_t)gearbox_country_territory_lost((uint32_t)a0);
     return JS_NewUint32(ctx, (uint32_t)r);
 }
+
+/* gearbox:military.read "troop_type_stat" */
+/* One column of a kind's row in the troop table, as multipliers on line */
+/* infantry (whose every column is 1, except frontage): what it costs in */
+/* money, munitions, people and fuel per man, how much of the combat width */
+/* a man takes, and his attack and defence. The table the recruit panel's */
+/* comparison card and the battle resolver read. 0 for an unknown kind or */
+/* stat. */
+/* gearbox:military.read "troop_type_stat" */
+/* `(iii)F` */
+static JSValue gbxjs_troop_type_stat(JSContext *ctx, JSValueConst this_val,
+                        int argc, JSValueConst *argv) {
+    (void)this_val;
+    if (argc < 2) return JS_ThrowTypeError(ctx, "troopTypeStat expects 2 argument(s)");
+    size_t a0_n = 0;
+    const char *a0 = JS_ToCStringLen(ctx, &a0_n, argv[0]);
+    if (!a0) return JS_EXCEPTION;
+    int32_t a1 = 0;
+    if (!arg_i32(ctx, argv[1], &a1)) return JS_EXCEPTION;
+    double r = (double)gearbox_troop_type_stat(a0, (uint32_t)a0_n, (uint32_t)a1);
+    JS_FreeCString(ctx, a0);
+    return JS_NewFloat64(ctx, r);
+}
+
+/* gearbox:military.read "country_troop_type_unlocked" */
+/* 1 if the country has researched that kind and may raise it, 0 if not. */
+/* Line infantry is always 1. Paratroopers also need an airfield where they */
+/* are raised; this does not check that. */
+/* gearbox:military.read "country_troop_type_unlocked" */
+/* `(iii)i` */
+static JSValue gbxjs_country_troop_type_unlocked(JSContext *ctx, JSValueConst this_val,
+                        int argc, JSValueConst *argv) {
+    (void)this_val;
+    if (argc < 2) return JS_ThrowTypeError(ctx, "countryTroopTypeUnlocked expects 2 argument(s)");
+    int32_t a0 = 0;
+    if (!arg_i32(ctx, argv[0], &a0)) return JS_EXCEPTION;
+    size_t a1_n = 0;
+    const char *a1 = JS_ToCStringLen(ctx, &a1_n, argv[1]);
+    if (!a1) return JS_EXCEPTION;
+    uint64_t r = (uint64_t)gearbox_country_troop_type_unlocked((uint32_t)a0, a1, (uint32_t)a1_n);
+    JS_FreeCString(ctx, a1);
+    return JS_NewBool(ctx, (int)r);
+}
+
+/* gearbox:military.read "forecast_assault" */
+/* What an attack of `percent` of the country's soldiers in `from` on `to` */
+/* would do if the turn resolved now, by the same weighing the move panel's */
+/* forecast shows and the battle resolver uses: nobody to fight, carried, */
+/* repulsed with a battle left standing, or repulsed. It does not see what */
+/* anyone else will order this turn. */
+/* gearbox:military.read "forecast_assault" */
+/* `(iiii)i` */
+static JSValue gbxjs_forecast_assault(JSContext *ctx, JSValueConst this_val,
+                        int argc, JSValueConst *argv) {
+    (void)this_val;
+    if (argc < 4) return JS_ThrowTypeError(ctx, "forecastAssault expects 4 argument(s)");
+    int32_t a0 = 0;
+    if (!arg_i32(ctx, argv[0], &a0)) return JS_EXCEPTION;
+    int32_t a1 = 0;
+    if (!arg_i32(ctx, argv[1], &a1)) return JS_EXCEPTION;
+    int32_t a2 = 0;
+    if (!arg_i32(ctx, argv[2], &a2)) return JS_EXCEPTION;
+    int32_t a3 = 0;
+    if (!arg_i32(ctx, argv[3], &a3)) return JS_EXCEPTION;
+    uint64_t r = (uint64_t)gearbox_forecast_assault((uint32_t)a0, (uint32_t)a1, (uint32_t)a2, (uint32_t)a3);
+    return JS_NewUint32(ctx, (uint32_t)r);
+}
+
+/* gearbox:military.read "forecast_assault_losses" */
+/* The men that attack would lose, on the attacker's or the defender's */
+/* side, by the forecast_assault weighing. 0 when there is nothing to send. */
+/* gearbox:military.read "forecast_assault_losses" */
+/* `(iiiii)I` */
+static JSValue gbxjs_forecast_assault_losses(JSContext *ctx, JSValueConst this_val,
+                        int argc, JSValueConst *argv) {
+    (void)this_val;
+    if (argc < 5) return JS_ThrowTypeError(ctx, "forecastAssaultLosses expects 5 argument(s)");
+    int32_t a0 = 0;
+    if (!arg_i32(ctx, argv[0], &a0)) return JS_EXCEPTION;
+    int32_t a1 = 0;
+    if (!arg_i32(ctx, argv[1], &a1)) return JS_EXCEPTION;
+    int32_t a2 = 0;
+    if (!arg_i32(ctx, argv[2], &a2)) return JS_EXCEPTION;
+    int32_t a3 = 0;
+    if (!arg_i32(ctx, argv[3], &a3)) return JS_EXCEPTION;
+    int32_t a4 = 0;
+    if (!arg_i32(ctx, argv[4], &a4)) return JS_EXCEPTION;
+    uint64_t r = (uint64_t)gearbox_forecast_assault_losses((uint32_t)a0, (uint32_t)a1, (uint32_t)a2, (uint32_t)a3, (uint32_t)a4);
+    return JS_NewFloat64(ctx, (double)r);
+}
+
+/* gearbox:military.read "forecast_men_to_carry" */
+/* How many more men, of the same mix, would make that attack carry. 0 if */
+/* it already does. */
+/* gearbox:military.read "forecast_men_to_carry" */
+/* `(iiii)I` */
+static JSValue gbxjs_forecast_men_to_carry(JSContext *ctx, JSValueConst this_val,
+                        int argc, JSValueConst *argv) {
+    (void)this_val;
+    if (argc < 4) return JS_ThrowTypeError(ctx, "forecastMenToCarry expects 4 argument(s)");
+    int32_t a0 = 0;
+    if (!arg_i32(ctx, argv[0], &a0)) return JS_EXCEPTION;
+    int32_t a1 = 0;
+    if (!arg_i32(ctx, argv[1], &a1)) return JS_EXCEPTION;
+    int32_t a2 = 0;
+    if (!arg_i32(ctx, argv[2], &a2)) return JS_EXCEPTION;
+    int32_t a3 = 0;
+    if (!arg_i32(ctx, argv[3], &a3)) return JS_EXCEPTION;
+    uint64_t r = (uint64_t)gearbox_forecast_men_to_carry((uint32_t)a0, (uint32_t)a1, (uint32_t)a2, (uint32_t)a3);
+    return JS_NewFloat64(ctx, (double)r);
+}
+
+/* gearbox:military.read "battle_count" */
+/* How many assaults the last turn resolved, everybody's: the record the */
+/* battles-this-turn panel and the replays are drawn from. Indexes */
+/* 0..count-1 for the battle_* calls below; rebuilt every turn. */
+/* gearbox:military.read "battle_count" */
+/* `()i` */
+static JSValue gbxjs_battle_count(JSContext *ctx, JSValueConst this_val,
+                        int argc, JSValueConst *argv) {
+    (void)this_val;  (void)argc; (void)argv;
+    uint64_t r = (uint64_t)gearbox_battle_count();
+    return JS_NewUint32(ctx, (uint32_t)r);
+}
+
+/* gearbox:military.read "battle_province" */
+/* Where that assault was. 0 for an index out of range. */
+/* gearbox:military.read "battle_province" */
+/* `(i)i` */
+static JSValue gbxjs_battle_province(JSContext *ctx, JSValueConst this_val,
+                        int argc, JSValueConst *argv) {
+    (void)this_val;
+    if (argc < 1) return JS_ThrowTypeError(ctx, "battleProvince expects 1 argument(s)");
+    int32_t a0 = 0;
+    if (!arg_i32(ctx, argv[0], &a0)) return JS_EXCEPTION;
+    uint64_t r = (uint64_t)gearbox_battle_province((uint32_t)a0);
+    return JS_NewUint32(ctx, (uint32_t)r);
+}
+
+/* gearbox:military.read "battle_attacker" */
+/* Who attacked. 0 for an index out of range. */
+/* gearbox:military.read "battle_attacker" */
+/* `(i)i` */
+static JSValue gbxjs_battle_attacker(JSContext *ctx, JSValueConst this_val,
+                        int argc, JSValueConst *argv) {
+    (void)this_val;
+    if (argc < 1) return JS_ThrowTypeError(ctx, "battleAttacker expects 1 argument(s)");
+    int32_t a0 = 0;
+    if (!arg_i32(ctx, argv[0], &a0)) return JS_EXCEPTION;
+    uint64_t r = (uint64_t)gearbox_battle_attacker((uint32_t)a0);
+    return JS_NewUint32(ctx, (uint32_t)r);
+}
+
+/* gearbox:military.read "battle_defender" */
+/* Who held the province when it was attacked. 0 for an index out of range. */
+/* gearbox:military.read "battle_defender" */
+/* `(i)i` */
+static JSValue gbxjs_battle_defender(JSContext *ctx, JSValueConst this_val,
+                        int argc, JSValueConst *argv) {
+    (void)this_val;
+    if (argc < 1) return JS_ThrowTypeError(ctx, "battleDefender expects 1 argument(s)");
+    int32_t a0 = 0;
+    if (!arg_i32(ctx, argv[0], &a0)) return JS_EXCEPTION;
+    uint64_t r = (uint64_t)gearbox_battle_defender((uint32_t)a0);
+    return JS_NewUint32(ctx, (uint32_t)r);
+}
+
+/* gearbox:military.read "battle_captured" */
+/* 1 if the assault took the province. */
+/* gearbox:military.read "battle_captured" */
+/* `(i)i` */
+static JSValue gbxjs_battle_captured(JSContext *ctx, JSValueConst this_val,
+                        int argc, JSValueConst *argv) {
+    (void)this_val;
+    if (argc < 1) return JS_ThrowTypeError(ctx, "battleCaptured expects 1 argument(s)");
+    int32_t a0 = 0;
+    if (!arg_i32(ctx, argv[0], &a0)) return JS_EXCEPTION;
+    uint64_t r = (uint64_t)gearbox_battle_captured((uint32_t)a0);
+    return JS_NewBool(ctx, (int)r);
+}
+
+/* gearbox:military.read "battle_walk_in" */
+/* 1 if nobody was there to fight: the province was simply occupied. */
+/* gearbox:military.read "battle_walk_in" */
+/* `(i)i` */
+static JSValue gbxjs_battle_walk_in(JSContext *ctx, JSValueConst this_val,
+                        int argc, JSValueConst *argv) {
+    (void)this_val;
+    if (argc < 1) return JS_ThrowTypeError(ctx, "battleWalkIn expects 1 argument(s)");
+    int32_t a0 = 0;
+    if (!arg_i32(ctx, argv[0], &a0)) return JS_EXCEPTION;
+    uint64_t r = (uint64_t)gearbox_battle_walk_in((uint32_t)a0);
+    return JS_NewBool(ctx, (int)r);
+}
+
+/* gearbox:military.read "battle_men" */
+/* A count from that assault: the men who marched, how many of them the */
+/* ground let fight (the combat width), the defenders, and the attackers */
+/* who survived it. 0 for an index or `which` out of range. */
+/* gearbox:military.read "battle_men" */
+/* `(ii)I` */
+static JSValue gbxjs_battle_men(JSContext *ctx, JSValueConst this_val,
+                        int argc, JSValueConst *argv) {
+    (void)this_val;
+    if (argc < 2) return JS_ThrowTypeError(ctx, "battleMen expects 2 argument(s)");
+    int32_t a0 = 0;
+    if (!arg_i32(ctx, argv[0], &a0)) return JS_EXCEPTION;
+    int32_t a1 = 0;
+    if (!arg_i32(ctx, argv[1], &a1)) return JS_EXCEPTION;
+    uint64_t r = (uint64_t)gearbox_battle_men((uint32_t)a0, (uint32_t)a1);
+    return JS_NewFloat64(ctx, (double)r);
+}
 #endif /* GBX_WITH_MILITARY_READ */
 
-/* ---- Military.Write (10) ---- */
+/* ---- Military.Write (11) ---- */
 #if GBX_WITH_MILITARY_WRITE
 
 /* gearbox:military.write "order_army_move" */
@@ -3572,6 +3784,32 @@ static JSValue gbxjs_order_recruit(JSContext *ctx, JSValueConst this_val,
     uint64_t r = (uint64_t)gearbox_order_recruit((uint32_t)a0, (uint32_t)a1, a2, (uint32_t)a2_n, (uint32_t)a3);
     JS_FreeCString(ctx, a2);
     return JS_NewUint32(ctx, (uint32_t)r);
+}
+
+/* gearbox:military.write "order_army_move_kind" */
+/* Like order_army_move, limited to one kind: move `percent` (0..100) of */
+/* that kind's soldiers in `from` into the adjacent province `to`, leaving */
+/* the other kinds where they are -- what the player's move panel does with */
+/* a kind's tab selected. Queued for the owner of `from`. Returns 1 if */
+/* queued, 0 for an unknown kind or province. */
+/* gearbox:military.write "order_army_move_kind" */
+/* `(iiiii)i` */
+static JSValue gbxjs_order_army_move_kind(JSContext *ctx, JSValueConst this_val,
+                        int argc, JSValueConst *argv) {
+    (void)this_val;
+    if (argc < 4) return JS_ThrowTypeError(ctx, "orderArmyMoveKind expects 4 argument(s)");
+    int32_t a0 = 0;
+    if (!arg_i32(ctx, argv[0], &a0)) return JS_EXCEPTION;
+    int32_t a1 = 0;
+    if (!arg_i32(ctx, argv[1], &a1)) return JS_EXCEPTION;
+    int32_t a2 = 0;
+    if (!arg_i32(ctx, argv[2], &a2)) return JS_EXCEPTION;
+    size_t a3_n = 0;
+    const char *a3 = JS_ToCStringLen(ctx, &a3_n, argv[3]);
+    if (!a3) return JS_EXCEPTION;
+    uint64_t r = (uint64_t)gearbox_order_army_move_kind((uint32_t)a0, (uint32_t)a1, (uint32_t)a2, a3, (uint32_t)a3_n);
+    JS_FreeCString(ctx, a3);
+    return JS_NewBool(ctx, (int)r);
 }
 #endif /* GBX_WITH_MILITARY_WRITE */
 

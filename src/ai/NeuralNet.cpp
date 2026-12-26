@@ -11,6 +11,131 @@
 #include <Accelerate/Accelerate.h>
 #endif
 
+// ─── THE DOT PRODUCT, IN SIXTEEN LANES ──────────────────────
+//
+// Every layer is out dot products of length in. The plain loop summed each one
+// into a single running total, which is a chain of dependent additions: the
+// compiler may not reorder float additions, so it could neither vectorise the
+// loop nor overlap one multiply-add with the next. NeuralNet::forward was a
+// third of the samples in a profile of an AI turn.
+//
+// So each dot product keeps LANES partial sums: lane k gets every term whose
+// index i satisfies i % LANES == k, in increasing i, and the lanes are folded
+// in one fixed tree at the end. That is a FIXED summation order -- not BLAS's,
+// which varies with width and with the run (see forward()) -- so a pass is
+// still bit-reproducible on a given build, and the loop vectorises: 7.6x
+// faster than the single total on a trunk-sized net on Apple silicon (sixteen
+// lanes beat four, eight and thirty-two there).
+//
+// The lane is decided by the GLOBAL index, never by where a loop started, so a
+// sum split at any point (primePrefix / forwardSuffix) performs exactly the
+// additions the unsplit sum does. That is what keeps forwardSuffix() bit-equal
+// to forward().
+//
+// It is a different order from the old single total, so outputs moved in the
+// last bits when this landed and the decision hash with them.
+//
+// STRICT ORDER, INSIDE A FAST-MATH FILE. CMakeLists.txt builds this file with
+// -ffast-math (/fp:fast on MSVC) for the training loops, and fast-math lets
+// the compiler reassociate sums -- it vectorised the old single total that
+// way, in an order of its own choosing, which is why the split pass was never
+// actually bit-equal to forward() in the shipped build whatever the header
+// said. The kernels below switch reassociation back off, so the lane order is
+// the order the hardware runs and the equality in tests/neural_net_test.cpp
+// holds in the real build, not only in an unoptimised one.
+#if defined(__clang__)
+#  define OD_FP_ORDERED _Pragma("clang fp reassociate(off)")
+#  define OD_FP_ORDERED_FN
+#elif defined(__GNUC__)
+#  define OD_FP_ORDERED
+#  define OD_FP_ORDERED_FN __attribute__((optimize("no-associative-math")))
+#else
+#  define OD_FP_ORDERED
+#  define OD_FP_ORDERED_FN
+#endif
+#if defined(_MSC_VER) && !defined(__clang__)
+#  pragma float_control(precise, on, push)
+#endif
+namespace {
+constexpr int LANES = 16;
+
+// The lanes are worked on in a LOCAL array and written back once. Accumulated
+// through the caller's pointer, the compiler cannot rule out that acc aliases
+// w or x, keeps every lane in memory and does not vectorise -- measured 2.8x
+// against the single total that way, against 7.6x like this.
+OD_FP_ORDERED_FN inline void dotLanes(float* acc, const float* w, const float* x, int begin, int end) {
+    OD_FP_ORDERED
+    float a[LANES];
+    std::copy(acc, acc + LANES, a);
+    int i = begin;
+    for (; i < end && (i % LANES) != 0; ++i) a[i % LANES] += w[i] * x[i];
+    for (; i + LANES <= end; i += LANES)
+        for (int k = 0; k < LANES; ++k) a[k] += w[i + k] * x[i + k];
+    for (; i < end; ++i) a[i % LANES] += w[i] * x[i];
+    std::copy(a, a + LANES, acc);
+}
+
+OD_FP_ORDERED_FN inline float foldLanes(float bias, const float* lanes) {
+    OD_FP_ORDERED
+    float a[LANES];
+    std::copy(lanes, lanes + LANES, a);
+    for (int h = LANES / 2; h >= 1; h /= 2)
+        for (int k = 0; k < h; ++k) a[k] = a[k] + a[k + h];
+    return bias + a[0];
+}
+
+// One whole dense layer: y = act(W x + b).
+//
+// Four outputs at a time, each with its OWN sixteen lanes filled exactly as
+// dotLanes fills them, so every output is bit-equal to the one-at-a-time path
+// (forwardSuffix still uses that one). It is only the schedule that changes:
+// sixteen independent vector sums in flight instead of four, and each load of
+// x serves four rows. A trunk's first layer is 148 wide -- nine lane steps per
+// output -- so one row at a time spent its time waiting on its own additions.
+OD_FP_ORDERED_FN inline void denseLayer(const float* w, const float* b, const float* x, float* y,
+                                        int in, int out, bool hidden) {
+    OD_FP_ORDERED
+    const int body = in - in % LANES;
+    int o = 0;
+    for (; o + 4 <= out; o += 4) {
+        const float* w0 = w + (size_t)o * in;
+        const float* w1 = w0 + in;
+        const float* w2 = w1 + in;
+        const float* w3 = w2 + in;
+        float a0[LANES] = {}, a1[LANES] = {}, a2[LANES] = {}, a3[LANES] = {};
+        for (int i = 0; i < body; i += LANES)
+            for (int k = 0; k < LANES; ++k) {
+                const float xv = x[i + k];
+                a0[k] += w0[i + k] * xv;
+                a1[k] += w1[i + k] * xv;
+                a2[k] += w2[i + k] * xv;
+                a3[k] += w3[i + k] * xv;
+            }
+        for (int i = body; i < in; ++i) {
+            a0[i % LANES] += w0[i] * x[i];
+            a1[i % LANES] += w1[i] * x[i];
+            a2[i % LANES] += w2[i] * x[i];
+            a3[i % LANES] += w3[i] * x[i];
+        }
+        const float s0 = foldLanes(b[o], a0), s1 = foldLanes(b[o + 1], a1);
+        const float s2 = foldLanes(b[o + 2], a2), s3 = foldLanes(b[o + 3], a3);
+        y[o]     = hidden ? std::tanh(s0) : s0;
+        y[o + 1] = hidden ? std::tanh(s1) : s1;
+        y[o + 2] = hidden ? std::tanh(s2) : s2;
+        y[o + 3] = hidden ? std::tanh(s3) : s3;
+    }
+    for (; o < out; ++o) {
+        float acc[LANES] = {};
+        dotLanes(acc, w + (size_t)o * in, x, 0, in);
+        const float s = foldLanes(b[o], acc);
+        y[o] = hidden ? std::tanh(s) : s;
+    }
+}
+} // namespace
+#if defined(_MSC_VER) && !defined(__clang__)
+#  pragma float_control(pop)
+#endif
+
 NeuralNet::NeuralNet(const std::vector<int>& layerSizes, uint32_t seed) {
     m_sizes = layerSizes;
     if (m_sizes.size() < 2) return;
@@ -78,12 +203,7 @@ const std::vector<float>& NeuralNet::forward(const std::vector<float>& in) {
         if (hidden)
             for (int o = 0; o < L.out; ++o) y[o] = std::tanh(y[o]);
 #else
-        for (int o = 0; o < L.out; ++o) {
-            const float* wr = &L.w[(size_t)o * L.in];
-            float s = L.b[o];
-            for (int i = 0; i < L.in; ++i) s += wr[i] * x[i];
-            y[o] = hidden ? std::tanh(s) : s; // hidden: tanh, output: linear
-        }
+        denseLayer(L.w.data(), L.b.data(), x.data(), y.data(), L.in, L.out, hidden); // hidden: tanh, output: linear
 #endif
     }
     return m_acts.back();
@@ -95,14 +215,12 @@ void NeuralNet::primePrefix(const std::vector<float>& prefix) {
     const Layer& L = m_layers[0];
     if ((int)prefix.size() >= L.in) return;      // nothing left for a suffix
     m_prefix = prefix;
-    m_prefixPartial.assign(L.b.begin(), L.b.end());
+    // LANES partial sums per output, not one: the suffix continues each lane
+    // where the prefix left it, see dotLanes. The bias joins at the fold.
+    m_prefixPartial.assign((size_t)L.out * LANES, 0.0f);
     const int p = (int)prefix.size();
-    for (int o = 0; o < L.out; ++o) {
-        const float* wr = &L.w[(size_t)o * L.in];
-        float acc = m_prefixPartial[o];
-        for (int i = 0; i < p; ++i) acc += wr[i] * prefix[i];
-        m_prefixPartial[o] = acc;
-    }
+    for (int o = 0; o < L.out; ++o)
+        dotLanes(&m_prefixPartial[(size_t)o * LANES], &L.w[(size_t)o * L.in], prefix.data(), 0, p);
     m_prefixLen = p;
 }
 
@@ -145,12 +263,14 @@ const std::vector<float>& NeuralNet::forwardSuffix(const std::vector<float>& suf
     {
         std::vector<float>& y = m_acts[1];
         const bool hidden = (m_layers.size() > 1) || m_tanhOutput;
-        const int sn = (int)suffix.size();
         for (int o = 0; o < L0.out; ++o) {
-            const float* wr = &L0.w[(size_t)o * L0.in] + m_prefixLen;
-            float acc = m_prefixPartial[o];
-            for (int i = 0; i < sn; ++i) acc += wr[i] * suffix[i];
-            y[o] = hidden ? std::tanh(acc) : acc;
+            float acc[LANES];
+            std::copy(&m_prefixPartial[(size_t)o * LANES], &m_prefixPartial[(size_t)o * LANES] + LANES, acc);
+            // x0 holds the whole input, so the suffix is read at its global
+            // index and lands in the lane the unsplit sum would put it in.
+            dotLanes(acc, &L0.w[(size_t)o * L0.in], x0.data(), m_prefixLen, L0.in);
+            const float sum = foldLanes(L0.b[o], acc);
+            y[o] = hidden ? std::tanh(sum) : sum;
         }
     }
 
@@ -160,12 +280,7 @@ const std::vector<float>& NeuralNet::forwardSuffix(const std::vector<float>& suf
         const std::vector<float>& x = m_acts[l];
         std::vector<float>& y = m_acts[l + 1];
         const bool hidden = (l + 1 < m_layers.size()) || m_tanhOutput;
-        for (int o = 0; o < L.out; ++o) {
-            const float* wr = &L.w[(size_t)o * L.in];
-            float acc = L.b[o];
-            for (int i = 0; i < L.in; ++i) acc += wr[i] * x[i];
-            y[o] = hidden ? std::tanh(acc) : acc;
-        }
+        denseLayer(L.w.data(), L.b.data(), x.data(), y.data(), L.in, L.out, hidden);
     }
     return m_acts.back();
 #endif
@@ -352,12 +467,7 @@ const std::vector<float>& NeuralNet::forwardInto(Scratch& s, const std::vector<f
         if (hidden)
             for (int o = 0; o < L.out; ++o) y[o] = std::tanh(y[o]);
 #else
-        for (int o = 0; o < L.out; ++o) {
-            const float* wr = &L.w[(size_t)o * L.in];
-            float acc = L.b[o];
-            for (int i = 0; i < L.in; ++i) acc += wr[i] * x[i];
-            y[o] = hidden ? std::tanh(acc) : acc;
-        }
+        denseLayer(L.w.data(), L.b.data(), x.data(), y.data(), L.in, L.out, hidden);
 #endif
     }
     return s.acts.back();

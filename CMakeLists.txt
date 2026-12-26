@@ -2230,7 +2230,9 @@ set(GAME_SOURCES
 
 # The NN inner loops (matvec + Adam) dominate AI training time; fast-math lets
 # the compiler vectorize the sqrt/fma chains. Scoped to this file only so game
-# logic keeps strict IEEE behavior.
+# logic keeps strict IEEE behavior. The forward kernels (denseLayer, dotLanes)
+# switch reassociation back off for themselves: they vectorise by explicit
+# lanes, and a fixed order is what keeps the split pass equal to the full one.
 if(MSVC)
     # Same intent, MSVC's spelling. The GCC/Clang flags were being passed to cl
     # verbatim, which answered "command line warning D9002: ignoring unknown

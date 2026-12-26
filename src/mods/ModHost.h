@@ -506,6 +506,13 @@ struct ModGameAccess {
     // ABI 1.8 Military: raising troops by kind, and how much land is lost.
     virtual bool     orderRecruit(uint32_t cid, uint32_t pid, const std::string& type, int32_t count) = 0;
     virtual int32_t  countryTerritoryLost(uint32_t cid) = 0;                    // per-mille
+    // ABI 1.8: kinds' stats and unlocks, a move of one kind, the forecast, battles.
+    virtual double   troopTypeStat(const std::string& type, int32_t stat) = 0;
+    virtual bool     countryTroopTypeUnlocked(uint32_t cid, const std::string& type) = 0;
+    virtual bool     orderArmyMoveKind(uint32_t from, uint32_t to, uint32_t pct, const std::string& type) = 0;
+    virtual int64_t  forecastAssault(uint32_t cid, uint32_t from, uint32_t to, uint32_t pct, int32_t what) = 0;
+    virtual int32_t  battleCount() = 0;
+    virtual int64_t  battleField(uint32_t index, int32_t field) = 0;
 
     // ── Map, beyond the geometry the 1.0 module already exposes ──────────────
     virtual bool     provinceIsCoastal(uint32_t pid) = 0;
