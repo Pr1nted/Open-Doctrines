@@ -2962,6 +2962,185 @@ Every aircraft this country has, at all of its airfields. Aircraft on order are 
 
 How much of its land a country has lost to the countries it is at war with, per mille: its claims on provinces an enemy holds, over those plus what it still owns. 0 for a country that owns nothing (a government in exile) or is at peace. At 900 and above the AI capitulates: it asks its enemies for peace and accepts any peace offered.
 
+#### `troop_type_stat`
+
+```wat
+(import "gearbox:military.read" "troop_type_stat" (func $x (param i32 i32 i32) (result f64)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `troop_type` | `i32` | pointer into your linear memory |
+| `troop_type_len` | `i32` | byte length |
+| `stat` | `i32` | see [troop_stat](#enums) |
+
+**Returns** `f64`.
+
+One column of a kind's row in the troop table, as multipliers on line infantry (whose every column is 1, except frontage): what it costs in money, munitions, people and fuel per man, how much of the combat width a man takes, and his attack and defence. The table the recruit panel's comparison card and the battle resolver read. 0 for an unknown kind or stat.
+
+#### `country_troop_type_unlocked`
+
+```wat
+(import "gearbox:military.read" "country_troop_type_unlocked" (func $x (param i32 i32 i32) (result i32)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `country` | `i32` | — |
+| `troop_type` | `i32` | pointer into your linear memory |
+| `troop_type_len` | `i32` | byte length |
+
+**Returns** `i32` — 0 or 1.
+
+1 if the country has researched that kind and may raise it, 0 if not. Line infantry is always 1. Paratroopers also need an airfield where they are raised; this does not check that.
+
+#### `forecast_assault`
+
+```wat
+(import "gearbox:military.read" "forecast_assault" (func $x (param i32 i32 i32 i32) (result i32)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `country` | `i32` | — |
+| `from` | `i32` | — |
+| `to` | `i32` | — |
+| `percent` | `i32` | — |
+
+**Returns** `i32` — see [assault_outcome](#enums).
+
+What an attack of `percent` of the country's soldiers in `from` on `to` would do if the turn resolved now, by the same weighing the move panel's forecast shows and the battle resolver uses: nobody to fight, carried, repulsed with a battle left standing, or repulsed. It does not see what anyone else will order this turn.
+
+#### `forecast_assault_losses`
+
+```wat
+(import "gearbox:military.read" "forecast_assault_losses" (func $x (param i32 i32 i32 i32 i32) (result i64)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `country` | `i32` | — |
+| `from` | `i32` | — |
+| `to` | `i32` | — |
+| `percent` | `i32` | — |
+| `side` | `i32` | see [battle_side](#enums) |
+
+**Returns** `i64`.
+
+The men that attack would lose, on the attacker's or the defender's side, by the forecast_assault weighing. 0 when there is nothing to send.
+
+#### `forecast_men_to_carry`
+
+```wat
+(import "gearbox:military.read" "forecast_men_to_carry" (func $x (param i32 i32 i32 i32) (result i64)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `country` | `i32` | — |
+| `from` | `i32` | — |
+| `to` | `i32` | — |
+| `percent` | `i32` | — |
+
+**Returns** `i64`.
+
+How many more men, of the same mix, would make that attack carry. 0 if it already does.
+
+#### `battle_count`
+
+```wat
+(import "gearbox:military.read" "battle_count" (func $x (result i32)))
+```
+
+**Returns** `i32`.
+
+How many assaults the last turn resolved, everybody's: the record the battles-this-turn panel and the replays are drawn from. Indexes 0..count-1 for the battle_* calls below; rebuilt every turn.
+
+#### `battle_province`
+
+```wat
+(import "gearbox:military.read" "battle_province" (func $x (param i32) (result i32)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `index` | `i32` | — |
+
+**Returns** `i32`.
+
+Where that assault was. 0 for an index out of range.
+
+#### `battle_attacker`
+
+```wat
+(import "gearbox:military.read" "battle_attacker" (func $x (param i32) (result i32)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `index` | `i32` | — |
+
+**Returns** `i32`.
+
+Who attacked. 0 for an index out of range.
+
+#### `battle_defender`
+
+```wat
+(import "gearbox:military.read" "battle_defender" (func $x (param i32) (result i32)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `index` | `i32` | — |
+
+**Returns** `i32`.
+
+Who held the province when it was attacked. 0 for an index out of range.
+
+#### `battle_captured`
+
+```wat
+(import "gearbox:military.read" "battle_captured" (func $x (param i32) (result i32)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `index` | `i32` | — |
+
+**Returns** `i32` — 0 or 1.
+
+1 if the assault took the province.
+
+#### `battle_walk_in`
+
+```wat
+(import "gearbox:military.read" "battle_walk_in" (func $x (param i32) (result i32)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `index` | `i32` | — |
+
+**Returns** `i32` — 0 or 1.
+
+1 if nobody was there to fight: the province was simply occupied.
+
+#### `battle_men`
+
+```wat
+(import "gearbox:military.read" "battle_men" (func $x (param i32 i32) (result i64)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `index` | `i32` | — |
+| `which` | `i32` | see [battle_men](#enums) |
+
+**Returns** `i64`.
+
+A count from that assault: the men who marched, how many of them the ground let fight (the combat width), the defenders, and the attackers who survived it. 0 for an index or `which` out of range.
+
 ### `gearbox:military.write`
 
 Requires the **Military.Write** capability.
@@ -3128,6 +3307,24 @@ Fly a mission from one of the country's airfields with the aircraft there that s
 **Returns** `i32`.
 
 Raise `count` soldiers of a kind (its troop_type_id: "line", "militia", "assault", "mech", "para") in a province the country owns. The same check and price as the player's Recruit button and the multiplayer host: the kind must be researched, paratroopers only where the province has an airfield, and the money and munitions are charged now. The men arrive at the end of the turn. Returns 1 if the order was queued, 0 if refused.
+
+#### `order_army_move_kind`
+
+```wat
+(import "gearbox:military.write" "order_army_move_kind" (func $x (param i32 i32 i32 i32 i32) (result i32)))
+```
+
+| Parameter | Wire type | Meaning |
+|---|---|---|
+| `from` | `i32` | — |
+| `to` | `i32` | — |
+| `percent` | `i32` | — |
+| `troop_type` | `i32` | pointer into your linear memory |
+| `troop_type_len` | `i32` | byte length |
+
+**Returns** `i32` — 0 or 1.
+
+Like order_army_move, limited to one kind: move `percent` (0..100) of that kind's soldiers in `from` into the adjacent province `to`, leaving the other kinds where they are -- what the player's move panel does with a kind's tab selected. Queued for the owner of `from`. Returns 1 if queued, 0 for an unknown kind or province.
 
 ### `gearbox:research.read`
 
@@ -5442,6 +5639,14 @@ struct is safe against a newer host that has appended fields.
 **`air_role`** — `$comment` = Appended to, never reordered. Mirrors odair::Role in src/AirParts.h., `INTERCEPT` = 0, `ESCORT` = 1, `BOMBING` = 2, `SHIP_STRIKE` = 3, `PARADROP` = 4
 
 **`air_mission`** — `$comment` = Appended to, never reordered. Mirrors odair::MissionType in src/AirMissions.h., `PATROL` = 0, `BOMB` = 1, `PARADROP` = 2, `SHIP_STRIKE` = 3, `MONUMENT` = 4
+
+**`troop_stat`** — `$comment` = Appended to, never reordered. The columns of TroopCost in src/BuildCosts.h., `MONEY` = 0, `MUNITIONS` = 1, `MANPOWER` = 2, `FRONTAGE` = 3, `ATTACK` = 4, `DEFENCE` = 5, `FUEL` = 6
+
+**`assault_outcome`** — `$comment` = Appended to, never reordered. Game::AssaultForecast., `NO_DEFENDERS` = 0, `CARRIES` = 1, `BATTLE_OPENS` = 2, `REPULSED` = 3
+
+**`battle_side`** — `$comment` = Appended to, never reordered., `ATTACKER` = 0, `DEFENDER` = 1
+
+**`battle_men`** — `$comment` = Appended to, never reordered. Game::BattleRecord., `SENT` = 0, `ENGAGED` = 1, `DEFENDERS` = 2, `SURVIVORS` = 3
 
 ## Constants
 

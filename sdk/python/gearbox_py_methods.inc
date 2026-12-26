@@ -210,7 +210,7 @@
     {"editorSetLicense", gbxpy_editor_set_license, METH_VARARGS, "Set the licence recorded in the exported .odmap. Up to 96 bytes."},
 #endif /* GBX_WITH_MAPEDITOR */
 
-/* ---- Military.Read (31) ---- */
+/* ---- Military.Read (43) ---- */
 #if GBX_WITH_MILITARY_READ
     {"shipCount", gbxpy_ship_count, METH_NOARGS, "How many ships exist in the world, across all owners."},
     {"shipAt", gbxpy_ship_at, METH_VARARGS, "The ship id at `index` in 0..ship_count-1, or 0xFFFFFFFF past the end. Ids are stable within a turn and not across turns -- do not store one."},
@@ -243,9 +243,21 @@
     {"provinceAircraft", gbxpy_province_aircraft, METH_VARARGS, "Aircraft based here, of every design and owner. Aircraft only ever exist parked at an airfield; there are none in the air between turns."},
     {"countryAircraft", gbxpy_country_aircraft, METH_VARARGS, "Every aircraft this country has, at all of its airfields. Aircraft on order are not counted until they are delivered."},
     {"countryTerritoryLost", gbxpy_country_territory_lost, METH_VARARGS, "How much of its land a country has lost to the countries it is at war with, per mille: its claims on provinces an enemy holds, over those plus what it still owns. 0 for a country t"},
+    {"troopTypeStat", gbxpy_troop_type_stat, METH_VARARGS, "One column of a kind's row in the troop table, as multipliers on line infantry (whose every column is 1, except frontage): what it costs in money, munitions, people and fuel per ma"},
+    {"countryTroopTypeUnlocked", gbxpy_country_troop_type_unlocked, METH_VARARGS, "1 if the country has researched that kind and may raise it, 0 if not. Line infantry is always 1. Paratroopers also need an airfield where they are raised; this does not check that."},
+    {"forecastAssault", gbxpy_forecast_assault, METH_VARARGS, "What an attack of `percent` of the country's soldiers in `from` on `to` would do if the turn resolved now, by the same weighing the move panel's forecast shows and the battle resol"},
+    {"forecastAssaultLosses", gbxpy_forecast_assault_losses, METH_VARARGS, "The men that attack would lose, on the attacker's or the defender's side, by the forecast_assault weighing. 0 when there is nothing to send."},
+    {"forecastMenToCarry", gbxpy_forecast_men_to_carry, METH_VARARGS, "How many more men, of the same mix, would make that attack carry. 0 if it already does."},
+    {"battleCount", gbxpy_battle_count, METH_NOARGS, "How many assaults the last turn resolved, everybody's: the record the battles-this-turn panel and the replays are drawn from. Indexes 0..count-1 for the battle_* calls below; rebui"},
+    {"battleProvince", gbxpy_battle_province, METH_VARARGS, "Where that assault was. 0 for an index out of range."},
+    {"battleAttacker", gbxpy_battle_attacker, METH_VARARGS, "Who attacked. 0 for an index out of range."},
+    {"battleDefender", gbxpy_battle_defender, METH_VARARGS, "Who held the province when it was attacked. 0 for an index out of range."},
+    {"battleCaptured", gbxpy_battle_captured, METH_VARARGS, "1 if the assault took the province."},
+    {"battleWalkIn", gbxpy_battle_walk_in, METH_VARARGS, "1 if nobody was there to fight: the province was simply occupied."},
+    {"battleMen", gbxpy_battle_men, METH_VARARGS, "A count from that assault: the men who marched, how many of them the ground let fight (the combat width), the defenders, and the attackers who survived it. 0 for an index or `which"},
 #endif /* GBX_WITH_MILITARY_READ */
 
-/* ---- Military.Write (10) ---- */
+/* ---- Military.Write (11) ---- */
 #if GBX_WITH_MILITARY_WRITE
     {"orderArmyMove", gbxpy_order_army_move, METH_VARARGS, "Move `percent` (0..100) of the troops in `from` into the adjacent province `to`. Into an enemy province this is an attack; into your own or an ally's it is a transfer. Non-adjacent"},
     {"orderShipMove", gbxpy_order_ship_move, METH_VARARGS, "Sail a ship toward (lon,lat). The resolver routes around land and clamps to ship_range, so a destination on land or beyond range moves the ship as far as it legally can rather than"},
@@ -257,6 +269,7 @@
     {"orderAircraft", gbxpy_order_aircraft, METH_VARARGS, "Order aircraft for a role at one of the country's airfields. The design is the country's \"<Role> Mk 1\" -- the best its research allows for that role, made by the same exhaustive "},
     {"orderAirMission", gbxpy_order_air_mission, METH_VARARGS, "Fly a mission from one of the country's airfields with the aircraft there that suit it -- the package the planning window proposes, without escorts. `target` is a PROVINCE for ever"},
     {"orderRecruit", gbxpy_order_recruit, METH_VARARGS, "Raise `count` soldiers of a kind (its troop_type_id: \"line\", \"militia\", \"assault\", \"mech\", \"para\") in a province the country owns. The same check and price as the player'"},
+    {"orderArmyMoveKind", gbxpy_order_army_move_kind, METH_VARARGS, "Like order_army_move, limited to one kind: move `percent` (0..100) of that kind's soldiers in `from` into the adjacent province `to`, leaving the other kinds where they are -- what"},
 #endif /* GBX_WITH_MILITARY_WRITE */
 
 /* ---- Net (7) ---- */

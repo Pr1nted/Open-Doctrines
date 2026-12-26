@@ -2467,4 +2467,103 @@ public final class GearboxRaw {
     @Import(module = "gearbox:military.read", name = "country_territory_lost")
     public static native int countryTerritoryLost(int country);
 
+    // One column of a kind's row in the troop table, as multipliers on line
+    // infantry (whose every column is 1, except frontage): what it costs in
+    // money, munitions, people and fuel per man, how much of the combat width
+    // a man takes, and his attack and defence. The table the recruit panel's
+    // comparison card and the battle resolver read. 0 for an unknown kind or
+    // stat.
+    // gearbox:military.read "troop_type_stat"
+    // `(iii)F`
+    @Import(module = "gearbox:military.read", name = "troop_type_stat")
+    public static native double troopTypeStat(int troopType, int troopTypeLen, int stat);
+
+    // 1 if the country has researched that kind and may raise it, 0 if not.
+    // Line infantry is always 1. Paratroopers also need an airfield where they
+    // are raised; this does not check that.
+    // gearbox:military.read "country_troop_type_unlocked"
+    // `(iii)i`
+    @Import(module = "gearbox:military.read", name = "country_troop_type_unlocked")
+    public static native int countryTroopTypeUnlocked(int country, int troopType, int troopTypeLen);
+
+    // Like order_army_move, limited to one kind: move `percent` (0..100) of
+    // that kind's soldiers in `from` into the adjacent province `to`, leaving
+    // the other kinds where they are -- what the player's move panel does with
+    // a kind's tab selected. Queued for the owner of `from`. Returns 1 if
+    // queued, 0 for an unknown kind or province.
+    // gearbox:military.write "order_army_move_kind"
+    // `(iiiii)i`
+    @Import(module = "gearbox:military.write", name = "order_army_move_kind")
+    public static native int orderArmyMoveKind(int from, int to, int percent, int troopType, int troopTypeLen);
+
+    // What an attack of `percent` of the country's soldiers in `from` on `to`
+    // would do if the turn resolved now, by the same weighing the move panel's
+    // forecast shows and the battle resolver uses: nobody to fight, carried,
+    // repulsed with a battle left standing, or repulsed. It does not see what
+    // anyone else will order this turn.
+    // gearbox:military.read "forecast_assault"
+    // `(iiii)i`
+    @Import(module = "gearbox:military.read", name = "forecast_assault")
+    public static native int forecastAssault(int country, int from, int to, int percent);
+
+    // The men that attack would lose, on the attacker's or the defender's
+    // side, by the forecast_assault weighing. 0 when there is nothing to send.
+    // gearbox:military.read "forecast_assault_losses"
+    // `(iiiii)I`
+    @Import(module = "gearbox:military.read", name = "forecast_assault_losses")
+    public static native long forecastAssaultLosses(int country, int from, int to, int percent, int side);
+
+    // How many more men, of the same mix, would make that attack carry. 0 if
+    // it already does.
+    // gearbox:military.read "forecast_men_to_carry"
+    // `(iiii)I`
+    @Import(module = "gearbox:military.read", name = "forecast_men_to_carry")
+    public static native long forecastMenToCarry(int country, int from, int to, int percent);
+
+    // How many assaults the last turn resolved, everybody's: the record the
+    // battles-this-turn panel and the replays are drawn from. Indexes
+    // 0..count-1 for the battle_* calls below; rebuilt every turn.
+    // gearbox:military.read "battle_count"
+    // `()i`
+    @Import(module = "gearbox:military.read", name = "battle_count")
+    public static native int battleCount();
+
+    // Where that assault was. 0 for an index out of range.
+    // gearbox:military.read "battle_province"
+    // `(i)i`
+    @Import(module = "gearbox:military.read", name = "battle_province")
+    public static native int battleProvince(int index);
+
+    // Who attacked. 0 for an index out of range.
+    // gearbox:military.read "battle_attacker"
+    // `(i)i`
+    @Import(module = "gearbox:military.read", name = "battle_attacker")
+    public static native int battleAttacker(int index);
+
+    // Who held the province when it was attacked. 0 for an index out of range.
+    // gearbox:military.read "battle_defender"
+    // `(i)i`
+    @Import(module = "gearbox:military.read", name = "battle_defender")
+    public static native int battleDefender(int index);
+
+    // 1 if the assault took the province.
+    // gearbox:military.read "battle_captured"
+    // `(i)i`
+    @Import(module = "gearbox:military.read", name = "battle_captured")
+    public static native int battleCaptured(int index);
+
+    // 1 if nobody was there to fight: the province was simply occupied.
+    // gearbox:military.read "battle_walk_in"
+    // `(i)i`
+    @Import(module = "gearbox:military.read", name = "battle_walk_in")
+    public static native int battleWalkIn(int index);
+
+    // A count from that assault: the men who marched, how many of them the
+    // ground let fight (the combat width), the defenders, and the attackers
+    // who survived it. 0 for an index or `which` out of range.
+    // gearbox:military.read "battle_men"
+    // `(ii)I`
+    @Import(module = "gearbox:military.read", name = "battle_men")
+    public static native long battleMen(int index, int which);
+
 }

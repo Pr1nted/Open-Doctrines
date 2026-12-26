@@ -1962,6 +1962,60 @@ int32_t mil_country_territory_lost(ExecEnv e, uint32_t c) {
     MOD_GUARD(MODULE_MILITARY_READ, 0) return g_modGame->countryTerritoryLost(c);
 }
 
+// ---- military, 1.8 additions: the army changes of Dec 2026 ----
+double mil_troop_type_stat(ExecEnv e, uint32_t tPtr, uint32_t tLen, uint32_t stat) {
+    MOD_GUARD(MODULE_MILITARY_READ, 0.0)
+    std::string t;
+    if (!mi->readString(tPtr, tLen, t)) return 0.0;
+    return g_modGame->troopTypeStat(t, (int32_t)stat);
+}
+uint32_t mil_country_troop_type_unlocked(ExecEnv e, uint32_t c, uint32_t tPtr, uint32_t tLen) {
+    MOD_GUARD(MODULE_MILITARY_READ, 0)
+    std::string t;
+    if (!mi->readString(tPtr, tLen, t)) return 0;
+    return g_modGame->countryTroopTypeUnlocked(c, t) ? 1u : 0u;
+}
+uint32_t milw_order_army_move_kind(ExecEnv e, uint32_t f, uint32_t to, uint32_t pct, uint32_t tPtr, uint32_t tLen) {
+    MOD_GUARD(MODULE_MILITARY_WRITE, 0)
+    std::string t;
+    if (!mi->readString(tPtr, tLen, t)) return 0;
+    return g_modGame->orderArmyMoveKind(f, to, pct, t) ? 1u : 0u;
+}
+int32_t mil_forecast_assault(ExecEnv e, uint32_t c, uint32_t f, uint32_t to, uint32_t pct) {
+    MOD_GUARD(MODULE_MILITARY_READ, -1) return (int32_t)g_modGame->forecastAssault(c, f, to, pct, 0);
+}
+int64_t mil_forecast_assault_losses(ExecEnv e, uint32_t c, uint32_t f, uint32_t to, uint32_t pct, uint32_t side) {
+    MOD_GUARD(MODULE_MILITARY_READ, 0)
+    if (side > 1) return 0;
+    return g_modGame->forecastAssault(c, f, to, pct, 1 + (int32_t)side);
+}
+int64_t mil_forecast_men_to_carry(ExecEnv e, uint32_t c, uint32_t f, uint32_t to, uint32_t pct) {
+    MOD_GUARD(MODULE_MILITARY_READ, 0) return g_modGame->forecastAssault(c, f, to, pct, 3);
+}
+int32_t mil_battle_count(ExecEnv e) {
+    MOD_GUARD(MODULE_MILITARY_READ, 0) return g_modGame->battleCount();
+}
+int32_t mil_battle_province(ExecEnv e, uint32_t i) {
+    MOD_GUARD(MODULE_MILITARY_READ, 0) return (int32_t)g_modGame->battleField(i, 0);
+}
+int32_t mil_battle_attacker(ExecEnv e, uint32_t i) {
+    MOD_GUARD(MODULE_MILITARY_READ, 0) return (int32_t)g_modGame->battleField(i, 1);
+}
+int32_t mil_battle_defender(ExecEnv e, uint32_t i) {
+    MOD_GUARD(MODULE_MILITARY_READ, 0) return (int32_t)g_modGame->battleField(i, 2);
+}
+uint32_t mil_battle_captured(ExecEnv e, uint32_t i) {
+    MOD_GUARD(MODULE_MILITARY_READ, 0) return g_modGame->battleField(i, 3) ? 1u : 0u;
+}
+uint32_t mil_battle_walk_in(ExecEnv e, uint32_t i) {
+    MOD_GUARD(MODULE_MILITARY_READ, 0) return g_modGame->battleField(i, 4) ? 1u : 0u;
+}
+int64_t mil_battle_men(ExecEnv e, uint32_t i, uint32_t which) {
+    MOD_GUARD(MODULE_MILITARY_READ, 0)
+    if (which > 3) return 0;
+    return g_modGame->battleField(i, 10 + (int32_t)which);
+}
+
 // ---- diplomacy, 1.4 additions ----
 #define OD_TREATY_THUNK(fn, action)                                            \
     uint32_t fn(ExecEnv e, uint32_t a, uint32_t b) {                            \
@@ -2548,6 +2602,19 @@ const ModHostFn kHostFunctions[] = {
     // ABI 1.8
     {"gearbox:military.write", "order_recruit",                "(iiiii)i",(void*)milw_order_recruit,                 MODULE_MILITARY_WRITE},
     {"gearbox:military.read",  "country_territory_lost",       "(i)i",    (void*)mil_country_territory_lost,         MODULE_MILITARY_READ},
+    {"gearbox:military.read",  "troop_type_stat",              "(iii)F",  (void*)mil_troop_type_stat,                MODULE_MILITARY_READ},
+    {"gearbox:military.read",  "country_troop_type_unlocked",  "(iii)i",  (void*)mil_country_troop_type_unlocked,    MODULE_MILITARY_READ},
+    {"gearbox:military.write", "order_army_move_kind",         "(iiiii)i",(void*)milw_order_army_move_kind,          MODULE_MILITARY_WRITE},
+    {"gearbox:military.read",  "forecast_assault",             "(iiii)i", (void*)mil_forecast_assault,               MODULE_MILITARY_READ},
+    {"gearbox:military.read",  "forecast_assault_losses",      "(iiiii)I",(void*)mil_forecast_assault_losses,        MODULE_MILITARY_READ},
+    {"gearbox:military.read",  "forecast_men_to_carry",        "(iiii)I", (void*)mil_forecast_men_to_carry,          MODULE_MILITARY_READ},
+    {"gearbox:military.read",  "battle_count",                 "()i",     (void*)mil_battle_count,                   MODULE_MILITARY_READ},
+    {"gearbox:military.read",  "battle_province",              "(i)i",    (void*)mil_battle_province,                MODULE_MILITARY_READ},
+    {"gearbox:military.read",  "battle_attacker",              "(i)i",    (void*)mil_battle_attacker,                MODULE_MILITARY_READ},
+    {"gearbox:military.read",  "battle_defender",              "(i)i",    (void*)mil_battle_defender,                MODULE_MILITARY_READ},
+    {"gearbox:military.read",  "battle_captured",              "(i)i",    (void*)mil_battle_captured,                MODULE_MILITARY_READ},
+    {"gearbox:military.read",  "battle_walk_in",               "(i)i",    (void*)mil_battle_walk_in,                 MODULE_MILITARY_READ},
+    {"gearbox:military.read",  "battle_men",                   "(ii)I",   (void*)mil_battle_men,                     MODULE_MILITARY_READ},
     // ABI 1.4: the rest of diplomacy.
     {"gearbox:diplomacy", "propose_alliance",                  "(ii)i",   (void*)dip_propose_alliance,               MODULE_DIPLOMACY},
     {"gearbox:diplomacy", "break_alliance",                    "(ii)i",   (void*)dip_break_alliance,                 MODULE_DIPLOMACY},

@@ -8219,6 +8219,329 @@
         "type": "i32"
       },
       "doc": "How much of its land a country has lost to the countries it is at war with, per mille: its claims on provinces an enemy holds, over those plus what it still owns. 0 for a country that owns nothing (a government in exile) or is at peace. At 900 and above the AI capitulates: it asks its enemies for peace and accepts any peace offered."
+    },
+    {
+      "module": "gearbox:military.read",
+      "name": "troop_type_stat",
+      "capability": "Military.Read",
+      "since": "1.8",
+      "signature": "(iii)F",
+      "params": [
+        {
+          "name": "troop_type",
+          "type": "i32",
+          "role": "ptr"
+        },
+        {
+          "name": "troop_type_len",
+          "type": "i32",
+          "role": "len"
+        },
+        {
+          "name": "stat",
+          "type": "i32",
+          "role": "enum:troop_stat"
+        }
+      ],
+      "result": {
+        "type": "f64"
+      },
+      "doc": "One column of a kind's row in the troop table, as multipliers on line infantry (whose every column is 1, except frontage): what it costs in money, munitions, people and fuel per man, how much of the combat width a man takes, and his attack and defence. The table the recruit panel's comparison card and the battle resolver read. 0 for an unknown kind or stat."
+    },
+    {
+      "module": "gearbox:military.read",
+      "name": "country_troop_type_unlocked",
+      "capability": "Military.Read",
+      "since": "1.8",
+      "signature": "(iii)i",
+      "params": [
+        {
+          "name": "country",
+          "type": "i32",
+          "role": "id:country"
+        },
+        {
+          "name": "troop_type",
+          "type": "i32",
+          "role": "ptr"
+        },
+        {
+          "name": "troop_type_len",
+          "type": "i32",
+          "role": "len"
+        }
+      ],
+      "result": {
+        "type": "i32",
+        "role": "bool"
+      },
+      "doc": "1 if the country has researched that kind and may raise it, 0 if not. Line infantry is always 1. Paratroopers also need an airfield where they are raised; this does not check that."
+    },
+    {
+      "module": "gearbox:military.write",
+      "name": "order_army_move_kind",
+      "capability": "Military.Write",
+      "since": "1.8",
+      "signature": "(iiiii)i",
+      "params": [
+        {
+          "name": "from",
+          "type": "i32",
+          "role": "id:province"
+        },
+        {
+          "name": "to",
+          "type": "i32",
+          "role": "id:province"
+        },
+        {
+          "name": "percent",
+          "type": "i32"
+        },
+        {
+          "name": "troop_type",
+          "type": "i32",
+          "role": "ptr"
+        },
+        {
+          "name": "troop_type_len",
+          "type": "i32",
+          "role": "len"
+        }
+      ],
+      "result": {
+        "type": "i32",
+        "role": "bool"
+      },
+      "doc": "Like order_army_move, limited to one kind: move `percent` (0..100) of that kind's soldiers in `from` into the adjacent province `to`, leaving the other kinds where they are -- what the player's move panel does with a kind's tab selected. Queued for the owner of `from`. Returns 1 if queued, 0 for an unknown kind or province."
+    },
+    {
+      "module": "gearbox:military.read",
+      "name": "forecast_assault",
+      "capability": "Military.Read",
+      "since": "1.8",
+      "signature": "(iiii)i",
+      "params": [
+        {
+          "name": "country",
+          "type": "i32",
+          "role": "id:country"
+        },
+        {
+          "name": "from",
+          "type": "i32",
+          "role": "id:province"
+        },
+        {
+          "name": "to",
+          "type": "i32",
+          "role": "id:province"
+        },
+        {
+          "name": "percent",
+          "type": "i32"
+        }
+      ],
+      "result": {
+        "type": "i32",
+        "role": "enum:assault_outcome",
+        "sentinel": "-1 means there is nothing to send: no such province, `from` is not the country's, or it has no soldiers there"
+      },
+      "doc": "What an attack of `percent` of the country's soldiers in `from` on `to` would do if the turn resolved now, by the same weighing the move panel's forecast shows and the battle resolver uses: nobody to fight, carried, repulsed with a battle left standing, or repulsed. It does not see what anyone else will order this turn."
+    },
+    {
+      "module": "gearbox:military.read",
+      "name": "forecast_assault_losses",
+      "capability": "Military.Read",
+      "since": "1.8",
+      "signature": "(iiiii)I",
+      "params": [
+        {
+          "name": "country",
+          "type": "i32",
+          "role": "id:country"
+        },
+        {
+          "name": "from",
+          "type": "i32",
+          "role": "id:province"
+        },
+        {
+          "name": "to",
+          "type": "i32",
+          "role": "id:province"
+        },
+        {
+          "name": "percent",
+          "type": "i32"
+        },
+        {
+          "name": "side",
+          "type": "i32",
+          "role": "enum:battle_side"
+        }
+      ],
+      "result": {
+        "type": "i64"
+      },
+      "doc": "The men that attack would lose, on the attacker's or the defender's side, by the forecast_assault weighing. 0 when there is nothing to send."
+    },
+    {
+      "module": "gearbox:military.read",
+      "name": "forecast_men_to_carry",
+      "capability": "Military.Read",
+      "since": "1.8",
+      "signature": "(iiii)I",
+      "params": [
+        {
+          "name": "country",
+          "type": "i32",
+          "role": "id:country"
+        },
+        {
+          "name": "from",
+          "type": "i32",
+          "role": "id:province"
+        },
+        {
+          "name": "to",
+          "type": "i32",
+          "role": "id:province"
+        },
+        {
+          "name": "percent",
+          "type": "i32"
+        }
+      ],
+      "result": {
+        "type": "i64",
+        "sentinel": "-1 means no number of men would: the frontage is full and more of the same mix would only queue behind it"
+      },
+      "doc": "How many more men, of the same mix, would make that attack carry. 0 if it already does."
+    },
+    {
+      "module": "gearbox:military.read",
+      "name": "battle_count",
+      "capability": "Military.Read",
+      "since": "1.8",
+      "signature": "()i",
+      "params": [],
+      "result": {
+        "type": "i32"
+      },
+      "doc": "How many assaults the last turn resolved, everybody's: the record the battles-this-turn panel and the replays are drawn from. Indexes 0..count-1 for the battle_* calls below; rebuilt every turn."
+    },
+    {
+      "module": "gearbox:military.read",
+      "name": "battle_province",
+      "capability": "Military.Read",
+      "since": "1.8",
+      "signature": "(i)i",
+      "params": [
+        {
+          "name": "index",
+          "type": "i32"
+        }
+      ],
+      "result": {
+        "type": "i32",
+        "role": "id:province"
+      },
+      "doc": "Where that assault was. 0 for an index out of range."
+    },
+    {
+      "module": "gearbox:military.read",
+      "name": "battle_attacker",
+      "capability": "Military.Read",
+      "since": "1.8",
+      "signature": "(i)i",
+      "params": [
+        {
+          "name": "index",
+          "type": "i32"
+        }
+      ],
+      "result": {
+        "type": "i32",
+        "role": "id:country"
+      },
+      "doc": "Who attacked. 0 for an index out of range."
+    },
+    {
+      "module": "gearbox:military.read",
+      "name": "battle_defender",
+      "capability": "Military.Read",
+      "since": "1.8",
+      "signature": "(i)i",
+      "params": [
+        {
+          "name": "index",
+          "type": "i32"
+        }
+      ],
+      "result": {
+        "type": "i32",
+        "role": "id:country"
+      },
+      "doc": "Who held the province when it was attacked. 0 for an index out of range."
+    },
+    {
+      "module": "gearbox:military.read",
+      "name": "battle_captured",
+      "capability": "Military.Read",
+      "since": "1.8",
+      "signature": "(i)i",
+      "params": [
+        {
+          "name": "index",
+          "type": "i32"
+        }
+      ],
+      "result": {
+        "type": "i32",
+        "role": "bool"
+      },
+      "doc": "1 if the assault took the province."
+    },
+    {
+      "module": "gearbox:military.read",
+      "name": "battle_walk_in",
+      "capability": "Military.Read",
+      "since": "1.8",
+      "signature": "(i)i",
+      "params": [
+        {
+          "name": "index",
+          "type": "i32"
+        }
+      ],
+      "result": {
+        "type": "i32",
+        "role": "bool"
+      },
+      "doc": "1 if nobody was there to fight: the province was simply occupied."
+    },
+    {
+      "module": "gearbox:military.read",
+      "name": "battle_men",
+      "capability": "Military.Read",
+      "since": "1.8",
+      "signature": "(ii)I",
+      "params": [
+        {
+          "name": "index",
+          "type": "i32"
+        },
+        {
+          "name": "which",
+          "type": "i32",
+          "role": "enum:battle_men"
+        }
+      ],
+      "result": {
+        "type": "i64"
+      },
+      "doc": "A count from that assault: the men who marched, how many of them the ground let fight (the combat width), the defenders, and the attackers who survived it. 0 for an index or `which` out of range."
     }
   ],
   "exports": [
@@ -8448,6 +8771,35 @@
       "PARADROP": 2,
       "SHIP_STRIKE": 3,
       "MONUMENT": 4
+    },
+    "troop_stat": {
+      "$comment": "Appended to, never reordered. The columns of TroopCost in src/BuildCosts.h.",
+      "MONEY": 0,
+      "MUNITIONS": 1,
+      "MANPOWER": 2,
+      "FRONTAGE": 3,
+      "ATTACK": 4,
+      "DEFENCE": 5,
+      "FUEL": 6
+    },
+    "assault_outcome": {
+      "$comment": "Appended to, never reordered. Game::AssaultForecast.",
+      "NO_DEFENDERS": 0,
+      "CARRIES": 1,
+      "BATTLE_OPENS": 2,
+      "REPULSED": 3
+    },
+    "battle_side": {
+      "$comment": "Appended to, never reordered.",
+      "ATTACKER": 0,
+      "DEFENDER": 1
+    },
+    "battle_men": {
+      "$comment": "Appended to, never reordered. Game::BattleRecord.",
+      "SENT": 0,
+      "ENGAGED": 1,
+      "DEFENDERS": 2,
+      "SURVIVORS": 3
     }
   },
   "constants": {

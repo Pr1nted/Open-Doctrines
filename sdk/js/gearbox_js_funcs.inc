@@ -210,7 +210,7 @@
     JS_CFUNC_DEF("editorSetLicense", 1, gbxjs_editor_set_license),
 #endif /* GBX_WITH_MAPEDITOR */
 
-/* ---- Military.Read (31) ---- */
+/* ---- Military.Read (43) ---- */
 #if GBX_WITH_MILITARY_READ
     JS_CFUNC_DEF("shipCount", 0, gbxjs_ship_count),
     JS_CFUNC_DEF("shipAt", 1, gbxjs_ship_at),
@@ -243,9 +243,21 @@
     JS_CFUNC_DEF("provinceAircraft", 1, gbxjs_province_aircraft),
     JS_CFUNC_DEF("countryAircraft", 1, gbxjs_country_aircraft),
     JS_CFUNC_DEF("countryTerritoryLost", 1, gbxjs_country_territory_lost),
+    JS_CFUNC_DEF("troopTypeStat", 2, gbxjs_troop_type_stat),
+    JS_CFUNC_DEF("countryTroopTypeUnlocked", 2, gbxjs_country_troop_type_unlocked),
+    JS_CFUNC_DEF("forecastAssault", 4, gbxjs_forecast_assault),
+    JS_CFUNC_DEF("forecastAssaultLosses", 5, gbxjs_forecast_assault_losses),
+    JS_CFUNC_DEF("forecastMenToCarry", 4, gbxjs_forecast_men_to_carry),
+    JS_CFUNC_DEF("battleCount", 0, gbxjs_battle_count),
+    JS_CFUNC_DEF("battleProvince", 1, gbxjs_battle_province),
+    JS_CFUNC_DEF("battleAttacker", 1, gbxjs_battle_attacker),
+    JS_CFUNC_DEF("battleDefender", 1, gbxjs_battle_defender),
+    JS_CFUNC_DEF("battleCaptured", 1, gbxjs_battle_captured),
+    JS_CFUNC_DEF("battleWalkIn", 1, gbxjs_battle_walk_in),
+    JS_CFUNC_DEF("battleMen", 2, gbxjs_battle_men),
 #endif /* GBX_WITH_MILITARY_READ */
 
-/* ---- Military.Write (10) ---- */
+/* ---- Military.Write (11) ---- */
 #if GBX_WITH_MILITARY_WRITE
     JS_CFUNC_DEF("orderArmyMove", 3, gbxjs_order_army_move),
     JS_CFUNC_DEF("orderShipMove", 3, gbxjs_order_ship_move),
@@ -257,6 +269,7 @@
     JS_CFUNC_DEF("orderAircraft", 4, gbxjs_order_aircraft),
     JS_CFUNC_DEF("orderAirMission", 4, gbxjs_order_air_mission),
     JS_CFUNC_DEF("orderRecruit", 4, gbxjs_order_recruit),
+    JS_CFUNC_DEF("orderArmyMoveKind", 4, gbxjs_order_army_move_kind),
 #endif /* GBX_WITH_MILITARY_WRITE */
 
 /* ---- Net (7) ---- */

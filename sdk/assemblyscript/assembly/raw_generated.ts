@@ -2457,3 +2457,102 @@ export declare function _orderRecruit(country: u32, province: u32, troop_type: u
 // `(i)i`
 @external("gearbox:military.read", "country_territory_lost")
 export declare function _countryTerritoryLost(country: u32): u32;
+
+// One column of a kind's row in the troop table, as multipliers on line
+// infantry (whose every column is 1, except frontage): what it costs in
+// money, munitions, people and fuel per man, how much of the combat width
+// a man takes, and his attack and defence. The table the recruit panel's
+// comparison card and the battle resolver read. 0 for an unknown kind or
+// stat.
+// gearbox:military.read "troop_type_stat"
+// `(iii)F`
+@external("gearbox:military.read", "troop_type_stat")
+export declare function _troopTypeStat(troop_type: usize, troop_type_len: u32, stat: u32): f64;
+
+// 1 if the country has researched that kind and may raise it, 0 if not.
+// Line infantry is always 1. Paratroopers also need an airfield where they
+// are raised; this does not check that.
+// gearbox:military.read "country_troop_type_unlocked"
+// `(iii)i`
+@external("gearbox:military.read", "country_troop_type_unlocked")
+export declare function _countryTroopTypeUnlocked(country: u32, troop_type: usize, troop_type_len: u32): u32;
+
+// Like order_army_move, limited to one kind: move `percent` (0..100) of
+// that kind's soldiers in `from` into the adjacent province `to`, leaving
+// the other kinds where they are -- what the player's move panel does with
+// a kind's tab selected. Queued for the owner of `from`. Returns 1 if
+// queued, 0 for an unknown kind or province.
+// gearbox:military.write "order_army_move_kind"
+// `(iiiii)i`
+@external("gearbox:military.write", "order_army_move_kind")
+export declare function _orderArmyMoveKind(from: u32, to: u32, percent: u32, troop_type: usize, troop_type_len: u32): u32;
+
+// What an attack of `percent` of the country's soldiers in `from` on `to`
+// would do if the turn resolved now, by the same weighing the move panel's
+// forecast shows and the battle resolver uses: nobody to fight, carried,
+// repulsed with a battle left standing, or repulsed. It does not see what
+// anyone else will order this turn.
+// gearbox:military.read "forecast_assault"
+// `(iiii)i`
+@external("gearbox:military.read", "forecast_assault")
+export declare function _forecastAssault(country: u32, from: u32, to: u32, percent: u32): u32;
+
+// The men that attack would lose, on the attacker's or the defender's
+// side, by the forecast_assault weighing. 0 when there is nothing to send.
+// gearbox:military.read "forecast_assault_losses"
+// `(iiiii)I`
+@external("gearbox:military.read", "forecast_assault_losses")
+export declare function _forecastAssaultLosses(country: u32, from: u32, to: u32, percent: u32, side: u32): i64;
+
+// How many more men, of the same mix, would make that attack carry. 0 if
+// it already does.
+// gearbox:military.read "forecast_men_to_carry"
+// `(iiii)I`
+@external("gearbox:military.read", "forecast_men_to_carry")
+export declare function _forecastMenToCarry(country: u32, from: u32, to: u32, percent: u32): i64;
+
+// How many assaults the last turn resolved, everybody's: the record the
+// battles-this-turn panel and the replays are drawn from. Indexes
+// 0..count-1 for the battle_* calls below; rebuilt every turn.
+// gearbox:military.read "battle_count"
+// `()i`
+@external("gearbox:military.read", "battle_count")
+export declare function _battleCount(): u32;
+
+// Where that assault was. 0 for an index out of range.
+// gearbox:military.read "battle_province"
+// `(i)i`
+@external("gearbox:military.read", "battle_province")
+export declare function _battleProvince(index: u32): u32;
+
+// Who attacked. 0 for an index out of range.
+// gearbox:military.read "battle_attacker"
+// `(i)i`
+@external("gearbox:military.read", "battle_attacker")
+export declare function _battleAttacker(index: u32): u32;
+
+// Who held the province when it was attacked. 0 for an index out of range.
+// gearbox:military.read "battle_defender"
+// `(i)i`
+@external("gearbox:military.read", "battle_defender")
+export declare function _battleDefender(index: u32): u32;
+
+// 1 if the assault took the province.
+// gearbox:military.read "battle_captured"
+// `(i)i`
+@external("gearbox:military.read", "battle_captured")
+export declare function _battleCaptured(index: u32): u32;
+
+// 1 if nobody was there to fight: the province was simply occupied.
+// gearbox:military.read "battle_walk_in"
+// `(i)i`
+@external("gearbox:military.read", "battle_walk_in")
+export declare function _battleWalkIn(index: u32): u32;
+
+// A count from that assault: the men who marched, how many of them the
+// ground let fight (the combat width), the defenders, and the attackers
+// who survived it. 0 for an index or `which` out of range.
+// gearbox:military.read "battle_men"
+// `(ii)I`
+@external("gearbox:military.read", "battle_men")
+export declare function _battleMen(index: u32, which: u32): i64;

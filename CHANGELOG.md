@@ -321,6 +321,17 @@
 - `troop_type_id` now also returns `para`, and `order_air_mission` documents
   that a paradrop carries the paratroopers stationed at its airfield and is
   refused without them.
+- **The army changes, for mods** (Military.Read unless noted):
+  - `troop_type_stat` reads a kind's row of the troop table -- money,
+    munitions, people, frontage, attack, defence, fuel -- and
+    `country_troop_type_unlocked` whether a country may raise it.
+  - `order_army_move_kind` (Military.Write) moves one kind and leaves the
+    rest, as the move panel does with a kind's tab selected.
+  - `forecast_assault`, `forecast_assault_losses` and `forecast_men_to_carry`
+    give the attack forecast the move panel shows, from the same weighing.
+  - `battle_count` and `battle_province` / `_attacker` / `_defender` /
+    `_captured` / `_walk_in` / `_men` read last turn's assaults, the record the
+    battles-this-turn panel is drawn from.
 
 ### Air power and monuments
 

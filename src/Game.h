@@ -2516,6 +2516,14 @@ public:
     // ABI 1.8
     bool        modOrderRecruit(int cid, int pid, const std::string& type, int count);
     int         modCountryTerritoryLost(int cid) const;   // per-mille
+    // ABI 1.8, the army changes of Dec 2026: kinds' stats and unlocks, a move
+    // of one kind, the attack forecast, and last turn's battles.
+    double      modTroopTypeStat(const std::string& type, int stat) const;
+    bool        modCountryTroopTypeUnlocked(int cid, const std::string& type) const;
+    bool        modOrderArmyMoveKind(int fromPid, int toPid, int pct, const std::string& type);
+    long long   modForecastAssault(int cid, int fromPid, int toPid, int pct, int what) const;
+    int         modBattleCount() const;
+    long long   modBattleField(int index, int field) const;
 
     // Backing for GameState.Write. Every one of these goes through the same
     // code the game itself uses, so a mod cannot reach a state the game could

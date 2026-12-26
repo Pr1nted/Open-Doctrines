@@ -2790,6 +2790,118 @@ uint32_t gearbox_order_recruit(uint32_t country, uint32_t province, const char* 
 GEARBOX_IMPORT("military.read", "country_territory_lost")
 uint32_t gearbox_country_territory_lost(uint32_t country);
 
+/* One column of a kind's row in the troop table, as multipliers on line
+ * infantry (whose every column is 1, except frontage): what it costs in
+ * money, munitions, people and fuel per man, how much of the combat width
+ * a man takes, and his attack and defence. The table the recruit panel's
+ * comparison card and the battle resolver read. 0 for an unknown kind or
+ * stat.
+ * gearbox:military.read "troop_type_stat"
+ * `(iii)F`
+ */
+GEARBOX_IMPORT("military.read", "troop_type_stat")
+double gearbox_troop_type_stat(const char* troop_type, uint32_t troop_type_len, uint32_t stat);
+
+/* 1 if the country has researched that kind and may raise it, 0 if not.
+ * Line infantry is always 1. Paratroopers also need an airfield where they
+ * are raised; this does not check that.
+ * gearbox:military.read "country_troop_type_unlocked"
+ * `(iii)i`
+ */
+GEARBOX_IMPORT("military.read", "country_troop_type_unlocked")
+uint32_t gearbox_country_troop_type_unlocked(uint32_t country, const char* troop_type, uint32_t troop_type_len);
+
+/* Like order_army_move, limited to one kind: move `percent` (0..100) of
+ * that kind's soldiers in `from` into the adjacent province `to`, leaving
+ * the other kinds where they are -- what the player's move panel does with
+ * a kind's tab selected. Queued for the owner of `from`. Returns 1 if
+ * queued, 0 for an unknown kind or province.
+ * gearbox:military.write "order_army_move_kind"
+ * `(iiiii)i`
+ */
+GEARBOX_IMPORT("military.write", "order_army_move_kind")
+uint32_t gearbox_order_army_move_kind(uint32_t from, uint32_t to, uint32_t percent, const char* troop_type, uint32_t troop_type_len);
+
+/* What an attack of `percent` of the country's soldiers in `from` on `to`
+ * would do if the turn resolved now, by the same weighing the move panel's
+ * forecast shows and the battle resolver uses: nobody to fight, carried,
+ * repulsed with a battle left standing, or repulsed. It does not see what
+ * anyone else will order this turn.
+ * gearbox:military.read "forecast_assault"
+ * `(iiii)i`
+ */
+GEARBOX_IMPORT("military.read", "forecast_assault")
+uint32_t gearbox_forecast_assault(uint32_t country, uint32_t from, uint32_t to, uint32_t percent);
+
+/* The men that attack would lose, on the attacker's or the defender's
+ * side, by the forecast_assault weighing. 0 when there is nothing to send.
+ * gearbox:military.read "forecast_assault_losses"
+ * `(iiiii)I`
+ */
+GEARBOX_IMPORT("military.read", "forecast_assault_losses")
+int64_t gearbox_forecast_assault_losses(uint32_t country, uint32_t from, uint32_t to, uint32_t percent, uint32_t side);
+
+/* How many more men, of the same mix, would make that attack carry. 0 if
+ * it already does.
+ * gearbox:military.read "forecast_men_to_carry"
+ * `(iiii)I`
+ */
+GEARBOX_IMPORT("military.read", "forecast_men_to_carry")
+int64_t gearbox_forecast_men_to_carry(uint32_t country, uint32_t from, uint32_t to, uint32_t percent);
+
+/* How many assaults the last turn resolved, everybody's: the record the
+ * battles-this-turn panel and the replays are drawn from. Indexes
+ * 0..count-1 for the battle_* calls below; rebuilt every turn.
+ * gearbox:military.read "battle_count"
+ * `()i`
+ */
+GEARBOX_IMPORT("military.read", "battle_count")
+uint32_t gearbox_battle_count(void);
+
+/* Where that assault was. 0 for an index out of range.
+ * gearbox:military.read "battle_province"
+ * `(i)i`
+ */
+GEARBOX_IMPORT("military.read", "battle_province")
+uint32_t gearbox_battle_province(uint32_t index);
+
+/* Who attacked. 0 for an index out of range.
+ * gearbox:military.read "battle_attacker"
+ * `(i)i`
+ */
+GEARBOX_IMPORT("military.read", "battle_attacker")
+uint32_t gearbox_battle_attacker(uint32_t index);
+
+/* Who held the province when it was attacked. 0 for an index out of range.
+ * gearbox:military.read "battle_defender"
+ * `(i)i`
+ */
+GEARBOX_IMPORT("military.read", "battle_defender")
+uint32_t gearbox_battle_defender(uint32_t index);
+
+/* 1 if the assault took the province.
+ * gearbox:military.read "battle_captured"
+ * `(i)i`
+ */
+GEARBOX_IMPORT("military.read", "battle_captured")
+uint32_t gearbox_battle_captured(uint32_t index);
+
+/* 1 if nobody was there to fight: the province was simply occupied.
+ * gearbox:military.read "battle_walk_in"
+ * `(i)i`
+ */
+GEARBOX_IMPORT("military.read", "battle_walk_in")
+uint32_t gearbox_battle_walk_in(uint32_t index);
+
+/* A count from that assault: the men who marched, how many of them the
+ * ground let fight (the combat width), the defenders, and the attackers
+ * who survived it. 0 for an index or `which` out of range.
+ * gearbox:military.read "battle_men"
+ * `(ii)I`
+ */
+GEARBOX_IMPORT("military.read", "battle_men")
+int64_t gearbox_battle_men(uint32_t index, uint32_t which);
+
 /* --------------------------------------------------- exports -- */
 
 /* Called once when your mod is enabled, before anything else. Return 0 to

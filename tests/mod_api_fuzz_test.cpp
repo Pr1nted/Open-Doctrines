@@ -166,7 +166,7 @@ struct ModApiFuzz {
 
     // ── one random ABI call ──
     void step() {
-        switch (rng.pick(31)) {
+        switch (rng.pick(32)) {
             // Mutators -- the "gain something" surface.
             case 0: game.modSetCountryTreasury(anyCountryId(), anyDouble()); break;
             case 1: game.modAddCountryTreasury(anyCountryId(), anyDouble()); break;
@@ -220,6 +220,19 @@ struct ModApiFuzz {
             case 28: game.modOrderAircraft(anyCountryId(), anyIndex(), anyProvinceId(), anyIndex()); break;
             // ABI 1.8: recruitment by kind, and land lost. Hostile kinds,
             // counts and provinces must be refused, never crash or charge.
+            // ABI 1.8, the army changes: hostile kinds, stats, indexes and
+            // provinces must be answered with 0 or -1, never crash or move men.
+            case 31: {
+                static const char* kinds[] = {"line", "militia", "assault", "mech", "para", "", "nope"};
+                const char* k = kinds[rng.pick(7)];
+                const int c = anyCountryId();
+                game.modTroopTypeStat(k, rng.coin() ? anyIndex() : -anyIndex());
+                game.modCountryTroopTypeUnlocked(c, k);
+                game.modOrderArmyMoveKind(anyProvinceId(), anyProvinceId(), anyIndex() % 150, k);
+                game.modForecastAssault(c, anyProvinceId(), anyProvinceId(), anyIndex() % 150, rng.pick(6) - 1);
+                game.modBattleField(rng.coin() ? anyIndex() : -anyIndex(), rng.pick(16) - 1);
+                break;
+            }
             case 30: {
                 static const char* kinds[] = {"line", "militia", "assault", "mech", "para", "", "nope"};
                 const int c = anyCountryId();
@@ -405,6 +418,65 @@ struct ModApiFuzz {
         return failures == before;
     }
 
+    // ── ABI 1.8: the army changes of Dec 2026 ──
+    bool armyKinds18() {
+        const int before = failures;
+        auto expect = [&](bool ok, const std::string& what) { if (!ok) fail("army 1.8: " + what); };
+        expect(game.modTroopTypeStat("line", 0) == 1.0 && game.modTroopTypeStat("line", 4) == 1.0,
+               "line infantry is the unit of money and attack");
+        expect(game.modTroopTypeStat("mech", 2) == (double)TROOP_TYPES[TROOP_MECHANISED].manpower,
+               "a kind's stat is its row in TROOP_TYPES");
+        expect(game.modTroopTypeStat("nope", 0) == 0.0 && game.modTroopTypeStat("line", 7) == 0.0 &&
+               game.modTroopTypeStat("line", -1) == 0.0, "an unknown kind or stat is 0");
+
+        // Any owned province and any other one: neither the kind move nor the
+        // forecast asks for adjacency (the move is checked when it resolves),
+        // and this world is built without the labels pass that makes it.
+        int cid = 0, pid = 0, nb = 0;
+        for (int p : pids) {
+            const Province* pr = game.m_provinces.getProvinceById(p);
+            if (!pr || pr->countryId <= 0) continue;
+            if (!cid) { cid = pr->countryId; pid = p; }
+            else if (pr->countryId != cid) { nb = p; break; }
+        }
+        if (!cid || !nb) { fail("army 1.8: no two provinces with different owners"); return false; }
+        expect(game.modCountryTroopTypeUnlocked(cid, "line"), "line infantry is always unlocked");
+        expect(!game.modCountryTroopTypeUnlocked(cid, "nope") && !game.modCountryTroopTypeUnlocked(-1, "line"),
+               "an unknown kind or country is not unlocked");
+
+        const size_t m0 = game.m_pendingMoveOrders.size();
+        expect(game.modOrderArmyMoveKind(pid, nb, 100, "mech"), "a move of one kind is queued");
+        expect(game.m_pendingMoveOrders.size() == m0 + 1 &&
+               game.m_pendingMoveOrders.back().troopType == (int)TROOP_MECHANISED &&
+               game.m_pendingMoveOrders.back().countryId == cid,
+               "it is queued as that kind, for the province's owner");
+        expect(!game.modOrderArmyMoveKind(pid, nb, 100, "nope"), "an unknown kind is refused");
+        game.m_pendingMoveOrders.resize(m0);
+
+        game.m_provinceArmies.erase(pid);
+        expect(game.modForecastAssault(cid, pid, nb, 100, 0) == -1, "nothing to send forecasts -1");
+        ArmyUnit u; u.countryId = cid; u.count = 50000; u.type = TROOP_LINE;
+        game.m_provinceArmies[pid].push_back(u);
+        const long long o = game.modForecastAssault(cid, pid, nb, 100, 0);
+        expect(o >= 0 && o <= 3, "a forecast is an assault_outcome");
+        expect(game.modForecastAssault(cid, pid, nb, 100, 1) >= 0 && game.modForecastAssault(cid, pid, nb, 100, 2) >= 0,
+               "forecast losses are not negative");
+        expect(game.modForecastAssault(cid, pid, nb, 100, 3) >= -1, "men to carry is a count or -1");
+        int other = 0;
+        for (int c : cids) if (c != cid) { other = c; break; }
+        if (other) expect(game.modForecastAssault(other, pid, nb, 100, 0) == -1,
+                          "another country's province forecasts -1");
+        game.m_provinceArmies.erase(pid);
+
+        const int n = game.modBattleCount();
+        expect(n >= 0, "the battle count is not negative");
+        expect(game.modBattleField(n, 0) == 0 && game.modBattleField(-1, 1) == 0 && game.modBattleField(0, 99) == 0,
+               "an index or field out of range is 0");
+
+        if (failures == before) printf("  army 1.8: stats, unlocks, kind moves, forecasts and battles answer\n");
+        return failures == before;
+    }
+
     // ── what no mod may ever make false ──
     bool invariants(const char* when) {
         const int before = failures;
@@ -497,6 +569,7 @@ struct ModApiFuzz {
         printf("  baseline world is clean\n");
         military17();
         military18();
+        armyKinds18();
 
         for (long long i = 0; i < iters; ++i) {
             step();
