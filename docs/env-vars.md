@@ -204,6 +204,9 @@ Print or dump something. None of these changes a decision.
 | `OD_MAP_PROBE` | `src/Game_OjhFps.cpp:116` | fingerprint map layers and per-pixel tables (compact vs full raster A/B) |
 | `OD_MOD_AUDIO_DEBUG` | `src/Game_Mods.cpp:1906` | report mod audio bus state |
 | `OD_MOD_FX_DEBUG` | `src/Game_Mods.cpp:1806` | report which link of a mod screen effect is broken |
+| `OD_MP_COUNTRY` | `src/Game_Multiplayer.cpp:1489` | seat the host's own player as this country id before a hosted test game starts |
+| `OD_MP_HOST` | `src/Game_Multiplayer.cpp:1482` | start a hosted game automatically from the lobby after a short delay (local and cross-play tests) |
+| `OD_MP_WAIT` | `src/Game_Multiplayer.cpp:1495` | with `OD_MP_HOST`, wait until one non-host peer has claimed a country before the countdown |
 | `OD_MONEY_LEDGER` | `src/ai/MoneyLedger.h:102` | record per-country money ledger |
 | `OD_MONUMENT_REFLEX` | `src/ai/AISystem.cpp:16075` | =2 adds per-event monument reflex trace (journal 435) |
 | `OD_NAVY_SPLIT` | `src/ai/AISystem.cpp:4912` | navy split counters |
