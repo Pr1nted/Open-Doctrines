@@ -43,6 +43,9 @@ GROUPS = [
         # ANGLE for the experimental OD_ANGLE build: built once per pin by the
         # ANGLE prebuilts workflow, fetched by sha256 at configure time.
         "build_angle.py",
+        # Moves the Mygrant FetchContent pin to its newest tag; run by the
+        # Bump Mygrant workflow, since Dependabot has no ecosystem for it.
+        "bump_mygrant.py",
         "fetch_angle.py",
         # A disposable Linux guest to install those packages INTO. CI proves
         # they build on the machine that built them, which is the condition a
