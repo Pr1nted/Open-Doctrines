@@ -33,7 +33,7 @@
     "1.6 adds Shaders: a mod names a TARGET (the map, or its own panels) and picks from the host's effects with a per-mille parameter, and the host composites. It receives no framebuffer, no shader and no draw callback, so there is no sequence of calls that produces an arbitrary image -- and the interface, including the Mod Menu that is the only way to switch a mod off, draws AFTER every target. There is no target for the interface and there is not going to be one. The host also slews every parameter toward its requested value at a bounded rate: a mod alternating two legal values every frame would be a full-screen strobe, which is what triggers photosensitive seizures, so the rate limit is a clamp rather than a rule an author has to know about. A player can switch screen effects off entirely and nothing in this ABI reports that -- a mod that could read the setting could route round it.",
     "1.8 adds raising troops to Military.Write (order_recruit, by kind -- paratroopers only at an airfield -- through the multiplayer host's own recruitment check and price) and country_territory_lost to Military.Read, the share of its land a country has lost to its enemies, which is what the AI's capitulation reads. A paradrop now carries the paratroopers stationed at its airfield and is refused without them."
   ],
-  "gearbox": "1.7",
+  "gearbox": "1.8",
   "schema": 1,
   "modules": [
     {
@@ -8805,7 +8805,7 @@
   "constants": {
     "GEARBOX_INVALID": "0xFFFFFFFF",
     "GEARBOX_MAJOR": 1,
-    "GEARBOX_MINOR": 7
+    "GEARBOX_MINOR": 8
   },
   "env_struct": {
     "$comment": "Layout is ABI. Fields are only ever appended, never reordered or resized. Total size is 28 bytes on wasm32.",

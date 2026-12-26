@@ -1,5 +1,37 @@
 # Changelog
 
+## sdk 1.8
+
+Gearbox 1.8 opens the army's new rules to mods: troop kinds, the attack
+forecast and last turn's battles, under the existing **Military.Read** and
+**Military.Write** capabilities. Fifteen imports, all additive.
+
+**Reading** (`Military.Read`):
+
+- `troop_type_stat`: a kind's row of the troop table (money, munitions,
+  people, frontage, attack, defence, fuel), and `country_troop_type_unlocked`:
+  whether a country may raise it. `troop_type_id` now also returns `para`.
+- `forecast_assault`, `forecast_assault_losses` and `forecast_men_to_carry`:
+  the attack forecast the move panel shows, from the same weighing.
+- `battle_count`, `battle_province`, `battle_attacker`, `battle_defender`,
+  `battle_captured`, `battle_walk_in` and `battle_men`: last turn's assaults,
+  the record the battles-this-turn panel is drawn from.
+- `country_territory_lost`: the share of its land, per mille, a country has
+  lost to the countries it is at war with. At 900 the AI capitulates.
+
+**Acting** (`Military.Write`):
+
+- `order_recruit`: raises troops of a kind, with the same check and price as
+  the Recruit button.
+- `order_army_move_kind`: moves one kind and leaves the rest, as the move
+  panel does with a kind's tab selected.
+
+`order_air_mission` now documents that a paradrop carries the paratroopers
+stationed at its airfield and is refused without them.
+
+No capability was added, and nothing was renamed, removed or re-signed, so
+every 1.7 mod keeps working.
+
 ## Unreleased
 
 ### Armies
