@@ -1888,7 +1888,7 @@ if(OD_ENABLE_ODMCL AND NOT EMSCRIPTEN)
     # needs no push; otherwise a pinned tag is fetched:
     #     cmake -B build -DOD_MYGRANT_REF=v0.2.0
     #     cmake -B build -DOD_MYGRANT_DIR=/path/to/mygrant
-    set(OD_MYGRANT_REF "v0.2.3" CACHE STRING "mygrant git tag to build against")
+    set(OD_MYGRANT_REF "v0.2.4" CACHE STRING "mygrant git tag to build against")
     set(OD_MYGRANT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../mygrant" CACHE PATH "mygrant checkout; used when it exists")
     if(EXISTS "${OD_MYGRANT_DIR}/CMakeLists.txt")
         add_subdirectory("${OD_MYGRANT_DIR}" mygrant-build)
