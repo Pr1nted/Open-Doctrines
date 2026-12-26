@@ -4119,6 +4119,41 @@ if(NOT EMSCRIPTEN AND NOT ANDROID)
                               "-framework IOKit" "-framework CoreFoundation")
     endif()
 
+    # Each troop kind's own rule, set up directly on the 1914 map: the shipped
+    # AI fields too few of the kinds for play to show the rules work.
+    set(TROOP_TEST_SOURCES ${GAME_SOURCES})
+    list(REMOVE_ITEM TROOP_TEST_SOURCES main.cpp)
+    list(APPEND TROOP_TEST_SOURCES
+        tests/troop_rules_test.cpp
+        src/server/ServerRaylib.cpp
+        src/server/ServerRaylibStubs.cpp)
+    add_executable(TroopRulesTest EXCLUDE_FROM_ALL ${TROOP_TEST_SOURCES})
+    # Built from GAME_SOURCES; see the note at that list.
+    target_link_libraries(TroopRulesTest odseal)
+    target_compile_definitions(TroopRulesTest PRIVATE OD_SERVER=1
+                               OD_ACCOUNT_ISSUER="${OD_ACCOUNT_ISSUER}")
+    target_include_directories(TroopRulesTest PRIVATE src tools/map_generator
+        $<TARGET_PROPERTY:raylib,INTERFACE_INCLUDE_DIRECTORIES>)
+    if(OD_NET_BACKEND STREQUAL "mbedtls")
+        target_link_libraries(TroopRulesTest
+                              MbedTLS::mbedtls MbedTLS::mbedx509 MbedTLS::mbedcrypto)
+        target_compile_definitions(TroopRulesTest PRIVATE OD_ENABLE_NET=1)
+    endif()
+    if(OD_P2P_DEFS)
+        target_link_libraries(TroopRulesTest ${OD_P2P_LIBS})
+        target_compile_definitions(TroopRulesTest PRIVATE ${OD_P2P_DEFS})
+    endif()
+    if(WIN32)
+        target_link_libraries(TroopRulesTest ws2_32 comdlg32)
+    endif()
+    if(UNIX AND NOT APPLE)
+        target_link_libraries(TroopRulesTest Threads::Threads)
+    endif()
+    if(APPLE)
+        target_link_libraries(TroopRulesTest
+                              "-framework IOKit" "-framework CoreFoundation")
+    endif()
+
     # Mod-API fuzzer. Same server-build world as the order test -- a real map,
     # no window -- because the surface under test is the Game::mod* ABI the mod
     # host forwards to, and the fuzzer drives it with hostile input.

@@ -547,7 +547,9 @@ void Game::resolveAirMissions() {
                 ForceComposition drop, survivors;
                 drop.add(TROOP_PARATROOPER, men);
                 if (replayWanted()) m_replayAssaultCtx = {true, NotableBattle::PARADROP, bc->second, std::string()};
+                m_assaultFromAir = true;
                 const bool took = men > 0 && resolveAssault(m.countryId, m.targetPid, drop, survivors);
+                m_assaultFromAir = false;
                 m_replayAssaultCtx = ReplayAssaultContext{};
                 if (took && m.countryId == m_playerCountryId) achNote("paradrop_captures");
                 static const bool reg = OD_ENV("OD_ACT_HIST") ? (atexit(&dumpParadrops), true) : false;

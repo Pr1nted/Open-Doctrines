@@ -377,9 +377,11 @@ struct TroopCost {
 inline constexpr TroopCost TROOP_TYPES[] = {
     // id            name           money  muni   manp  front   atk    def   fuel
     {"line",     "Line Infantry",   1.00f, 1.00f, 1.00f, 1.00f, 1.00f, 1.00f, 1.00f},
-    {"militia",  "Militia",         0.50f, 0.50f, 0.60f, 1.00f, 0.70f, 1.15f, 0.80f},
-    {"assault",  "Assault Infantry",2.00f, 2.00f, 2.50f, 0.80f, 1.35f, 0.95f, 1.20f},
-    {"mech",     "Mechanised",      3.50f, 3.00f, 4.00f, 0.60f, 1.25f, 1.15f, 3.00f},
+    // Dec 2026: the spread was widened and each kind given one rule of its own
+    // (see TROOP_* rules below the table) so the choice reads as a choice.
+    {"militia",  "Militia",         0.35f, 0.40f, 0.50f, 1.00f, 0.50f, 1.15f, 0.80f},
+    {"assault",  "Assault Infantry",2.00f, 2.00f, 2.50f, 0.80f, 1.60f, 0.90f, 1.20f},
+    {"mech",     "Mechanised",      3.50f, 3.00f, 4.00f, 0.60f, 1.50f, 1.20f, 3.00f},
     // PARATROOPERS ARE WORSE THAN LINE ON THE GROUND, ON PURPOSE: 90% of its
     // attack and defence, a little dearer. What they buy is the drop -- an
     // airdrop takes its men from the paratroopers stationed at the airfield
@@ -390,6 +392,27 @@ inline constexpr TroopCost TROOP_TYPES[] = {
 };
 static_assert(sizeof(TROOP_TYPES) / sizeof(TROOP_TYPES[0]) == (size_t)TROOP_TYPE_COUNT,
               "TROOP_TYPES and TroopType have drifted apart");
+
+// ═══ ONE RULE PER KIND (Dec 2026) ═══════════════════════════════════════════
+//
+// Stats alone made the kinds four points on one line. Each now does one thing
+// the others cannot, all applied inside Game::weighAssault or the movement
+// step, so the forecast, the AI and the resolver read the same rule:
+//
+//   militia      HOME GUARD    defence x1.30 in its own country's provinces,
+//                              x0.80 anywhere else
+//   assault      BREAKTHROUGH  ignores half the fort bonus, in proportion to
+//                              its share of the attack's power
+//   mechanised   EXPLOITATION  after a move order takes a province, the
+//                              surviving armour pushes on into one more
+//                              hostile neighbour the same turn, if it carries
+//   paratroopers AIR-SUPPLIED  a drop is fought at full supply
+//
+// Every rule is exactly neutral for line infantry, so an all-line world is
+// untouched.
+inline constexpr float MILITIA_HOME_DEF = 1.30f;
+inline constexpr float MILITIA_ABROAD_DEF = 0.80f;
+inline constexpr float ASSAULT_FORT_IGNORED = 0.50f;
 
 /** The entry for a type. Never a silent zero: an unknown type is line infantry. */
 inline const TroopCost& troopCost(TroopType t) {

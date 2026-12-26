@@ -100,10 +100,11 @@ std::string grouped(long long n) {
  * faces the viewer.
  */
 void drawTrooper(int kind, Vector2 p, float s, Color side, float /*dir*/, float alpha) {
+    if (kind == TROOP_MECHANISED) s *= 1.25f;       // a tank is bigger than a man
     const float bodyW = s * 0.75f;
     const float top = p.y - bodyW * 0.4f;
     const float bot = top + bodyW;
-    od::army::drawSoldier(p.x, top, bot, bodyW, bodyW * 0.28f, side, alpha);
+    od::army::drawTroop(kind, p.x, top, bot, bodyW, bodyW * 0.28f, side, alpha);
     if (kind > 0 && kind < (int)TROOP_TYPE_COUNT) {
         const float h = std::max(2.0f, s * 0.08f);
         DrawRectangleRec({p.x - bodyW / 2 - 1, bot + 2 - 1, bodyW + 2, h + 2}, withAlpha(BLACK, 0.55f * alpha));
@@ -1003,6 +1004,7 @@ bool Game::updateBattleReplay() {
         return true;
     }
     if (!m_replay.active) {
+        if (updateBattleSummary()) return true;
         if (m_replayOfferT <= 0.0f || m_paused) return false;
         m_replayOfferT -= dt;
         if (IsKeyPressed(KEY_B)) { startBattleReplay(); return true; }
@@ -1378,8 +1380,40 @@ void Game::drawBattleReplayUI() {
                     }
                     float dd = ddAt(lane, r, t);
                     dd += (attacker ? -1.0f : 1.0f) * rout * 3.0f * spacingD;
+                    // EACH KIND FIGHTS ITS OWN WAY. Armour and assault troops
+                    // stand forward of the line, militia hang back behind it;
+                    // display only, the result is the resolver's.
+                    const int kind = kinds[(size_t)i];
+                    static constexpr float kLead[TROOP_TYPE_COUNT] = {0.0f, -0.35f, 0.3f, 0.45f, 0.0f};
+                    const float lead = kLead[(kind >= 0 && kind < (int)TROOP_TYPE_COUNT) ? kind : 0] *
+                                       std::min(spacingD, gapD) * (1.0f - rout);
+                    dd += (attacker ? 1.0f : -1.0f) * lead;
                     Vector2 p = onLane(lane, dd, sd);
-                    p.y += std::sin(t * 8.0f + i * 1.3f) * icon * 0.05f;
+                    if (kind == TROOP_MECHANISED) {
+                        // Armour rolls rather than marches, and kicks up dust behind it.
+                        const Vector2 back = onLane(lane, dd + (attacker ? -1.0f : 1.0f) * spacingD * 0.6f, sd);
+                        for (int d = 0; d < 3; ++d) {
+                            const float ph = std::fmod(t * 1.7f + d * 0.33f + i * 0.21f, 1.0f);
+                            const Vector2 q{p.x + (back.x - p.x) * ph, p.y + (back.y - p.y) * ph - icon * 0.1f * ph};
+                            DrawCircleV(q, icon * (0.12f + 0.22f * ph),
+                                        withAlpha(Color{170, 150, 120, 255}, 0.35f * (1.0f - ph) * appear * arrive));
+                        }
+                    } else if (kind == TROOP_MILITIA) {
+                        p.y += std::sin(t * 11.0f + i * 2.1f) * icon * 0.08f;   // unsteady
+                        p.x += std::sin(t * 5.0f + i * 0.7f) * icon * 0.05f;
+                    } else {
+                        p.y += std::sin(t * 8.0f + i * 1.3f) * icon * 0.05f;
+                    }
+                    if (kind == TROOP_ASSAULT && t > kFightFrom && t < kFightTo && rout == 0.0f) {
+                        // Firing as they go: a flash at the bayonet now and then.
+                        const float f2 = std::fmod(t * 3.0f + i * 0.37f, 1.0f);
+                        if (f2 < 0.18f) {
+                            const Vector2 ahead = onLane(lane, dd + (attacker ? 1.0f : -1.0f) * spacingD, sd);
+                            const float dir = ahead.x >= p.x ? 1.0f : -1.0f;
+                            DrawCircleV({p.x + dir * icon * 0.75f, p.y - icon * 0.2f}, icon * 0.16f,
+                                        withAlpha(Color{255, 220, 120, 255}, (1.0f - f2 / 0.18f) * appear));
+                        }
+                    }
                     float a = appear * (1.0f - rout * 0.85f);
                     if (attacker) {
                         a *= arrive;
@@ -1387,12 +1421,14 @@ void Game::drawBattleReplayUI() {
                             // Under a canopy, coming down.
                             const float up = (1.0f - arrive) * icon * 3.0f;
                             p.y -= up;
-                            DrawCircleSector({p.x, p.y - icon * 0.9f}, icon * 0.75f, 180, 360, 12,
-                                             withAlpha(RAYWHITE, 0.9f * appear));
-                            DrawLineEx({p.x - icon * 0.7f, p.y - icon * 0.9f}, {p.x, p.y - icon * 0.2f}, 1.0f,
-                                       withAlpha(RAYWHITE, 0.7f * appear));
-                            DrawLineEx({p.x + icon * 0.7f, p.y - icon * 0.9f}, {p.x, p.y - icon * 0.2f}, 1.0f,
-                                       withAlpha(RAYWHITE, 0.7f * appear));
+                            if (kind != TROOP_PARATROOPER) {   // their own glyph already wears one
+                                DrawCircleSector({p.x, p.y - icon * 0.9f}, icon * 0.75f, 180, 360, 12,
+                                                 withAlpha(RAYWHITE, 0.9f * appear));
+                                DrawLineEx({p.x - icon * 0.7f, p.y - icon * 0.9f}, {p.x, p.y - icon * 0.2f}, 1.0f,
+                                           withAlpha(RAYWHITE, 0.7f * appear));
+                                DrawLineEx({p.x + icon * 0.7f, p.y - icon * 0.9f}, {p.x, p.y - icon * 0.2f}, 1.0f,
+                                           withAlpha(RAYWHITE, 0.7f * appear));
+                            }
                             a = appear;
                         }
                     }
@@ -1697,4 +1733,262 @@ void Game::drawBattleReplayUI() {
             ++g_demo.shot;
         }
     }
+}
+
+
+// ── Battles this turn ───────────────────────────────────────────────────────
+//
+// A battle's result used to be readable only by clicking the province it was
+// fought in, and nothing said which province that was: a turn of war ended
+// with the map recoloured and no account of why. This lists them.
+
+namespace {
+constexpr int kSummaryMaxRows = 8;
+constexpr float kSummaryW = 300.0f, kSummaryRowH = 18.0f, kSummaryHeadH = 26.0f;
+}
+
+std::vector<Game::BattleSummaryRow> Game::battleSummaryRows() const {
+    std::vector<BattleSummaryRow> rows;
+    const int me = m_playerCountryId;
+    if (me <= 0) return rows;
+    auto placeName = [&](int pid) {
+        const Province* p = m_provinces.getProvinceById(pid);
+        return (p && !p->name.empty()) ? od::i18n::properName(p->name) : std::string(TextFormat("#%d", pid));
+    };
+    auto countryName = [&](int cid) {
+        const Country* c = m_countries.getCountry(cid);
+        return c ? od::i18n::properName(c->name) : std::string("?");
+    };
+    auto hasReplay = [&](int pid) {
+        for (const auto& b : m_replayBattles) if (b.provinceId == pid) return true;
+        return false;
+    };
+    const Color good{150, 210, 160, 255}, bad{230, 150, 140, 255}, still{228, 200, 120, 255};
+
+    // One line per province and side: two columns into one province are one
+    // battle to the player, and their numbers add.
+    struct Agg { int pid, atk, def; long long sent = 0, lost = 0, defenders = 0;
+                 bool captured = false, walkIn = true, repulsed = false; };
+    std::vector<Agg> aggs;
+    for (const BattleRecord& r : m_lastTurnBattles) {
+        Agg* a = nullptr;
+        for (auto& x : aggs) if (x.pid == r.provinceId && x.atk == r.attackerCid) a = &x;
+        if (!a) { aggs.push_back({r.provinceId, r.attackerCid, r.defenderCid}); a = &aggs.back(); }
+        a->sent += r.sent;
+        a->defenders += r.defenders;
+        a->captured = a->captured || r.captured;
+        a->walkIn = a->walkIn && r.walkIn;
+        if (!r.walkIn && r.atkPower <= r.defPower) { a->repulsed = true; a->lost += r.engaged; }
+        else a->lost += std::max(0LL, r.sent - r.survivors);
+    }
+    int walkIns = 0;
+    for (const Agg& a : aggs) {
+        BattleSummaryRow row;
+        row.provinceId = a.pid;
+        row.replay = hasReplay(a.pid);
+        if (a.atk == me) {
+            if (a.walkIn) { ++walkIns; continue; }
+            if (a.captured) {
+                row.text = TextFormat(T("Took %s: lost %s, they lost %s"), placeName(a.pid).c_str(),
+                                      formatTroops(a.lost).c_str(), formatTroops(a.defenders).c_str());
+                row.color = good;
+            } else if (a.repulsed) {
+                row.text = TextFormat(T("Repulsed at %s: lost %s"), placeName(a.pid).c_str(),
+                                      formatTroops(a.lost).c_str());
+                row.color = bad;
+            } else {
+                row.text = TextFormat(T("Won at %s: lost %s"), placeName(a.pid).c_str(),
+                                      formatTroops(a.lost).c_str());
+                row.color = good;
+            }
+        } else {
+            if (a.captured) {
+                row.text = TextFormat(T("Lost %s to %s"), placeName(a.pid).c_str(),
+                                      countryName(a.atk).c_str());
+                row.color = bad;
+            } else {
+                row.text = TextFormat(T("Held %s against %s: they lost %s"), placeName(a.pid).c_str(),
+                                      countryName(a.atk).c_str(), formatTroops(a.lost).c_str());
+                row.color = good;
+            }
+        }
+        rows.push_back(row);
+    }
+    // Fights that did not finish, which is where Withdraw lives.
+    for (const Battle& b : m_battles) {
+        if (b.attackerCid != me) continue;
+        BattleSummaryRow row;
+        row.provinceId = b.provinceId;
+        row.text = TextFormat(T("Still fighting at %s: %s of ours, round %d"),
+                              placeName(b.provinceId).c_str(),
+                              formatTroops(b.attackers()).c_str(), b.rounds);
+        row.color = still;
+        rows.push_back(row);
+    }
+    // Undefended ground last and as one line: a breakthrough that takes ten
+    // empty provinces is one event, not ten.
+    if (walkIns > 0) {
+        BattleSummaryRow row;
+        row.text = walkIns == 1 ? std::string(T("Took 1 undefended province"))
+                                : std::string(TextFormat(T("Took %d undefended provinces"), walkIns));
+        row.color = good;
+        for (const Agg& a : aggs) if (a.atk == me && a.walkIn) { row.provinceId = a.pid; break; }
+        rows.push_back(row);
+    }
+    return rows;
+}
+
+Rectangle Game::battleSummaryBox(int rows) const {
+    const int shown = std::min(rows, kSummaryMaxRows) + (rows > kSummaryMaxRows ? 1 : 0);
+    const float h = kSummaryHeadH + shown * kSummaryRowH + 8.0f;
+    // Right, clear of the 112-point sidebar and the left province panel.
+    return {(float)m_screenW - 124.0f - kSummaryW, 68.0f, kSummaryW, h};
+}
+
+static bool battleSummaryVisible(bool paused, bool fullScreen, bool replay, int closedTurn,
+                                 int turn, bool hasRows) {
+    return hasRows && !paused && !fullScreen && !replay && closedTurn != turn;
+}
+
+bool Game::updateBattleSummary() {
+    if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) return false;
+    const auto rows = battleSummaryRows();
+    if (!battleSummaryVisible(m_paused, fullScreenViewOpen(), m_replay.active,
+                              m_battleSummaryClosedTurn, m_turnNumber, !rows.empty()))
+        return false;
+    const Rectangle box = battleSummaryBox((int)rows.size());
+    const Vector2 m = GetMousePosition();
+    if (!CheckCollisionPointRec(m, box)) return false;
+    const Rectangle close{box.x + box.width - 26.0f, box.y + 4.0f, 22.0f, 18.0f};
+    if (CheckCollisionPointRec(m, close)) {
+        m_battleSummaryClosedTurn = m_turnNumber;
+        Audio::get().playSfx("click_light");
+        return true;
+    }
+    for (int i = 0; i < std::min((int)rows.size(), kSummaryMaxRows); ++i) {
+        const float y = box.y + kSummaryHeadH + i * kSummaryRowH;
+        if (m.y < y || m.y >= y + kSummaryRowH) continue;
+        const BattleSummaryRow& r = rows[(size_t)i];
+        const Rectangle watch{box.x + box.width - 56.0f, y, 50.0f, kSummaryRowH};
+        if (r.replay && CheckCollisionPointRec(m, watch)) {
+            // The picked fight first, then the rest of the turn's films.
+            auto it = std::find_if(m_replayBattles.begin(), m_replayBattles.end(),
+                                   [&](const NotableBattle& b) { return b.provinceId == r.provinceId; });
+            if (it != m_replayBattles.end())
+                std::rotate(m_replayBattles.begin(), it, m_replayBattles.end());
+            startBattleReplay();
+            return true;
+        }
+        if (r.provinceId > 0 && m_renderer) {
+            m_renderer->setSelectedProvince(r.provinceId);
+            m_lastSelectedProvince = r.provinceId;
+            m_activeViewTab = 5;
+            auto c = m_provinceCenters.find(r.provinceId);
+            if (c != m_provinceCenters.end())
+                m_renderer->flyTo(c->second.x, c->second.y,
+                                  std::max(m_renderer->getZoom(), m_renderer->getMinZoom() * 4.0f),
+                                  m_config.flySpeed);
+            Audio::get().playSfx("click_light");
+        }
+        return true;
+    }
+    return true;   // the panel, not the map
+}
+
+void Game::drawBattleSummary() {
+    const auto rows = battleSummaryRows();
+    if (!battleSummaryVisible(m_paused, fullScreenViewOpen(), m_replay.active,
+                              m_battleSummaryClosedTurn, m_turnNumber, !rows.empty()))
+        return;
+    const Rectangle box = battleSummaryBox((int)rows.size());
+    DrawRectangleRounded(box, 0.08f, 6, Color{14, 16, 22, 232});
+    DrawRectangleRoundedLines(box, 0.08f, 6, Color{70, 76, 96, 210});
+    DrawText(T("Battles this turn"), (int)box.x + 10, (int)box.y + 7, 14, Color{220, 224, 236, 255});
+    const Vector2 m = GetMousePosition();
+    const Rectangle close{box.x + box.width - 26.0f, box.y + 4.0f, 22.0f, 18.0f};
+    const Vector2 cc{close.x + close.width / 2, close.y + close.height / 2};
+    const Color xc = CheckCollisionPointRec(m, close) ? RAYWHITE : Color{150, 150, 160, 255};
+    DrawLineEx({cc.x - 5, cc.y - 5}, {cc.x + 5, cc.y + 5}, 2.0f, xc);
+    DrawLineEx({cc.x - 5, cc.y + 5}, {cc.x + 5, cc.y - 5}, 2.0f, xc);
+    const int n = std::min((int)rows.size(), kSummaryMaxRows);
+    for (int i = 0; i < n; ++i) {
+        const BattleSummaryRow& r = rows[(size_t)i];
+        const float y = box.y + kSummaryHeadH + i * kSummaryRowH;
+        const Rectangle line{box.x + 4, y, box.width - 8, kSummaryRowH};
+        if (CheckCollisionPointRec(m, line))
+            DrawRectangleRounded(line, 0.3f, 4, Color{40, 46, 62, 200});
+        float textW = box.width - 20.0f;
+        if (r.replay) {
+            const Rectangle watch{box.x + box.width - 56.0f, y + 2, 50.0f, kSummaryRowH - 4};
+            const bool hv = CheckCollisionPointRec(m, watch);
+            DrawRectangleRounded(watch, 0.4f, 4, hv ? Color{205, 170, 80, 255} : Color{150, 122, 52, 255});
+            const char* wl = T("Watch");
+            DrawText(wl, (int)(watch.x + (watch.width - MeasureText(wl, 11)) / 2),
+                     (int)watch.y + 2, 11, Color{20, 18, 12, 255});
+            textW -= 56.0f;
+        }
+        // Too long for the row: cut at a word, never mid-glyph.
+        std::string t = r.text;
+        while (t.size() > 4 && MeasureText(t.c_str(), 12) > (int)textW) {
+            const size_t sp = t.rfind(' ', t.size() - 2);
+            t = (sp == std::string::npos ? t.substr(0, t.size() - 1) : t.substr(0, sp)) ;
+            if (MeasureText((t + "...").c_str(), 12) <= (int)textW) { t += "..."; break; }
+        }
+        DrawText(t.c_str(), (int)box.x + 10, (int)y + 3, 12, r.color);
+    }
+    if ((int)rows.size() > kSummaryMaxRows)
+        DrawText(TextFormat(T("and %d more"), (int)rows.size() - kSummaryMaxRows),
+                 (int)box.x + 10, (int)(box.y + kSummaryHeadH + n * kSummaryRowH + 3), 11,
+                 Color{150, 155, 170, 255});
+}
+
+// ── A troop kind against line infantry ──
+//
+// The recruit tab's card. Per METRE, not per man: above the frontage every
+// count cancels and a width-bound fight is decided by stat / frontage (see
+// TROOP_TYPES), so that is the column worth comparing. The tick on each bar is
+// line infantry; everything is a multiple of it.
+void Game::drawTroopCard(TroopType t, int x, int bottomY, int w) const {
+    const TroopCost& tc = troopCost(t);
+    const float fr = tc.frontage > 0.0f ? tc.frontage : 1.0f;
+    struct Row { const char* label; float v; bool higherIsBetter; };
+    const Row rows[] = {
+        {T("Attack per metre of front"), tc.atk / fr, true},
+        {T("Defence per metre of front"), tc.def / fr, true},
+        {T("Money per man"), tc.money, false},
+        {T("People per man"), tc.manpower, false},
+        {T("Fuel to keep"), tc.fuel, false},
+    };
+    const int n = (int)(sizeof(rows) / sizeof(rows[0]));
+    const int rowH = 17, head = 30, foot = 18;
+    const int h = head + n * rowH + foot;
+    const int y = bottomY - h;
+    DrawRectangle(x + 3, y + 3, w, h, Color{0, 0, 0, 110});
+    DrawRectangle(x, y, w, h, Color{16, 18, 26, 245});
+    DrawRectangleLines(x, y, w, h, Color{200, 160, 50, 200});
+    od::army::drawTroop((int)t, (float)x + 16, (float)y + 13, (float)y + 25, 13.0f, 3.4f, Color{200, 160, 50, 255});
+    DrawText(T(tc.name), x + 34, y + 9, 13, WHITE);
+    const float maxV = 3.0f;
+    const int labelW = std::min(170, w / 2);
+    const int barX = x + 10 + labelW, barW = w - labelW - 60;
+    for (int i = 0; i < n; ++i) {
+        const Row& r = rows[i];
+        const int ry = y + head + i * rowH;
+        DrawText(r.label, x + 10, ry + 2, 10, Color{175, 185, 205, 255});
+        DrawRectangle(barX, ry + 3, barW, 9, Color{36, 40, 52, 255});
+        const float k = std::min(1.0f, r.v / maxV);
+        const bool better = r.higherIsBetter ? r.v > 1.001f : r.v < 0.999f;
+        const bool worse = r.higherIsBetter ? r.v < 0.999f : r.v > 1.001f;
+        const Color c = better ? Color{110, 200, 120, 255} : worse ? Color{220, 110, 90, 255} : Color{190, 190, 200, 255};
+        DrawRectangle(barX, ry + 3, (int)(barW * k), 9, c);
+        const int tick = barX + (int)(barW / maxV);
+        DrawLine(tick, ry + 1, tick, ry + 14, WHITE);
+        DrawText(TextFormat("x%.2f", r.v), barX + barW + 6, ry + 2, 10, c);
+    }
+    const char* note = t == TROOP_PARATROOPER ? T("Air-supplied: a drop fights at full supply")
+                     : t == TROOP_MILITIA     ? T("Home guard: defence x1.3 at home, x0.8 abroad")
+                     : t == TROOP_ASSAULT     ? T("Breakthrough: ignores half of a fort")
+                     : t == TROOP_MECHANISED  ? T("Exploitation: after a capture, pushes one province further")
+                                              : T("The white tick on each bar is line infantry");
+    DrawText(note, x + 10, y + h - foot + 2, 10, Color{150, 160, 180, 255});
 }

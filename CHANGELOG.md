@@ -2,6 +2,49 @@
 
 ## Unreleased
 
+### Armies
+
+- **Withdraw from Battle works.** The button sat in the panel for your own
+  provinces, but a battle you are attacking stands in the enemy's province, so
+  it never appeared. It is now on the enemy province where your men are
+  fighting, with the battle's state above it, and no longer overlaps Move Army.
+- **The attack forecast says what it will cost.** Aiming an army at a hostile
+  province now shows the men you would lose and the men they would lose, the
+  modifiers deciding it (fort, each side's supply, attack and defence bonuses,
+  reserve depth) in green or red, and, for an attack that would be thrown
+  back, how many more men would carry it, or that no number would because the
+  front is already full. The numbers come from the battle resolver itself.
+- **Battles this turn.** After a turn, a panel at the top right lists every
+  fight your country was in: provinces taken and lost, attacks repulsed and
+  held, battles still going, each with the losses on both sides. Clicking a
+  row flies to the province; **Watch** plays the replay where there is one.
+  Close it with the X; it comes back after the next turn.
+- **Each troop kind has its own look.** Line infantry carry a rifle, militia a
+  cloth cap, assault infantry a helmet and bayonet, mechanised troops are
+  tanks, and paratroopers hang under a canopy, on the map (the largest kind in
+  a province), on the recruit tabs and in replays. In a replay armour and
+  assault troops stand forward of the line and militia hang back, tanks kick
+  up dust and assault troops fire as they go.
+- **The recruit tabs compare the kinds.** Hovering a kind shows a card with
+  its attack and defence per metre of front, money, people and fuel per man,
+  each against line infantry, and the kind's own rule.
+- **Each troop kind does one thing the others cannot**, and the gaps between
+  them are wider:
+  - **Militia: home guard.** Defence ×1.3 in your own provinces and ×0.8
+    anywhere else. Now a third of the money and half the people of line
+    infantry, with half its attack.
+  - **Assault infantry: breakthrough.** Ignore half of a fort's bonus, in
+    proportion to their share of the attack. Attack 1.60 (was 1.35), defence
+    0.90.
+  - **Mechanised: exploitation.** After a move order takes a province, the
+    surviving armour pushes on into one more enemy neighbour the same turn,
+    choosing the one it beats most easily, and only where it would win.
+    Attack 1.50 (was 1.25), defence 1.20.
+  - **Paratroopers: air-supplied.** A drop is fought at full supply.
+
+  The forecast and the AI read the same rules. Line infantry are unchanged,
+  and so is a game in which nobody fields the other kinds.
+
 ### Hosting from a browser
 
 - The web build can host a game. A browser tab cannot accept connections, so it

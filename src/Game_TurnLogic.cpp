@@ -4018,6 +4018,9 @@ void Game::processArmyMovement(int countryId) {
     std::unordered_map<long long, long long> movedOut;      // troops already sent
     std::unordered_map<long long, int> movedPct;            // share already allocated
 
+    struct Exploit { int pid; long long men; };
+    std::vector<Exploit> exploit;   // armour that took a province this turn
+
     // Process move orders: move pct of garrison from source to target
     for (size_t i = 0; i < m_pendingMoveOrders.size(); ) {
         auto& mo = m_pendingMoveOrders[i];
@@ -4209,10 +4212,72 @@ void Game::processArmyMovement(int countryId) {
         // Orders before i that left with the province shift the unvisited ones
         // down by that many; step back so none of them is skipped.
         if (m_pendingMoveOrders.size() < queued) i -= aheadDropped;
+        // EXPLOITATION, resolved after the queue is done: a capture inside this
+        // loop would drop orders under it, the hazard the erase above is about.
+        if (took && survivors.men[TROOP_MECHANISED] > 0)
+            exploit.push_back({toPid, survivors.men[TROOP_MECHANISED]});
         if (m_config.aiDebug && took)
             printf("[BATTLE] cid=%d took prov %d from prov %d with %lld of %lld\n",
                    countryId, toPid, fromPid, survivors.total(), toMove);
     }
+    for (const Exploit& e : exploit) exploitBreakthrough(countryId, e.pid, e.men);
+}
+
+// === exploitBreakthrough ===
+//
+// MECHANISED EXPLOITATION. Armour that has just taken `fromPid` pushes on into
+// one more hostile neighbour the same turn -- but only where the push would
+// carry, judged by weighAssault itself, so it never opens a battle or throws
+// tanks at a line they cannot break. The neighbour chosen is the one it beats
+// by the widest margin (an empty one first), ties to the lower id so the turn
+// is deterministic. Once only: the survivors of the push do not push again.
+void Game::exploitBreakthrough(int countryId, int fromPid, long long men) {
+    ++m_exploitChances;
+    const Province* from = m_provinces.getProvinceById(fromPid);
+    if (!from || from->countryId != countryId || men <= 0) return;
+    auto ait = m_provinceArmies.find(fromPid);
+    if (ait == m_provinceArmies.end()) return;
+    long long have = 0;
+    for (const auto& u : ait->second)
+        if (u.countryId == countryId && u.type == TROOP_MECHANISED) have += u.count;
+    men = std::min(men, have);
+    if (men <= 0) return;
+    auto nit = m_provinceNeighbors.find(fromPid);
+    if (nit == m_provinceNeighbors.end()) return;
+
+    ForceComposition armour;
+    armour.add(TROOP_MECHANISED, men);
+    int best = -1;
+    double bestRatio = 0.0;
+    std::vector<int> around = nit->second;
+    std::sort(around.begin(), around.end());
+    for (int pid : around) {
+        const Province* p = m_provinces.getProvinceById(pid);
+        if (!p || p->countryId <= 0 || p->countryId == countryId) continue;
+        if (!atWarCids(countryId, p->countryId) || !mayTakeProvince(countryId, pid)) continue;
+        if (battleAt(pid, countryId)) continue;
+        const AssaultPowers w = weighAssault(countryId, pid, armour, false);
+        if (w.defTroops > 0 && w.atkPower <= w.defPower) continue;
+        const double ratio = w.defTroops <= 0 ? 1e30 : w.atkPower / std::max(1e-9, w.defPower);
+        if (ratio > bestRatio) { bestRatio = ratio; best = pid; }
+    }
+    if (best < 0) return;
+
+    long long left = men;
+    for (auto& u : ait->second) {
+        if (left <= 0) break;
+        if (u.countryId != countryId || u.type != TROOP_MECHANISED) continue;
+        const long long take = std::min<long long>(left, u.count);
+        u.count -= (int)take;
+        left -= take;
+    }
+    ait->second.erase(std::remove_if(ait->second.begin(), ait->second.end(),
+                                     [](const ArmyUnit& u) { return u.count <= 0; }),
+                      ait->second.end());
+    if (ait->second.empty()) m_provinceArmies.erase(ait);
+    ForceComposition survivors;
+    ++m_exploitations;
+    resolveAssault(countryId, best, armour, survivors, fromPid);
 }
 
 // === forgetShipOrders ===
@@ -6986,6 +7051,16 @@ Game::AssaultPowers Game::weighAssault(int attackerCid, int pid, const ForceComp
     float fortDef = 0;
     auto indIt = m_provinceIndustry.find(pid);
     if (indIt != m_provinceIndustry.end()) fortDef = indIt->second.fortification * 10.0f;
+    // BREAKTHROUGH: assault infantry ignore part of the fort, by their share of
+    // the attack's power. Skipped outright without them, so the fort bonus is
+    // the old number to the bit.
+    if (attackers.men[TROOP_ASSAULT] > 0 && fortDef > 0.0f) {
+        const double all = attackers.weighted(&TroopCost::atk);
+        const double share = all > 0.0
+            ? (double)attackers.men[TROOP_ASSAULT] * (double)troopCost(TROOP_ASSAULT).atk / all : 0.0;
+        fortDef = (float)((double)fortDef * (1.0 - (double)ASSAULT_FORT_IGNORED * share));
+        ++m_ruleBreakthrough;
+    }
     const double fortMul = 1.0 + fortDef / 100.0;
     w.atkMod = 1.0 + getTotalEffect("armyAtkPct", attackerCid) / 100.0;
     // ── DEFENCE CORPORATION ──
@@ -7047,7 +7122,12 @@ Game::AssaultPowers Game::weighAssault(int attackerCid, int pid, const ForceComp
         if (defSupply <= (double)SUPPLY_CUTOFF + 1e-6) ++m_supplyCutOffDefender;
         // ...and weighted by what kind of soldier he is. TROOP_TYPES[].def is
         // 1.0 for line infantry, so this is `u.count` for every existing world.
-        const double worth = (double)u.count * (double)troopCost(u.type).def;
+        double worth = (double)u.count * (double)troopCost(u.type).def;
+        // HOME GUARD: militia hold their own country's ground and little else.
+        if (u.type == TROOP_MILITIA) {
+            worth *= (double)(u.countryId == dst->countryId ? MILITIA_HOME_DEF : MILITIA_ABROAD_DEF);
+            ++m_ruleHomeGuard;
+        }
         w.defPower += worth * w.defShare * fortMul * defMod * defSupply;
     }
     // Depth is reserves behind the line, so it is measured against how many men
@@ -7111,6 +7191,12 @@ Game::AssaultPowers Game::weighAssault(int attackerCid, int pid, const ForceComp
     }
     (void)fromTheSea;   // the sea-supply question is asked inside supplyFactor
     w.atkSupply = (double)supplyFactor(attackerCid, pid);
+    // AIR-SUPPLIED: a drop brings its supply with it, for the paratroopers in it.
+    if (m_assaultFromAir && attackers.men[TROOP_PARATROOPER] > 0 && atkTotal > 0 && w.atkSupply < 1.0) {
+        const double p = (double)attackers.men[TROOP_PARATROOPER] / (double)atkTotal;
+        w.atkSupply += (1.0 - w.atkSupply) * p;
+        ++m_ruleAirSupply;
+    }
     // Attack power is the men on the line weighted by their kind, which for an
     // all-line force is simply the men on the line.
     // The MEN ON THE LINE times what their kind is worth. For an all-line force
@@ -7119,6 +7205,58 @@ Game::AssaultPowers Game::weighAssault(int attackerCid, int pid, const ForceComp
         ? attackers.weighted(&TroopCost::atk) / (double)atkTotal : 1.0;
     w.atkPower = (double)w.engagedAtk * atkAvg * w.atkMod * w.atkDepth * w.atkSupply;
     return w;
+}
+
+double Game::carriedSurvivors(const AssaultPowers& w, long long attackerCount) {
+    // The surplus power, converted back to men on the line at the rate the
+    // attack was weighed at, plus the reserve that never reached it.
+    const double scale = w.atkMod * std::max(1e-9, w.atkDepth * w.atkSupply);
+    const double throughEngaged = std::max(0.0, (w.atkPower - w.defPower) / scale);
+    return std::min(throughEngaged + (double)w.reserveAtk, (double)attackerCount);
+}
+
+Game::AssaultForecast Game::forecastAssault(const AssaultPowers& w, long long attackerCount,
+                                            bool fromTheSea) {
+    AssaultForecast f;
+    f.contested = w.defTroops > 0;
+    if (!f.contested) { f.carries = true; return f; }
+    f.carries = w.atkPower > w.defPower;
+    if (f.carries) {
+        f.atkLoss = attackerCount - (long long)carriedSurvivors(w, attackerCount);
+        f.defLoss = w.defTroops;
+    } else {
+        f.battleOpens = w.reserveAtk > 0 && !fromTheSea;
+        f.atkLoss = f.battleOpens ? w.engagedAtk : attackerCount;
+        const double killed = w.atkPower * (double)w.defTroops * w.defShare /
+                              std::max(1e-9, w.defPower);
+        f.defLoss = std::min(w.defTroops, (long long)std::llround(killed));
+    }
+    return f;
+}
+
+long long Game::menToCarry(int attackerCid, int pid, const ForceComposition& attackers) const {
+    const long long have = attackers.total();
+    if (have <= 0) return -1;
+    auto scaled = [&](double k) {
+        ForceComposition c;
+        for (int t = 0; t < (int)TROOP_TYPE_COUNT; ++t)
+            c.men[t] = (long long)std::llround((double)attackers.men[t] * k);
+        return c;
+    };
+    auto carries = [&](double k) {
+        const AssaultPowers w = weighAssault(attackerCid, pid, scaled(k), false);
+        return w.defTroops <= 0 || w.atkPower > w.defPower;
+    };
+    if (carries(1.0)) return 0;
+    // Past the depth cap more men add nothing, so a bound is enough: if sixteen
+    // times the force does not carry, no number does.
+    double lo = 1.0, hi = 16.0;
+    if (!carries(hi)) return -1;
+    for (int i = 0; i < 24; ++i) {
+        const double mid = 0.5 * (lo + hi);
+        (carries(mid) ? hi : lo) = mid;
+    }
+    return std::max(1LL, scaled(hi).total() - have);
 }
 
 // === resolveAssault ===
@@ -7497,9 +7635,7 @@ bool Game::resolveAssault(int attackerCid, int pid, const ForceComposition& atta
         // by the rest, and a deep, well-supplied stack could walk out of a
         // province with more men than the order sent into it. Divided by all of
         // them, then clamped to the men who actually marched.
-        const double scale = w.atkMod * std::max(1e-9, w.atkDepth * w.atkSupply);
-        const double throughEngaged = std::max(0.0, (w.atkPower - w.defPower) / scale);
-        const double out = std::min(throughEngaged + (double)w.reserveAtk, (double)attackerCount);
+        const double out = carriedSurvivors(w, attackerCount);
         survivors = (int)std::min((double)INT32_MAX, out);
         // WHO survived, not just how many. Losses fall proportionally across
         // the kinds that were committed, so an army that went in mixed comes

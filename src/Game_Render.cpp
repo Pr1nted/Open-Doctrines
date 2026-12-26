@@ -2713,10 +2713,14 @@ void Game::drawCountryPanel() {
                     // fitToWidth takes the font size BY REFERENCE and shrinks
                     // it to make the name fit, so it needs a variable: four
                     // names across one panel is exactly the case it exists for.
+                    // The kind's own glyph at the left of its tab, the
+                    // one the map and the replays draw.
+                    od::army::drawTroop((int)t, kr.x + 9, kr.y + 7, kr.y + 16, 9.0f, 2.4f,
+                                        on ? Color{200, 160, 50, 255} : Color{110, 118, 140, 255});
                     int kfs = 11;
                     const std::string kl = odText::fitToWidth(T(TROOP_TYPES[(int)t].name),
-                                                              kw - 6, kfs, 8);
-                    DrawText(kl.c_str(), (int)(kr.x + (kw - MeasureText(kl.c_str(), kfs)) / 2),
+                                                              kw - 22, kfs, 8);
+                    DrawText(kl.c_str(), (int)(kr.x + 18 + (kw - 20 - MeasureText(kl.c_str(), kfs)) / 2),
                              ky + 4 + (11 - kfs) / 2, kfs,
                              on ? WHITE : Color{175, 185, 205, 255});
                     // ── A KIND ALREADY ON ORDER IS MARKED ──
@@ -2754,6 +2758,7 @@ void Game::drawCountryPanel() {
                             T("%s: %.2gx men, %.2gx cost, %.2gx fuel  -  %.2gx attack, %.2gx defence, %.2gx fit on the front"),
                             T(tc.name), tc.manpower, tc.money, tc.fuel,
                             tc.atk, tc.def, tc.frontage > 0.0f ? 1.0f / tc.frontage : 1.0f);
+                        drawTroopCard(t, panelX + pad, ky - 4, panelW - pad * 2);
                         if (IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
                             m_recruitType = t;
                             Audio::get().playSfx("click_soft");
@@ -2966,56 +2971,6 @@ if (drawActBtn(panelX + pad, recruitBtnY, btnW * 2 + btnGap, btnH,
                 m_pendingDisbandOrders.push_back({selPid, 0});
             }
         }
-        // ─── A FIGHT THAT DID NOT FINISH ───
-        //
-        // The two verbs a war was missing. A battle standing in this province
-        // is men who are neither here nor at home, and until this panel said so
-        // there was no way for a player to know they existed, let alone get
-        // them back. Reinforcing needs no button -- an ordinary move order into
-        // the province joins the fight -- so the only control is the way OUT,
-        // which is the half that was never possible at all.
-        if (const Battle* pb = battleAt(selPid, m_playerCountryId)) {
-            const int bY = disbandBtnY + btnH + btnGap;
-            // THE WHOLE FIGHT, NOT THE LAST ROUND. This read
-            // `lastDefPower > lastAtkPower` and coloured the headline red on
-            // it -- which, per the note on Battle::totalAtkLosses, is true of
-            // almost every round of a battle being won by persistence. It was
-            // telling a player their winning sieges were going badly.
-            const BattleTrend trend = battleTrend(*pb);
-            const Color tcol = (trend == BattleTrend::Grinding) ? Color{150, 215, 160, 255}
-                             : (trend == BattleTrend::Failing)  ? Color{230, 140, 140, 255}
-                             : (trend == BattleTrend::Stalled)  ? Color{228, 190, 100, 255}
-                                                                : Color{195, 200, 215, 255};
-            DrawText(TextFormat(T("Battle: %s of ours, round %d"),
-                                formatPop(pb->attackers() / 100).c_str(), pb->rounds),
-                     panelX + pad, bY - 16, 13, tcol);
-            // Said in words, because the colour alone does not distinguish
-            // "too early to tell" from "going nowhere", and those are opposite
-            // decisions.
-            const char* verdict =
-                  (trend == BattleTrend::Grinding) ? T("Their defence is wearing down")
-                : (trend == BattleTrend::Failing)  ? T("They are holding and we are paying for it")
-                : (trend == BattleTrend::Stalled)  ? T("Neither side is giving way")
-                                                   : T("Too early to tell");
-            DrawText(verdict, panelX + pad, bY - 4, 11, tcol);
-            // Which way it is going, in the resolver's own terms rather than a
-            // troop count -- the count does not include the frontage, the fort,
-            // supply, depth or either side's research, and those are what
-            // decided the round.
-            if (pb->rounds > 0)
-                DrawText(TextFormat(T("Last round: we lost %s, they lost %s"),
-                                    formatPop(pb->lastAtkLosses / 100).c_str(),
-                                    formatPop(pb->lastDefLosses / 100).c_str()),
-                         panelX + pad, bY + btnH + 2, 12, Color{170, 170, 190, 255});
-            const bool pendingOut = hasPendingWithdraw(selPid);
-            Color wBg = pendingOut ? Color{80, 60, 20, 220} : Color{70, 40, 20, 220};
-            Color wBd = pendingOut ? Color{180, 140, 50, 200} : Color{190, 120, 60, 200};
-            if (drawActBtn(panelX + pad, bY, btnW * 2 + btnGap, btnH,
-                           pendingOut ? T("Cancel Withdrawal") : T("Withdraw From Battle"),
-                           false, wBg, wBd))
-                queueWithdraw(selPid);
-        }
-
         // ─── Move Army ───
         //
         // The action this whole tab is named after, and until now the only one
@@ -3081,6 +3036,65 @@ if (drawActBtn(panelX + pad, recruitBtnY, btnW * 2 + btnGap, btnH,
                 }
             }
         }
+    }
+
+    // The battle block is drawn on the province being FOUGHT FOR, which belongs
+    // to the enemy. It used to sit inside the own-province block above, where
+    // battleAt(selPid, player) can never be true -- a battle in a province we
+    // own ends at once (processBattles, "ours") -- so Withdraw was unreachable.
+    if (selPid > 0 && cid != m_playerCountryId && m_activeViewTab == 5 &&
+        m_turnState == TURN_NORMAL) {
+    // ─── A FIGHT THAT DID NOT FINISH ───
+    //
+    // The two verbs a war was missing. A battle standing in this province
+    // is men who are neither here nor at home, and until this panel said so
+    // there was no way for a player to know they existed, let alone get
+    // them back. Reinforcing needs no button -- an ordinary move order into
+    // the province joins the fight -- so the only control is the way OUT,
+    // which is the half that was never possible at all.
+    if (const Battle* pb = battleAt(selPid, m_playerCountryId)) {
+        const int btnH = 28, btnGap = 4;
+        const int btnW = (panelW - pad * 2 - 4) / 2;
+        const int bY = panelY + panelH - 56 - 2 * (btnH + btnGap) - 8;
+        // THE WHOLE FIGHT, NOT THE LAST ROUND. This read
+        // `lastDefPower > lastAtkPower` and coloured the headline red on
+        // it -- which, per the note on Battle::totalAtkLosses, is true of
+        // almost every round of a battle being won by persistence. It was
+        // telling a player their winning sieges were going badly.
+        const BattleTrend trend = battleTrend(*pb);
+        const Color tcol = (trend == BattleTrend::Grinding) ? Color{150, 215, 160, 255}
+                         : (trend == BattleTrend::Failing)  ? Color{230, 140, 140, 255}
+                         : (trend == BattleTrend::Stalled)  ? Color{228, 190, 100, 255}
+                                                            : Color{195, 200, 215, 255};
+        DrawText(TextFormat(T("Battle: %s of ours, round %d"),
+                            formatPop(pb->attackers() / 100).c_str(), pb->rounds),
+                 panelX + pad, bY - 16, 13, tcol);
+        // Said in words, because the colour alone does not distinguish
+        // "too early to tell" from "going nowhere", and those are opposite
+        // decisions.
+        const char* verdict =
+              (trend == BattleTrend::Grinding) ? T("Their defence is wearing down")
+            : (trend == BattleTrend::Failing)  ? T("They are holding and we are paying for it")
+            : (trend == BattleTrend::Stalled)  ? T("Neither side is giving way")
+                                               : T("Too early to tell");
+        DrawText(verdict, panelX + pad, bY - 4, 11, tcol);
+        // Which way it is going, in the resolver's own terms rather than a
+        // troop count -- the count does not include the frontage, the fort,
+        // supply, depth or either side's research, and those are what
+        // decided the round.
+        if (pb->rounds > 0)
+            DrawText(TextFormat(T("Last round: we lost %s, they lost %s"),
+                                formatPop(pb->lastAtkLosses / 100).c_str(),
+                                formatPop(pb->lastDefLosses / 100).c_str()),
+                     panelX + pad, bY + btnH + 2, 12, Color{170, 170, 190, 255});
+        const bool pendingOut = hasPendingWithdraw(selPid);
+        Color wBg = pendingOut ? Color{80, 60, 20, 220} : Color{70, 40, 20, 220};
+        Color wBd = pendingOut ? Color{180, 140, 50, 200} : Color{190, 120, 60, 200};
+        if (drawActBtn(panelX + pad, bY, btnW * 2 + btnGap, btnH,
+                       pendingOut ? T("Cancel Withdrawal") : T("Withdraw From Battle"),
+                       false, wBg, wBd))
+            queueWithdraw(selPid);
+    }
     }
 
     // ─── Artillery Action Buttons (own province, army view) ─────
@@ -4550,7 +4564,10 @@ void Game::drawInner() {
         // is kept for the outline and the head, which is what keeps the
         // silhouette readable over a province of a similar colour.
         for (const ArmyMarker& m : markers) {
-            od::army::drawSoldier(m.sx, m.topY, m.botY, m.bodyW, m.headR, m.accent);
+            // The glyph of the kind with the most men: a tank where the
+            // garrison is mostly armour, a canopy over paratroopers.
+            od::army::drawTroop(od::army::dominantKind(m.byType), m.sx, m.topY, m.botY, m.bodyW, m.headR,
+                                m.accent);
 
             // ── WHAT IT IS MADE OF ──
             //
@@ -6119,8 +6136,62 @@ void Game::drawInner() {
                                         weighAssault(m_playerCountryId, hostileTo, atk, false);
                                     const double tot = w.atkPower + w.defPower;
                                     const double edge = (tot > 0.0) ? w.atkPower / tot : 0.5;
+                                    const AssaultForecast fc =
+                                        forecastAssault(w, atk.total(), /*fromTheSea=*/false);
 
-                                    const int bw = 226, bh = 76;
+                                    // ── WHAT DECIDES IT, AND WHAT WOULD CHANGE IT ──
+                                    //
+                                    // A verdict alone tells a player whether, not why,
+                                    // and not what to do about it. The factors are the
+                                    // multipliers weighAssault applied, read back from
+                                    // the same sources; the men-to-carry figure is
+                                    // weighAssault searched, so it cannot disagree
+                                    // with the turn. Cached on the order, because the
+                                    // search is two dozen weighings and this runs
+                                    // every frame the cursor rests here.
+                                    struct Factor { std::string text; Color col; };
+                                    std::vector<Factor> factors;
+                                    const Color kBad{230, 150, 140, 255}, kGood{150, 210, 160, 255};
+                                    if (auto ind = m_provinceIndustry.find(hostileTo);
+                                        ind != m_provinceIndustry.end() && ind->second.fortification > 0)
+                                        factors.push_back({TextFormat(T("Fort %d: x%.1f"),
+                                                                      ind->second.fortification,
+                                                                      1.0 + ind->second.fortification * 0.1),
+                                                           kBad});
+                                    if (w.atkSupply < 0.995)
+                                        factors.push_back({TextFormat(T("Your supply x%.2f"), w.atkSupply), kBad});
+                                    const float defSup = supplyFactor(hp->countryId, hostileTo);
+                                    if (defSup < 0.995f)
+                                        factors.push_back({TextFormat(T("Their supply x%.2f"), defSup), kGood});
+                                    if (w.atkMod > 1.005)
+                                        factors.push_back({TextFormat(T("Your attack +%.0f%%"),
+                                                                      (w.atkMod - 1.0) * 100.0), kGood});
+                                    const float theirDef = getTotalEffect("armyDefPct", hp->countryId);
+                                    if (theirDef > 0.5f)
+                                        factors.push_back({TextFormat(T("Their defence +%.0f%%"), theirDef), kBad});
+                                    if (w.atkDepth > 1.005)
+                                        factors.push_back({TextFormat(T("Reserve depth x%.2f"), w.atkDepth), kGood});
+
+                                    static struct { int src = -1, dst = -1, pct = -1, filt = -2, turn = -1;
+                                                    long long atkMen = -1, need = 0; } carryCache;
+                                    if (!fc.carries) {
+                                        if (carryCache.src != aimSrc || carryCache.dst != hostileTo ||
+                                            carryCache.pct != pct || carryCache.filt != (int)m_armyTypeFilter ||
+                                            carryCache.turn != m_turnNumber || carryCache.atkMen != atk.total()) {
+                                            carryCache.src = aimSrc; carryCache.dst = hostileTo;
+                                            carryCache.pct = pct; carryCache.filt = (int)m_armyTypeFilter;
+                                            carryCache.turn = m_turnNumber; carryCache.atkMen = atk.total();
+                                            carryCache.need = menToCarry(m_playerCountryId, hostileTo, atk);
+                                        }
+                                    }
+
+                                    // Height follows the lines it has, so a walk-in
+                                    // stays the small box it was.
+                                    const int bw = 250;
+                                    int bh = 76;
+                                    if (fc.contested) bh += 16;
+                                    if (!factors.empty()) bh += 15;
+                                    if (fc.contested && !fc.carries) bh += 15;
                                     int bx = (int)hov.x + 18, by = (int)hov.y - bh / 2;
                                     if (bx + bw > m_screenW - 8) bx = (int)hov.x - 18 - bw;
                                     by = std::clamp(by, 8, m_screenH - bh - 8);
@@ -6166,14 +6237,44 @@ void Game::drawInner() {
                                              by + 36, 11,
                                              (edge > 0.5) ? Color{150, 210, 160, 255}
                                                           : Color{224, 150, 150, 255});
+
+                                    int ly = by + 72;
+                                    if (fc.contested) {
+                                        const std::string lossLine = fc.battleOpens
+                                            ? TextFormat(T("You lose ~%s, they lose ~%s; the rest dig in"),
+                                                         formatTroops(fc.atkLoss).c_str(),
+                                                         formatTroops(fc.defLoss).c_str())
+                                            : TextFormat(T("You lose ~%s, they lose ~%s"),
+                                                         formatTroops(fc.atkLoss).c_str(),
+                                                         formatTroops(fc.defLoss).c_str());
+                                        DrawText(lossLine.c_str(), bx + 8, ly, 11, Color{205, 212, 228, 255});
+                                        ly += 16;
+                                    }
+                                    if (!factors.empty()) {
+                                        int fx = bx + 8;
+                                        for (const Factor& f : factors) {
+                                            const int fw = MeasureText(f.text.c_str(), 10);
+                                            if (fx + fw > bx + bw - 8) break;   // the most decisive come first
+                                            DrawText(f.text.c_str(), fx, ly, 10, f.col);
+                                            fx += fw + 10;
+                                        }
+                                        ly += 15;
+                                    }
+                                    if (fc.contested && !fc.carries) {
+                                        const char* flip = carryCache.need > 0
+                                            ? TextFormat(T("About %s more would carry it"),
+                                                         formatTroops(carryCache.need).c_str())
+                                            : T("No number of men carries this: the front is full");
+                                        DrawText(flip, bx + 8, ly, 11, Color{228, 200, 120, 255});
+                                    }
                                 }
                             }
                         }
                     } else {
                         DrawLineEx(src, mse, arrowSz * 0.5f, Color{100, 200, 255, 120});
                         const char* hint = m_armyMoveDragActive
-                            ? "Drag to neighbor province"
-                            : "Click a neighbouring province";
+                            ? T("Drag to a neighbouring province")
+                            : T("Click a neighbouring province");
                         int hf = 12;
                         int htw = MeasureText(hint, hf);
                         DrawText(hint, (int)(mse.x - htw * 0.5f), (int)(mse.y - 20), hf, ColorAlpha(WHITE, 0.6f));
@@ -6629,6 +6730,7 @@ void Game::drawInner() {
 
     // Draw notifications
     if (!drawHudLayer("hud_top")) {
+        if (m_currentScreen == SCREEN_PLAYING && !m_inCountryProfile) drawBattleSummary();
         drawNotifications();
         drawCountryFinder();
         drawUiHint();

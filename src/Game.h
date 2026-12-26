@@ -199,6 +199,8 @@ public:
      * a session to test a pure function of its input.
      */
     friend struct OrderValidationTest;
+    /// tests/troop_rules_test.cpp: sets up each troop kind's rule on a real map.
+    friend struct TroopRulesTest;
 
     /**
      * The doctrine-rules test. A friend only so it can stand a world up: the
@@ -6529,6 +6531,39 @@ private:
     };
     AssaultPowers weighAssault(int attackerCid, int pid, const ForceComposition& attackers,
                                bool fromTheSea) const;
+    /**
+     * What an assault weighed as `w` would cost each side, by the resolver's
+     * own arithmetic: resolveAssault takes its survivors from carriedSurvivors,
+     * so the forecast a player reads is the rule, not a model of it. A repulse
+     * forfeits the men on the line; from land the reserve stays as a battle.
+     * The defender's loss on a repulse is summed rather than settled per stack,
+     * so it can be a man or two off the result.
+     */
+    struct AssaultForecast {
+        bool contested = false;    ///< somebody is there to fight
+        bool carries = false;
+        bool battleOpens = false;  ///< repulsed from land with men in reserve
+        long long atkLoss = 0;
+        long long defLoss = 0;
+    };
+    static double carriedSurvivors(const AssaultPowers& w, long long attackerCount);
+    static AssaultForecast forecastAssault(const AssaultPowers& w, long long attackerCount,
+                                           bool fromTheSea);
+    /**
+     * How many more men, of the same mix, would make this assault carry: 0 if it
+     * already does, -1 if no number would (the frontage is full and the depth
+     * bonus is at its cap). Searched with weighAssault, so it is exact to the
+     * search step, not estimated.
+     */
+    long long menToCarry(int attackerCid, int pid, const ForceComposition& attackers) const;
+    /** Mechanised exploitation: see BuildCosts.h, ONE RULE PER KIND. */
+    void exploitBreakthrough(int countryId, int fromPid, long long men);
+    /// True while a paradrop's assault is being weighed: air-supplied paratroopers.
+    bool m_assaultFromAir = false;
+    long long m_exploitations = 0;   ///< pushes made, for the bench and the tests
+    long long m_exploitChances = 0;  ///< captures with armour among the survivors
+    /// Weighings each kind's rule changed (forecasts and AI looks included).
+    mutable long long m_ruleHomeGuard = 0, m_ruleBreakthrough = 0, m_ruleAirSupply = 0;
 
     /** Fight one round of every standing battle this country is attacking in. */
     void processBattles(int countryId);
@@ -7954,6 +7989,26 @@ private:
     void recordFight(const NotableBattle& b);
     void pickReplayBattles();
     void startBattleReplay();
+    /**
+     * "Battles this turn": every fight the player took part in, one line each,
+     * clickable to the province, with Watch where a replay was picked. Built
+     * from m_lastTurnBattles and the standing battles, so it shows what the
+     * resolver recorded and adds no state but a dismissal.
+     */
+    struct BattleSummaryRow {
+        int provinceId = 0;
+        std::string text;
+        Color color{200, 200, 210, 255};
+        bool replay = false;
+    };
+    std::vector<BattleSummaryRow> battleSummaryRows() const;
+    Rectangle battleSummaryBox(int rows) const;
+    bool updateBattleSummary();
+    void drawBattleSummary();
+    /// A troop kind beside line infantry, bottom edge at `bottomY`: what it
+    /// does per metre of front and what it costs. Drawn while its recruit tab is hovered.
+    void drawTroopCard(TroopType t, int x, int bottomY, int w) const;
+    int m_battleSummaryClosedTurn = -1;   ///< the turn whose summary the player closed
     void endBattleReplay();
     void replayFlyTo(int index);
     /// The province's shape and how far each pixel is from where the attack
