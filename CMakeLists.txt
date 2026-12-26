@@ -1886,12 +1886,10 @@ if(OD_ENABLE_ODMCL AND NOT EMSCRIPTEN)
     set(MYGRANT_BUILD_TESTS OFF CACHE BOOL "" FORCE)
     # Mygrant lives in its own repository (github.com/Pr1nted/mygrant). A checkout beside this one wins, so local work on the bridge
     # needs no push; otherwise a pinned tag is fetched:
-    #     cmake -B build -DOD_MYGRANT_REF=v0.1.1
+    #     cmake -B build -DOD_MYGRANT_REF=v0.2.0
     #     cmake -B build -DOD_MYGRANT_DIR=/path/to/mygrant
-    set(OD_MYGRANT_REF "v0.1.1" CACHE STRING "mygrant git tag to build against")
+    set(OD_MYGRANT_REF "v0.2.0" CACHE STRING "mygrant git tag to build against")
     set(OD_MYGRANT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../mygrant" CACHE PATH "mygrant checkout; used when it exists")
-    # The bridge finds Dragoman through this; it is the checkout beside OD.
-    set(DRAGOMAN_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../dragoman" CACHE PATH "" FORCE)
     if(EXISTS "${OD_MYGRANT_DIR}/CMakeLists.txt")
         add_subdirectory("${OD_MYGRANT_DIR}" mygrant-build)
         message(STATUS "  mygrant from ${OD_MYGRANT_DIR}")
@@ -2015,6 +2013,8 @@ set(GAME_SOURCES
     src/Game_Menus.cpp
     src/Game_Mods.cpp
     src/Game_Multiplayer.cpp
+    $<$<BOOL:${OD_ODMCL_DEFS}>:src/Game_CrossPlay.cpp>
+    $<$<BOOL:${OD_ODMCL_DEFS}>:src/ui/CrossPlayPanel.cpp>
     src/Game_Policies.cpp
     src/Game_Parties.cpp
     src/Game_Assimilation.cpp

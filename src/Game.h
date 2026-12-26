@@ -1816,6 +1816,8 @@ private:
     std::unordered_set<std::string> m_mpStoreAsked;
     /** Seconds on the clock at the last poll; the store is not free. */
     double m_mpStoreNextPoll = 0.0;
+    void mpJoinBridge(const std::string& localUrl);   // Game_CrossPlay.cpp
+    void mpOpenCrossPlay(bool host);
     void mpBeginJoin(const std::string& address, const std::string& code);
     void mpLeave();
     /** Tear multiplayer down at exit. Defined where the types are complete. */
@@ -1990,6 +1992,8 @@ private:
      * joining that cannot be undone afterwards.
      */
     bool m_mpIpWarningAccepted = false;
+    // Joined through the Mygrant bridge (cross-play), not an account: see Game_CrossPlay.
+    bool m_mpBridgeJoin = false;
 
     /** Lobby has a Players tab showing who is human and who the AI plays. */
     bool m_mpPlayersTab = false;

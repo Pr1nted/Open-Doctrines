@@ -513,6 +513,8 @@ struct Config {
      * session token is required alongside it to open a session.
      */
     std::string serverCredential;
+    // Greater Diplomacy 5 install, for cross-play (Mygrant). Forward slashes.
+    std::string gd5Dir;
 
     int keybinds[ACTION_COUNT];
 

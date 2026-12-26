@@ -312,6 +312,7 @@ bool Config::load(const std::string& path) {
     // sign-in staying unavailable for as long as the file survives.
     if (accountIssuer.empty()) accountIssuer = bakedAccountIssuer();
     serverCredential = findConfigString(json, "serverCredential", "");
+    gd5Dir = findConfigString(json, "gd5Dir", "");
     accountAgreed = findBool(json, "accountAgreed", false);
 
     // Load keybinds
@@ -478,6 +479,7 @@ bool Config::save(const std::string& path) {
     file << "  \"llmApiKey\": \"" << llmApiKey << "\",\n";
     file << "  \"llmFallbackModels\": \"" << llmFallbackModels << "\",\n";
     file << "  \"serverCredential\": \"" << serverCredential << "\",\n";
+    file << "  \"gd5Dir\": \"" << gd5Dir << "\",\n";
     file << "  \"accountAgreed\": " << (accountAgreed ? "true" : "false") << ",\n";
     file << "  \"keybinds\": [";
     for (int i = 0; i < ACTION_COUNT; ++i) {

@@ -60,6 +60,9 @@
 #include "net/TurnStore.h"
 #include "net/TurnStoreRunner.h"
 #include "util/Async.h"
+#ifdef OD_ENABLE_ODMCL
+#include "ui/CrossPlayPanel.h"
+#endif
 #include "net/WorldSync.h"
 #include "SaveManager.h"
 
@@ -680,6 +683,7 @@ void Game::mpBeginJoin(const std::string& address, const std::string& code) {
     // when written and a lie by the time it was read, which is worse than no
     // message, because it points at the attempt in front of you.
     mpNote(T(""));
+    m_mpBridgeJoin = false;
 
     AccountClient& account = AccountClient::get();
     if (account.status() != AccountClient::Status::SignedIn) {
@@ -756,8 +760,11 @@ bool Game::mpStartSession(const std::vector<std::string>& candidates,
     if (!m_netSession) m_netSession = new NetSession();
     m_mpLastJoinCandidates = candidates;
     m_mpLastJoinCode = code;
-    if (!m_netSession->join(candidates, account.issuer(), code,
-                            account.sessionToken(), OD_VERSION_STRING, "")) {
+    // A cross-play join dials the local Mygrant bridge, which needs no account.
+    const std::string issuer = m_mpBridgeJoin ? "mygrant" : account.issuer();
+    const std::string token = m_mpBridgeJoin ? "local" : account.sessionToken();
+    if (!m_netSession->join(candidates, issuer, code,
+                            token, OD_VERSION_STRING, "")) {
         mpNote(m_netSession->error().empty() ? "Could not start joining."
                                              : m_netSession->error(), true);
         return false;
@@ -832,6 +839,10 @@ void Game::drawMpRejoinBanner() {
 }
 
 void Game::mpLeave() {
+#ifdef OD_ENABLE_ODMCL
+    crossplay::stop();   // the bridge lives only as long as the game it carries
+#endif
+    m_mpBridgeJoin = false;
     // The tunnel goes with the game that opened it: an orphan would keep a port
     // published after there is nothing behind it.
     if (m_mpTunnel) { m_mpTunnel->stop(); delete m_mpTunnel; m_mpTunnel = nullptr; }
@@ -1399,6 +1410,10 @@ void Game::updateMultiplayerMenu() {
         }
     }
 
+#ifdef OD_ENABLE_ODMCL
+    // The cross-play panel closes itself on Esc; the page under it stays put.
+    if (crossplay::isOpen()) { m_mpFocus = -1; return; }
+#endif
     if (IsKeyPressed(KEY_ESCAPE) && m_mpPickingCountry && m_mpPage == MpPage::Lobby) {
         // Esc closes the picker, not the lobby: leaving a game because you
         // changed your mind about Belgium is not what the key meant.
@@ -1430,7 +1445,12 @@ void Game::drawMultiplayerMenu() {
 void Game::drawMultiplayerMenuBody() {
 
     const Vector2 mouse = getMouse();
+#ifdef OD_ENABLE_ODMCL
+    // The cross-play panel is modal: the page under it hears no clicks.
+    const bool click = IsMouseButtonPressed(MOUSE_LEFT_BUTTON) && !crossplay::isOpen();
+#else
     const bool click = IsMouseButtonPressed(MOUSE_LEFT_BUTTON);
+#endif
 
     const char* title = m_mpPage == MpPage::Hub       ? "Multiplayer"
                       : m_mpPage == MpPage::Join      ? "Join a game"
@@ -1525,6 +1545,18 @@ void Game::drawMultiplayerMenuBody() {
     }
 
     drawMpRejoinBanner();
+
+#ifdef OD_ENABLE_ODMCL
+    // Cross-play with Greater Diplomacy 5 (Mygrant): a modal panel over the page.
+    crossplay::draw(m_screenW, m_screenH, mouse,
+                    IsMouseButtonPressed(MOUSE_LEFT_BUTTON));
+    if (m_mpPage == MpPage::Lobby && !crossplay::isOpen()) {
+        const std::string xp = crossplay::statusLine();
+        if (!xp.empty())
+            DrawText(TextFormat(T("Greater Diplomacy 5: %s"), xp.c_str()), 24, m_screenH - 70, 15,
+                     Color{150, 200, 175, 255});
+    }
+#endif
 
     const char* hint = m_mpPage == MpPage::Hub ? "Esc  back to menu" : "Esc  back";
     DrawText(hint, m_screenW / 2 - MeasureText(hint, 15) / 2, m_screenH - 42, 15,
@@ -1839,6 +1871,17 @@ void Game::drawMpJoin(Vector2 mouse, bool click) {
     drawButton(go, signedIn ? T("Join") : T("Sign in to join"), 19,
                Color{40, 60, 48, 230}, Color{130, 190, 140, 210}, ready);
     if (click && go.hovered && ready) mpBeginJoin(m_mpAddressField, m_mpCodeField);
+
+#ifdef OD_ENABLE_ODMCL
+    // A game of the other kind: Greater Diplomacy 5, through Mygrant.
+    {
+        const MpButton xp = buttonAt((float)(centerX - btnW - gap / 2), (float)(y + btnH + 18),
+                                     (float)(2 * btnW + gap), 44.0f, mouse);
+        drawButton(xp, "Join a Greater Diplomacy 5 game", 17, Color{52, 44, 66, 230},
+                   Color{170, 140, 200, 210});
+        if (click && xp.hovered) mpOpenCrossPlay(false);
+    }
+#endif
 }
 
 // ---------------------------------------------------------------- host setup --
@@ -4452,11 +4495,32 @@ void Game::mpApplyOrders(int countryId, const std::vector<uint8_t>& payload) {
         dropOwned(m_pendingUpgrades, [&](const auto& o){
             if (!o.fresh || !ownsProvince(o.provinceId)) return false;
             if (cit != m_countries.getAll().end()) cit->second.treasury += o.paid;
+            if (o.machinery > 0.0f) {
+                CountryStockpile& sp = m_countryStockpiles[countryId];
+                sp.goods[GOOD_MACHINERY] = std::min(STOCKPILE_CAP, sp.goods[GOOD_MACHINERY] + o.machinery);
+            }
             return true;
         });
     }
-    dropOwned(m_pendingSpecializations,[&](const auto& o){ return ownsProvince(o.provinceId); });
-    dropOwned(m_pendingRecruitments,   [&](const auto& o){ return ownsProvince(o.provinceId); });
+    // The same rule for every build that takes turns: this turn's orders are
+    // replaced and paid back, work already under way stays.
+    {
+        auto cit = m_countries.getAll().find(countryId);
+        auto payBack = [&](float money) {
+            if (cit != m_countries.getAll().end()) cit->second.treasury += money;
+        };
+        dropOwned(m_pendingSpecializations, [&](const auto& o){
+            if (!o.fresh || !ownsProvince(o.provinceId)) return false;
+            payBack(o.paid);
+            return true;
+        });
+        dropOwned(m_pendingRecruitments, [&](const auto& o){
+            if (!o.fresh || !ownsProvince(o.provinceId)) return false;
+            payBack(o.paid);
+            refundWarMaterials(countryId, WarPrice{0.0f, o.fuel, o.munitions});
+            return true;
+        });
+    }
     dropOwned(m_pendingMoveOrders,     [&](const auto& o){ return o.countryId == countryId; });
     dropOwned(m_pendingDisbandOrders,  [&](const auto& o){ return ownsProvince(o.provinceId); });
     {
@@ -4623,29 +4687,6 @@ void Game::mpApplyOrders(int countryId, const std::vector<uint8_t>& payload) {
         o.toProvince = (int)intIn(e, "toProvince", 1, kMaxProvinceId, 0);
         o.pct = (int)intIn(e, "pct", 0, 100, 50);
         // -1 (the whole garrison) or a real kind. Bounded like everything else
-            if (o.machinery > 0.0f) {
-                CountryStockpile& sp = m_countryStockpiles[countryId];
-                sp.goods[GOOD_MACHINERY] = std::min(STOCKPILE_CAP, sp.goods[GOOD_MACHINERY] + o.machinery);
-            }
-            return true;
-        });
-    }
-    // The same rule for every build that takes turns: this turn's orders are
-    // replaced and paid back, work already under way stays.
-    {
-        auto cit = m_countries.getAll().find(countryId);
-        auto payBack = [&](float money) {
-            if (cit != m_countries.getAll().end()) cit->second.treasury += money;
-        };
-        dropOwned(m_pendingSpecializations, [&](const auto& o){
-            if (!o.fresh || !ownsProvince(o.provinceId)) return false;
-            payBack(o.paid);
-            return true;
-        });
-        dropOwned(m_pendingRecruitments, [&](const auto& o){
-            if (!o.fresh || !ownsProvince(o.provinceId)) return false;
-            payBack(o.paid);
-            refundWarMaterials(countryId, WarPrice{0.0f, o.fuel, o.munitions});
         // off the wire: an out-of-range type would index TROOP_TYPES.
         o.troopType = (int)intIn(e, "troopType", -1, (int)TROOP_TYPE_COUNT - 1, -1);
         if (rejected) return;
@@ -4875,7 +4916,6 @@ Game::OrdersAck Game::mpOrdersAckStep(bool submitted, bool alreadyResent,
     if (waitedMs < kResendAfterMs) return OrdersAck::Waiting;
     return alreadyResent ? OrdersAck::GiveUp : OrdersAck::Resend;
 }
-        o.paid = price;
 
 void Game::mpCheckOrdersAcked() {
     if (!m_netSession || m_mpSentOrders.empty()) return;
@@ -5722,7 +5762,12 @@ void Game::drawMpHostConsole(int x, int top) {
     const long long nowMs = (long long)(GetTime() * 1000.0);
 
     const int rowH = 22;
-    const int h = 186 + (int)roster.size() * rowH + 162;
+#ifdef OD_ENABLE_ODMCL
+    const int xpH = 44;     // the cross-play button below
+#else
+    const int xpH = 0;
+#endif
+    const int h = 186 + (int)roster.size() * rowH + 162 + xpH;
     DrawRectangleRounded({(float)x, (float)top, (float)w, (float)h}, 0.04f, 8,
                          Color{14, 16, 22, 238});
     DrawRectangleRoundedLines({(float)x, (float)top, (float)w, (float)h}, 0.04f, 8,
@@ -5994,6 +6039,18 @@ void Game::drawMpHostConsole(int x, int top) {
                                      : Color{190, 200, 215, 255});
         if (rh && pressed) m_mpReturnAfterTurn = !m_mpReturnAfterTurn;
     }
+
+#ifdef OD_ENABLE_ODMCL
+    // Seat a Greater Diplomacy 5 player: a Mygrant session against this host.
+    {
+        const MpButton xp = buttonAt((float)(x + 14), (float)(top + h - xpH), (float)(w - 28), 30.0f,
+                                     mouse);
+        drawButton(xp, crossplay::sessionRunning() ? "Greater Diplomacy 5 player: invite and status"
+                                                   : "Seat a Greater Diplomacy 5 player",
+                   14, Color{52, 44, 66, 230}, Color{170, 140, 200, 210});
+        if (pressed && xp.hovered) mpOpenCrossPlay(true);
+    }
+#endif
 }
 
 // ============================================================== long form ====

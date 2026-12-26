@@ -246,3 +246,4 @@ data/achievements/
 Dedicated.odsv
 # odseal source is a separate repo; only third_party/odseal (archive+header) is committed
 odseal-src/
+data/crossplay/

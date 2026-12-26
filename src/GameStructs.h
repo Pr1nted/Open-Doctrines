@@ -1408,10 +1408,10 @@ struct PendingShipBuild {
     int provinceId = 0;
     std::string type; // "destroyer" or "carrier"
     int turnsRemaining = 3;
-};
     // Placed since the last turn resolved, and what it cost: see PendingUpgrade.
     bool  fresh = true;
     float paid  = 0.0f;
+};
 
 struct PendingScrapShip {
     int shipIndex = 0;
