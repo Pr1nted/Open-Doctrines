@@ -6562,6 +6562,10 @@ private:
     bool m_assaultFromAir = false;
     long long m_exploitations = 0;   ///< pushes made, for the bench and the tests
     long long m_exploitChances = 0;  ///< captures with armour among the survivors
+    long long m_armourSpearheads = 0; ///< AI attacks sent as armour alone
+    long long m_armourHeldBack = 0;   ///< AI mixed orders split to leave armour behind
+    long long m_armourGathers = 0;    ///< AI armour steps towards a staging province
+    long long m_armourProgrammeLevies = 0; ///< AI levies the armour programme placed
     /// Weighings each kind's rule changed (forecasts and AI looks included).
     mutable long long m_ruleHomeGuard = 0, m_ruleBreakthrough = 0, m_ruleAirSupply = 0;
 

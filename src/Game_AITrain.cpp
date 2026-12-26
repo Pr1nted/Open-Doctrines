@@ -1921,8 +1921,8 @@ bool Game::runAIEvaluation(int numMaps, int turnsPerMap, unsigned int baseSeed,
             for (int t = 1; t < (int)TROOP_TYPE_COUNT; ++t) printf(" %s=%d", TROOP_TYPES[t].id, unlocked[t]);
             printf("\n");
         }
-        printf("[KIND RULES] exploitations=%lld of %lld captures with armour; weighings changed by home guard=%lld breakthrough=%lld air supply=%lld\n",
-               m_exploitations, m_exploitChances, m_ruleHomeGuard, m_ruleBreakthrough, m_ruleAirSupply);
+        printf("[KIND RULES] programme levies=%lld armour held back=%lld gathered=%lld spearheads=%lld exploitations=%lld of %lld captures with armour; weighings changed by home guard=%lld breakthrough=%lld air supply=%lld\n",
+               m_armourProgrammeLevies, m_armourHeldBack, m_armourGathers, m_armourSpearheads, m_exploitations, m_exploitChances, m_ruleHomeGuard, m_ruleBreakthrough, m_ruleAirSupply);
         // Item 213 / journal 522: the width census for the STANDING-BATTLE
         // population, which resolveAssault's counters never saw.
         if (m_battleRounds > 0) {

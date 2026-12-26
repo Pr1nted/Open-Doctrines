@@ -55,6 +55,14 @@
   its front, where more line infantry would only queue; researching them
   whenever at war cost the benchmark 16 points, this costs nothing.
   `OD_TROOP_KINDS=0` and `OD_AI_FORMATIONS_TECH=0` restore the old behaviour.
+- **The AI builds an armoured force and exploits with it.** Once a campaign
+  is open and it has mechanised troops, its levies are tanks, raised in the
+  provinces behind the front with the most people to spare, until the armour
+  gathered near the staging province would take the target on its own. Tanks
+  no longer ride along in mixed orders a slice at a time; they walk to the
+  staging province and attack alone, so the armour that takes a province is
+  the armour that can push on. Each part has its own switch
+  (`OD_AI_ARMOUR_PROGRAMME`, `OD_AI_ARMOUR_MASS`, `OD_AI_SPEARHEAD`).
 - An AI recruitment of an expensive kind was sized as if it were line infantry
   and then charged at the kind's price, which could push the treasury below
   zero. It is now sized at the kind's own price and manpower.
