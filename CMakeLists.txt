@@ -1871,6 +1871,43 @@ else()
 endif()
 message(STATUS "Greater Diplomacy translation: ${OD_GDTL_BACKEND}")
 
+# --- Mygrant: OD/GD5 multiplayer compatibility layer (ODMCL) ---
+#
+# A bridge that lets an OD client connect to a GD5 multiplayer server and
+# vice versa, translating orders, province state and protocol framing.
+# The translation core is specified in MicroFahr (.mfahr) with C++ I/O.
+# Skipped on Emscripten (no raw sockets).
+option(OD_ENABLE_ODMCL "Build the OD/GD5 multiplayer compatibility layer (mygrant)" ON)
+
+set(OD_ODMCL_LIBS "")
+set(OD_ODMCL_DEFS "")
+if(OD_ENABLE_ODMCL AND NOT EMSCRIPTEN)
+    set(MYGRANT_BUILD_CLI   OFF CACHE BOOL "" FORCE)
+    set(MYGRANT_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    # Mygrant lives in its own repository (github.com/Pr1nted/mygrant). A checkout beside this one wins, so local work on the bridge
+    # needs no push; otherwise a pinned tag is fetched:
+    #     cmake -B build -DOD_MYGRANT_REF=v0.2.0
+    #     cmake -B build -DOD_MYGRANT_DIR=/path/to/mygrant
+    set(OD_MYGRANT_REF "v0.2.6" CACHE STRING "mygrant git tag to build against")
+    set(OD_MYGRANT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../mygrant" CACHE PATH "mygrant checkout; used when it exists")
+    if(EXISTS "${OD_MYGRANT_DIR}/CMakeLists.txt")
+        add_subdirectory("${OD_MYGRANT_DIR}" mygrant-build)
+        message(STATUS "  mygrant from ${OD_MYGRANT_DIR}")
+    else()
+        include(FetchContent)
+        FetchContent_Declare(mygrant
+            GIT_REPOSITORY https://github.com/Pr1nted/mygrant.git
+            GIT_TAG        ${OD_MYGRANT_REF})
+        FetchContent_MakeAvailable(mygrant)
+        message(STATUS "  mygrant fetched at ${OD_MYGRANT_REF}")
+    endif()
+    set(OD_ODMCL_LIBS mygrant_bridge)
+    set(OD_ODMCL_DEFS OD_ENABLE_ODMCL=1)
+    message(STATUS "Multiplayer compatibility layer: mygrant (ODMCL)")
+else()
+    message(STATUS "Multiplayer compatibility layer: disabled")
+endif()
+
 message(STATUS "Peer-to-peer fallback: ${OD_P2P_BACKEND}")
 
 # --- libdeflate: deflate, inflate and CRC-32 for saves ---
@@ -1976,6 +2013,8 @@ set(GAME_SOURCES
     src/Game_Menus.cpp
     src/Game_Mods.cpp
     src/Game_Multiplayer.cpp
+    $<$<BOOL:${OD_ODMCL_DEFS}>:src/Game_CrossPlay.cpp>
+    $<$<BOOL:${OD_ODMCL_DEFS}>:src/ui/CrossPlayPanel.cpp>
     src/Game_Policies.cpp
     src/Game_Parties.cpp
     src/Game_Assimilation.cpp
@@ -2664,6 +2703,11 @@ endif()
 if(OD_GDTL_DEFS)
     target_link_libraries(OpenDoctrines ${OD_GDTL_LIBS})
     target_compile_definitions(OpenDoctrines PRIVATE ${OD_GDTL_DEFS})
+endif()
+
+if(OD_ODMCL_DEFS)
+    target_link_libraries(OpenDoctrines ${OD_ODMCL_LIBS})
+    target_compile_definitions(OpenDoctrines PRIVATE ${OD_ODMCL_DEFS})
 endif()
 
 if(OD_MODS_BACKEND STREQUAL "wamr")
@@ -3915,6 +3959,26 @@ target_include_directories(ChatVoteTest PRIVATE src tests)
 add_executable(StreamSafeTest EXCLUDE_FROM_ALL tests/stream_safe_test.cpp
                src/StreamSafe.cpp)
 target_include_directories(StreamSafeTest PRIVATE src tests)
+
+# What "Show Actual Flags" turns off, for the flags the game DESIGNS. Links
+# FlagGen only -- FlagColor.h is header-only and FlagGen calls nothing in
+# FlagRenderer -- so this needs no window and no map. See docs/flag-censoring.md.
+# A build for a market that prohibits the symbols the flag generator can draw
+# (Germany, Austria). Starts with censoring ON whatever the machine's locale
+# says, because a player in Germany on an English-locale machine is still a
+# player in Germany. The player can still turn it back on in Settings; this is
+# a default, not a lock. See CENSOR.md.
+option(OD_CENSOR_FLAGS_BY_DEFAULT "Ship with flag censoring on by default (regional build)" OFF)
+if(OD_CENSOR_FLAGS_BY_DEFAULT)
+    add_compile_definitions(OD_CENSOR_FLAGS_BY_DEFAULT)
+    message(STATUS "Flag censoring is ON by default in this build (regional)")
+endif()
+
+add_executable(FlagCensorTest EXCLUDE_FROM_ALL
+    tests/flag_censor_test.cpp
+    src/flag/FlagGen.cpp)
+target_include_directories(FlagCensorTest PRIVATE src src/renderer tools/map_generator)
+target_link_libraries(FlagCensorTest raylib)
 
 add_executable(NetChatTest EXCLUDE_FROM_ALL tests/net_chat_test.cpp)
 target_include_directories(NetChatTest PRIVATE src tests)

@@ -404,6 +404,18 @@ void NetSession::Impl::answerChallenge(const std::string& challenge) {
             std::lock_guard<std::mutex> lock(mutex);
             iss = issuer; c = code; tok = token;
         }
+        // The Mygrant bridge (cross-play with Greater Diplomacy 5) is its own
+        // server and takes any ticket; there is no account service to ask. Only
+        // a join the player started from the cross-play panel names this issuer,
+        // and the host must name the same one in its challenge.
+        if (iss == "mygrant") {
+            std::lock_guard<std::mutex> lock(mutex);
+            pendingHello = std::string("{\"ticket\":\"bridge-local\"") +
+                           ",\"protocol\":" + std::to_string(claimedProtocol()) +
+                           ",\"caps\":\"" + kNetClientCaps + "\"" +
+                           ",\"mods\":\"\"}";
+            return;
+        }
         const bool local = iss.rfind("http://localhost", 0) == 0 ||
                            iss.rfind("http://127.0.0.1", 0) == 0;
 

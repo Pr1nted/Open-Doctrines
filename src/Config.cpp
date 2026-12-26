@@ -167,7 +167,7 @@ bool Config::load(const std::string& path) {
     screenW = findInt(json, "screenW", 1600);
     screenH = findInt(json, "screenH", 900);
     fullscreen = findBool(json, "fullscreen", false);
-    showActualFlags = findBool(json, "showActualFlags", true);
+    showActualFlags = findBool(json, "showActualFlags", odregion::defaultShowActualFlags());
     streamSafe      = findBool(json, "streamSafe", false);
     // A value in config.json still wins, so a fork can point at its own
     // application without rebuilding.
@@ -312,6 +312,7 @@ bool Config::load(const std::string& path) {
     // sign-in staying unavailable for as long as the file survives.
     if (accountIssuer.empty()) accountIssuer = bakedAccountIssuer();
     serverCredential = findConfigString(json, "serverCredential", "");
+    gd5Dir = findConfigString(json, "gd5Dir", "");
     accountAgreed = findBool(json, "accountAgreed", false);
 
     // Load keybinds
@@ -478,6 +479,7 @@ bool Config::save(const std::string& path) {
     file << "  \"llmApiKey\": \"" << llmApiKey << "\",\n";
     file << "  \"llmFallbackModels\": \"" << llmFallbackModels << "\",\n";
     file << "  \"serverCredential\": \"" << serverCredential << "\",\n";
+    file << "  \"gd5Dir\": \"" << gd5Dir << "\",\n";
     file << "  \"accountAgreed\": " << (accountAgreed ? "true" : "false") << ",\n";
     file << "  \"keybinds\": [";
     for (int i = 0; i < ACTION_COUNT; ++i) {

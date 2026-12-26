@@ -2264,7 +2264,7 @@ bool Game::orderRecruitment(int countryId, int pid, int count, TroopType t, int 
     if (cit->second.treasury < price.money) return false;   // cannot afford it, so it does not happen
     if (!payWarMaterials(countryId, price)) return false;   // no shells, no soldiers
     cit->second.treasury -= price.money;
-    m_pendingRecruitments.push_back(PendingRecruitment{pid, count, turns, t});
+    m_pendingRecruitments.push_back(PendingRecruitment{pid, count, turns, t, true, price.money, price.fuel, price.munitions});
     return true;
 }
 
