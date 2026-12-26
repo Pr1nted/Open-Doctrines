@@ -560,11 +560,11 @@ void buildResearchNodes(std::vector<ResearchNode>& out) {
     // draw no line -- see the connection-line pass, which now skips them rather
     // than drawing to a node that is not on this screen.
     add("militia_levy","Militia Levies",
-        "Raise militia: half the money and men of line infantry, and better on the defensive. Poor at attacking.",
+        "Raise militia: a third of the money and half the men of line infantry. Home guard: much stronger defending their own provinces, weaker abroad. Poor at attacking.",
         "formations","infantry",{"basic_training"},10,80,120);
     m_researchNodes.back().troopType="militia";
     add("assault_doctrine","Assault Infantry",
-        "Raise assault infantry: expensive in men, hits hard, fights well on a narrow front",
+        "Raise assault infantry: expensive in men, hits hard, fights well on a narrow front. Breakthrough: ignores half of a fort.",
         // ── THE LADDER IS ITS OWN ──
         //
         // This hung off Combined Arms, in the Army tree, so the Formations tree
@@ -578,7 +578,7 @@ void buildResearchNodes(std::vector<ResearchNode>& out) {
         "formations","infantry",{"militia_levy"},30,80,320);
     m_researchNodes.back().troopType="assault";
     add("mechanisation","Mechanisation",
-        "Raise mechanised troops: costly in everything and thirsty for fuel, but the best use of a frontage",
+        "Raise mechanised troops: costly in everything and thirsty for fuel, but the best use of a frontage. Exploitation: after taking a province, pushes one further the same turn.",
         "formations","infantry",{"logistics","assault_doctrine"},55,80,520);
     m_researchNodes.back().troopType="mech";
 

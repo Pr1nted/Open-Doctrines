@@ -7809,8 +7809,16 @@ std::string AISystem::execWar(int cid, int action) {
             const double recruitShare = kRecruitShare * persMult;
             long long budgetCount = (long long)std::min((double)INT32_MAX,
                                                         c.treasury * recruitShare * 10000.0);
+            // WHICH KIND, then HOW MANY OF IT. The order used to be sized as
+            // line infantry and then priced as the kind, so a mechanised order
+            // cost 3.5x the treasury share and could drive the treasury below
+            // zero. The budget buys budgetCount LINE men; a kind costs `money`
+            // times as much per man and draws `manpower` times the people.
+            const TroopType kind = chooseTroopType(cid, pid, budgetCount, maxRecruit);
+            const TroopCost& kc = troopCost(kind);
             int count = (int)std::min((long long)INT32_MAX,
-                                      std::min(maxRecruit, budgetCount));
+                                      std::min((long long)((double)maxRecruit / kc.manpower),
+                                               (long long)((double)budgetCount / kc.money)));
             if (count < 1000) return didNothing("recruit: too poor/small");
             // ONE PRICE, ASKED IN ONE PLACE. This used to apply
             // conscriptionCostMod itself -- correctly, after the "armyCostPct
@@ -7818,7 +7826,6 @@ std::string AISystem::execWar(int cid, int action) {
             // separately -- and a recruit now costs MUNITIONS as well, which
             // would have been a third place to get it right. Game::recruitPrice
             // carries the modifier, the $1 floor and the materials together.
-            const TroopType kind = chooseTroopType(cid);
             Game::WarPrice price = g.recruitPrice(count, cid, kind);
             // ── SIZE THE ORDER BY MUNITIONS TOO (OD_RECRUIT_MUN_CLAMP=0 to disable) ──
             //
@@ -9392,12 +9399,14 @@ void AISystem::callToArmsReflex(int cid) {
 // Affordability is checked against what the country actually has, because
 // the expensive kinds cost money, munitions AND four times the people
 // (the manpower multiplier is on the population draw, not in the price).
-TroopType AISystem::chooseTroopType(int cid) const {
-    static const bool on = OD_ENV("OD_TROOP_KINDS") && atoi(OD_ENV("OD_TROOP_KINDS")) != 0;
+TroopType AISystem::chooseTroopType(int cid, int pid, long long lineMen, long long people) const {
+    // ON BY DEFAULT since Dec 2026, when each kind got a rule of its own;
+    // OD_TROOP_KINDS=0 restores line infantry everywhere.
+    static const bool on = !OD_ENV("OD_TROOP_KINDS") || atoi(OD_ENV("OD_TROOP_KINDS")) != 0;
     if (!on) return TROOP_LINE;
     Game& g = *m_g;
     const Country* c = g.m_countries.getCountry(cid);
-    if (!c) return TROOP_LINE;
+    if (!c || lineMen <= 0) return TROOP_LINE;
     const std::vector<TroopType> unlocked = g.unlockedTroopTypes(cid);
     if (unlocked.size() <= 1) return TROOP_LINE;
     const auto sIt = m_stats.find(cid);
@@ -9407,19 +9416,61 @@ TroopType AISystem::chooseTroopType(int cid) const {
     const bool attacking = camp != nullptr;
     const bool besieged  = st.worstDeficit > 0 || st.provincesLost > 0;
     if (!attacking && !besieged) return TROOP_LINE;
-    // One yardstick, so the two cases differ only in which column they read:
-    // value per unit of money, on the axis this situation needs.
-    TroopType best = TROOP_LINE; float bestScore = -1.0f;
+
+    // WHAT THE ARMY WOULD BE WORTH WITH THIS ORDER IN IT, by the resolver's own
+    // terms (weighAssault): the men already standing where the order is placed
+    // plus the order, how many of them fit the frontage given what they are,
+    // the depth bonus for the rest, their average attack or defence -- and the
+    // kinds' rules (an assault on a fort meets less of it in proportion to its
+    // share of the attack; militia defend their own ground at x1.3).
+    //
+    // The ARMY, not the order alone. An order is usually small next to the
+    // front, and alone it never fills it, so attack per dollar decides and line
+    // infantry always win. Joined to a garrison that already fills the front,
+    // more of the same adds only depth and better men add power per metre --
+    // which is the choice a player makes and the one this could not see.
+    const int where = attacking ? (camp->targetProvince > 0 ? camp->targetProvince : camp->stagingProvince) : pid;
+    const long long width = std::max(1LL, g.combatWidth(where));
+    double fort = 0.0;
+    if (attacking) {
+        auto fi = g.m_provinceIndustry.find(where);
+        if (fi != g.m_provinceIndustry.end()) fort = fi->second.fortification * 0.10;
+    }
+    ForceComposition standing;
+    if (auto ai = g.m_provinceArmies.find(pid); ai != g.m_provinceArmies.end())
+        for (const auto& u : ai->second)
+            if (u.countryId == cid) standing.add(u.type, u.count);
+    auto worth = [&](const ForceComposition& f) {
+        const long long total = f.total();
+        if (total <= 0) return 0.0;
+        const double need = f.frontageNeeded();
+        const long long fits = std::max(1LL, (long long)((double)width * (double)total / std::max(1e-9, need)));
+        const double engaged = (double)std::min(total, fits);
+        const double depth = (double)Game::depthFactor(total, fits);
+        if (attacking) {
+            const double all = f.weighted(&TroopCost::atk);
+            const double share = all > 0.0 ? (double)f.men[TROOP_ASSAULT] * troopCost(TROOP_ASSAULT).atk / all : 0.0;
+            const double fortSeen = fort * (1.0 - (double)ASSAULT_FORT_IGNORED * share);
+            return engaged * (all / (double)total) * depth / (1.0 + fortSeen);
+        }
+        double def = 0.0;
+        for (int t = 0; t < (int)TROOP_TYPE_COUNT; ++t)
+            def += (double)f.men[t] * troopCost((TroopType)t).def * (t == TROOP_MILITIA ? MILITIA_HOME_DEF : 1.0f);
+        return engaged * (def / (double)total) * depth;
+    };
+    TroopType best = TROOP_LINE;
+    double bestPower = -1.0;
     for (TroopType t : unlocked) {
         if (t == TROOP_PARATROOPER) continue;   // raised for a drop, not for a front
         const TroopCost& tc = troopCost(t);
-        if (tc.money <= 0.0f) continue;
-        // Affordable at all: a kind that costs four times the people is not
-        // a kind a small country can raise in numbers that matter.
-        if (attacking && tc.manpower > 3.0f && st.population < 20000000) continue;
-        const float axis = attacking ? tc.atk : tc.def;
-        const float score = axis / tc.money;
-        if (score > bestScore) { bestScore = score; best = t; }
+        if (tc.money <= 0.0f || tc.manpower <= 0.0f || tc.frontage <= 0.0f) continue;
+        const long long n = std::min((long long)((double)lineMen / tc.money),
+                                     (long long)((double)people / tc.manpower));
+        if (n < 1000) continue;
+        ForceComposition f = standing;
+        f.add(t, n);
+        const double power = worth(f);
+        if (power > bestPower * (1.0 + 1e-9)) { bestPower = power; best = t; }
     }
     return best;
 }
@@ -17148,7 +17199,7 @@ static bool airborneRuleOn() {
     return on;
 }
 static std::atomic<long long> s_abResearch{0}, s_abRecruits{0}, s_abMen{0}, s_abDrops{0},
-                              s_abNoTarget{0}, s_monResearch{0};
+                              s_abNoTarget{0}, s_monResearch{0}, s_formResearch{0};
 
 // Transport capacity this country has free at an airfield, and the flights
 // that carry it.
@@ -17189,6 +17240,30 @@ int AISystem::ruleResearchPick(int cid) const {
             }
         }
     }
+    // Formations: at war, the cheapest node that unlocks a troop kind. The
+    // research head reaches them only by accident -- its army focus names the
+    // "army" category and formations are a category of their own, and the fix
+    // for that (OD_RESEARCH_FOCUS) costs every frozen model, see there. Without
+    // this, 80 turns of four maps ended with militia in 2-5 countries and
+    // assault infantry and armour nowhere, so chooseTroopType had nothing to
+    // choose from.
+    //
+    // OFF by default, measured (Dec 2026, 8 fresh seeds x 6 seats x 120
+    // turns): with it the rating fell 139 -> 123 and land 42.4% -> 38.1%;
+    // the chooser alone held, 141 and 44.7%. Wartime research spent on
+    // formations is research not spent on what the head would have picked.
+    // OD_AI_FORMATIONS_TECH=1 turns it on.
+    static const bool formOn = OD_ENV("OD_AI_FORMATIONS_TECH") && atoi(OD_ENV("OD_AI_FORMATIONS_TECH")) != 0;
+    if (formOn && const_cast<AISystem*>(this)->foreignWarCount(cid) > 0) {
+        int best = -1, bestCost = INT32_MAX;
+        for (int i = 0; i < (int)g.m_researchNodes.size(); ++i) {
+            const ResearchNode& n = g.m_researchNodes[i];
+            if (n.troopType.empty() || n.troopType == "para" || n.aiHidden || n.infinite) continue;
+            if (!g.isNodeAvailableFor(n, cid)) continue;
+            if (n.cost < bestCost || (n.cost == bestCost && i < best)) { best = i; bestCost = n.cost; }
+        }
+        if (best >= 0) { ++s_formResearch; return best; }
+    }
     // Monuments: the cheapest monument node open to it, when it can afford one
     // AND IS AT PEACE. Without the peace condition the rule rated 157 against
     // 210 (8 seeds x 400 turns) and 1914:FRA under a rush held 0.3% of the
@@ -17216,6 +17291,7 @@ void AISystem::dumpAirborne() {
                     "turns with paratroopers ready and no winnable target %lld; monument research picks %lld\n",
             s_abResearch.load(), s_abRecruits.load(), s_abMen.load(), s_abDrops.load(),
             s_abNoTarget.load(), s_monResearch.load());
+    fprintf(stderr, "[FORMATIONS] research picks %lld\n", s_formResearch.load());
 }
 
 void AISystem::airborneReflex(int cid) {

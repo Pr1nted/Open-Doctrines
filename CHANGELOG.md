@@ -39,11 +39,24 @@
   - **Mechanised: exploitation.** After a move order takes a province, the
     surviving armour pushes on into one more enemy neighbour the same turn,
     choosing the one it beats most easily, and only where it would win.
-    Attack 1.50 (was 1.25), defence 1.20.
+    Attack 1.50 (was 1.25), defence 1.20, and now twice the money and twice
+    the people of line infantry (were three and a half and four times); still
+    three times the fuel.
   - **Paratroopers: air-supplied.** A drop is fought at full supply.
 
   The forecast and the AI read the same rules. Line infantry are unchanged,
   and so is a game in which nobody fields the other kinds.
+- **The AI raises the other kinds it has researched.** It picks each levy by
+  what the army where it is raised would be worth with it, by the battle
+  rules themselves:
+  militia to hold its own ground cheaply, armour where more men would only queue
+  behind a full front, assault infantry where a fort stands in the way.
+  `OD_TROOP_KINDS=0` restores the old behaviour. A rule that sends the AI's
+  wartime research to the formations is built but off
+  (`OD_AI_FORMATIONS_TECH=1`): it cost the benchmark 16 points.
+- An AI recruitment of an expensive kind was sized as if it were line infantry
+  and then charged at the kind's price, which could push the treasury below
+  zero. It is now sized at the kind's own price and manpower.
 
 ### Hosting from a browser
 

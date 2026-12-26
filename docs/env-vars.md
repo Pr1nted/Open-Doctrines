@@ -258,6 +258,7 @@ A/B switches from the AI loop (docs/ai/LOOP.md). Unset is the shipped AI; each o
 | `OD_AI_FOG_TREASURY_OFF` | `src/ai/AISystem.cpp:2868` | restore perfect treasury info to the AI (control arm) |
 | `OD_AI_FOG_WEARINESS_OFF` | `src/ai/AISystem.cpp:2975` | restore perfect weariness info to the AI |
 | `OD_AI_MONUMENT_TECH` | `src/ai/AISystem.cpp:17290` | AI monument research rule (default on; =0 off) |
+| `OD_AI_FORMATIONS_TECH` | `src/ai/AISystem.cpp` | AI researches the troop-kind nodes while at war (default off, it cost rating; =1 on) |
 | `OD_AI_PACIFY_BAR` | `src/Game_Policies.cpp:5189` | move AI pacification unrest bar without rebuild |
 | `OD_AI_PACIFY_GROSS` | `src/Game_Policies.cpp:5209` | AI pays pacification from gross income (off until measured) |
 | `OD_AI_PACIFY_OFF` | `src/Game_Policies.cpp:5176` | turn off AI pacification spending branch for comparison |
@@ -385,7 +386,7 @@ A/B switches from the AI loop (docs/ai/LOOP.md). Unset is the shipped AI; each o
 | `OD_THREAT_POWER` | `src/ai/AISystem.cpp:8844` | threat-power rule for reinforcements |
 | `OD_TRAIN_SCRIPTED_SHARE` | `src/Game_AITrain.cpp:587` | training: fraction of countries playing the scripted rung |
 | `OD_TRAIN_UNCLAIMED` | `src/Game_AITrain.cpp:440` | training: scatter unclaimed/blocked land (=0 off) |
-| `OD_TROOP_KINDS` | `src/ai/AISystem.cpp:9452` | AI recruits mixed unit kinds |
+| `OD_TROOP_KINDS` | `src/ai/AISystem.cpp:9452` | AI recruits the other troop kinds, sized to the fight (default on; =0 line infantry only) |
 | `OD_TRUNK_RESCALE` | `src/ai/AISystem.cpp:15899` | shrink trunk pre-activations in memory to de-saturate |
 | `OD_UNCLAIMED_BAR` | `src/ai/AISystem.h:1223` | scale AI unclaimed-war aggression bar |
 | `OD_UNREST_UNIT_OLD` | `src/Game.h:5702` | restore old unrest-unit mismatch for A/B (refuted arm: 121 vs 72) |

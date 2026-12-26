@@ -5702,7 +5702,7 @@ private:
     Projection projectCampaign(int cid, int enemyCid, int stagingPid,
                                int targetPid, long long committed) const;
     /// Which kind of soldier to raise now; see OD_TROOP_KINDS.
-    TroopType chooseTroopType(int cid) const;
+    TroopType chooseTroopType(int cid, int pid, long long lineMen, long long people) const;
     void callToArmsReflex(int cid);
     float siegeEarmark(int cid) const;
     bool besieged(const CountryStat& st) const;

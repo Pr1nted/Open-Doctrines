@@ -1908,6 +1908,19 @@ bool Game::runAIEvaluation(int numMaps, int turnsPerMap, unsigned int baseSeed,
         printf("[BATTLES] started=%lld rounds=%lld won=%lld lost=%lld withdrawn=%lld reinforced=%lld\n",
                m_battlesStarted, m_battleRounds, m_battlesWon, m_battlesLost,
                m_battlesWithdrawn, m_battlesReinforced);
+        {
+            // Who can raise what by the end: a kind the AI never researched is
+            // a kind it cannot choose, whatever chooseTroopType thinks of it.
+            int unlocked[TROOP_TYPE_COUNT] = {}, alive = 0;
+            for (const auto& [cid, c] : m_countries.getAll()) {
+                if (cid <= 0 || cid >= UNC_CID || provincesOf(cid).empty()) continue;
+                ++alive;
+                for (TroopType t : unlockedTroopTypes(cid)) ++unlocked[(int)t];
+            }
+            printf("[KINDS UNLOCKED] of %d countries:", alive);
+            for (int t = 1; t < (int)TROOP_TYPE_COUNT; ++t) printf(" %s=%d", TROOP_TYPES[t].id, unlocked[t]);
+            printf("\n");
+        }
         printf("[KIND RULES] exploitations=%lld of %lld captures with armour; weighings changed by home guard=%lld breakthrough=%lld air supply=%lld\n",
                m_exploitations, m_exploitChances, m_ruleHomeGuard, m_ruleBreakthrough, m_ruleAirSupply);
         // Item 213 / journal 522: the width census for the STANDING-BATTLE
