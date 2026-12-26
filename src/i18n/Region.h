@@ -27,8 +27,12 @@
 #include <cstdlib>
 #include <string>
 
+// No <windows.h> here: Config.h includes this header, so every file that sees
+// Config would inherit it, and windows.h after raylib.h breaks the build (it
+// redefines CloseWindow, ShowCursor, DrawText and Rectangle). The one call this
+// needs is declared the way windows.h declares it.
 #if defined(_WIN32)
-#include <windows.h>
+extern "C" __declspec(dllimport) int __stdcall GetUserDefaultLocaleName(wchar_t* name, int size);
 #endif
 
 namespace odregion {
@@ -78,8 +82,9 @@ inline bool restrictsFlagSymbols(const std::string& region) {
 /** The machine's region, or "" when it names none. The only impure part. */
 inline std::string osRegion() {
 #if defined(_WIN32)
-    wchar_t buf[LOCALE_NAME_MAX_LENGTH];
-    if (GetUserDefaultLocaleName(buf, LOCALE_NAME_MAX_LENGTH) > 0) {
+    const int kLocaleNameMax = 85;   // LOCALE_NAME_MAX_LENGTH
+    wchar_t buf[kLocaleNameMax];
+    if (GetUserDefaultLocaleName(buf, kLocaleNameMax) > 0) {
         std::string narrow;
         for (int i = 0; buf[i] != 0; ++i)
             narrow.push_back(buf[i] < 128 ? (char)buf[i] : '?');
