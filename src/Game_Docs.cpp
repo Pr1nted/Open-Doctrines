@@ -2,9 +2,10 @@
 //
 // The project's own documents, readable from the main menu: the README, the
 // code of conduct, the licence, the security policy, the accessibility
-// statement, the CLA and the AI pledge. A player should not need a browser and
-// a GitHub account to find out what they agreed to, what the game does with an
-// LLM, or how to report a hole in it.
+// statement, the CLA, the AI pledge and the censorship pledge. A player should
+// not need a browser and a GitHub account to find out what they agreed to,
+// what the game does with an LLM, which flags it will hide for them and which
+// it never will, or how to report a hole in it.
 //
 // THE FILES. The originals sit at the top of the repository, where readers of
 // the source expect them; the game reads byte-for-byte copies in data/docs/,
@@ -49,6 +50,7 @@ const Doc DOCS[] = {
     {"ACCESSIBILITY.md", "Accessibility"},
     {"CLA.md", "Contributor licence agreement"},
     {"AI-PLEDGE.md", "AI pledge"},
+    {"CENSOR.md", "Censorship pledge"},
 };
 constexpr int DOC_COUNT = (int)(sizeof(DOCS) / sizeof(DOCS[0]));
 
@@ -61,6 +63,7 @@ constexpr int DOC_COUNT = (int)(sizeof(DOCS) / sizeof(DOCS[0]));
     (void)T("Accessibility");
     (void)T("Contributor licence agreement");
     (void)T("AI pledge");
+    (void)T("Censorship pledge");
 }
 
 // ── Markdown, as little as reads well ──

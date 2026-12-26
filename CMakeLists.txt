@@ -3914,6 +3914,26 @@ add_executable(StreamSafeTest EXCLUDE_FROM_ALL tests/stream_safe_test.cpp
                src/StreamSafe.cpp)
 target_include_directories(StreamSafeTest PRIVATE src tests)
 
+# What "Show Actual Flags" turns off, for the flags the game DESIGNS. Links
+# FlagGen only -- FlagColor.h is header-only and FlagGen calls nothing in
+# FlagRenderer -- so this needs no window and no map. See docs/flag-censoring.md.
+# A build for a market that prohibits the symbols the flag generator can draw
+# (Germany, Austria). Starts with censoring ON whatever the machine's locale
+# says, because a player in Germany on an English-locale machine is still a
+# player in Germany. The player can still turn it back on in Settings; this is
+# a default, not a lock. See CENSOR.md.
+option(OD_CENSOR_FLAGS_BY_DEFAULT "Ship with flag censoring on by default (regional build)" OFF)
+if(OD_CENSOR_FLAGS_BY_DEFAULT)
+    add_compile_definitions(OD_CENSOR_FLAGS_BY_DEFAULT)
+    message(STATUS "Flag censoring is ON by default in this build (regional)")
+endif()
+
+add_executable(FlagCensorTest EXCLUDE_FROM_ALL
+    tests/flag_censor_test.cpp
+    src/flag/FlagGen.cpp)
+target_include_directories(FlagCensorTest PRIVATE src src/renderer tools/map_generator)
+target_link_libraries(FlagCensorTest raylib)
+
 add_executable(NetChatTest EXCLUDE_FROM_ALL tests/net_chat_test.cpp)
 target_include_directories(NetChatTest PRIVATE src tests)
 

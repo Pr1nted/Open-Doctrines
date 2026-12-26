@@ -1,4 +1,5 @@
 #pragma once
+#include "i18n/Region.h"
 #include <string>
 #include <vector>
 #include "Keybinds.h"
@@ -45,7 +46,16 @@ struct Config {
     int screenW = 1600;
     int screenH = 900;
     bool fullscreen = false;
-    bool showActualFlags = true;
+    /**
+     * Whether flags are drawn as they really are.
+     *
+     * Off means the censored build: see docs/flag-censoring.md for the three
+     * things that changes. The DEFAULT is region-dependent -- Germany and
+     * Austria start censored -- so it comes from one function rather than a
+     * literal here and another in Config::load. A value in config.json always
+     * wins over both.
+     */
+    bool showActualFlags = odregion::defaultShowActualFlags();
 
     /**
      * Playing in front of an audience.

@@ -167,7 +167,7 @@ bool Config::load(const std::string& path) {
     screenW = findInt(json, "screenW", 1600);
     screenH = findInt(json, "screenH", 900);
     fullscreen = findBool(json, "fullscreen", false);
-    showActualFlags = findBool(json, "showActualFlags", true);
+    showActualFlags = findBool(json, "showActualFlags", odregion::defaultShowActualFlags());
     streamSafe      = findBool(json, "streamSafe", false);
     // A value in config.json still wins, so a fork can point at its own
     // application without rebuilding.

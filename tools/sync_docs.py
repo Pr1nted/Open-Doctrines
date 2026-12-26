@@ -31,6 +31,7 @@ DOCS = [
     "ACCESSIBILITY.md",
     "CLA.md",
     "AI-PLEDGE.md",
+    "CENSOR.md",
 ]
 
 
