@@ -1,0 +1,32 @@
+# Dependabot cannot follow a CMake FetchContent tag, so this does it: weekly,
+# or at once when Pr1nted/mygrant sends `mygrant-release` after tagging, it
+# moves OD_MYGRANT_REF to the newest tag and opens a pull request. CI then
+# builds and tests the new library before anyone merges it.
+name: Bump Mygrant
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+  repository_dispatch:
+    types: [mygrant-release]
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: bump
+        run: echo "tag=$(python3 tools/bump_mygrant.py)" >> "$GITHUB_OUTPUT"
+      - if: steps.bump.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.bump.outputs.tag }}
+        run: |
+          git config user.name "github-actions"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "bump-mygrant-$TAG"
+          git commit -am "Mygrant $TAG"
+          git push -u origin "bump-mygrant-$TAG"
+          gh pr create --title "Mygrant $TAG" --body "Moves OD_MYGRANT_REF to $TAG. Release notes: https://github.com/Pr1nted/mygrant/releases/tag/$TAG"
