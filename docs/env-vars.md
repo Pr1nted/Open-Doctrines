@@ -258,7 +258,7 @@ A/B switches from the AI loop (docs/ai/LOOP.md). Unset is the shipped AI; each o
 | `OD_AI_FOG_TREASURY_OFF` | `src/ai/AISystem.cpp:2868` | restore perfect treasury info to the AI (control arm) |
 | `OD_AI_FOG_WEARINESS_OFF` | `src/ai/AISystem.cpp:2975` | restore perfect weariness info to the AI |
 | `OD_AI_MONUMENT_TECH` | `src/ai/AISystem.cpp:17290` | AI monument research rule (default on; =0 off) |
-| `OD_AI_FORMATIONS_TECH` | `src/ai/AISystem.cpp` | AI researches the troop-kind nodes while at war (default off, it cost rating; =1 on) |
+| `OD_AI_FORMATIONS_TECH` | `src/ai/AISystem.cpp` | AI researches the troop-kind nodes: default (=2) only while its campaign army fills the front; =1 whenever at war (cost rating); =0 off |
 | `OD_AI_PACIFY_BAR` | `src/Game_Policies.cpp:5189` | move AI pacification unrest bar without rebuild |
 | `OD_AI_PACIFY_GROSS` | `src/Game_Policies.cpp:5209` | AI pays pacification from gross income (off until measured) |
 | `OD_AI_PACIFY_OFF` | `src/Game_Policies.cpp:5176` | turn off AI pacification spending branch for comparison |

@@ -51,9 +51,10 @@
   rules themselves:
   militia to hold its own ground cheaply, armour where more men would only queue
   behind a full front, assault infantry where a fort stands in the way.
-  `OD_TROOP_KINDS=0` restores the old behaviour. A rule that sends the AI's
-  wartime research to the formations is built but off
-  (`OD_AI_FORMATIONS_TECH=1`): it cost the benchmark 16 points.
+  It researches the formations only while an army it has staged already fills
+  its front, where more line infantry would only queue; researching them
+  whenever at war cost the benchmark 16 points, this costs nothing.
+  `OD_TROOP_KINDS=0` and `OD_AI_FORMATIONS_TECH=0` restore the old behaviour.
 - An AI recruitment of an expensive kind was sized as if it were line infantry
   and then charged at the kind's price, which could push the treasury below
   zero. It is now sized at the kind's own price and manpower.

@@ -17252,9 +17252,26 @@ int AISystem::ruleResearchPick(int cid) const {
     // turns): with it the rating fell 139 -> 123 and land 42.4% -> 38.1%;
     // the chooser alone held, 141 and 44.7%. Wartime research spent on
     // formations is research not spent on what the head would have picked.
-    // OD_AI_FORMATIONS_TECH=1 turns it on.
-    static const bool formOn = OD_ENV("OD_AI_FORMATIONS_TECH") && atoi(OD_ENV("OD_AI_FORMATIONS_TECH")) != 0;
-    if (formOn && const_cast<AISystem*>(this)->foreignWarCount(cid) > 0) {
+    // OD_AI_FORMATIONS_TECH=1 turns that form on.
+    //
+    // The DEFAULT (=2) is the narrow form: only while the army staged for its
+    // campaign already fills the target's frontage, where more line infantry
+    // would only queue behind the front and better troops are the one way to
+    // add power. Measured on the same 8 fresh seeds: 146 +/- 8 against 141 +/- 6
+    // with the rule off, land 44.5% against 44.7% -- level, and armour appears
+    // (0.65M tanks in 4 countries over 80 turns of the 1914 map, none without).
+    // =0 turns the rule off.
+    static const int formMode = OD_ENV("OD_AI_FORMATIONS_TECH") ? atoi(OD_ENV("OD_AI_FORMATIONS_TECH")) : 2;
+    auto frontFull = [&]() {
+        const Game::Campaign* camp = g.campaignOf(cid);
+        if (!camp || camp->targetProvince <= 0 || camp->stagingProvince <= 0) return false;
+        long long mine = 0;
+        if (auto ai = g.m_provinceArmies.find(camp->stagingProvince); ai != g.m_provinceArmies.end())
+            for (const auto& u : ai->second) if (u.countryId == cid) mine += u.count;
+        return mine >= g.combatWidth(camp->targetProvince);
+    };
+    if ((formMode == 1 && const_cast<AISystem*>(this)->foreignWarCount(cid) > 0) ||
+        (formMode == 2 && frontFull())) {
         int best = -1, bestCost = INT32_MAX;
         for (int i = 0; i < (int)g.m_researchNodes.size(); ++i) {
             const ResearchNode& n = g.m_researchNodes[i];
