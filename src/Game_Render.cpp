@@ -6969,7 +6969,7 @@ bool Game::chargeUpgrade(int provinceId, const char* type, int countryId, Pendin
     // the whole point: this is the only place a build is created, so it is the
     // only place that has to be right about what one costs and how long it
     // takes -- including for a build that arrived over the network.
-    out = PendingUpgrade{provinceId, type, next, turns, true, cost};
+    out = PendingUpgrade{provinceId, type, next, turns, true, cost, machinery};
     return true;
 }
 
@@ -7063,7 +7063,7 @@ bool Game::queueSpecialization(int pid, const char* resource, int countryId) {
     // The resource comes from the quote, not the caller: "" means "whatever
     // pays best here", and resolving it anywhere else would let a client pick
     // a resource the province does not have.
-    m_pendingSpecializations.push_back({pid, res, 3});
+    m_pendingSpecializations.push_back({pid, res, 3, true, cost});
     return true;
 }
 

@@ -7,6 +7,8 @@
 #include <cstring>
 #include <cstdlib>
 #include <thread>
+#include <mutex>
+#include <condition_variable>
 #include <chrono>
 #include <atomic>
 #include <map>
@@ -516,6 +518,11 @@ static const char* gd5ShipName(const std::string& odType) {
 static const char* odShipHull(const std::string& gd5Unit) {
     return gd5Unit.rfind("Aircraft Carrier", 0) == 0 ? "carrier" : "destroyer";
 }
+static bool gd5UnitIsAir(const std::string& n) {
+    for (const char* f : {"Biplane", "Monoplane", "Jet ", "Zeppelin", "V1 Flying", "V2 Rocket"})
+        if (n.find(f) != std::string::npos) return true;
+    return false;
+}
 static bool gd5UnitIsNaval(const std::string& n) {
     for (const char* f : {"Carrack", "Ironclad", "Pre-Dreadnought", "Dreadnought", "Battleship",
                           "Destroyer", "Submarine", "Aircraft Carrier"})
@@ -529,10 +536,13 @@ static bool gd5UnitIsNaval(const std::string& n) {
 struct MirrorUnit { std::string id, type, owner; bool naval = false; };
 static std::map<int, std::vector<MirrorUnit>> g_mirror;     // GD5 province id -> units
 static std::unordered_map<std::string, std::string> g_isoToName;
+static std::unordered_map<int, std::string> g_cidToGd5Name;
 static std::unordered_map<std::string, int> g_keyToId;       // "(R, G, B)" -> GD5 province id
 static std::unordered_map<std::string, int> g_buildCount;    // levels ordered per province+kind
 static std::unordered_map<int, std::vector<std::string>> g_queueMine;   // unit_queue items this turn
-static std::string g_recruitUnit = "Infantry Type 2000";
+// A unit name GD5's library has at every date (its first infantry tier); the host
+// refuses names it does not know. MYGRANT_RECRUIT_UNIT picks a later tier.
+static std::string g_recruitUnit = "Flintlock Infantry I";
 
 static void loadFlat(const char* path, const std::function<void(const std::string&, const std::string&)>& put) {
     std::ifstream f(path);
@@ -558,7 +568,8 @@ static void loadFlat(const char* path, const std::function<void(const std::strin
 static void loadOdSideTables() {
     if (!g_isoToName.empty()) return;
     std::unordered_map<std::string, std::string> cidName;
-    loadFlat("/tmp/mygrant_cid_to_name.json", [&](const std::string& k, const std::string& v) { cidName[k] = v; });
+    loadFlat("/tmp/mygrant_cid_to_name.json", [&](const std::string& k, const std::string& v) {
+        cidName[k] = v; g_cidToGd5Name[std::atoi(k.c_str())] = v; });
     loadFlat("/tmp/mygrant_nation_map.json", [&](const std::string& iso, const std::string& cid) {
         auto it = cidName.find(cid);
         if (it != cidName.end()) g_isoToName[iso] = it->second;
@@ -640,7 +651,8 @@ static std::string odOrdersToGd5Json(const std::string& odJson, const fahr::IdMa
         auto it = g_mirror.find((int)gFrom);
         if (it == g_mirror.end()) { note("Move skipped: no units known in the source province."); continue; }
         std::vector<size_t> land;
-        for (size_t i = 0; i < it->second.size(); i++) if (!it->second[i].naval) land.push_back(i);
+        for (size_t i = 0; i < it->second.size(); i++)
+            if (!it->second[i].naval && !gd5UnitIsAir(it->second[i].type)) land.push_back(i);
         size_t n = pct <= 0 || pct >= 100 ? land.size() : (land.size() * pct + 99) / 100;
         for (size_t k = 0; k < n && k < land.size(); k++)
             unitOrder(gFrom, land[k], it->second[land[k]],
@@ -1294,9 +1306,9 @@ static std::string gd5OrdersToOdJson(const std::string& gd5Orders,
             // puppets (only campaign scripts make them), so an empty draft is
             // nothing to do and a non-empty one says so.
             if (!jsonArray(obj, "puppet_order").empty() || !jsonArray(obj, "release_subjects").empty())
-                g_orderNote = "OD has no puppet states: puppet orders were not sent to the OD game.";
+                g_orderNote = "OD has no equivalent of puppet orders: they were not sent to the OD game.";
         } else if (type == "volunteer_draft") {
-            g_orderNote = "OD has no volunteer divisions: this offer was not sent to the OD game.";
+            g_orderNote = "OD has no equivalent of volunteer divisions: this offer was not sent to the OD game.";
         }
     }
 
@@ -1595,6 +1607,199 @@ static bool translateOnly() {
     return true;
 }
 
+// What a GD5 host accepts: every frame carries the host's game version and a
+// request id, or it is answered with an error. The version is learned from
+// the host's own reply when ours is stale (see the join below).
+static std::string odmclEsc(const std::string& in) {
+    std::string o;
+    for (char c : in) {
+        if (c == '"' || c == '\\') { o += '\\'; o += c; }
+        else if (c == '\n') o += "\\n";
+        else if ((unsigned char)c >= 0x20) o += c;
+    }
+    return o;
+}
+static std::string g_odmclGd5Version = "v50";
+static std::string odmclFrame(const std::string& type, const std::string& session,
+                              const std::string& payload, const std::string& reqId) {
+    return "{\"version\":1,\"game_version\":\"" + g_odmclGd5Version + "\",\"type\":\"" + type +
+           "\",\"session_id\":\"" + session + "\",\"request_id\":\"" + reqId +
+           "\",\"payload\":" + payload + "}";
+}
+static std::string g_odmclPhase = "LOBBY";   // the GD5 host's own word for where the game is
+static std::mutex g_odmclSendMtx;
+static void odmclSend(Gd5TlsClient& c, const std::string& f) {
+    std::lock_guard<std::mutex> g(g_odmclSendMtx);
+    c.sendFrame(f);
+}
+static std::mutex g_odmclAnsMtx;
+static std::condition_variable g_odmclAnsCv;
+static std::map<std::string, std::pair<std::string, std::string>> g_odmclAnswers;   // request id -> (type, message)
+// Wait for the host's answer to one request; the receive thread files them.
+static bool odmclAwait(const std::string& rid, std::string& type, std::string& msg, int ms = 20000) {
+    std::unique_lock<std::mutex> lk(g_odmclAnsMtx);
+    if (!g_odmclAnsCv.wait_for(lk, std::chrono::milliseconds(ms), [&] { return g_odmclAnswers.count(rid) > 0; }))
+        return false;
+    type = g_odmclAnswers[rid].first; msg = g_odmclAnswers[rid].second;
+    g_odmclAnswers.erase(rid);
+    return true;
+}
+static int g_odmclReq = 0;
+static std::string odmclReq() { return "mg-" + std::to_string(++g_odmclReq); }
+
+// ── GD5 host -> OD client: what the host's game_state says, as an OD turn delta ──
+//
+// A GD5 host sends its whole state each time (provinces keyed by colour, units
+// per province). OD wants only what changed, so each part is compared with what
+// this client was last told. Land units become OD armies by country; units named
+// od-ship-N are OD's own ships and move by lat/lon; industry and forts are
+// counted from the buildings.
+struct Gd5Told {
+    std::unordered_map<int, int> owner, industry, fort;
+    std::unordered_map<int, std::string> armySig;
+    std::unordered_map<int, std::string> shipSig;
+};
+static double jsonNum(const std::string& obj, const std::string& key, double dflt = 0) {
+    auto p = obj.find("\"" + key + "\"");
+    if (p == std::string::npos) return dflt;
+    p = obj.find(':', p);
+    return p == std::string::npos ? dflt : std::strtod(obj.c_str() + p + 1, nullptr);
+}
+static std::vector<uint8_t> buildOdDeltaFromGd5(const std::string& state, uint32_t odTurn, Gd5Told& told,
+                                                size_t* nProv, size_t* nShip, size_t* nArmy) {
+    loadOdSideTables();
+    std::unordered_map<std::string, int> nameCid;
+    for (auto& [cid, name] : g_cidToGd5Name) nameCid[name] = cid;
+    struct P { int id; int owner; int ind, fort; std::vector<std::pair<int, uint32_t>> armies; };
+    std::vector<P> provs;
+    struct S { int idx; float lat, lon; uint8_t hp; int cid; };
+    std::vector<S> ships;
+
+    const std::string pj = jsonObj(state, "provinces");
+    size_t pos = 1;
+    while (pos < pj.size()) {
+        auto k1 = pj.find('"', pos); if (k1 == std::string::npos) break;
+        auto k2 = pj.find('"', k1 + 1); if (k2 == std::string::npos) break;
+        auto ob = pj.find('{', k2); if (ob == std::string::npos) break;
+        int depth = 1; size_t e = ob + 1;
+        bool inStr = false;
+        while (e < pj.size() && depth > 0) {
+            char c = pj[e];
+            if (c == '"' && pj[e - 1] != '\\') inStr = !inStr;
+            else if (!inStr) { if (c == '{') depth++; else if (c == '}') depth--; }
+            e++;
+        }
+        const std::string body = pj.substr(ob, e - ob);
+        pos = e;
+        auto kit = g_keyToId.find(pj.substr(k1 + 1, k2 - k1 - 1));
+        if (kit == g_keyToId.end()) continue;
+        P p{kit->second, 0, 0, 0, {}};
+        auto oc = nameCid.find(jsonStr(body, "owner"));
+        p.owner = oc == nameCid.end() ? 0 : oc->second;
+        const std::string bl = jsonArray(body, "buildings");
+        for (size_t at = 0; (at = bl.find('"', at)) != std::string::npos;) {
+            auto end = bl.find('"', at + 1); if (end == std::string::npos) break;
+            const std::string name = bl.substr(at + 1, end - at - 1);
+            if (name.find("Factory") != std::string::npos) p.ind++;
+            else if (name.rfind("Fort", 0) == 0) p.fort++;
+            at = end + 1;
+        }
+        std::map<int, uint32_t> byCountry;
+        for (auto& u : splitJsonObjects(jsonArray(body, "units"))) {
+            auto uc = nameCid.find(jsonStr(u, "owner"));
+            if (uc == nameCid.end()) continue;
+            const std::string id = jsonStr(u, "unit_id");
+            if (id.rfind("od-ship-", 0) == 0) {
+                const int idx = std::atoi(id.c_str() + 8);
+                auto cen = g_geoCenter.find(p.id);
+                if (cen == g_geoCenter.end()) continue;
+                const double mx = jsonNum(u, "max_health", 100), hp = jsonNum(u, "health", mx);
+                ships.push_back({idx, (float)cen->second.second, (float)cen->second.first,
+                                 (uint8_t)std::max(1.0, std::min(100.0, 100.0 * hp / std::max(1.0, mx))), uc->second});
+                continue;
+            }
+            if (jsonStr(u, "naval_unit") == "true" || u.find("\"naval_unit\": true") != std::string::npos ||
+                u.find("\"naval_unit\":true") != std::string::npos) continue;   // GD5's own ships: OD has no hull for them
+            const std::string type = jsonStr(u, "type");
+            // Aircraft stand outside OD's armies.
+            if (gd5UnitIsAir(type)) continue;
+            // A unit the other direction made (od-army-...) carries its men as
+            // health / 1000; any other GD5 ground unit is a thousand men at full
+            // strength, which is what a recruit order of one unit raises.
+            const double hp = jsonNum(u, "health", 1), mx = std::max(1.0, jsonNum(u, "max_health", hp));
+            byCountry[uc->second] += id.rfind("od-army-", 0) == 0
+                ? (uint32_t)std::max(1.0, hp) * 1000u : (uint32_t)std::max(1.0, 1000.0 * hp / mx);
+        }
+        for (auto& [cid, n] : byCountry) p.armies.push_back({cid, n});
+        provs.push_back(std::move(p));
+    }
+
+    // What differs from what this client was last told.
+    std::vector<uint8_t> prov, ship, army;
+    uint16_t cProv = 0, cShip = 0, cArmy = 0;
+    auto u16 = [](std::vector<uint8_t>& v, uint16_t x) { v.push_back(uint8_t(x)); v.push_back(uint8_t(x >> 8)); };
+    auto u32 = [](std::vector<uint8_t>& v, uint32_t x) { for (int i = 0; i < 4; i++) v.push_back(uint8_t(x >> (i * 8))); };
+    auto f32 = [&](std::vector<uint8_t>& v, float f) { uint32_t b; std::memcpy(&b, &f, 4); u32(v, b); };
+    for (auto& p : provs) {
+        uint16_t mask = 0;
+        auto o = told.owner.find(p.id);
+        if (p.owner > 0 && (o == told.owner.end() || o->second != p.owner)) mask |= 1;
+        auto in = told.industry.find(p.id);
+        if (in == told.industry.end() ? p.ind > 0 : in->second != p.ind) mask |= 4;
+        auto fo = told.fort.find(p.id);
+        if (fo == told.fort.end() ? p.fort > 0 : fo->second != p.fort) mask |= 8;
+        if (mask) {
+            u16(prov, (uint16_t)p.id); u16(prov, mask);
+            if (mask & 1) { u16(prov, (uint16_t)p.owner); told.owner[p.id] = p.owner; }
+            if (mask & 4) { prov.push_back((uint8_t)std::min(p.ind, 255)); told.industry[p.id] = p.ind; }
+            if (mask & 8) { prov.push_back((uint8_t)std::min(p.fort, 255)); told.fort[p.id] = p.fort; }
+            cProv++;
+        }
+        std::string sig;
+        for (auto& [cid, n] : p.armies) sig += std::to_string(cid) + ":" + std::to_string(n) + ";";
+        auto as = told.armySig.find(p.id);
+        if (as == told.armySig.end() ? !sig.empty() : as->second != sig) {
+            told.armySig[p.id] = sig;
+            u16(army, (uint16_t)p.id);
+            army.push_back((uint8_t)std::min<size_t>(p.armies.size(), 255));
+            for (auto& [cid, n] : p.armies) { u16(army, (uint16_t)cid); u32(army, n); }
+            cArmy++;
+        }
+    }
+    for (auto& sh : ships) {
+        char buf[96];
+        std::snprintf(buf, sizeof buf, "%.3f,%.3f,%u,%d", sh.lat, sh.lon, sh.hp, sh.cid);
+        auto ss = told.shipSig.find(sh.idx);
+        if (ss != told.shipSig.end() && ss->second == buf) continue;
+        told.shipSig[sh.idx] = buf;
+        u16(ship, (uint16_t)sh.idx);
+        ship.push_back((1 << 0) | (1 << 1) | (1 << 2) | (1 << 4));
+        f32(ship, sh.lat); f32(ship, sh.lon); ship.push_back(sh.hp); u16(ship, (uint16_t)sh.cid);
+        cShip++;
+    }
+    std::vector<uint8_t> delta;
+    u16(delta, (uint16_t)odTurn); u16(delta, cProv); u16(delta, cShip); u16(delta, cArmy);
+    delta.insert(delta.end(), prov.begin(), prov.end());
+    delta.insert(delta.end(), ship.begin(), ship.end());
+    delta.insert(delta.end(), army.begin(), army.end());
+    if (nProv) *nProv = cProv;
+    if (nShip) *nShip = cShip;
+    if (nArmy) *nArmy = cArmy;
+    std::vector<uint8_t> world;
+    u32(world, odTurn); u32(world, (uint32_t)delta.size());
+    world.insert(world.end(), delta.begin(), delta.end());
+    std::vector<uint8_t> frame;
+    u16(frame, 67); u32(frame, (uint32_t)world.size());
+    frame.insert(frame.end(), world.begin(), world.end());
+    return frame;
+}
+static std::vector<uint8_t> buildOdTurnBegin(uint32_t odTurn) {
+    std::vector<uint8_t> f{69, 0, 8, 0, 0, 0};
+    for (int i = 0; i < 4; i++) f.push_back(uint8_t(odTurn >> (i * 8)));
+    for (int i = 0; i < 4; i++) f.push_back(0);   // no deadline
+    return f;
+}
+
 static int runOdmcl(const BridgeConfig& cfg) {
     std::setvbuf(stdout, nullptr, _IOLBF, 0);
     std::printf("[ODMCL] Starting bridge: OD client -> GD5 server\n");
@@ -1742,38 +1947,101 @@ static int runOdmcl(const BridgeConfig& cfg) {
     uint16_t playerCid = 0;
     std::string playerName = "[OD] " + cfg.player_name;
     uint32_t gd5Turn = 0;
-    std::string gd5StateJson;
+    std::string gd5StateJson, gd5Player;
     {
-        std::string joinJson =
-            "{\"version\":1,\"type\":\"join\","
-            "\"session_id\":\"" + gd5Session + "\","
-            "\"payload\":{\"name\":\"" + playerName + "\",\"password\":\"\"}}";
-        gd5.sendFrame(joinJson);
+        auto joinFrame = [&]() {
+            return odmclFrame("join", gd5Session,
+                              "{\"name\":\"" + playerName + "\",\"password\":\"\"}", odmclReq());
+        };
+        odmclSend(gd5, joinFrame());
         std::printf("[ODMCL] Sent GD5 join\n");
 
-        std::string resp = gd5.recvFrame();
-        if (!resp.empty()) {
-            std::printf("[ODMCL] GD5 join response: %.120s\n", resp.c_str());
-            // Parse country_id from the join response state.
-            // The response has payload.state.players[].country_id for our player.
-            std::string dispName = jsonStr(resp, "display_name");
-            if (!dispName.empty()) playerName = dispName;
-            int gd5CountryId = jsonInt(resp, "country_id");
-            gd5Turn = (uint32_t)jsonInt(resp, "turn");
-
-            // Map GD5 country to OD CID. GD5 may use ISO codes or numeric IDs.
-            // For now, if gd5CountryId > 0 and < 200, try it as a direct OD CID.
-            if (gd5CountryId > 0 && gd5CountryId < 200)
-                playerCid = (uint16_t)gd5CountryId;
-            std::printf("[ODMCL] Player country: GD5=%d OD_CID=%u\n",
-                        gd5CountryId, playerCid);
+        // The host answers a join with its lobby state first and the `ok` (which
+        // carries the map) after; read until the answer to THIS request.
+        auto answerTo = [&](const std::string& reqId) {
+            for (int i = 0; i < 50; i++) {
+                std::string f = gd5.recvFrame();
+                if (f.empty()) return f;
+                const std::string t = jsonStr(f, "type");
+                if ((t == "ok" || t == "error") && jsonStr(f, "request_id") == reqId) return f;
+                if (t == "state") gd5StateJson = f;
+            }
+            return std::string();
+        };
+        std::string resp = answerTo("mg-1");
+        // A host on another game version says which in its refusal; speak that.
+        if (jsonStr(resp, "type") == "error") {
+            const std::string theirs = jsonStr(resp, "game_version");
+            if (!theirs.empty() && theirs != g_odmclGd5Version) {
+                std::printf("[ODMCL] GD5 host runs %s, not %s: retrying join\n",
+                            theirs.c_str(), g_odmclGd5Version.c_str());
+                g_odmclGd5Version = theirs;
+                const std::string rid = odmclReq();
+                odmclSend(gd5, odmclFrame("join", gd5Session,
+                              "{\"name\":\"" + playerName + "\",\"password\":\"\"}", rid));
+                resp = answerTo(rid);
+            }
         }
+        if (!resp.empty()) {
+            std::printf("[ODMCL] GD5 join response: %.160s\n", resp.c_str());
+            if (jsonStr(resp, "type") == "error")
+                std::printf("[ODMCL] GD5 refused the join: %s\n", jsonStr(resp, "message").c_str());
+            const std::string dispName = jsonStr(resp, "display_name");
+            if (!dispName.empty()) playerName = dispName;
+            gd5Player = jsonStr(resp, "player_id");
+            gd5Turn = (uint32_t)jsonInt(resp, "turn");
+            if (const std::string st = jsonObj(resp, "state"); !st.empty()) gd5StateJson = st;
+        }
+
+        // Taking a country: the OD client would do this in its lobby; a join
+        // that names one (MYGRANT_COUNTRY, an ISO code) claims it for the seat.
+        loadOdSideTables();
+        const char* want = std::getenv("MYGRANT_COUNTRY");
+        if (want && !gd5Player.empty()) {
+            auto nm = g_isoToName.find(want);
+            if (nm == g_isoToName.end()) {
+                std::printf("[ODMCL] MYGRANT_COUNTRY '%s' is not a known country\n", want);
+            } else {
+                const std::string rid = odmclReq();
+                odmclSend(gd5, odmclFrame("select_country", gd5Session,
+                              "{\"country_id\":\"" + odmclEsc(nm->second) + "\"}", rid));
+                std::string ans = answerTo(rid);
+                std::printf("[ODMCL] select_country '%s' -> %s\n", nm->second.c_str(),
+                            jsonStr(ans, "type").c_str());
+                // Whichever country the host now lists against this player.
+                std::string st = gd5StateJson;
+                std::string arr = jsonArray(st, "players");
+                for (auto& pj : splitJsonObjects(arr))
+                    if (jsonStr(pj, "player_id") == gd5Player) {
+                        const std::string cn = jsonStr(pj, "country_id");
+                        for (auto& [cid, name] : g_cidToGd5Name)
+                            if (name == cn) playerCid = (uint16_t)cid;
+                    }
+                if (playerCid == 0)   // the state that confirms it may still be on its way
+                    for (auto& [cid, name] : g_cidToGd5Name)
+                        if (name == nm->second) playerCid = (uint16_t)cid;
+            }
+        }
+        std::printf("[ODMCL] Player %s country: OD_CID=%u\n", gd5Player.c_str(), playerCid);
     }
 
     // 4d. Send Welcome with the player in the roster.
     auto welcome = buildOdWelcomeFrame(playerCid, playerName);
     wsServer.send(welcome);
     std::printf("[ODMCL] Sent Welcome (country=%u) to OD client\n", playerCid);
+    // GD5's world is converted from OD's standard map, with the same province
+    // ids, so the OD client starts from that map and GD5's state arrives as
+    // deltas on top. (The converted bundle is not needed to read it.)
+    {
+        const char* mapId = std::getenv("MYGRANT_OD_MAP");
+        wsServer.send(buildOdSnapshotFrame(mapId ? mapId : "map", 0, "{}"));
+        std::printf("[ODMCL] Sent Snapshot (map %s) to OD client\n", mapId ? mapId : "map");
+    }
+    // A seat that named its country is ready to start; the host starts when all are.
+    if (playerCid != 0 && std::getenv("MYGRANT_COUNTRY")) {
+        odmclSend(gd5, odmclFrame("ready", gd5Session, "{\"ready\":true}", odmclReq()));
+        std::printf("[ODMCL] Ready sent for the seat\n");
+    }
 
     // 4e. Snapshot is deferred until the GD5 map_bundle arrives and
     //     Dragoman converts it to mygrant_bridge.odmap. Without the file
@@ -1787,6 +2055,9 @@ static int runOdmcl(const BridgeConfig& cfg) {
     // For now, identity mapping for first 2000 provinces.
     for (int64_t i = 0; i < 2000; i++)
         fahr::id_map_insert(idMap, i, i);
+
+    struct { uint32_t turn = 0; Gd5Told t; } told;
+    uint32_t submittedTurn = 0;
 
     // 6. Main bridge loop: shuttle messages between OD and GD5.
     std::atomic<bool> running{true};
@@ -1802,6 +2073,15 @@ static int runOdmcl(const BridgeConfig& cfg) {
                 break;
             }
             std::printf("[ODMCL] GD5 -> OD: %zu bytes\n", json.size());
+            if (const char* dump = std::getenv("MYGRANT_DUMP_GD5")) {
+                std::ofstream df(dump, std::ios::app);
+                df << json << "\n";
+            }
+            {
+                // The host's own phase and turn, wherever they appear.
+                const std::string ph = jsonStr(json, "phase");
+                if (!ph.empty()) g_odmclPhase = ph;
+            }
 
             // Build a fake wire frame to decode the GD5 JSON.
             uint32_t jlen = static_cast<uint32_t>(json.size());
@@ -1816,9 +2096,33 @@ static int runOdmcl(const BridgeConfig& cfg) {
             if (gd5Msg) {
                 std::printf("[ODMCL]   GD5 type='%s'\n", gd5Msg->type.c_str());
 
+                if (gd5Msg->type == "ok" || gd5Msg->type == "error") {
+                    std::lock_guard<std::mutex> lk(g_odmclAnsMtx);
+                    g_odmclAnswers[jsonStr(json, "request_id")] = {gd5Msg->type, jsonStr(json, "message")};
+                    g_odmclAnsCv.notify_all();
+                }
+                if (gd5Msg->type == "ping") {
+                    odmclSend(gd5, odmclFrame("pong", gd5Session,
+                              "{\"nonce\":\"" + odmclEsc(jsonStr(json, "nonce")) + "\"}", odmclReq()));
+                }
                 if (gd5Msg->type == "state_update" || gd5Msg->type == "state") {
                     loadOdSideTables();
                     mirrorGd5State(json);
+                }
+                if (gd5Msg->type == "state" && g_odmclPhase == "TURN" && json.find("\"game_state\"") != std::string::npos) {
+                    // The host's turn counter moving is what an OD turn is: send
+                    // what changed, then open the turn.
+                    const uint32_t turn = (uint32_t)jsonInt(json, "turn");
+                    if (turn > 0 && turn != told.turn) {
+                        told.turn = turn;
+                        gd5Turn = turn;
+                        size_t np = 0, ns = 0, na = 0;
+                        auto df = buildOdDeltaFromGd5(json, turn - 1, told.t, &np, &ns, &na);
+                        gd5ToOd.push(RawMessage{std::move(df)});
+                        gd5ToOd.push(RawMessage{buildOdTurnBegin(turn - 1)});
+                        std::printf("[ODMCL]   GD5 turn %u -> OD Delta (%zu provinces, %zu ships, %zu armies) + TurnBegin %u\n",
+                                    turn, np, ns, na, turn - 1);
+                    }
                 }
                 if (gd5Msg->type == "state_update") {
                     // GD5 state_update → OD Delta (67) + TurnBegin (69).
@@ -1926,19 +2230,32 @@ static int runOdmcl(const BridgeConfig& cfg) {
                 if (frame->type == 1) {
                     // Hello already handled at handshake (GD5 join sent).
                     std::printf("[ODMCL]   Hello (already joined GD5)\n");
+                } else if (frame->type == 6 && frame->payload.size() >= 2) {
+                    // OD ClaimCountry -> GD5 select_country, by the name GD5 keys nations on.
+                    loadOdSideTables();
+                    const int cid = frame->payload[0] | (frame->payload[1] << 8);
+                    auto nm = g_cidToGd5Name.find(cid);
+                    if (nm == g_cidToGd5Name.end()) {
+                        std::printf("[ODMCL]   ClaimCountry %d: no GD5 country for it\n", cid);
+                    } else {
+                        odmclSend(gd5, odmclFrame("select_country", gd5Session,
+                                      "{\"country_id\":\"" + odmclEsc(nm->second) + "\"}", odmclReq()));
+                        std::printf("[ODMCL]   ClaimCountry %d -> select_country '%s'\n", cid, nm->second.c_str());
+                    }
                 } else if (frame->type == 3) {
-                    // OD Ready (type 3) -> GD5 ready.
-                    // OD payload: u32 turnNumber.
-                    std::string readyJson =
-                        "{\"version\":1,\"type\":\"ready\","
-                        "\"payload\":{\"turn\":" +
-                        std::to_string(gd5Turn) + "}}";
-                    gd5.sendFrame(readyJson);
-                    std::printf("[ODMCL]   Ready -> GD5 ready (turn %u)\n", gd5Turn);
+                    // OD Ready. In the lobby that is GD5's ready; in a turn it is
+                    // GD5's submit, which an Orders frame has already sent -- so
+                    // only an empty submit is made here, for a turn with no orders.
+                    if (g_odmclPhase == "LOBBY") {
+                        odmclSend(gd5, odmclFrame("ready", gd5Session, "{\"ready\":true}", odmclReq()));
+                        std::printf("[ODMCL]   Ready -> GD5 ready (lobby)\n");
+                    } else {
+                        std::printf("[ODMCL]   Ready in turn %u: orders already submitted\n", gd5Turn);
+                    }
                 } else if (frame->type == 5) {
                     // OD Ping (type 5) -> GD5 ping.
-                    gd5.sendFrame("{\"version\":1,\"type\":\"ping\",\"payload\":{}}");
-                    // Also send OD a Pong (type 71) back.
+                    // (GD5 pings the client itself; there is nothing to forward.)
+                    // Answer OD with a Pong (type 71).
                     OdFrame pong;
                     pong.type = 71;
                     auto pongWire = encode_od_frame(pong);
@@ -1950,11 +2267,12 @@ static int runOdmcl(const BridgeConfig& cfg) {
                     if (!frame->payload.empty()) {
                         text = std::string(frame->payload.begin(), frame->payload.end());
                     }
-                    std::string chatJson =
-                        "{\"version\":1,\"type\":\"chat\","
-                        "\"payload\":{\"text\":\"" + text + "\"}}";
-                    gd5.sendFrame(chatJson);
+                    odmclSend(gd5, odmclFrame("chat", gd5Session,
+                                  "{\"text\":\"" + odmclEsc(text) + "\"}", odmclReq()));
                     std::printf("[ODMCL]   Chat -> chat\n");
+                } else if (frame->type == 2 && !frame->payload.empty() && submittedTurn == gd5Turn && gd5Turn != 0) {
+                    // OD sends its orders again with Ready; the turn is already in.
+                    std::printf("[ODMCL]   Orders again for turn %u: already submitted\n", gd5Turn);
                 } else if (frame->type == 2 && !frame->payload.empty()) {
                     // OD Orders (type 2) -> GD5 submit: translate JSON orders.
                     // OD payload is JSON from mpSerializeOrders.
@@ -1965,13 +2283,35 @@ static int runOdmcl(const BridgeConfig& cfg) {
                     // GD5 takes the commands in a draft and the submit only names the turn.
                     // The OD turn that was just played is one behind GD5's.
                     const uint32_t orderTurn = gd5Turn;
-                    gd5.sendFrame("{\"version\":1,\"type\":\"sync_draft\",\"session_id\":\"" + gd5Session +
-                                  "\",\"request_id\":\"mg-d" + std::to_string(orderTurn) +
-                                  "\",\"payload\":{\"turn\":" + std::to_string(orderTurn) +
-                                  ",\"commands\":" + gd5Orders + "}}");
-                    gd5.sendFrame("{\"version\":1,\"type\":\"submit\",\"session_id\":\"" + gd5Session +
-                                  "\",\"request_id\":\"mg-s" + std::to_string(orderTurn) +
-                                  "\",\"payload\":{\"turn\":" + std::to_string(orderTurn) + "}}");
+                    submittedTurn = orderTurn;
+                    // GD5 takes a draft whole or not at all, so one refused command
+                    // would lose the rest. Try it whole; if it is refused, add the
+                    // commands one at a time and keep what the host accepts.
+                    auto tryDraft = [&](const std::vector<std::string>& cmds, std::string& why) {
+                        std::string arr;
+                        for (auto& c : cmds) { if (!arr.empty()) arr += ','; arr += c; }
+                        const std::string rid = odmclReq();
+                        odmclSend(gd5, odmclFrame("sync_draft", gd5Session,
+                                  "{\"turn\":" + std::to_string(orderTurn) + ",\"commands\":[" + arr + "]}", rid));
+                        std::string type;
+                        if (!odmclAwait(rid, type, why)) { why = "no answer from the GD5 host"; return false; }
+                        return type == "ok";
+                    };
+                    std::vector<std::string> cmds, accepted;
+                    if (gd5Orders.size() > 2) cmds = splitJsonObjects(gd5Orders.substr(1, gd5Orders.size() - 2));
+                    std::string why;
+                    if (!tryDraft(cmds, why)) {
+                        std::printf("[ODMCL]   GD5 refused the draft (%s): trying the commands one by one\n", why.c_str());
+                        for (auto& c : cmds) {
+                            auto next = accepted; next.push_back(c);
+                            std::string w;
+                            if (tryDraft(next, w)) accepted = next;
+                            else std::printf("[ODMCL]   GD5 refused: %s  <- %.100s\n", w.c_str(), c.c_str());
+                        }
+                        tryDraft(accepted, why);
+                    }
+                    odmclSend(gd5, odmclFrame("submit", gd5Session,
+                                  "{\"turn\":" + std::to_string(orderTurn) + "}", odmclReq()));
                     std::printf("[ODMCL]   GD5 commands: %.600s\n", gd5Orders.c_str());
                     if (!notes.empty()) std::printf("[ODMCL]   not sent to GD5: %s\n", notes.c_str());
                     std::printf("[ODMCL]   Orders -> submit (%zu bytes)\n",
@@ -1987,26 +2327,18 @@ static int runOdmcl(const BridgeConfig& cfg) {
                     if (blobLen2 > blobAvail2) blobLen2 = (uint32_t)blobAvail2;
                     auto td = decode_full_turn(blob2, blobLen2);
                     if (td) {
-                        std::string envelope = turn_delta_to_json(*td);
-                        gd5.sendFrame(envelope);
-                        std::printf("[ODMCL]   Delta -> envelope (%u provs, %u ships, %u armies)\n",
+                        // The OD host's own state is not something a GD5 host reads.
+                        std::printf("[ODMCL]   Delta not forwarded (%u provs, %u ships, %u armies)\n",
                                     td->header.provinceCount, td->header.shipCount,
                                     td->header.armyCount);
                     }
                 } else if (frame->type == 73) {
                     auto ls = decode_lobby_state(frame->payload.data(),
                                                  frame->payload.size());
-                    if (ls) {
-                        gd5.sendFrame(lobby_state_to_json(*ls));
-                        std::printf("[ODMCL]   LobbyState -> %zu peers\n", ls->peers.size());
-                    }
+                    if (ls) std::printf("[ODMCL]   LobbyState (%zu peers) not forwarded\n", ls->peers.size());
                 } else {
                     // Forward as opaque Mygrant envelope.
-                    std::string opaque = "{\"mygrant\":1,\"source\":\"od\""
-                        ",\"od_type\":" + std::to_string(frame->type) +
-                        ",\"size\":" + std::to_string(frame->payload.size()) + "}";
-                    gd5.sendFrame(opaque);
-                    std::printf("[ODMCL]   OD type %u -> opaque\n", frame->type);
+                    std::printf("[ODMCL]   OD type %u has no GD5 form: dropped\n", frame->type);
                 }
             }
         }

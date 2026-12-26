@@ -1340,12 +1340,16 @@ struct PendingUpgrade {
     // (mpApplyOrders). Cleared by processUpgrades when the turn resolves.
     bool  fresh = true;
     float paid  = 0.0f;
+    float machinery = 0.0f;   // the goods half of the price in a planned economy
 };
 
 struct PendingSpecialization {
     int provinceId = 0;
     std::string specialization;
     int turnsRemaining = 3;
+    // Placed since the last turn resolved, and what it cost: see PendingUpgrade.
+    bool  fresh = true;
+    float paid  = 0.0f;
 };
 
 struct PendingRecruitment {
@@ -1367,6 +1371,11 @@ struct PendingRecruitment {
      * resolver and already the thing that runs out.
      */
     TroopType type = TROOP_LINE;
+    // Placed since the last turn resolved, and what it cost in every currency: see
+    // PendingUpgrade. fuel/munitions are what payWarMaterials took.
+    bool  fresh = true;
+    float paid  = 0.0f;
+    float fuel = 0.0f, munitions = 0.0f;
 };
 
 struct PendingMoveOrder {
@@ -1400,6 +1409,9 @@ struct PendingShipBuild {
     std::string type; // "destroyer" or "carrier"
     int turnsRemaining = 3;
 };
+    // Placed since the last turn resolved, and what it cost: see PendingUpgrade.
+    bool  fresh = true;
+    float paid  = 0.0f;
 
 struct PendingScrapShip {
     int shipIndex = 0;

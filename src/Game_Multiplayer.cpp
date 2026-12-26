@@ -4459,7 +4459,14 @@ void Game::mpApplyOrders(int countryId, const std::vector<uint8_t>& payload) {
     dropOwned(m_pendingRecruitments,   [&](const auto& o){ return ownsProvince(o.provinceId); });
     dropOwned(m_pendingMoveOrders,     [&](const auto& o){ return o.countryId == countryId; });
     dropOwned(m_pendingDisbandOrders,  [&](const auto& o){ return ownsProvince(o.provinceId); });
-    dropOwned(m_pendingShipBuilds,     [&](const auto& o){ return ownsProvince(o.provinceId); });
+    {
+        auto cit = m_countries.getAll().find(countryId);
+        dropOwned(m_pendingShipBuilds, [&](const auto& o){
+            if (!o.fresh || !ownsProvince(o.provinceId)) return false;
+            if (cit != m_countries.getAll().end()) cit->second.treasury += o.paid;
+            return true;
+        });
+    }
     dropOwned(m_pendingScrapShips,     [&](const auto& o){ return ownsShip(o.shipIndex); });
     dropOwned(m_pendingEmbarkations,   [&](const auto& o){ return ownsProvince(o.provinceId); });
     dropOwned(m_pendingArtilleryOrders,[&](const auto& o){ return ownsProvince(o.fromProvince); });
@@ -4616,6 +4623,29 @@ void Game::mpApplyOrders(int countryId, const std::vector<uint8_t>& payload) {
         o.toProvince = (int)intIn(e, "toProvince", 1, kMaxProvinceId, 0);
         o.pct = (int)intIn(e, "pct", 0, 100, 50);
         // -1 (the whole garrison) or a real kind. Bounded like everything else
+            if (o.machinery > 0.0f) {
+                CountryStockpile& sp = m_countryStockpiles[countryId];
+                sp.goods[GOOD_MACHINERY] = std::min(STOCKPILE_CAP, sp.goods[GOOD_MACHINERY] + o.machinery);
+            }
+            return true;
+        });
+    }
+    // The same rule for every build that takes turns: this turn's orders are
+    // replaced and paid back, work already under way stays.
+    {
+        auto cit = m_countries.getAll().find(countryId);
+        auto payBack = [&](float money) {
+            if (cit != m_countries.getAll().end()) cit->second.treasury += money;
+        };
+        dropOwned(m_pendingSpecializations, [&](const auto& o){
+            if (!o.fresh || !ownsProvince(o.provinceId)) return false;
+            payBack(o.paid);
+            return true;
+        });
+        dropOwned(m_pendingRecruitments, [&](const auto& o){
+            if (!o.fresh || !ownsProvince(o.provinceId)) return false;
+            payBack(o.paid);
+            refundWarMaterials(countryId, WarPrice{0.0f, o.fuel, o.munitions});
         // off the wire: an out-of-range type would index TROOP_TYPES.
         o.troopType = (int)intIn(e, "troopType", -1, (int)TROOP_TYPE_COUNT - 1, -1);
         if (rejected) return;
@@ -4845,6 +4875,7 @@ Game::OrdersAck Game::mpOrdersAckStep(bool submitted, bool alreadyResent,
     if (waitedMs < kResendAfterMs) return OrdersAck::Waiting;
     return alreadyResent ? OrdersAck::GiveUp : OrdersAck::Resend;
 }
+        o.paid = price;
 
 void Game::mpCheckOrdersAcked() {
     if (!m_netSession || m_mpSentOrders.empty()) return;

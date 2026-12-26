@@ -3505,7 +3505,7 @@ void Game::processRecruitments(int countryId) {
             addTroopsTo(r.provinceId, countryId, r.count, r.type);
             m_recruitedByType[(int)r.type] += r.count;
             m_pendingRecruitments.erase(m_pendingRecruitments.begin() + i);
-        } else ++i;
+        } else { r.fresh = false; ++i; }
     }
 }
 
@@ -8734,7 +8734,7 @@ void Game::processUpgrades() {
                 indIt->second.specialization = it->specialization;
             }
             it = m_pendingSpecializations.erase(it);
-        } else ++it;
+        } else { it->fresh = false; ++it; }
     }
     // Sector tax rates in force take one step towards what was set.
     advanceSpecTaxes();
@@ -8788,7 +8788,7 @@ void Game::processUpgrades() {
                 }
             }
             it = m_pendingShipBuilds.erase(it);
-        } else ++it;
+        } else { it->fresh = false; ++it; }
     }
     // ONE READER. This was a second, inline copy of the research rule --
     // Game::addResearchPoints held the other, and being uncalled is the only
