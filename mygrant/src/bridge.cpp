@@ -361,12 +361,15 @@ parseGd5StateUpdate(const std::string& json) {
 // Returns the array contents (without outer []).
 static std::string jsonArray(const std::string& json, const std::string& key) {
     std::string needle = "\"" + key + "\":";
-    auto pos = json.find(needle);
+    // The key may also name something else earlier ("research":0.5 beside "research":[...]):
+    // take the first occurrence that opens an array.
+    size_t pos = std::string::npos;
+    for (size_t at = json.find(needle); at != std::string::npos; at = json.find(needle, at + 1)) {
+        size_t q = at + needle.size();
+        while (q < json.size() && (json[q] == ' ' || json[q] == '\t')) q++;
+        if (q < json.size() && json[q] == '[') { pos = q; break; }
+    }
     if (pos == std::string::npos) return "";
-    pos += needle.size();
-    while (pos < json.size() && (json[pos] == ' ' || json[pos] == '\t'))
-        pos++;
-    if (pos >= json.size() || json[pos] != '[') return "";
     pos++; // skip '['
     int depth = 1;
     size_t start = pos;
@@ -536,9 +539,30 @@ static bool gd5UnitIsNaval(const std::string& n) {
 struct MirrorUnit { std::string id, type, owner; bool naval = false; };
 static std::map<int, std::vector<MirrorUnit>> g_mirror;     // GD5 province id -> units
 static std::unordered_map<std::string, std::string> g_isoToName;
+static std::unordered_map<std::string, int> g_isoToCid;
 static std::unordered_map<int, std::string> g_cidToGd5Name;
 static std::unordered_map<std::string, int> g_keyToId;       // "(R, G, B)" -> GD5 province id
-static std::unordered_map<std::string, int> g_buildCount;    // levels ordered per province+kind
+// What a GD5 province's building list amounts to in OD's terms: industry is the number of
+// factory entries, a fortification the highest "Fort Lvl N" (Dragoman writes OD's levels
+// that way, and GD5's own upgrades add to it the same way).
+struct BuildLevels { int industry = 0, fort = 0; };
+static BuildLevels buildLevelsOf(const std::string& provinceBody) {
+    BuildLevels b;
+    const std::string bl = jsonArray(provinceBody, "buildings");
+    for (size_t at = 0; (at = bl.find('"', at)) != std::string::npos;) {
+        auto end = bl.find('"', at + 1); if (end == std::string::npos) break;
+        const std::string name = bl.substr(at + 1, end - at - 1);
+        if (name.find("Factory") != std::string::npos) b.industry++;
+        else if (name.rfind("Fort", 0) == 0) {
+            auto sp = name.rfind(' ');
+            const int n = sp == std::string::npos ? 0 : std::atoi(name.c_str() + sp + 1);
+            b.fort = std::max(b.fort, n > 0 ? n : b.fort + 1);
+        }
+        at = end + 1;
+    }
+    return b;
+}
+static std::map<int, BuildLevels> g_mirrorBuild;            // GD5 province id -> levels
 static std::unordered_map<int, std::vector<std::string>> g_queueMine;   // unit_queue items this turn
 // A unit name GD5's library has at every date (its first infantry tier); the host
 // refuses names it does not know. MYGRANT_RECRUIT_UNIT picks a later tier.
@@ -572,7 +596,7 @@ static void loadOdSideTables() {
         cidName[k] = v; g_cidToGd5Name[std::atoi(k.c_str())] = v; });
     loadFlat("/tmp/mygrant_nation_map.json", [&](const std::string& iso, const std::string& cid) {
         auto it = cidName.find(cid);
-        if (it != cidName.end()) g_isoToName[iso] = it->second;
+        if (it != cidName.end()) { g_isoToName[iso] = it->second; g_isoToCid[iso] = std::atoi(cid.c_str()); }
     });
     loadFlat("/tmp/mygrant_id_to_key.json", [&](const std::string& id, const std::string& key) {
         g_keyToId[key] = std::atoi(id.c_str());
@@ -595,6 +619,8 @@ static void mirrorGd5State(const std::string& json) {
         while (e < provs.size() && depth > 0) { if (provs[e] == '{') depth++; else if (provs[e] == '}') depth--; e++; }
         std::string body = provs.substr(ob, e - ob);
         auto it = g_keyToId.find(provs.substr(k1 + 1, k2 - k1 - 1));
+        if (it != g_keyToId.end() && body.find("\"buildings\"") != std::string::npos)
+            g_mirrorBuild[it->second] = buildLevelsOf(body);
         if (it != g_keyToId.end() && body.find("\"units\"") != std::string::npos) {
             auto& v = g_mirror[it->second];
             v.clear();
@@ -610,10 +636,85 @@ static void mirrorGd5State(const std::string& json) {
     }
 }
 
+// ── GD5 research and unit names for the OD seat ──
+// What the converter wrote (tools/make_gd5_match.py): which GD5 techs stand for
+// step k of an OD research line, and the unit names of each tech level. The seat's
+// own research is read from the host's state, so an order is built from what the
+// host will accept now.
+struct StepRow { std::string line; int k; std::string tech; int level; std::vector<std::pair<std::string, int>> needs; };
+static std::vector<StepRow> g_resSteps;
+static std::unordered_map<std::string, std::vector<std::pair<int, std::string>>> g_unitNames;   // tech -> (level, name)
+static std::string g_seatNation;                                    // the GD5 nation the OD client plays
+static std::unordered_map<std::string, int> g_seatResearch;         // that nation's tech levels
+static void loadResearchTables() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    {
+        std::ifstream f("/tmp/mygrant_research_steps.txt");
+        std::string line;
+        while (std::getline(f, line)) {
+            std::istringstream in(line);
+            StepRow r;
+            if (!(in >> r.line >> r.k >> r.tech >> r.level)) continue;
+            std::string need;
+            while (in >> need) {
+                auto c = need.find(':');
+                if (c != std::string::npos) r.needs.push_back({need.substr(0, c), need[c + 1] == '=' ? -1 : std::atoi(need.c_str() + c + 1)});
+            }
+            g_resSteps.push_back(r);
+        }
+    }
+    {
+        std::ifstream f("/tmp/mygrant_units.txt");
+        std::string line;
+        while (std::getline(f, line)) {
+            std::istringstream in(line);
+            std::string tech; int level;
+            if (!(in >> tech >> level)) continue;
+            std::string name; std::getline(in, name);
+            if (!name.empty() && name[0] == ' ') name.erase(0, 1);
+            g_unitNames[tech].push_back({level, name});
+        }
+    }
+}
+static void mirrorSeatResearch(const std::string& stateJson) {
+    if (g_seatNation.empty()) return;
+    const std::string nd = jsonObj(stateJson, "nation_data");
+    if (nd.empty()) return;
+    for (const char* sep : {"\": {", "\":{"}) {
+        auto at = nd.find("\"" + g_seatNation + sep);
+        if (at == std::string::npos) continue;
+        const std::string nation = jsonObj(nd.substr(at + g_seatNation.size() + 2), "research");
+        if (nation.empty()) return;
+        g_seatResearch.clear();
+        size_t p = 0;
+        while ((p = nation.find('"', p)) != std::string::npos) {
+            auto e = nation.find('"', p + 1); if (e == std::string::npos) break;
+            const std::string key = nation.substr(p + 1, e - p - 1);
+            auto c = nation.find(':', e); if (c == std::string::npos) break;
+            g_seatResearch[key] = (int)std::strtol(nation.c_str() + c + 1, nullptr, 10);
+            p = nation.find(',', c) == std::string::npos ? nation.size() : nation.find(',', c);
+        }
+        return;
+    }
+}
+// The best unit of a tech the seat has, or "" if it has none of it yet.
+static std::string unitOfTech(const std::string& tech) {
+    loadResearchTables();
+    auto it = g_unitNames.find(tech);
+    if (it == g_unitNames.end()) return "";
+    const int have = g_seatResearch.count(tech) ? g_seatResearch[tech] : 1;
+    std::string best; int bl = 0;
+    for (auto& [lvl, name] : it->second) if (lvl <= have && lvl > bl) { best = name; bl = lvl; }
+    return best;
+}
+
 // OD's client orders -> GD5's own command list (the `commands` of sync_draft).
 // Unit orders name a real unit by its index in the province, building and unit
 // queues are sent whole as GD5 expects, and the GD5 host revalidates all of it.
 // `notes` collects what has no GD5 form so the player can be told.
+static const std::vector<std::string>& odResearchLine(const std::string& cat);
 static std::string odOrdersToGd5Json(const std::string& odJson, const fahr::IdMap& idMap,
                                      std::string* notes = nullptr) {
     loadOdSideTables();
@@ -667,26 +768,50 @@ static std::string odOrdersToGd5Json(const std::string& odJson, const fahr::IdMa
         int divisions = std::max(1, jsonInt(obj, "count") / 1000);
         for (int d = 0; d < divisions; d++) {
             auto& q = unitQ[(int)gp]; if (!q.empty()) q += ',';
-            q += "{\"unit_type\":\"" + g_recruitUnit + "\",\"turns_remaining\":2,\"refund\":{}}";
+            {
+                std::string unit = std::getenv("MYGRANT_RECRUIT_UNIT") ? g_recruitUnit : unitOfTech("infantry_type");
+                if (unit.empty()) unit = g_recruitUnit;
+                q += "{\"unit_type\":\"" + unit + "\",\"turns_remaining\":2,\"refund\":{}}";
+            }
         }
     }
     for (auto& obj : splitJsonObjects(jsonArray(odJson, "pendingShipBuilds"))) {
         int64_t gp = G(jsonInt(obj, "provinceId"));
         if (gp <= 0) continue;
         auto& q = unitQ[(int)gp]; if (!q.empty()) q += ',';
-        q += std::string("{\"unit_type\":\"") + (jsonStr(obj, "type") == "carrier" ? "Aircraft Carrier I" : "Destroyer I") +
-             "\",\"turns_remaining\":8,\"refund\":{}}";
+        // The hull OD asked for if GD5 has the tech for it, else the best naval
+        // unit the seat does have (a carrack is always there).
+        const std::string want = jsonStr(obj, "type");
+        std::vector<const char*> ladder = want == "carrier" ? std::vector<const char*>{"aircraft_carrier", "destroyer", "carrack"}
+                                        : want == "boat" ? std::vector<const char*>{"carrack"}
+                                        : std::vector<const char*>{"destroyer", "carrack"};
+        std::string hull;
+        size_t used = 0;
+        for (; used < ladder.size(); used++) {
+            const std::string t = ladder[used];
+            if (!g_seatResearch.empty() && g_seatResearch[t] <= 0) continue;
+            hull = unitOfTech(t);
+            if (!hull.empty()) break;
+        }
+        if (hull.empty()) { hull = "Carrack I"; used = ladder.size(); }
+        if (used > 0) note("GD5 has not researched that hull yet: " + hull + " was queued instead.");
+        q += "{\"unit_type\":\"" + hull + "\",\"turns_remaining\":8,\"refund\":{}}";
     }
+    std::unordered_map<std::string, int> addedNow;
     for (auto& obj : splitJsonObjects(jsonArray(odJson, "pendingUpgrades"))) {
         int64_t gp = G(jsonInt(obj, "provinceId"));
         std::string t = jsonStr(obj, "type");
         if (gp <= 0) continue;
         const char* kind = t == "industry" ? "Factory" : t == "fortification" ? "Fort" : nullptr;
         if (!kind) { note("Upgrade '" + t + "' has no GD5 building."); continue; }
-        // GD5 names a building by the level it reaches; count from what this
-        // bridge has ordered, the GD5 host refuses a wrong step.
-        int lvl = ++g_buildCount[std::to_string(gp) + kind];
-        std::string name = (t == "industry" && lvl == 1) ? "Basic Factory" : std::string(kind) + " Lvl " + std::to_string(lvl);
+        // GD5 names a building by the level it reaches. The province's current
+        // level is read from the host's own state (g_mirrorBuild), plus what this
+        // same draft already adds to it.
+        auto bl = g_mirrorBuild.find((int)gp);
+        const int have = bl == g_mirrorBuild.end() ? 0 : (t == "industry" ? bl->second.industry : bl->second.fort);
+        const int next = have + addedNow[std::to_string(gp) + kind]++;
+        std::string name = t == "industry" ? (next == 0 ? "Basic Factory" : "Factory Lvl " + std::to_string(next))
+                                           : "Fort Lvl " + std::to_string(next + 1);
         auto& q = bldQ[(int)gp]; if (!q.empty()) q += ',';
         q += "{\"order_type\":\"BUILDING\",\"item_name\":\"" + name + "\",\"turns_remaining\":3,\"refund\":{}}";
     }
@@ -770,11 +895,53 @@ static std::string odOrdersToGd5Json(const std::string& odJson, const fahr::IdMa
         for (size_t i = 0; i < it->second.size() && n > 0; i++)
             if (!it->second[i].naval) { unitOrder(gp, i, it->second[i], "{\"type\":\"DISBAND\"}"); n--; }
     }
-    if (!jsonArray(odJson, "pendingShipEngageOrders").empty() || !jsonArray(odJson, "pendingShipDisembarks").empty() ||
-        !jsonArray(odJson, "pendingEmbarkations").empty())
-        note("Engage, embark and disembark orders have no GD5 form (GD5 fleets fight by moving).");
+    // GD5 fleets fight by moving, so an OD engage becomes a move onto the target's water.
+    for (auto& obj : splitJsonObjects(jsonArray(odJson, "pendingShipEngageOrders"))) {
+        int64_t gp = 0; size_t idx = 0;
+        const MirrorUnit* u = nthShip(jsonInt(obj, "shipIndex"), gp, idx);
+        const int64_t t = jsonInt(obj, "targetIndex");
+        const int dest = (t >= 0 && (size_t)t < g_ships.size()) ? geoProvinceAt(g_ships[t].lat, g_ships[t].lon) : 0;
+        if (!u || dest <= 0) { note("Engage skipped: the ship or the target's position is not known."); continue; }
+        unitOrder(gp, idx, *u, "{\"type\":\"MOVE\",\"path\":" + pathJson(walkPath((int)gp, dest, true), dest) + "}");
+        note("Engage was sent to GD5 as a move onto the target's position (its fleets fight by moving).");
+    }
+    if (!jsonArray(odJson, "pendingShipDisembarks").empty() || !jsonArray(odJson, "pendingEmbarkations").empty())
+        note("Embark and disembark have no GD5 form: GD5 armies cross to a neighbouring province with an ordinary move, so order the army moves directly.");
     if (!jsonArray(odJson, "pendingSpecializations").empty()) note("Specializations have no GD5 form.");
-    if (!jsonArray(odJson, "research").empty()) note("OD research nodes are not mapped to GD5 techs.");
+    {
+        // OD research order -> the GD5 techs that stand for it (what the seat
+        // still lacks of the steps up to that node).
+        loadResearchTables();
+        static const std::vector<const char*> kLines = {"industry", "resources", "recruit", "artillery", "navy", "army"};
+        std::vector<std::string> want;
+        for (auto& obj : splitJsonObjects(jsonArray(odJson, "research"))) {
+            const std::string node = jsonStr(obj, "node");
+            if (node.empty()) continue;   // an idle research group
+            std::string line; int k = 0;
+            for (auto l : kLines) {
+                const auto& nodes = odResearchLine(l);
+                for (size_t i = 0; i < nodes.size(); i++) if (nodes[i] == node) { line = l; k = (int)i + 1; }
+            }
+            if (line.empty()) { note("OD research '" + node + "' has no GD5 tech."); continue; }
+            bool any = false;
+            for (auto& r : g_resSteps)
+                if (r.line == line && r.k <= k && (g_seatResearch.count(r.tech) ? g_seatResearch[r.tech] : 0) < r.level &&
+                    std::all_of(r.needs.begin(), r.needs.end(), [&](const std::pair<std::string, int>& n) {
+                        const int have = g_seatResearch.count(n.first) ? g_seatResearch[n.first] : 0;
+                        const int own = g_seatResearch.count(r.tech) ? g_seatResearch[r.tech] : 0;
+                        return have >= (n.second < 0 ? own + 1 : n.second); })) {
+                    if (std::find(want.begin(), want.end(), r.tech) == want.end()) want.push_back(r.tech);
+                    any = true;
+                }
+            if (!any) note("OD research '" + node + "' is already matched in GD5.");
+        }
+        if (want.size() > 3) want.resize(3);
+        if (!want.empty()) {
+            std::string names;
+            for (auto& t : want) names += (names.empty() ? "" : ",") + std::string("\"") + t + "\"";
+            append("{\"type\":\"research_queue\",\"tech_names\":[" + names + "]}");
+        }
+    }
 
     out += "]";
     return out;
@@ -837,22 +1004,52 @@ static const std::vector<std::string>& odResearchLine(const std::string& cat) {
 // so a line is entered at the first node that is not already done. A scenario
 // with different starting research would need its own table.
 static std::unordered_set<std::string> g_startResearched;
-static void seedStartResearch(const std::string& iso) {
+static std::vector<std::string> odStartNodes(const std::string& iso) {
     static const char* tier1[] = {"USA","CHN","GBR","FRA","DEU","JPN"};
     static const char* tier2[] = {"ITA","BRA","RUS","CAN","MEX","IDN","ESP","TUR","THA","CHE","POL","NLD",
         "SAU","AUS","KOR","SWE","NOR","DNK","BEL","AUT","CZE","FIN","PRT","GRC","IRL"};
+    for (auto t : tier1) if (iso == t)
+        return {"fort1","fort2","fort3","ind1","ind2","ind3","ind4","ind5","port1","port2","port3",
+                "basic_training","navy1","navy2","arty1"};
+    for (auto t : tier2) if (iso == t)
+        return {"fort1","fort2","ind1","ind2","ind3","port1","port2","basic_training","navy1","arty1"};
+    return {"ind1", "basic_training"};
+}
+static void seedStartResearch(const std::string& iso) {
     g_startResearched.clear();
-    for (auto t : tier1) if (iso == t) {
-        for (auto n : {"fort1","fort2","fort3","ind1","ind2","ind3","ind4","ind5","port1","port2","port3",
-                       "basic_training","navy1","navy2","arty1"}) g_startResearched.insert(n);
-        return;
+    for (auto& n : odStartNodes(iso)) g_startResearched.insert(n);
+}
+// The state an OD client is told at the start (Game::loadStateJson): the research every
+// country begins with, which a joiner would otherwise not have.
+// The OD nodes a GD5 seat's research stands for: along each line, every node up to the
+// last step whose GD5 techs (and all the steps before it) the seat has reached.
+static std::vector<std::string> seatOdNodes() {
+    std::vector<std::string> out;
+    static const std::vector<const char*> kLines = {"industry", "resources", "recruit", "artillery", "navy", "army"};
+    for (auto l : kLines) {
+        int done = 0;
+        for (int k = 1; k <= (int)odResearchLine(l).size(); k++) {
+            bool ok = true;
+            for (auto& r : g_resSteps)
+                if (r.line == l && r.k <= k && (g_seatResearch.count(r.tech) ? g_seatResearch[r.tech] : 0) < r.level) ok = false;
+            if (!ok) break;
+            done = k;
+        }
+        for (int i = 0; i < done; i++) out.push_back(odResearchLine(l)[i]);
     }
-    for (auto t : tier2) if (iso == t) {
-        for (auto n : {"fort1","fort2","ind1","ind2","ind3","port1","port2","basic_training","navy1","arty1"})
-            g_startResearched.insert(n);
-        return;
+    return out;
+}
+static std::string odStartStateJson(int seatCid = 0, const std::vector<std::string>& seatNodes = {}) {
+    loadOdSideTables();
+    std::string rs;
+    auto add = [&](int cid, const std::string& n) {
+        rs += (rs.empty() ? "" : ",") + std::string("{\"countryId\":") + std::to_string(cid) + ",\"nodeId\":\"" + n + "\"}";
+    };
+    for (auto& [iso, cid] : g_isoToCid) {
+        for (auto& n : odStartNodes(iso)) add(cid, n);
+        if (cid == seatCid) for (auto& n : seatNodes) add(cid, n);
     }
-    g_startResearched = {"ind1", "basic_training"};
+    return "{\"researched\":[" + rs + "]}";
 }
 
 // Translate GD5 order JSON to OD order JSON (mpApplyOrders format).
@@ -1644,6 +1841,15 @@ static bool odmclAwait(const std::string& rid, std::string& type, std::string& m
     g_odmclAnswers.erase(rid);
     return true;
 }
+// An OD Chat frame (type 4) from the bridge itself: u16 peer id 0 + str text.
+static std::vector<uint8_t> odChatFrame(const std::string& text) {
+    std::vector<uint8_t> pay(2 + 4 + text.size());
+    const uint32_t tl = (uint32_t)text.size();
+    pay[2] = uint8_t(tl); pay[3] = uint8_t(tl >> 8); pay[4] = uint8_t(tl >> 16); pay[5] = uint8_t(tl >> 24);
+    std::memcpy(pay.data() + 6, text.data(), text.size());
+    OdFrame f; f.type = 4; f.payload = std::move(pay);
+    return encode_od_frame(f);
+}
 static int g_odmclReq = 0;
 static std::string odmclReq() { return "mg-" + std::to_string(++g_odmclReq); }
 
@@ -1696,14 +1902,7 @@ static std::vector<uint8_t> buildOdDeltaFromGd5(const std::string& state, uint32
         P p{kit->second, 0, 0, 0, {}};
         auto oc = nameCid.find(jsonStr(body, "owner"));
         p.owner = oc == nameCid.end() ? 0 : oc->second;
-        const std::string bl = jsonArray(body, "buildings");
-        for (size_t at = 0; (at = bl.find('"', at)) != std::string::npos;) {
-            auto end = bl.find('"', at + 1); if (end == std::string::npos) break;
-            const std::string name = bl.substr(at + 1, end - at - 1);
-            if (name.find("Factory") != std::string::npos) p.ind++;
-            else if (name.rfind("Fort", 0) == 0) p.fort++;
-            at = end + 1;
-        }
+        { const BuildLevels lv = buildLevelsOf(body); p.ind = lv.industry; p.fort = lv.fort; }
         std::map<int, uint32_t> byCountry;
         for (auto& u : splitJsonObjects(jsonArray(body, "units"))) {
             auto uc = nameCid.find(jsonStr(u, "owner"));
@@ -2023,6 +2222,7 @@ static int runOdmcl(const BridgeConfig& cfg) {
             }
         }
         std::printf("[ODMCL] Player %s country: OD_CID=%u\n", gd5Player.c_str(), playerCid);
+        { auto nm = g_cidToGd5Name.find(playerCid); if (nm != g_cidToGd5Name.end()) g_seatNation = nm->second; }
     }
 
     // 4d. Send Welcome with the player in the roster.
@@ -2034,7 +2234,7 @@ static int runOdmcl(const BridgeConfig& cfg) {
     // deltas on top. (The converted bundle is not needed to read it.)
     {
         const char* mapId = std::getenv("MYGRANT_OD_MAP");
-        wsServer.send(buildOdSnapshotFrame(mapId ? mapId : "map", 0, "{}"));
+        wsServer.send(buildOdSnapshotFrame(mapId ? mapId : "map", 0, odStartStateJson()));
         std::printf("[ODMCL] Sent Snapshot (map %s) to OD client\n", mapId ? mapId : "map");
     }
     // A seat that named its country is ready to start; the host starts when all are.
@@ -2064,6 +2264,7 @@ static int runOdmcl(const BridgeConfig& cfg) {
 
     // GD5 receive thread: reads GD5 frames, translates, forwards to OD.
     MessageQueue gd5ToOd;
+    auto odmclTell = [&](const std::string& text) { gd5ToOd.push(RawMessage{odChatFrame(text)}); };
     std::thread gd5Thread([&]() {
         while (running.load()) {
             std::string json = gd5.recvFrame();
@@ -2108,6 +2309,19 @@ static int runOdmcl(const BridgeConfig& cfg) {
                 if (gd5Msg->type == "state_update" || gd5Msg->type == "state") {
                     loadOdSideTables();
                     mirrorGd5State(json);
+                    mirrorSeatResearch(json);
+                    // GD5 research that has moved on is handed to the OD client as the
+                    // nodes it stands for (additive: the client never loses one).
+                    static std::string sentSig;
+                    const auto nodes = seatOdNodes();
+                    std::string sig;
+                    for (auto& n : nodes) sig += n + ",";
+                    if (!nodes.empty() && sig != sentSig && playerCid != 0) {
+                        sentSig = sig;
+                        gd5ToOd.push(RawMessage{buildOdSnapshotFrame("map", gd5Turn ? gd5Turn - 1 : 0,
+                                                                     odStartStateJson(playerCid, nodes))});
+                        std::printf("[ODMCL]   -> OD research mirror: %zu nodes\n", nodes.size());
+                    }
                 }
                 if (gd5Msg->type == "state" && g_odmclPhase == "TURN" && json.find("\"game_state\"") != std::string::npos) {
                     // The host's turn counter moving is what an OD turn is: send
@@ -2168,7 +2382,8 @@ static int runOdmcl(const BridgeConfig& cfg) {
                     if (!playersArr.empty()) {
                         auto playerObjs = splitJsonObjects(playersArr);
                         std::vector<RosterEntry> roster;
-                        uint16_t nextPeer = 1;
+                        uint16_t nextPeer = 2;   // peer 1 is the OD client itself (see the Welcome)
+                        loadOdSideTables();
                         for (auto& pj : playerObjs) {
                             std::string pname = jsonStr(pj, "name");
                             if (pname.empty()) pname = jsonStr(pj, "display_name");
@@ -2177,8 +2392,11 @@ static int runOdmcl(const BridgeConfig& cfg) {
                             bool isOurs = (pname.find("[OD]") == 0);
                             if (!isOurs && pname.find("[GD5]") != 0)
                                 pname = "[GD5] " + pname;
-                            int cid = jsonInt(pj, "country_id");
-                            roster.push_back({nextPeer++, pname,
+                            // GD5 names a seat's country by the nation's name, OD by id.
+                            int cid = 0;
+                            const std::string cname = jsonStr(pj, "country_id");
+                            for (auto& [id, nm] : g_cidToGd5Name) if (nm == cname) cid = id;
+                            roster.push_back({isOurs ? uint16_t(1) : nextPeer++, pname,
                                               uint16_t(cid > 0 ? cid : 0),
                                               true, cid == 0});
                         }
@@ -2276,9 +2494,18 @@ static int runOdmcl(const BridgeConfig& cfg) {
                 } else if (frame->type == 2 && !frame->payload.empty()) {
                     // OD Orders (type 2) -> GD5 submit: translate JSON orders.
                     // OD payload is JSON from mpSerializeOrders.
-                    std::string odOrderJson(frame->payload.begin(),
-                                             frame->payload.end());
+                    // A real OD client sends u32 turn + u32 length + the JSON (NetOrdersMsg);
+                    // a bare JSON object is accepted too.
+                    auto pb = frame->payload.begin();
+                    if (frame->payload.size() >= 8 && frame->payload[0] != '{') {
+                        uint32_t blen = 0;
+                        for (int i = 0; i < 4; i++) blen |= uint32_t(frame->payload[4 + i]) << (8 * i);
+                        pb += 8;
+                        if (blen < frame->payload.size() - 8) frame->payload.resize(8 + blen);
+                    }
+                    std::string odOrderJson(pb, frame->payload.end());
                     std::string notes;
+                    if (std::getenv("MYGRANT_DUMP_OD")) std::printf("[ODMCL]   OD orders: %s\n", odOrderJson.c_str());
                     std::string gd5Orders = odOrdersToGd5Json(odOrderJson, idMap, &notes);
                     // GD5 takes the commands in a draft and the submit only names the turn.
                     // The OD turn that was just played is one behind GD5's.
@@ -2306,14 +2533,26 @@ static int runOdmcl(const BridgeConfig& cfg) {
                             auto next = accepted; next.push_back(c);
                             std::string w;
                             if (tryDraft(next, w)) accepted = next;
-                            else std::printf("[ODMCL]   GD5 refused: %s  <- %.100s\n", w.c_str(), c.c_str());
+                            else {
+                                std::printf("[ODMCL]   GD5 refused: %s  <- %.100s\n", w.c_str(), c.c_str());
+                                // Tell the OD player which order it was, in OD's words.
+                                const std::string kind = jsonStr(c, "type"), q = jsonStr(c, "queue");
+                                const std::string what = kind == "province_queue" ? (q == "unit_queue" ? "A unit order" : "A building order")
+                                    + std::string(" for province ") + std::to_string(jsonInt(c, "province_id"))
+                                    : kind == "claim_draft" ? "A claim" : kind == "research_queue" ? "A research order"
+                                    : kind == "unit_order" ? "A move order" : "An order";
+                                odmclTell(what + " was refused by GD5: " + w);
+                            }
                         }
                         tryDraft(accepted, why);
                     }
                     odmclSend(gd5, odmclFrame("submit", gd5Session,
                                   "{\"turn\":" + std::to_string(orderTurn) + "}", odmclReq()));
                     std::printf("[ODMCL]   GD5 commands: %.600s\n", gd5Orders.c_str());
-                    if (!notes.empty()) std::printf("[ODMCL]   not sent to GD5: %s\n", notes.c_str());
+                    if (!notes.empty()) {
+                        std::printf("[ODMCL]   not sent to GD5: %s\n", notes.c_str());
+                        odmclTell("Not sent to GD5: " + notes);
+                    }
                     std::printf("[ODMCL]   Orders -> submit (%zu bytes)\n",
                                 odOrderJson.size());
                 } else if (frame->type == 67 && frame->payload.size() >= 16) {

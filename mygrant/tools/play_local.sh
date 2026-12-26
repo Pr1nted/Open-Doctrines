@@ -30,6 +30,10 @@ stop; sleep 3
 cd "$ROOT" || exit 1
 
 python3 -I mygrant/tools/make_nation_map.py || exit 1
+# The GD5 client's world: Dragoman's map plus cores, research and stocks from OD's
+# data. The OD host sends armies and ships itself, so the bundle carries none.
+python3 mygrant/tools/make_gd5_match.py --gd5 "$GD5_DIR" --no-units --out /tmp/mygrant_gd5_match_od || exit 1
+export MYGRANT_GD5_MAP_DIR=/tmp/mygrant_gd5_match_od
 
 OD_MP_HOST=27015 OD_MP_COUNTRY=$HOST_COUNTRY OD_MP_WAIT=1 \
     nohup ./cmake-build-debug/OpenDoctrines.app/Contents/MacOS/OpenDoctrines \
