@@ -21,6 +21,7 @@
 #include "ai/NeuralNet.h"
 
 #include <cmath>
+#include <cstring>
 #include <cstdio>
 #include <algorithm>
 #include <vector>
@@ -354,6 +355,63 @@ static void checkInputWidening() {
     ok(worst < 1e-6, "widening does not change what the model computes", worst);
 }
 
+// ── 6. The sixteen-lane pass ─────────────────────────────
+// forward() sums each dot product in sixteen lanes (NeuralNet.cpp, dotLanes).
+// Three promises ride on that: the split pass the attack scorer uses and the
+// per-worker scratch pass must give EXACTLY what forward() gives, at widths that
+// are not a multiple of sixteen and splits that do not fall on a lane boundary;
+// and the answer must still be the network's, which a double-precision
+// reference built from the serialized weights checks.
+static void checkLanePass() {
+    const int widths[] = {1, 7, 16, 17, 33, 155, 187};
+    double worstRef = 0.0;
+    bool splitEqual = true, scratchEqual = true;
+    for (int in : widths) {
+        NeuralNet net({in, 37, 5}, 100 + in);
+        std::vector<float> x(in);
+        for (int i = 0; i < in; ++i) x[i] = 0.37f * std::sin(1.3f * i + 0.2f);
+
+        const std::vector<float> full = net.forward(x);
+
+        NeuralNet::Scratch sc;
+        net.initScratch(sc);
+        if (net.forwardInto(sc, x) != full) scratchEqual = false;
+
+        for (int p = 1; p < in; p += (in > 20 ? 5 : 1)) {
+            std::vector<float> pre(x.begin(), x.begin() + p), suf(x.begin() + p, x.end());
+            net.primePrefix(pre);
+            if (net.forwardSuffix(suf) != full) splitEqual = false;
+        }
+
+        // Double reference from the serialized weights: magic, version, layer
+        // count, sizes, updates, adamT, then per layer w, b and four Adam arrays.
+        std::vector<uint8_t> blob;
+        net.serialize(blob);
+        size_t off = 4 * (3 + 3 + 2);
+        auto getf = [&]() { float f; memcpy(&f, &blob[off], 4); off += 4; return f; };
+        const int sizes[3] = {in, 37, 5};
+        std::vector<double> a(x.begin(), x.end());
+        for (int l = 0; l < 2; ++l) {
+            const int ni = sizes[l], no = sizes[l + 1];
+            std::vector<double> w((size_t)ni * no), b(no);
+            for (double& v : w) v = getf();
+            for (double& v : b) v = getf();
+            off += 4 * ((size_t)ni * no * 2 + (size_t)no * 2);   // Adam moments
+            std::vector<double> y(no);
+            for (int o = 0; o < no; ++o) {
+                double s = b[o];
+                for (int i = 0; i < ni; ++i) s += w[(size_t)o * ni + i] * a[i];
+                y[o] = (l == 0) ? std::tanh(s) : s;
+            }
+            a = y;
+        }
+        for (int o = 0; o < 5; ++o) worstRef = std::max(worstRef, std::fabs(a[o] - (double)full[o]));
+    }
+    ok(splitEqual, "a pass split at any point is bit-equal to forward()", 0.0);
+    ok(scratchEqual, "the scratch pass is bit-equal to forward()", 0.0);
+    ok(worstRef < 1e-5, "the lane sums agree with a double-precision reference", worstRef);
+}
+
 int main() {
     printf("neural net gradients\n\n");
     checkInputGrad();
@@ -362,6 +420,7 @@ int main() {
     checkTrunkChaining();
     checkAttention();
     checkInputWidening();
+    checkLanePass();
     printf("\n%d checks, %d failed\n", g_checks, g_failed);
     return g_failed == 0 ? 0 : 1;
 }

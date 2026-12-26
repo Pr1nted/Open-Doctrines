@@ -4522,6 +4522,7 @@ void AISystem::takeTurn(int cid) {
         // See Experience::ExtraAction::features.
         std::vector<float> curFeat;
         std::vector<float> curEmb;
+        std::vector<float> lastFeat;   // what curEmb was computed from
         // ── POLITICS IS RATIONED, AND THE OTHER THREE ARE NOT ──
         //
         // Measured 2026-09-02 on 1914 over 25 deterministic turns, by
@@ -4577,8 +4578,21 @@ void AISystem::takeTurn(int cid) {
             score = 0.0f;   // a book or scripted pick has none; see the declaration
             if (k > 0) {
                 buildFeatures(cid, curFeat);
-                curEmb = m_leagueThisCountry ? m_leagueTrunk.forward(curFeat)
-                                             : m_trunk.forward(curFeat);
+                // The trunk is a pure function of its input, and 39% of these
+                // re-reads find the world exactly as the previous pick left it
+                // (measured over 20,000 picks on --eval-ai 2 40 520103): the
+                // pick queued an order the features do not see yet. Comparing
+                // 148 floats is far cheaper than a 240k multiply-add pass, and
+                // equal input gives the bit-identical embedding, so no decision
+                // moves.
+                const std::vector<float>& prevFeat = (k == 1) ? exp.features : lastFeat;
+                if (curFeat == prevFeat) {
+                    if (k == 1) curEmb = emb;
+                } else {
+                    curEmb = m_leagueThisCountry ? m_leagueTrunk.forward(curFeat)
+                                                 : m_trunk.forward(curFeat);
+                }
+                lastFeat = curFeat;
             }
             const std::vector<float>& useEmb = (k == 0) ? emb : curEmb;
             switch (mod) {
