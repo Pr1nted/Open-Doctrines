@@ -80,6 +80,9 @@ GROUPS = [
         # Regex is banned (CONTRIBUTING.md): finds any in Python, JS/TS, shell,
         # workflows, PowerShell, CMake and C++, without using one itself.
         "check_no_regex.py",
+        # Dependabot cannot follow a CMake FetchContent tag, so this moves the
+        # OD_MYGRANT_REF pin to the newest Mygrant tag; bump-mygrant.yml runs it.
+        "bump_mygrant.py",
         # A std::thread in the web build aborts the tab. Every start must be
         # shut out of it at compile time; this reads the #if nesting to check.
         "check_threads.py",
