@@ -1871,6 +1871,45 @@ else()
 endif()
 message(STATUS "Greater Diplomacy translation: ${OD_GDTL_BACKEND}")
 
+# --- Mygrant: OD/GD5 multiplayer compatibility layer (ODMCL) ---
+#
+# A bridge that lets an OD client connect to a GD5 multiplayer server and
+# vice versa, translating orders, province state and protocol framing.
+# The translation core is specified in MicroFahr (.mfahr) with C++ I/O.
+# Skipped on Emscripten (no raw sockets).
+option(OD_ENABLE_ODMCL "Build the OD/GD5 multiplayer compatibility layer (mygrant)" ON)
+
+set(OD_ODMCL_LIBS "")
+set(OD_ODMCL_DEFS "")
+if(OD_ENABLE_ODMCL AND NOT EMSCRIPTEN)
+    set(MYGRANT_BUILD_CLI   OFF CACHE BOOL "" FORCE)
+    set(MYGRANT_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    # Mygrant lives in its own repository (github.com/Pr1nted/mygrant). A checkout beside this one wins, so local work on the bridge
+    # needs no push; otherwise a pinned tag is fetched:
+    #     cmake -B build -DOD_MYGRANT_REF=v0.1.1
+    #     cmake -B build -DOD_MYGRANT_DIR=/path/to/mygrant
+    set(OD_MYGRANT_REF "v0.1.1" CACHE STRING "mygrant git tag to build against")
+    set(OD_MYGRANT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../mygrant" CACHE PATH "mygrant checkout; used when it exists")
+    # The bridge finds Dragoman through this; it is the checkout beside OD.
+    set(DRAGOMAN_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../dragoman" CACHE PATH "" FORCE)
+    if(EXISTS "${OD_MYGRANT_DIR}/CMakeLists.txt")
+        add_subdirectory("${OD_MYGRANT_DIR}" mygrant-build)
+        message(STATUS "  mygrant from ${OD_MYGRANT_DIR}")
+    else()
+        include(FetchContent)
+        FetchContent_Declare(mygrant
+            GIT_REPOSITORY https://github.com/Pr1nted/mygrant.git
+            GIT_TAG        ${OD_MYGRANT_REF})
+        FetchContent_MakeAvailable(mygrant)
+        message(STATUS "  mygrant fetched at ${OD_MYGRANT_REF}")
+    endif()
+    set(OD_ODMCL_LIBS mygrant_bridge)
+    set(OD_ODMCL_DEFS OD_ENABLE_ODMCL=1)
+    message(STATUS "Multiplayer compatibility layer: mygrant (ODMCL)")
+else()
+    message(STATUS "Multiplayer compatibility layer: disabled")
+endif()
+
 message(STATUS "Peer-to-peer fallback: ${OD_P2P_BACKEND}")
 
 # --- libdeflate: deflate, inflate and CRC-32 for saves ---
@@ -2662,6 +2701,11 @@ endif()
 if(OD_GDTL_DEFS)
     target_link_libraries(OpenDoctrines ${OD_GDTL_LIBS})
     target_compile_definitions(OpenDoctrines PRIVATE ${OD_GDTL_DEFS})
+endif()
+
+if(OD_ODMCL_DEFS)
+    target_link_libraries(OpenDoctrines ${OD_ODMCL_LIBS})
+    target_compile_definitions(OpenDoctrines PRIVATE ${OD_ODMCL_DEFS})
 endif()
 
 if(OD_MODS_BACKEND STREQUAL "wamr")
