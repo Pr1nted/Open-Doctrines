@@ -3,7 +3,7 @@
 
 Dependabot has no ecosystem for a CMake FetchContent tag, so
 .github/workflows/bump-mygrant.yml runs this. It prints the new tag when it
-changed the file and nothing when the pin was already current. No regex: the
+changed the file and nothing when the pin was already current or absent. No regex: the
 tag line is found with str.find.
 """
 import subprocess
@@ -42,7 +42,7 @@ def main():
     text = open(path, encoding="utf-8").read()
     i = text.find(KEY)
     if i < 0:
-        sys.exit("no OD_MYGRANT_REF line in " + path)
+        return  # Mygrant is not wired into this tree yet: nothing to move
     start = i + len(KEY)
     end = text.find('"', start)
     current = text[start:end]
