@@ -6969,7 +6969,7 @@ bool Game::chargeUpgrade(int provinceId, const char* type, int countryId, Pendin
     // the whole point: this is the only place a build is created, so it is the
     // only place that has to be right about what one costs and how long it
     // takes -- including for a build that arrived over the network.
-    out = PendingUpgrade{provinceId, type, next, turns};
+    out = PendingUpgrade{provinceId, type, next, turns, true, cost};
     return true;
 }
 

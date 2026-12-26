@@ -1,0 +1,52 @@
+// Mygrant validate — message validation for both OD binary frames and GD5 JSON messages.
+// Rejects malformed input before it reaches the translation core.
+// mfc fahr/validate.mfahr
+
+@MAX_OD_FRAME (16777216)
+@MAX_GD5_FRAME (67108864)
+@MAX_GD5_JOIN_FRAME (16384)
+@MAX_GD5_GUEST_FRAME (8388608)
+@OD_PROTOCOL_VERSION (2)
+@GD5_PROTOCOL_VERSION (1)
+@MAX_PROVINCE_ID (65535)
+
+// Error codes.
+@ERR_NONE (0)
+@ERR_FRAME_TOO_LARGE (1)
+@ERR_FRAME_TOO_SHORT (2)
+@ERR_VERSION_MISMATCH (3)
+@ERR_MISSING_TYPE (4)
+@ERR_PROVINCE_OOB (5)
+@ERR_UNKNOWN_ID (6)
+
+// Validate an OD binary frame header.
+// Returns ERR_NONE on success, an error code otherwise.
+i64 validate_od_frame(i64 in 0..65535 msg_type, i64 length, i64 payload_len) {
+    i64 len = length else { ret ERR_FRAME_TOO_SHORT; };
+    if (len < 0) { ret ERR_FRAME_TOO_SHORT; }
+    if (len > MAX_OD_FRAME) { ret ERR_FRAME_TOO_LARGE; }
+    i64 plen = payload_len else { ret ERR_FRAME_TOO_SHORT; };
+    if (plen < len) { ret ERR_FRAME_TOO_SHORT; }
+    ret ERR_NONE;
+}
+
+// Validate a GD5 JSON message envelope.
+// version and type_len are from the parsed JSON.
+i64 validate_gd5_envelope(i64 version, i64 type_len, i64 frame_len) {
+    i64 ver = version else { ret ERR_VERSION_MISMATCH; };
+    if (ver != GD5_PROTOCOL_VERSION) { ret ERR_VERSION_MISMATCH; }
+    i64 tl = type_len else { ret ERR_MISSING_TYPE; };
+    if (tl == 0) { ret ERR_MISSING_TYPE; }
+    i64 fl = frame_len else { ret ERR_FRAME_TOO_SHORT; };
+    if (fl > MAX_GD5_FRAME) { ret ERR_FRAME_TOO_LARGE; }
+    ret ERR_NONE;
+}
+
+// Check that a province ID is within the valid OD range (0..65535).
+// Returns the ID on success, or -1 on failure.
+i64 validate_od_province_id(i64 id) {
+    i64 v = id else { ret -1; };
+    if (v < 0) { ret -1; }
+    if (v > MAX_PROVINCE_ID) { ret -1; }
+    ret v;
+}

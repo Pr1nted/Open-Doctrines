@@ -1334,6 +1334,12 @@ struct PendingUpgrade {
     std::string type; // "industry", "fortification", "port"
     int targetLevel = 0;
     int turnsRemaining = 0;
+    // Placed since the last turn resolved, and what it cost. Only such an order is
+    // still the player's to take back: a build already under way was paid for and
+    // started, and a resubmission of this turn's orders must not erase it
+    // (mpApplyOrders). Cleared by processUpgrades when the turn resolves.
+    bool  fresh = true;
+    float paid  = 0.0f;
 };
 
 struct PendingSpecialization {

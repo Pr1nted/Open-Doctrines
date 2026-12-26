@@ -1,0 +1,81 @@
+// Mygrant translate — core message type mapping between OD and GD5.
+// Pure translation functions with no I/O. The C++ bridge calls these via FFI.
+// mfc fahr/translate.mfahr
+
+// OD message type IDs (client -> server).
+@OD_HELLO (1)
+@OD_ORDERS (2)
+@OD_READY (3)
+@OD_CHAT (4)
+@OD_PING (5)
+@OD_CLAIM_COUNTRY (6)
+@OD_SWAP_OFFER (7)
+@OD_SWAP_REPLY (8)
+@OD_WITHDRAW (9)
+@OD_MOD_MSG (10)
+@OD_MAIL (13)
+
+// OD message type IDs (server -> client).
+@OD_WELCOME (64)
+@OD_REJECT (65)
+@OD_SNAPSHOT (66)
+@OD_DELTA (67)
+@OD_ROSTER (68)
+@OD_TURN_BEGIN (69)
+@OD_KICK (70)
+@OD_PONG (71)
+@OD_CHAT_FROM (72)
+@OD_LOBBY_STATE (73)
+
+// GD5 message type indices (mapped to strings by the C++ layer).
+@GD5_JOIN (1)
+@GD5_SYNC_DRAFT (2)
+@GD5_SUBMIT (3)
+@GD5_SET_READY (4)
+@GD5_CHAT (5)
+@GD5_SELECT_COUNTRY (6)
+@GD5_UNSUBMIT (7)
+@GD5_KICK (8)
+@GD5_STATE_UPDATE (9)
+@GD5_MAP_BUNDLE (10)
+@GD5_ERROR (11)
+
+// No counterpart.
+@MSG_NONE (0)
+
+// Translate an OD client message type to a GD5 message type index.
+// Returns MSG_NONE for messages with no GD5 counterpart (dropped by the bridge).
+i64 translate_od_to_gd5(i64 in 0..255 od_type) {
+    if (od_type == OD_HELLO) { ret GD5_JOIN; }
+    if (od_type == OD_ORDERS) { ret GD5_SYNC_DRAFT; }
+    if (od_type == OD_READY) { ret GD5_SET_READY; }
+    if (od_type == OD_CHAT) { ret GD5_CHAT; }
+    if (od_type == OD_CLAIM_COUNTRY) { ret GD5_SELECT_COUNTRY; }
+    if (od_type == OD_WITHDRAW) { ret GD5_UNSUBMIT; }
+    if (od_type == OD_MAIL) { ret GD5_CHAT; }
+    ret MSG_NONE;
+}
+
+// Translate a GD5 message type index to an OD message type.
+// Returns MSG_NONE for messages with no OD counterpart.
+i64 translate_gd5_to_od(i64 in 0..255 gd5_type) {
+    if (gd5_type == GD5_JOIN) { ret OD_HELLO; }
+    if (gd5_type == GD5_SYNC_DRAFT) { ret OD_ORDERS; }
+    if (gd5_type == GD5_SUBMIT) { ret OD_READY; }
+    if (gd5_type == GD5_SET_READY) { ret OD_READY; }
+    if (gd5_type == GD5_CHAT) { ret OD_CHAT; }
+    if (gd5_type == GD5_SELECT_COUNTRY) { ret OD_CLAIM_COUNTRY; }
+    if (gd5_type == GD5_UNSUBMIT) { ret OD_WITHDRAW; }
+    if (gd5_type == GD5_KICK) { ret OD_KICK; }
+    ret MSG_NONE;
+}
+
+// Translate a GD5 server message type index to an OD server message type.
+i64 translate_gd5_server_to_od(i64 in 0..255 gd5_type) {
+    if (gd5_type == GD5_STATE_UPDATE) { ret OD_DELTA; }
+    if (gd5_type == GD5_MAP_BUNDLE) { ret OD_SNAPSHOT; }
+    if (gd5_type == GD5_ERROR) { ret OD_REJECT; }
+    if (gd5_type == GD5_KICK) { ret OD_KICK; }
+    if (gd5_type == GD5_CHAT) { ret OD_CHAT_FROM; }
+    ret MSG_NONE;
+}

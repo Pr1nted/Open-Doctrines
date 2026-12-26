@@ -8720,7 +8720,10 @@ void Game::processUpgrades() {
                 if (a != m_provinceAir.end()) a->second.damage = 0.0f;
             }
             it = m_pendingUpgrades.erase(it);
-        } else ++it;
+        } else {
+            it->fresh = false;   // under way now: a resubmission no longer replaces it
+            ++it;
+        }
     }
     // Process pending specializations
     for (auto it = m_pendingSpecializations.begin(); it != m_pendingSpecializations.end(); ) {

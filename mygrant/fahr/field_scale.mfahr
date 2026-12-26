@@ -1,0 +1,88 @@
+// Mygrant field_scale — numeric conversions between OD and GD5 value ranges.
+// Every function clamps its output to the target range.
+// mfc fahr/field_scale.mfahr
+
+@OD_IND_MAX (10)
+@GD5_IND_MIN (1)
+@GD5_IND_MAX (20)
+
+@OD_FORT_MAX (5)
+@GD5_FORT_MIN (1)
+@GD5_FORT_MAX (20)
+
+@OD_COMPASS_MIN (-100)
+@OD_COMPASS_MAX (100)
+@GD5_COMPASS_MIN (-10)
+@GD5_COMPASS_MAX (10)
+
+// Direction: 0 = OD to GD5, 1 = GD5 to OD.
+@OD_TO_GD5 (0)
+@GD5_TO_OD (1)
+
+// Industry level: OD 0-10, GD5 1-20.
+// OD 0 -> GD5 1 (minimum), OD 10 -> GD5 20.
+i64 scale_industry(i64 in 0..255 val, i64 in 0..1 dir) {
+    if (dir == OD_TO_GD5) {
+        i64 r = val * 2 else { ret GD5_IND_MIN; };
+        if (r < GD5_IND_MIN) { ret GD5_IND_MIN; }
+        if (r > GD5_IND_MAX) { ret GD5_IND_MAX; }
+        ret r;
+    }
+    i64 r = val / 2 else { ret 0; };
+    if (r > OD_IND_MAX) { ret OD_IND_MAX; }
+    ret r;
+}
+
+// Fortification level: OD 0-5, GD5 1-20.
+// OD 0 -> GD5 1, OD 5 -> GD5 20.
+i64 scale_fort(i64 in 0..255 val, i64 in 0..1 dir) {
+    if (dir == OD_TO_GD5) {
+        i64 r = val * 4 else { ret GD5_FORT_MIN; };
+        if (r < GD5_FORT_MIN) { ret GD5_FORT_MIN; }
+        if (r > GD5_FORT_MAX) { ret GD5_FORT_MAX; }
+        ret r;
+    }
+    i64 r = val / 4 else { ret 0; };
+    if (r > OD_FORT_MAX) { ret OD_FORT_MAX; }
+    ret r;
+}
+
+// Political compass: OD -100..100, GD5 -10..10.
+i64 scale_compass(i64 val, i64 in 0..1 dir) {
+    i64 v = val else { ret 0; };
+    if (dir == OD_TO_GD5) {
+        i64 r = v / 10 else { ret 0; };
+        if (r < GD5_COMPASS_MIN) { ret GD5_COMPASS_MIN; }
+        if (r > GD5_COMPASS_MAX) { ret GD5_COMPASS_MAX; }
+        ret r;
+    }
+    i64 r = v * 10 else { ret 0; };
+    if (r < OD_COMPASS_MIN) { ret OD_COMPASS_MIN; }
+    if (r > OD_COMPASS_MAX) { ret OD_COMPASS_MAX; }
+    ret r;
+}
+
+// Relations: OD has war(0)/alliance(1)/guarantee(2)/non-aggression(3)/neutral(4).
+// GD5 has war(0)/alliance(1)/neutral(2) only.
+@REL_WAR (0)
+@REL_ALLIANCE (1)
+@REL_GUARANTEE (2)
+@REL_NAP (3)
+@REL_NEUTRAL (4)
+@GD5_REL_WAR (0)
+@GD5_REL_ALLIANCE (1)
+@GD5_REL_NEUTRAL (2)
+
+i64 relation_od_to_gd5(i64 in 0..4 r) {
+    if (r == REL_WAR) { ret GD5_REL_WAR; }
+    if (r == REL_ALLIANCE) { ret GD5_REL_ALLIANCE; }
+    if (r == REL_GUARANTEE) { ret GD5_REL_ALLIANCE; }
+    if (r == REL_NAP) { ret GD5_REL_NEUTRAL; }
+    ret GD5_REL_NEUTRAL;
+}
+
+i64 relation_gd5_to_od(i64 in 0..2 r) {
+    if (r == GD5_REL_WAR) { ret REL_WAR; }
+    if (r == GD5_REL_ALLIANCE) { ret REL_ALLIANCE; }
+    ret REL_NEUTRAL;
+}

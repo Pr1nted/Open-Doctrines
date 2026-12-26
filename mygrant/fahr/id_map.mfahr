@@ -1,0 +1,53 @@
+// Mygrant id_map — bidirectional ID mapping between OD and GD5 province IDs.
+// Loaded from a JSON file at bridge startup; arrays are fixed-size, indexed by ID.
+// mfc fahr/id_map.mfahr
+
+// Maximum province count per game. OD uses u16 (max 65535), GD5 is similar.
+@MAX_PROVINCES (8192)
+@UNMAPPED (-1)
+
+// The map is two flat arrays: od_to_gd5[od_id] = gd5_id, gd5_to_od[gd5_id] = od_id.
+// UNMAPPED means the ID has no counterpart.
+global {
+    i64[MAX_PROVINCES] od_to_gd5;
+    i64[MAX_PROVINCES] gd5_to_od;
+    i64 map_size = 0;
+}
+
+// Clear both arrays to UNMAPPED.
+void id_map_clear() {
+    for (i64 i = 0; i < MAX_PROVINCES; i++) {
+        od_to_gd5[i] = UNMAPPED;
+        gd5_to_od[i] = UNMAPPED;
+    }
+    map_size = 0;
+}
+
+// Insert one mapping pair. Returns 0 on success, -1 on duplicate or out of range.
+i64 id_map_insert(i64 in 0..8191 od_id, i64 in 0..8191 gd5_id) {
+    i64 existing_gd5 = od_to_gd5[od_id] else { ret -1; };
+    if (existing_gd5 != UNMAPPED) { ret -1; }
+    i64 existing_od = gd5_to_od[gd5_id] else { ret -1; };
+    if (existing_od != UNMAPPED) { ret -1; }
+    od_to_gd5[od_id] = gd5_id;
+    gd5_to_od[gd5_id] = od_id;
+    i64 sz = map_size else { ret -1; };
+    map_size = sz + 1;
+    ret 0;
+}
+
+// Look up an OD province ID -> GD5 province ID. Returns UNMAPPED if not found.
+i64 lookup_od_to_gd5(i64 id) {
+    i64 v = id else { ret UNMAPPED; };
+    if (v < 0 or v >= MAX_PROVINCES) { ret UNMAPPED; }
+    i64 result = od_to_gd5[v] else { ret UNMAPPED; };
+    ret result;
+}
+
+// Look up a GD5 province ID -> OD province ID. Returns UNMAPPED if not found.
+i64 lookup_gd5_to_od(i64 id) {
+    i64 v = id else { ret UNMAPPED; };
+    if (v < 0 or v >= MAX_PROVINCES) { ret UNMAPPED; }
+    i64 result = gd5_to_od[v] else { ret UNMAPPED; };
+    ret result;
+}

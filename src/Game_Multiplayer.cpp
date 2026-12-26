@@ -1454,6 +1454,54 @@ void Game::drawMultiplayerMenuBody() {
             // Open BEFORE this frame's lobby was drawn. The click that opens
             // the picker must not also be the picker's first click: the
             // "Choose a country" button lies over the picker's own map, so
+    // Auto-start for OD_MP_HOST: once the world is loaded and we are in the
+    // lobby, start the game after a short delay so peers can connect.
+    // OD_MP_WAIT=1: wait until at least one non-host peer has claimed a
+    // country before starting the countdown (for bridge/cross-play).
+    if (m_mpPage == MpPage::Lobby && m_netHost &&
+        m_netHost->phase() == NetHost::Phase::Live && std::getenv("OD_MP_HOST")) {
+        static int autoStartFrames = -1;
+        // OD_MP_COUNTRY=<country id>: seat the host's own player before the
+        // game starts, so a local test game has a human on each side.
+        static bool hostSeated = false;
+        if (!hostSeated) {
+            hostSeated = true;
+            const char* want = std::getenv("OD_MP_COUNTRY");
+            if (want && want[0]) {
+                mpPickCountry((uint16_t)std::atoi(want));
+                std::printf("[OD] Host seated as country %s\n", want);
+            }
+        }
+        const bool waitForPeer = std::getenv("OD_MP_WAIT") != nullptr;
+        if (waitForPeer && autoStartFrames < 0) {
+            bool anyPicked = false;
+            const uint16_t hostPeer = m_netHost->lobby().hostPeerId();
+            for (const auto& m : m_netHost->lobby().members()) {
+                if (m.peerId != hostPeer && m.countryId != 0 && !m.spectator)
+                    anyPicked = true;
+            }
+            if (!anyPicked) {
+                static int waitLog = 0;
+                if (waitLog++ % 300 == 0)
+                    std::printf("[OD] Waiting for a peer to pick a country...\n");
+            } else {
+                autoStartFrames = 180;  // ~3 seconds after pick
+                std::printf("[OD] Peer picked a country, auto-start in ~3 s\n");
+            }
+        } else if (!waitForPeer && autoStartFrames < 0) {
+            autoStartFrames = 300;   // ~5 seconds at 60 fps
+            std::printf("[OD] Auto-start in ~5 seconds...\n");
+        }
+        if (autoStartFrames > 0) --autoStartFrames;
+        if (autoStartFrames == 0) {
+            autoStartFrames = -2;    // only once
+            std::printf("[OD] Auto-starting game\n");
+            std::string why;
+            if (!mpHostStartGame(true, why))
+                std::fprintf(stderr, "[OD] Auto-start failed: %s\n", why.c_str());
+        }
+    }
+
             // that same press landed inside it and the picker shut at once.
             const bool pickerWasOpen = m_mpPickingCountry;
             drawMpLobby(mouse, under);
@@ -4395,7 +4443,18 @@ void Game::mpApplyOrders(int countryId, const std::vector<uint8_t>& payload) {
     auto dropOwned = [&](auto& vec, auto pred) {
         vec.erase(std::remove_if(vec.begin(), vec.end(), pred), vec.end());
     };
-    dropOwned(m_pendingUpgrades,       [&](const auto& o){ return ownsProvince(o.provinceId); });
+    // Only orders placed THIS turn are replaced, and their price goes back with
+    // them (the re-queue below charges again). A build already under way is
+    // neither: it was paid for and started, and a resubmission is not a reason
+    // to lose it -- which is what it was, silently, for every multi-turn build.
+    {
+        auto cit = m_countries.getAll().find(countryId);
+        dropOwned(m_pendingUpgrades, [&](const auto& o){
+            if (!o.fresh || !ownsProvince(o.provinceId)) return false;
+            if (cit != m_countries.getAll().end()) cit->second.treasury += o.paid;
+            return true;
+        });
+    }
     dropOwned(m_pendingSpecializations,[&](const auto& o){ return ownsProvince(o.provinceId); });
     dropOwned(m_pendingRecruitments,   [&](const auto& o){ return ownsProvince(o.provinceId); });
     dropOwned(m_pendingMoveOrders,     [&](const auto& o){ return o.countryId == countryId; });
