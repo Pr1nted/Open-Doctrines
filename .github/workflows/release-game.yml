@@ -325,6 +325,36 @@ jobs:
           echo "translation layer found in:"
           echo "$found"
 
+      # The OD/GD5 bridge, and specifically that DRAGOMAN IS WIRED TO IT.
+      #
+      # A different question from the check above. The in-tree Mygrant looked
+      # for dragoman at a sibling checkout that exists on a developer's disk and
+      # never on a runner; CMake said so at STATUS level and the build shipped
+      # the bridge with MYGRANT_HAS_DRAGOMAN=0. It connected to a GD5 host and
+      # then failed with "you don't have this map", because converting the
+      # host's map is the one thing it is for. Mygrant v0.2.x prefers the
+      # embedding game's `dragoman` target, but nothing stopped that coming back.
+      #
+      # So the sentinel comes from inside `#if MYGRANT_HAS_DRAGOMAN`.
+      # "[ODMCL]" would not do: that prefix is in the bridge's own logging and
+      # survives with conversion compiled out. "mygrant_bridge.odmap" is the
+      # file the conversion writes and mpResolveMap then looks for -- on-disk
+      # behaviour shared by two sides, so it cannot be renamed quietly.
+      - name: The packaged copy can convert a GD5 map
+        shell: bash
+        run: |
+          set -e
+          found=$(LC_ALL=C grep -rlaF "mygrant_bridge.odmap" "dist/${{ matrix.artifact }}" 2>/dev/null | head -3 || true)
+          if [ -z "$found" ]; then
+            echo "::error title=GD5 bridge cannot convert maps in ${{ matrix.artifact }}::This \
+            build has the bridge without dragoman wired to it, so joining a GD5 \
+            host would connect and then fail with \"you don't have this map\". \
+            Check that OD_ENABLE_GDTL is ON (Mygrant reuses its dragoman target)."
+            exit 1
+          fi
+          echo "GD5 map conversion is wired in:"
+          echo "$found"
+
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
