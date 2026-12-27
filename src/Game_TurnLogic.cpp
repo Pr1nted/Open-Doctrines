@@ -532,6 +532,10 @@ void Game::resolveTurnCore(const std::function<void(float, const char*)>& progre
         if (cid == UNC_CID || cid == BLC_CID || cid == SPC_CID) continue;
         turnCids.push_back(cid);
     }
+    // OD_AI_SIMULTANEOUS=1 (experimental): every country decides from the same
+    // world before any of it resolves. See decideSimultaneously.
+    static const bool simultaneous = OD_ENV("OD_AI_SIMULTANEOUS") != nullptr;
+    if (simultaneous) decideSimultaneously(turnCids);
     for (int cid : turnCids) {
         if (!m_countries.getCountry(cid)) continue; // eliminated mid-turn
         processCountryTurn(cid);
@@ -1177,27 +1181,115 @@ void Game::processTurn() {
 }
 
 // === processCountryTurn ===
-void Game::processCountryTurn(int countryId) {
-    if (countryId <= 0 || countryId == SPC_CID || countryId == UNC_CID || countryId == BLC_CID) return;
-    auto pt0 = std::chrono::steady_clock::now();
-    processEconomy(countryId);
-    // AI countries think AFTER their economy resolves (fresh treasury) and
-    // BEFORE order execution, so orders enqueued here fire this same turn.
-    // Research progresses AFTER the AI's snapshot: a node completed here is
-    // then visible as a delta in the learning step — progressing before the
-    // snapshot made every completion invisible (and unrewarded, and uncounted).
-    //
-    // Its orders go through an OrderSink. The immediate one applies each to
-    // the m_pending* queues as it is issued, which is exactly what the
-    // executors' own push_backs did -- see src/sim/Order.h.
+struct Game::SimulHold {
+    std::map<int, sim::BufferedOrderSink> sinks;
+};
+
+// AI countries think AFTER their economy resolves (fresh treasury) and
+// BEFORE order execution, so orders enqueued here fire this same turn.
+// Research progresses AFTER the AI's snapshot: a node completed here is
+// then visible as a delta in the learning step — progressing before the
+// snapshot made every completion invisible (and unrewarded, and uncounted).
+//
+// Its orders go through an OrderSink. The immediate one applies each to
+// the m_pending* queues as it is issued, which is exactly what the
+// executors' own push_backs did -- see src/sim/Order.h.
+void Game::decideCountry(int countryId) {
     if (m_ai && !humanHolds(countryId)) {
         // The surrogate advisor fills this country's steering just before it
         // decides, so llmIntentFor returns it on the same path the real advisor
         // uses. Off by default -- a run without OD_AI_SURROGATE never calls this
         // and m_llmIntent stays untouched, so play is byte-identical.
         if (aiSurrogateEnabled()) computeSurrogateIntent(countryId);
-        sim::ImmediateOrderSink orders(this);
-        static_cast<AIPlayer*>(m_ai)->takeTurn(countryId, orders);
+        // OD_AI_BUFFERED_SINK=1 holds the orders until the country has
+        // decided and applies them then. It must play exactly as the immediate
+        // sink does; where it does not, a read or edit of a queue bypasses the
+        // sink, which is what parallel decisions would trip over.
+        static const bool buffered = OD_ENV("OD_AI_BUFFERED_SINK") != nullptr;
+        // OD_AI_ORDER_TRACE=1 prints every order each country issues, in issue
+        // order and byte-encoded, so a buffered run and an immediate one can
+        // be diffed to the first decision that differs.
+        static const bool orderTrace = OD_ENV("OD_AI_ORDER_TRACE") != nullptr;
+        if (orderTrace) {
+            struct Tee final : sim::OrderSink {
+                sim::OrderSink* inner; int cid;
+                void issue(sim::Order o) override {
+                    std::vector<uint8_t> bytes;
+                    sim::encodeOrder(o, bytes);
+                    printf("[ORD] cid=%d ", cid);
+                    for (uint8_t b : bytes) printf("%02x", b);
+                    printf("\n");
+                    inner->issue(std::move(o));
+                }
+                const std::vector<sim::Order>* buffered() const override { return inner->buffered(); }
+                void retract(bool (*pred)(const sim::Order&, int), int arg) override {
+                    printf("[ORD] cid=%d retract %d\n", cid, arg);
+                    inner->retract(pred, arg);
+                }
+            };
+            sim::BufferedOrderSink buf;
+            sim::ImmediateOrderSink imm(this);
+            Tee tee;
+            tee.inner = buffered ? static_cast<sim::OrderSink*>(&buf) : &imm;
+            tee.cid = countryId;
+            printf("[ORD] cid=%d begin\n", countryId);
+            if (buffered) sim::t_decisionSink = &buf;
+            static_cast<AIPlayer*>(m_ai)->takeTurn(countryId, tee);
+            sim::t_decisionSink = nullptr;
+            if (buffered) buf.flush(*this);
+        } else if (buffered) {
+            sim::BufferedOrderSink orders;
+            sim::t_decisionSink = &orders;
+            static_cast<AIPlayer*>(m_ai)->takeTurn(countryId, orders);
+            sim::t_decisionSink = nullptr;
+            orders.flush(*this);
+        } else {
+            sim::ImmediateOrderSink orders(this);
+            static_cast<AIPlayer*>(m_ai)->takeTurn(countryId, orders);
+        }
+    }
+}
+
+// Phase A of a simultaneous turn: every country's economy, then its decision,
+// orders held until phase B applies them in id order. Still single-threaded and
+// in id order, so the pile-on cap -- which deliberately counts declarations
+// queued earlier THIS turn, because that is when the herd forms -- reads the
+// live queue as it always has. Threads need diplomacy through the sink and the
+// cap applied when declarations are applied; see docs/ai/REWORK_PLAN.md.
+void Game::decideSimultaneously(const std::vector<int>& cids) {
+    if (!m_simulHold) m_simulHold = std::make_shared<SimulHold>();
+    m_simulHold->sinks.clear();
+    for (int cid : cids) {
+        if (!m_countries.getCountry(cid)) continue;
+        if (cid <= 0 || cid == SPC_CID || cid == UNC_CID || cid == BLC_CID) continue;
+        processEconomy(cid);
+        sim::BufferedOrderSink& orders = m_simulHold->sinks[cid];
+        if (m_ai && !humanHolds(cid)) {
+            if (aiSurrogateEnabled()) computeSurrogateIntent(cid);
+            sim::t_decisionSink = &orders;
+            static_cast<AIPlayer*>(m_ai)->takeTurn(cid, orders);
+            sim::t_decisionSink = nullptr;
+        }
+    }
+}
+
+void Game::processCountryTurn(int countryId) {
+    if (countryId <= 0 || countryId == SPC_CID || countryId == UNC_CID || countryId == BLC_CID) return;
+    auto pt0 = std::chrono::steady_clock::now();
+    // A country decided in phase A (decideSimultaneously) has its economy run
+    // and its orders held already: apply them, in id order, and resolve.
+    bool held = false;
+    if (m_simulHold) {
+        auto it = m_simulHold->sinks.find(countryId);
+        if (it != m_simulHold->sinks.end()) {
+            it->second.flush(*this);
+            m_simulHold->sinks.erase(it);
+            held = true;
+        }
+    }
+    if (!held) {
+        processEconomy(countryId);
+        decideCountry(countryId);
     }
     // A remote human's research still advances here: their orders set what
     // is active, and only the local player's runs through addResearchPoints.
@@ -3514,9 +3606,13 @@ long long Game::availableManpower(int provinceId) const {
     long long pool = it == m_provincePopulations.end() ? 0 : it->second;
     // What the ORDERS will actually spend, which is soldiers x their kind. An
     // order for mechanised has already claimed four times its own size.
-    for (const auto& r : m_pendingRecruitments)
+    auto spend = [&](const PendingRecruitment& r) {
         if (r.provinceId == provinceId)
             pool -= (long long)std::llround((double)r.count * (double)troopCost(r.type).manpower);
+    };
+    for (const auto& r : m_pendingRecruitments) spend(r);
+    // And what an AI decision has ordered but a buffering sink not yet applied.
+    sim::forEachBuffered<PendingRecruitment>(spend);
     return std::max(0LL, pool);
 }
 

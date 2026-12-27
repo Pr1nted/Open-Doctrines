@@ -196,8 +196,7 @@ bool AISystem::industryBuyAt(int cid, int pid, int& outLevel, float& outCost) co
     const int lvl = ind != g.m_provinceIndustry.end() ? ind->second.level : 0;
     if (lvl >= industryCap(cid)) return false;
     if (lvl >= g.provinceIndustryCapacity(pid)) return false;
-    for (const auto& pu : g.m_pendingUpgrades)
-        if (pu.provinceId == pid && pu.type == "industry") return false;
+    if (pendingAny(g.m_pendingUpgrades, [&](const auto& pu) { return pu.provinceId == pid && pu.type == "industry"; })) return false;
     const int next = lvl + 1;
     if (next > IND_MAX_LEVEL) return false;
     outLevel = next;
@@ -228,8 +227,7 @@ bool AISystem::nextIndustryBuy(int cid, int& outPid, int& outLevel,
         // -- is skipped rather than treated as an error or clamped down.
         if (lvl >= g.provinceIndustryCapacity(pid)) continue;
         bool pending = false;
-        for (const auto& pu : g.m_pendingUpgrades)
-            if (pu.provinceId == pid && pu.type == "industry") { pending = true; break; }
+        if (pendingAny(g.m_pendingUpgrades, [&](const auto& pu) { return pu.provinceId == pid && pu.type == "industry"; })) { pending = true; }
         if (pending) continue;
         auto pop = g.m_provincePopulations.find(pid);
         const long long people = pop != g.m_provincePopulations.end() ? pop->second : 0;
@@ -264,8 +262,7 @@ bool AISystem::nextSpecBuy(int cid, int& outPid, const char*& outRes,
         if (ind == g.m_provinceIndustry.end() || ind->second.level < 1) continue;
         if (!ind->second.specialization.empty()) continue;
         bool pending = false;
-        for (const auto& ps : g.m_pendingSpecializations)
-            if (ps.provinceId == pid) { pending = true; break; }
+        if (pendingAny(g.m_pendingSpecializations, [&](const auto& ps) { return ps.provinceId == pid; })) { pending = true; }
         if (pending) continue;
         const char* best = g.bestSpecializationFor(pid);
         if (!best) continue;
@@ -517,8 +514,7 @@ bool AISystem::bestEmbarkPort(int cid, int& outPid, int& outGarrison) const {
         const int myBody = g.seaBodyOfPort(pid);
         if (myBody < 0 || !hostileBodies.count(myBody)) { pwhy(0); continue; }  // wrong ocean
         bool pending = false;
-        for (const auto& pe : g.m_pendingEmbarkations)
-            if (pe.provinceId == pid) { pending = true; break; }
+        if (pendingAny(g.m_pendingEmbarkations, [&](const auto& pe) { return pe.provinceId == pid; })) { pending = true; }
         if (pending) { pwhy(1); continue; }   // already loading here
         // 3. Never from a province under threat: hostile troops on any
         //    neighbouring province means this garrison is the defence.
@@ -976,8 +972,7 @@ bool AISystem::stageAvailable(int cid) const {
         // The executor's own floor: not worth splitting a token garrison.
         if (garrisonOf(st.fromPid) < 500) continue;
         bool busy = false;
-        for (const auto& mo : g.m_pendingMoveOrders)
-            if (mo.fromProvince == st.fromPid && mo.countryId == cid) { busy = true; break; }
+        if (pendingAny(g.m_pendingMoveOrders, [&](const auto& mo) { return mo.fromProvince == st.fromPid && mo.countryId == cid; })) { busy = true; }
         if (!busy) return true;
     }
     return false;
@@ -1062,8 +1057,7 @@ bool AISystem::navyMoveAvailable(int cid) const {
     // rather than cached: it is the one thing that changes inside a turn.
     for (int idx : ships) {
         bool busy = false;
-        for (const auto& mo : m_g->m_pendingShipMoveOrders)
-            if (mo.shipIndex == idx) { busy = true; break; }
+        if (pendingAny(m_g->m_pendingShipMoveOrders, [&](const auto& mo) { return mo.shipIndex == idx; })) { busy = true; }
         if (!busy) return true;
     }
     return false;
@@ -1166,8 +1160,8 @@ bool AISystem::attackAvailable(int cid) const {
     // spoken for -- the executor's own first test. Re-derived rather than
     // cached: this is the one thing that changes inside a turn.
     std::unordered_set<int> preOrdered;
-    for (const auto& mo : m_g->m_pendingMoveOrders)
-        if (mo.countryId == cid) preOrdered.insert(mo.fromProvince);
+    pendingEach(m_g->m_pendingMoveOrders, [&](const auto& mo) {
+        if (mo.countryId == cid) preOrdered.insert(mo.fromProvince); });
     for (const AttackCandidate& ch : cands)
         if (!preOrdered.count(ch.fromPid)) return true;
     return false;
@@ -1207,8 +1201,7 @@ const AISystem::PactTargets& AISystem::pactTargets(int cid) const {
         if (!ec || ec->isoA3.empty()) continue;
         if (claimTargets.count(fr.enemyCid) || !diploReady(cid, fr.enemyCid)) continue;
         bool pendingReq = false;
-        for (const auto& da : g.m_pendingDiplomaticActions)
-            if (da.sourceIso == c->isoA3 && da.targetIso == ec->isoA3) { pendingReq = true; break; }
+        if (pendingAny(g.m_pendingDiplomaticActions, [&](const auto& da) { return da.sourceIso == c->isoA3 && da.targetIso == ec->isoA3; })) { pendingReq = true; }
         if (pendingReq) continue;
 
         bool war = false, allied = false, nap = false, guar = false;
@@ -1250,8 +1243,7 @@ bool AISystem::nextPortBuy(int cid, int& outPid, float& outCost) const {
         const Province* p = g.m_provinces.getProvinceById(pid);
         if (!p || p->countryId != cid || port.level >= cap) continue;
         bool pending = false;
-        for (const auto& pu : g.m_pendingUpgrades)
-            if (pu.provinceId == pid && pu.type == "port") { pending = true; break; }
+        if (pendingAny(g.m_pendingUpgrades, [&](const auto& pu) { return pu.provinceId == pid && pu.type == "port"; })) { pending = true; }
         if (pending) continue;
         found.pid = pid;
         found.cost = 60.0f * (float)(port.level + 1);
@@ -6771,8 +6763,7 @@ std::string AISystem::execEconomy(int cid, int action) {
                 int fl = ind != g.m_provinceIndustry.end() ? ind->second.fortification : 0;
                 if (fl >= cap) continue;
                 bool pending = false;
-                for (auto& pu : g.m_pendingUpgrades)
-                    if (pu.provinceId == fr.pid && pu.type == "fortification") { pending = true; break; }
+                if (pendingAny(g.m_pendingUpgrades, [&](const auto& pu) { return pu.provinceId == fr.pid && pu.type == "fortification"; })) { pending = true; }
                 if (pending) continue;
                 double threat = (double)m_stats[fr.enemyCid].army / (1.0 + fl);
                 if (threat > bestScore) { bestScore = threat; bestLvl = fl; bestPid = fr.pid; }
@@ -7208,8 +7199,7 @@ std::string AISystem::execPolitics(int cid, int action) {
                 if (war || already || claimTargets.count(fr.enemyCid) ||
                     !diploReady(cid, fr.enemyCid)) continue;
                 bool pendingReq = false;
-                for (auto& da : g.m_pendingDiplomaticActions)
-                    if (da.sourceIso == c->isoA3 && da.targetIso == ec->isoA3) { pendingReq = true; break; }
+                if (pendingAny(g.m_pendingDiplomaticActions, [&](const auto& da) { return da.sourceIso == c->isoA3 && da.targetIso == ec->isoA3; })) { pendingReq = true; }
                 if (pendingReq) continue;
                 long long ea = m_stats[fr.enemyCid].army;
                 // WORTH HAVING, AND LIKELY TO AGREE.
@@ -7486,8 +7476,7 @@ std::string AISystem::execPolitics(int cid, int action) {
                 }
                 if (!diploReady(cid, tcid)) continue;
                 bool pendingReq = false;
-                for (auto& da : g.m_pendingDiplomaticActions)
-                    if (da.sourceIso == c->isoA3 && da.targetIso == ec->isoA3) { pendingReq = true; break; }
+                if (pendingAny(g.m_pendingDiplomaticActions, [&](const auto& da) { return da.sourceIso == c->isoA3 && da.targetIso == ec->isoA3; })) { pendingReq = true; }
                 if (pendingReq) continue;
 
                 // THE ASK, built inside the budget rather than trimmed to fit
@@ -8095,8 +8084,8 @@ std::string AISystem::execWar(int cid, int action) {
             // province against its own second prong -- so the set is taken once,
             // before anything is queued.
             std::unordered_set<int> preOrdered;
-            for (auto& mo : g.m_pendingMoveOrders)
-                if (mo.countryId == cid) preOrdered.insert(mo.fromProvince);
+            pendingEach(g.m_pendingMoveOrders, [&](const auto& mo) {
+                if (mo.countryId == cid) preOrdered.insert(mo.fromProvince); });
             const AttackCandidate* first = nullptr;
             for (int idx : order) {
                 // OD_ATTACK_ORDERS sweeps the cap. Journal 456 measured it
@@ -8441,8 +8430,7 @@ std::string AISystem::execWar(int cid, int action) {
                                      ? g.m_provinceCountryLookup[nid] : 0;
                     if (nOwner != fr.enemyCid) continue;
                     bool pending = false;
-                    for (auto& ao : g.m_pendingArtilleryOrders)
-                        if (ao.fromProvince == fr.pid) { pending = true; break; }
+                    if (pendingAny(g.m_pendingArtilleryOrders, [&](const auto& ao) { return ao.fromProvince == fr.pid; })) { pending = true; }
                     if (pending) continue;
                     c.treasury -= usePrice.money;
                     g.payWarMaterials(cid, usePrice);
@@ -8460,9 +8448,7 @@ std::string AISystem::execWar(int cid, int action) {
                     int ocid = g.cidForIso(iso);
                     if (ocid < 0 || !diploReady(cid, ocid)) continue;
                     bool pendingReq = false;
-                    for (auto& da : g.m_pendingDiplomaticActions)
-                        if (da.sourceIso == c.isoA3 && da.targetIso == iso &&
-                            da.action == "request_ceasefire") { pendingReq = true; break; }
+                    if (pendingAny(g.m_pendingDiplomaticActions, [&](const auto& da) { return da.sourceIso == c.isoA3 && da.targetIso == iso && da.action == "request_ceasefire"; })) { pendingReq = true; }
                     if (pendingReq) continue;
                     long long ea = m_stats[ocid].army;
                     if (ea > targetArmy) { targetArmy = ea; target = ocid; }
@@ -8618,8 +8604,7 @@ std::string AISystem::execWar(int cid, int action) {
                 long long mine = garrisonOf(s.fromPid, cid);
                 if (mine < 500) continue; // not worth splitting a token garrison
                 bool busy = false;
-                for (auto& mo : g.m_pendingMoveOrders)
-                    if (mo.fromProvince == s.fromPid && mo.countryId == cid) { busy = true; break; }
+                if (pendingAny(g.m_pendingMoveOrders, [&](const auto& mo) { return mo.fromProvince == s.fromPid && mo.countryId == cid; })) { busy = true; }
                 if (busy) continue;
                 // Weight by the enemy force this staging point actually faces:
                 // parking an army on a quiet allied border helps nobody.
@@ -8726,8 +8711,7 @@ bool AISystem::reinforceProvince(int cid, int dstPid, long long want) {
             if (gsz > srcG) { srcG = gsz; srcPid = nid; }
         }
         if (srcPid < 0 || srcG < 200) return false;
-        for (auto& mo : g.m_pendingMoveOrders)
-            if (mo.fromProvince == srcPid && mo.countryId == cid) return false;
+        if (pendingAny(g.m_pendingMoveOrders, [&](const auto& mo) { return mo.fromProvince == srcPid && mo.countryId == cid; })) return false;
     } else {
         std::vector<std::pair<long long, int>> srcs;
         for (int nid : nIt->second) {
@@ -8741,8 +8725,7 @@ bool AISystem::reinforceProvince(int cid, int dstPid, long long want) {
                          [](const auto& a, const auto& b) { return a.first > b.first; });
         for (const auto& [gsz, nid] : srcs) {
             bool ordered = false;
-            for (auto& mo : g.m_pendingMoveOrders)
-                if (mo.fromProvince == nid && mo.countryId == cid) { ordered = true; break; }
+            if (pendingAny(g.m_pendingMoveOrders, [&](const auto& mo) { return mo.fromProvince == nid && mo.countryId == cid; })) { ordered = true; }
             if (ordered) continue;
             srcPid = nid; srcG = gsz; break;
         }
@@ -8931,8 +8914,7 @@ void AISystem::redeployReflex(int cid) {
         long long here = garrisonOf(pid);
         if (here < 400) continue;               // not worth splitting further
         bool busy = false;
-        for (auto& mo : g.m_pendingMoveOrders)
-            if (mo.fromProvince == pid && mo.countryId == cid) { busy = true; break; }
+        if (pendingAny(g.m_pendingMoveOrders, [&](const auto& mo) { return mo.fromProvince == pid && mo.countryId == cid; })) { busy = true; }
         if (busy) continue;
         // Step toward the border: any neighbour of ours strictly closer to it.
         int best = -1, bestDepth = dIt->second;
@@ -9010,8 +8992,7 @@ void AISystem::fortifyReflex(int cid) {
         int fl = ind != g.m_provinceIndustry.end() ? ind->second.fortification : 0;
         if (fl >= cap) continue;
         bool pending = false;
-        for (auto& pu : g.m_pendingUpgrades)
-            if (pu.provinceId == fr.pid && pu.type == "fortification") { pending = true; break; }
+        if (pendingAny(g.m_pendingUpgrades, [&](const auto& pu) { return pu.provinceId == fr.pid && pu.type == "fortification"; })) { pending = true; }
         if (pending) continue;
         double threat = (double)m_stats[fr.enemyCid].army / (1.0 + fl);
         if (threat > bestScore) { bestScore = threat; bestLvl = fl; bestPid = fr.pid; }
@@ -9230,8 +9211,7 @@ void AISystem::austerityReflex(int cid) {
             const float cost = shipUpkeep(s.type, s.crew);
             if (cost <= bestCost) continue;
             bool queued = false;
-            for (auto& ss : g.m_pendingScrapShips)
-                if (ss.shipIndex == (int)i) { queued = true; break; }
+            if (pendingAny(g.m_pendingScrapShips, [&](const auto& ss) { return ss.shipIndex == (int)i; })) { queued = true; }
             if (queued) continue;
             bestCost = cost; bestIdx = (int)i;
         }
@@ -9686,9 +9666,7 @@ void AISystem::peaceReflex(int cid) {
         if (ocid < 0 || ocid == camp->targetCountry) continue;   // not the war we chose
         if (!diploReady(cid, ocid)) continue;
         bool pending = false;
-        for (const auto& da : g.m_pendingDiplomaticActions)
-            if (da.sourceIso == c->isoA3 && da.targetIso == iso &&
-                da.action == "request_ceasefire") { pending = true; break; }
+        if (pendingAny(g.m_pendingDiplomaticActions, [&](const auto& da) { return da.sourceIso == c->isoA3 && da.targetIso == iso && da.action == "request_ceasefire"; })) { pending = true; }
         if (pending) continue;
         const long long army = m_stats.count(ocid) ? m_stats[ocid].army : 0;
         if (best < 0 || army < best) { best = army; target = ocid; }
@@ -9733,8 +9711,8 @@ void AISystem::colonizeReflex(int cid) {
         return n;
     };
     std::unordered_set<int> busy;
-    for (const auto& mo : g.m_pendingMoveOrders)
-        if (mo.countryId == cid) busy.insert(mo.fromProvince);
+    pendingEach(g.m_pendingMoveOrders, [&](const auto& mo) {
+        if (mo.countryId == cid) busy.insert(mo.fromProvince); });
     const auto& allProv = g.m_provinces.getAllProvinces();
     for (int pid : g.provincesOf(cid)) {
         if (busy.count(pid)) continue;
@@ -10133,9 +10111,12 @@ void AISystem::amphibiousReflex(int cid) {
     // Is this hull already under way to that port? See the note at the
     // re-order below: leaving a voyage alone is what lets it finish.
     auto sailingTo = [&](size_t shipIdx, int pid) {
-        for (const auto& mo : g.m_pendingShipMoveOrders)
-            if (mo.shipIndex == (int)shipIdx) return mo.destProvince == pid;
-        return false;
+        // The FIRST order for this ship decides, queue before buffer -- the
+        // order they would sit in once the buffer is applied.
+        bool found = false, there = false;
+        pendingEach(g.m_pendingShipMoveOrders, [&](const auto& mo) {
+            if (!found && mo.shipIndex == (int)shipIdx) { found = true; there = mo.destProvince == pid; } });
+        return there;
     };
 
     // ── "CREW <= 0" IS A TYPE TEST, NOT AN EMPTINESS TEST ──
@@ -10172,8 +10153,7 @@ void AISystem::amphibiousReflex(int cid) {
         if (s.countryId != cid || s.crew <= 0) continue;   // = loaded boats only
         const double LAND_RANGE = g.shipMaxRangeDeg(s);
         bool busy = false;
-        for (auto& dd : g.m_pendingShipDisembarks)
-            if (dd.shipIndex == (int)i) { busy = true; break; }
+        if (pendingAny(g.m_pendingShipDisembarks, [&](const auto& dd) { return dd.shipIndex == (int)i; })) { busy = true; }
         if (busy) continue;
 
         // ── TWO DISTANCES, BECAUSE THERE ARE TWO QUESTIONS ──
@@ -10278,8 +10258,7 @@ void AISystem::amphibiousReflex(int cid) {
         // of the fleet, the landing test and the sailing target disagree.
         {
             bool underOrders = false;
-            for (const auto& mo : g.m_pendingShipMoveOrders)
-                if (mo.shipIndex == (int)i) { underOrders = true; break; }
+            if (pendingAny(g.m_pendingShipMoveOrders, [&](const auto& mo) { return mo.shipIndex == (int)i; })) { underOrders = true; }
             if (!underOrders) statsFor(cid).boatsParkedOutOfRange++;
             else               statsFor(cid).boatsSailing++;
             // OD_BOAT_TRACE=1: one line per loaded boat per turn, the
@@ -10296,6 +10275,14 @@ void AISystem::amphibiousReflex(int cid) {
             if (it->shipIndex == (int)i) it = g.m_pendingShipMoveOrders.erase(it);
             else ++it;
         }
+        // And a voyage issued earlier this turn that a buffering sink still
+        // holds. Old queue, then the rest of the buffer, then the new order:
+        // the same sequence the immediate sink leaves behind.
+        if (m_orderSink)
+            m_orderSink->retract([](const sim::Order& o, int ship) {
+                const PendingShipMoveOrder* m = std::get_if<PendingShipMoveOrder>(&o);
+                return m && m->shipIndex == ship;
+            }, (int)i);
         PendingShipMoveOrder ord;
         ord.shipIndex = (int)i;
         ord.destLon = enemyLon; ord.destLat = enemyLat;
@@ -10412,8 +10399,7 @@ std::string AISystem::execNavy(int cid, int action) {
                 auto& s = g.m_ships[i];
                 if (s.countryId != cid) continue;
                 bool busy = false;
-                for (auto& mo : g.m_pendingShipMoveOrders)
-                    if (mo.shipIndex == (int)i) { busy = true; break; }
+                if (pendingAny(g.m_pendingShipMoveOrders, [&](const auto& mo) { return mo.shipIndex == (int)i; })) { busy = true; }
                 if (busy) continue;
                 int tp; double tLon, tLat;
                 // At war, steam at the enemy. In peacetime the fleet used to
@@ -10543,8 +10529,7 @@ std::string AISystem::execNavy(int cid, int action) {
                 // read as an emptiness rate; it is the warship share.
                 if (s.countryId != cid || s.crew <= 0) continue;
                 bool busy = false;
-                for (auto& dd : g.m_pendingShipDisembarks)
-                    if (dd.shipIndex == (int)i) { busy = true; break; }
+                if (pendingAny(g.m_pendingShipDisembarks, [&](const auto& dd) { return dd.shipIndex == (int)i; })) { busy = true; }
                 if (landWhy && busy) ++s_landWhy[2];
                 if (busy) continue;
                 if (landWhy) ++s_landWhy[3];
@@ -10772,8 +10757,7 @@ std::string AISystem::execNavy(int cid, int action) {
                 float cost = shipUpkeep(s.type, s.crew);   // BuildCosts.h, not a copy
                 if (cost <= 0.0f) continue;
                 bool queued = false;
-                for (auto& ss : g.m_pendingScrapShips)
-                    if (ss.shipIndex == (int)i) { queued = true; break; }
+                if (pendingAny(g.m_pendingScrapShips, [&](const auto& ss) { return ss.shipIndex == (int)i; })) { queued = true; }
                 if (queued) continue;
                 // Idleness: distance to the nearest shore we are fighting on.
                 // With no war on, every ship is equally idle and the tie is
@@ -10811,8 +10795,7 @@ std::string AISystem::execNavy(int cid, int action) {
                 const auto& mine = g.m_ships[i];
                 if (mine.countryId != cid || mine.type == "boat") continue;
                 bool busy = false;
-                for (auto& eo : g.m_pendingShipEngageOrders)
-                    if (eo.shipIndex == (int)i) { busy = true; break; }
+                if (pendingAny(g.m_pendingShipEngageOrders, [&](const auto& eo) { return eo.shipIndex == (int)i; })) { busy = true; }
                 if (busy) continue;
                 const double reach = g.shipMaxRangeDeg(mine);
                 for (size_t j = 0; j < g.m_ships.size(); ++j) {
@@ -17382,8 +17365,7 @@ void AISystem::airborneReflex(int cid) {
         // and a recruitment already queued here is waited for.
         if (atWar && have < load && g.troopTypeRecruitableAt(cid, base, TROOP_PARATROOPER)) {
             bool queued = false;
-            for (const PendingRecruitment& r : g.m_pendingRecruitments)
-                if (r.provinceId == base) { queued = true; break; }
+            if (pendingAny(g.m_pendingRecruitments, [&](const auto& r) { return r.provinceId == base; })) { queued = true; }
             const long long want = std::min<long long>(load - have, (long long)(c->treasury * 0.2 * 10000.0));
             if (!queued && want >= 1000) {
                 const Game::WarPrice price = g.recruitPrice((int)want, cid, TROOP_PARATROOPER);
@@ -17864,8 +17846,7 @@ void AISystem::armourReflex(int cid) {
             if (u.countryId == cid && u.type == TROOP_MECHANISED) armour += u.count;
         if (armour < 1000) continue;
         bool moving = false;
-        for (const auto& mo : g.m_pendingMoveOrders)
-            if (mo.fromProvince == p && mo.countryId == cid && mo.troopType == (int)TROOP_MECHANISED) { moving = true; break; }
+        if (pendingAny(g.m_pendingMoveOrders, [&](const auto& mo) { return mo.fromProvince == p && mo.countryId == cid && mo.troopType == (int)TROOP_MECHANISED; })) { moving = true; }
         if (moving) continue;
         PendingMoveOrder mo{p, parent[p], 100, cid};
         mo.troopType = (int)TROOP_MECHANISED;

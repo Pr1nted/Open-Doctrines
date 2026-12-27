@@ -9083,6 +9083,15 @@ private:
     void setSimRngState(const std::string& st);
 
     void processCountryTurn(int countryId);
+    // ── SIMULTANEOUS DECISIONS (OD_AI_SIMULTANEOUS, experimental) ──
+    // Phase A: every country's economy and decision, orders held, in id order.
+    // Phase B is the ordinary loop; processCountryTurn applies a held country's
+    // orders instead of deciding again. What threads will later run in
+    // parallel; this is the single-threaded version, to measure the rule.
+    void decideSimultaneously(const std::vector<int>& cids);
+    void decideCountry(int countryId);
+    struct SimulHold;                         // Game_TurnLogic.cpp
+    std::shared_ptr<SimulHold> m_simulHold;   // shared_ptr: deleter fixed where the type is complete
     void processArmyMovement(int countryId);
     void processNavyMovement(int countryId);
     void processNavyCombat(int countryId);

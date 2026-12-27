@@ -137,6 +137,35 @@ and the save round trip are unchanged.
      re-route that erases a voyage, the disembark rewrite); `orderWithdraw`;
      every read of the queues. The reads are why the sink must apply at once
      for now: the executors check the queues to avoid issuing an order twice.
+   - **Reads done (Dec 2026, groundwork for parallel decisions).** Every dedup
+     scan in `AISystem.cpp` and `AirBrain.cpp` goes through `pendingAny` /
+     `pendingEach`, which read the queue and then the sink's unapplied orders
+     (`OrderSink::buffered()`). Two game functions the AI calls while deciding
+     read queues too, and found by tracing rather than by reading:
+     `Game::availableManpower` (queued recruits) and `Game::projectIncome`
+     (queued upgrades and hulls); they read the decision's buffer through the
+     thread-local `sim::t_decisionSink`. The naval re-route's erase also
+     retracts from the buffer (`OrderSink::retract`). `sim::BufferedOrderSink`
+     holds orders until `flush`. **`OD_AI_BUFFERED_SINK=1` runs every country
+     through one and is byte-identical to the immediate sink**: 15,908 orders
+     over 60 turns (`OD_AI_ORDER_TRACE=1` diff), and the whole eval output on
+     seeds 7 and 520103, 2 maps x 100 turns. Still direct, and still fine
+     because they apply at once in both modes: diplomacy
+     (`queueDiplomaticAction`, the ceasefire-terms writes). Truly
+     cross-country: the pile-on cap's count of every country's pending
+     declarations, and `decideDiplomacy`'s reads of another country's
+     ceasefire terms. **The cap must NOT read a start-of-turn snapshot.** It
+     counts declarations queued earlier the same turn on purpose -- that is
+     the herd it stops, the ~70 countries that once all declared on one
+     player in a single turn -- and a snapshot would read zero for all of
+     them. The design that keeps it: diplomacy goes through the sink too, and
+     the cap is applied when the buffered declarations are applied, in id
+     order. `OD_AI_SIMULTANEOUS=1` (both phases single-threaded, decisions
+     against the same world, applied in id order) reads the live queue for
+     now, so the cap works as before. Measured on 8 fresh seeds x 120 turns
+     against the sequential turn: rating 135 +/- 11 vs 143 +/- 6, land 41.4%
+     vs 43.7% -- inside the noise (~31 unpaired), in the direction a lost
+     same-turn view would predict.
      `decide(const WorldView&, cid) -> vector<Order>` needs those reads gone,
      which needs `WorldState` (item 4). `Game::m_ai` is still an `AISystem*`
      for training, overlay and bench calls, and the diplomacy callers still

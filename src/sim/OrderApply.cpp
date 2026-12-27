@@ -37,4 +37,14 @@ struct OrderApplier {
 
 namespace sim {
 void apply(Game& g, const Order& o) { OrderApplier::apply(g, o); }
+
+thread_local const OrderSink* t_decisionSink = nullptr;
+
+void BufferedOrderSink::flush(Game& g) {
+    // Moved out first: an apply that re-entered the sink would otherwise
+    // append to the vector being walked.
+    std::vector<Order> buf = std::move(m_buf);
+    m_buf.clear();
+    for (const Order& o : buf) OrderApplier::apply(g, o);
+}
 } // namespace sim

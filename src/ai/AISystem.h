@@ -7,6 +7,7 @@
 #include <utility>
 #include "NeuralNet.h"
 #include "AIPlayer.h"
+#include "../sim/Order.h"   // sim::Order and OrderSink, for pendingAny/pendingEach
 #include "AITrace.h"
 #include "../BuildCosts.h"   // TroopType, for chooseTroopType
 
@@ -4616,6 +4617,30 @@ private:
     //     features. Those are why a deferring sink is not behaviour-neutral yet.
     sim::OrderSink* m_orderSink = nullptr;
     template <class T> void issueOrder(T&& order);
+
+    // ── READING THE QUEUES THROUGH THE SINK ──
+    //
+    // Every dedup scan of a Game::m_pending* queue goes through these, which
+    // look at the queue AND at the orders this country has issued but the
+    // sink has not applied yet. With the immediate sink the buffer is null and
+    // they are the old loops. With a buffering one (OD_AI_BUFFERED_SINK, and
+    // later parallel decisions) they are what stops an executor issuing the
+    // same order twice because the first is not in the queue yet.
+    template <class T, class Pred>
+    bool pendingAny(const std::vector<T>& queue, Pred&& pred) const {
+        for (const T& x : queue) if (pred(x)) return true;
+        if (const std::vector<sim::Order>* b = m_orderSink ? m_orderSink->buffered() : nullptr)
+            for (const sim::Order& o : *b)
+                if (const T* x = std::get_if<T>(&o)) if (pred(*x)) return true;
+        return false;
+    }
+    template <class T, class Fn>
+    void pendingEach(const std::vector<T>& queue, Fn&& fn) const {
+        for (const T& x : queue) fn(x);
+        if (const std::vector<sim::Order>* b = m_orderSink ? m_orderSink->buffered() : nullptr)
+            for (const sim::Order& o : *b)
+                if (const T* x = std::get_if<T>(&o)) fn(*x);
+    }
 
     // ── THE TRACE SINK (groundwork item 6) ──
     // Null unless a visualiser, a test or OD_AI_TRACE attached one; the only

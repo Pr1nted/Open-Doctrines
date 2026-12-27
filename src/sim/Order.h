@@ -168,7 +168,33 @@ class OrderSink {
 public:
     virtual ~OrderSink() = default;
     virtual void issue(Order o) = 0;
+    /// Orders issued but not yet applied, oldest first, or nullptr when the
+    /// sink applies at once. A country's dedup scans read the game's queues
+    /// AND this, so an order it has issued but the world has not yet seen
+    /// still stops it issuing the same one twice.
+    virtual const std::vector<Order>* buffered() const { return nullptr; }
+    /// Takes back buffered orders matching `pred` -- for an executor that
+    /// replaces an order it issued earlier the same turn (the naval re-route).
+    /// Nothing to do when the sink applies at once: the caller has already
+    /// removed it from the queue.
+    virtual void retract(bool (*pred)(const Order&, int), int arg) { (void)pred; (void)arg; }
 };
+
+/// The sink of the AI decision running on this thread, or nullptr. Set by the
+/// turn loop around takeTurn, so Game functions the AI calls while deciding
+/// (projectIncome) see what it has issued but not yet applied. Thread-local
+/// because decisions on different threads will each have their own.
+extern thread_local const OrderSink* t_decisionSink;
+
+/// Calls fn on every buffered order of type T in the decision running on this
+/// thread. Nothing when no decision is running or its sink applies at once.
+template <class T, class Fn>
+void forEachBuffered(Fn&& fn) {
+    if (!t_decisionSink) return;
+    if (const std::vector<Order>* b = t_decisionSink->buffered())
+        for (const Order& o : *b)
+            if (const T* x = std::get_if<T>(&o)) fn(*x);
+}
 
 /// The default: apply at once, exactly as the direct push did.
 class ImmediateOrderSink final : public OrderSink {
@@ -178,6 +204,28 @@ public:
     void issue(Order o) override { if (m_g) sim::apply(*m_g, o); }   // qualified: ADL on the variant would find std::apply
 private:
     Game* m_g;
+};
+
+/// Holds orders until flush(), then applies them in the order they were
+/// issued -- the same pushes, in the same order, as ImmediateOrderSink, only
+/// later. For deciding every country from one start-of-turn world; until that
+/// exists, OD_AI_BUFFERED_SINK=1 runs each country through one of these and
+/// flushes after its turn, which must play exactly as the immediate sink does.
+/// A difference is a read or an edit of a queue that bypasses the buffer.
+class BufferedOrderSink final : public OrderSink {
+public:
+    void issue(Order o) override { m_buf.push_back(std::move(o)); }
+    const std::vector<Order>* buffered() const override { return &m_buf; }
+    void retract(bool (*pred)(const Order&, int), int arg) override {
+        std::vector<Order> keep;
+        keep.reserve(m_buf.size());
+        for (Order& o : m_buf) if (!pred(o, arg)) keep.push_back(std::move(o));
+        m_buf = std::move(keep);
+    }
+    void flush(Game& g);
+    bool empty() const { return m_buf.empty(); }
+private:
+    std::vector<Order> m_buf;
 };
 
 } // namespace sim

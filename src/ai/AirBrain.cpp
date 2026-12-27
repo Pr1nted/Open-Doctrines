@@ -328,6 +328,13 @@ void AirBrain::decide(Game& g, int cid, const std::vector<float>& features, cons
                 if (!g.upgradeQuote(pid, type, cost, next, turns, cid) || me->treasury < cost) continue;
                 bool pending = false;
                 for (const PendingUpgrade& pu : g.m_pendingUpgrades) if (pu.provinceId == pid) { pending = true; break; }
+                // And what this turn has issued but a buffering sink has not
+                // applied yet (see AISystem::pendingAny).
+                if (!pending && orders)
+                    if (const std::vector<sim::Order>* b = orders->buffered())
+                        for (const sim::Order& o : *b)
+                            if (const PendingUpgrade* pu = std::get_if<PendingUpgrade>(&o))
+                                if (pu->provinceId == pid) { pending = true; break; }
                 if (!pending) legal.push_back({pid, type, cost, next});
             }
         }

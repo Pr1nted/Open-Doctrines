@@ -3,6 +3,7 @@
 #include "util/OdEnv.h"
 #include "Palette.h"
 #include "GameInternals.h"
+#include "sim/Order.h"     // sim::forEachBuffered, for projectIncome
 #include "Keybinds.h"
 #include "raymath.h"
 #include <iostream>
@@ -1315,9 +1316,13 @@ CountryIncomeSnapshot Game::projectIncome(int countryId, int turns) const {
         return p && p->countryId == countryId;
     };
 
-    for (const PendingUpgrade& pu : m_pendingUpgrades) {
-        if (pu.turnsRemaining > turns || !ownedByUs(pu.provinceId)) continue;
-        if (pu.type != "industry") continue;      // forts and ports earn nothing
+    // The queue and, during an AI decision with a buffering sink, the upgrades
+    // it has issued but not yet applied -- the same set the queue would hold.
+    // Queue first, then the buffer: the order they would sit in once applied,
+    // so the float sums come out bit for bit the same as the immediate sink's.
+    auto upgrade = [&](const PendingUpgrade& pu) {
+        if (pu.turnsRemaining > turns || !ownedByUs(pu.provinceId)) return;
+        if (pu.type != "industry") return;      // forts and ports earn nothing
         // The gain is the difference from whatever the province earns today,
         // and the arrival level is what processUpgrades will actually write --
         // capped by the province's capacity, and never below what is already
@@ -1333,19 +1338,23 @@ CountryIncomeSnapshot Game::projectIncome(int countryId, int turns) const {
                                                      provinceIndustryCapacity(pu.provinceId)));
         cs.gross += std::max(0.0f, provinceIndustryIncome(pu.provinceId, arrives) - now);
         cs.industryLevels += std::max(0, arrives - lvl);
-    }
+    };
+    for (const PendingUpgrade& pu : m_pendingUpgrades) upgrade(pu);
+    sim::forEachBuffered<PendingUpgrade>(upgrade);
 
     // A hull under construction is free until it floats and then costs its
     // berth every turn for ever. This is the half of a ship's price that
     // nothing used to look at -- see the note in execEconomy's ship case.
-    for (const PendingShipBuild& sb : m_pendingShipBuilds) {
-        if (sb.turnsRemaining > turns || !ownedByUs(sb.provinceId)) continue;
+    auto shipBuild = [&](const PendingShipBuild& sb) {
+        if (sb.turnsRemaining > turns || !ownedByUs(sb.provinceId)) return;
         // A hull under construction gets the same discount as one afloat:
         // "ship cost -10%" that applied only after launch would be true of a
         // number the player never sees separately.
         cs.navyExpenses += ((sb.type == "carrier") ? 25.0f : 10.0f) *
                            navyCostMod(getTotalEffect("navyCostPct", countryId));
-    }
+    };
+    for (const PendingShipBuild& sb : m_pendingShipBuilds) shipBuild(sb);
+    sim::forEachBuffered<PendingShipBuild>(shipBuild);
 
     // The factories' own running cost grows with how many levels are held, so
     // a projection that added the income and not the upkeep would make every
