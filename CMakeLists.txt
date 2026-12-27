@@ -1881,7 +1881,10 @@ option(OD_ENABLE_ODMCL "Build the OD/GD5 multiplayer compatibility layer (mygran
 
 set(OD_ODMCL_LIBS "")
 set(OD_ODMCL_DEFS "")
-if(OD_ENABLE_ODMCL AND NOT EMSCRIPTEN)
+# Cross-play is multiplayer: without the transport there is nothing for it to
+# carry, and Mygrant would still pull in mbedTLS, which DOS, RISC OS, the Wii
+# and the Vita cannot build.
+if(OD_ENABLE_ODMCL AND OD_ENABLE_NET AND NOT EMSCRIPTEN)
     set(MYGRANT_BUILD_CLI   OFF CACHE BOOL "" FORCE)
     set(MYGRANT_BUILD_TESTS OFF CACHE BOOL "" FORCE)
     # Mygrant lives in its own repository (github.com/Pr1nted/mygrant). A checkout beside this one wins, so local work on the bridge
