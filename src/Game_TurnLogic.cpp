@@ -1222,6 +1222,18 @@ void Game::decideCountry(int countryId) {
                     inner->issue(std::move(o));
                 }
                 const std::vector<sim::Order>* buffered() const override { return inner->buffered(); }
+                void issueGuarded(sim::Order o, const std::string& iso, int cap,
+                                  std::vector<sim::WarFallback> fallbacks = {}) override {
+                    std::vector<uint8_t> bytes;
+                    sim::encodeOrder(o, bytes);
+                    printf("[ORD] cid=%d ", cid);
+                    for (uint8_t b : bytes) printf("%02x", b);
+                    printf(" guard %s/%d", iso.c_str(), cap);
+                    for (const sim::WarFallback& f : fallbacks)
+                        printf(" else %s/%d", f.targetIso.c_str(), f.cap);
+                    printf("\n");
+                    inner->issueGuarded(std::move(o), iso, cap, std::move(fallbacks));
+                }
                 void retract(bool (*pred)(const sim::Order&, int), int arg) override {
                     printf("[ORD] cid=%d retract %d\n", cid, arg);
                     inner->retract(pred, arg);
@@ -1259,6 +1271,17 @@ void Game::decideCountry(int countryId) {
 void Game::decideSimultaneously(const std::vector<int>& cids) {
     if (!m_simulHold) m_simulHold = std::make_shared<SimulHold>();
     m_simulHold->sinks.clear();
+    // The claims board: who would declare on whom, in the order the orders
+    // will be applied. OD_AI_SIMUL_CLAIMS_OFF=1 decides blind, for an A/B.
+    static const bool claimsOff = OD_ENV("OD_AI_SIMUL_CLAIMS_OFF") != nullptr;
+    if (m_ai && !claimsOff) {
+        std::vector<int> order;
+        for (int cid : cids)
+            if (m_countries.getCountry(cid) && cid > 0 && cid != SPC_CID && cid != UNC_CID &&
+                cid != BLC_CID && !humanHolds(cid))
+                order.push_back(cid);
+        m_ai->beginWarClaims(order);
+    }
     for (int cid : cids) {
         if (!m_countries.getCountry(cid)) continue;
         if (cid <= 0 || cid == SPC_CID || cid == UNC_CID || cid == BLC_CID) continue;
@@ -1271,6 +1294,7 @@ void Game::decideSimultaneously(const std::vector<int>& cids) {
             sim::t_decisionSink = nullptr;
         }
     }
+    if (m_ai) m_ai->endWarClaims();
 }
 
 void Game::processCountryTurn(int countryId) {
@@ -1282,7 +1306,13 @@ void Game::processCountryTurn(int countryId) {
     if (m_simulHold) {
         auto it = m_simulHold->sinks.find(countryId);
         if (it != m_simulHold->sinks.end()) {
-            it->second.flush(*this);
+            // A diplomatic action refused here was allowed when decided and
+            // overtaken since: another country, applied earlier this turn,
+            // took the pair's channel or brought the target to the pile-on
+            // cap. Counted for OD_AI_ORDER_TRACE; nothing else to do.
+            const int refused = it->second.flush(*this);
+            if (refused > 0 && OD_ENV("OD_AI_ORDER_TRACE"))
+                printf("[ORD] cid=%d refused-at-apply %d\n", countryId, refused);
             m_simulHold->sinks.erase(it);
             held = true;
         }
@@ -5310,6 +5340,26 @@ bool Game::requestAllyJoinWar(const std::string& allyIso, std::string& outWhy) {
 }
 
 bool Game::requestAllyJoinWar(int callerCid, const std::string& allyIso, std::string& outWhy) {
+    PendingDiplomaticAction da;
+    if (!prepareCallToArms(callerCid, allyIso, da, outWhy)) return false;
+    // The cooldown is spent only if the call is actually made -- see
+    // queueDiplomaticAction. Charging it first would burn thirty turns of
+    // asking on a call the one-channel rule then refused to send.
+    if (!queueDiplomaticAction(da)) {
+        outWhy = "You are already in talks with them this turn.";
+        return false;
+    }
+    noteCallToArmsSent(da);
+    outWhy.clear();
+    return true;
+}
+
+// Everything about a call to arms that can be decided without sending it:
+// who may be asked, about which war, and whether the cooldown allows it. No
+// side effects, so an AI deciding into a buffered sink can build the call now
+// and have it sent -- and noteCallToArmsSent run -- when its orders apply.
+bool Game::prepareCallToArms(int callerCid, const std::string& allyIso,
+                             PendingDiplomaticAction& da, std::string& outWhy) {
     const Country* me = m_countries.getCountry(callerCid);
     if (!me || allyIso.empty()) { outWhy = "No country selected."; return false; }
     const std::string myIso = me->isoA3;
@@ -5378,34 +5428,36 @@ bool Game::requestAllyJoinWar(int callerCid, const std::string& allyIso, std::st
         outWhy = "You have already called them recently.";
         return false;
     }
-    PendingDiplomaticAction da;
+    da = PendingDiplomaticAction{};
     da.sourceIso = myIso;
     da.targetIso = allyIso;
     da.action = "call_to_arms";
     da.subjectIso = bestEnemy;
     da.turnsRemaining = 1;
-    // The cooldown is spent only if the call is actually made -- see
-    // queueDiplomaticAction. Charging it first would burn thirty turns of
-    // asking on a call the one-channel rule then refused to send.
-    if (!queueDiplomaticAction(std::move(da))) {
-        outWhy = "You are already in talks with them this turn.";
-        return false;
-    }
+    outWhy.clear();
+    return true;
+}
+
+// A call to arms has gone into m_pendingDiplomaticActions: spend the cooldown
+// and say so. Run by requestAllyJoinWar, and by the order applier for a call an
+// AI decided into a buffered sink -- never for a call that was refused.
+void Game::noteCallToArmsSent(const PendingDiplomaticAction& da) {
+    const int callerCid = cidForIso(da.sourceIso);
+    const int allyCid = cidForIso(da.targetIso);
+    if (callerCid < 0 || allyCid < 0) return;
+    const long long key = ((long long)callerCid << 24) | (long long)allyCid;
     m_callToArmsCooldown[key] = m_turnNumber + CALL_TO_ARMS_COOLDOWN_TURNS;
     if (m_ai) m_ai->noteCallIssued(callerCid);
-
     // Only the player is told, and only when it is the player asking: a
     // notification for somebody else's diplomacy is noise on the human's screen.
     if (callerCid == m_playerCountryId)
         addNotification(TextFormat(T("You call %s to arms against %s"),
-                                   diploDisplayName(allyIso).c_str(),
-                                   diploDisplayName(bestEnemy).c_str()),
+                                   diploDisplayName(da.targetIso).c_str(),
+                                   diploDisplayName(da.subjectIso).c_str()),
                         Color{200, 200, 240, 255}, 7.0f);
     printf("[WAR] %s calls %s to arms against %s (%s)\n",
-           myIso.c_str(), allyIso.c_str(), bestEnemy.c_str(),
+           da.sourceIso.c_str(), da.targetIso.c_str(), da.subjectIso.c_str(),
            callerCid == m_playerCountryId ? "player" : "deliberate");
-    outWhy.clear();
-    return true;
 }
 
 void Game::issueCallsToArms(const std::string& attackerIso, const std::string& defenderIso) {
@@ -5535,23 +5587,41 @@ bool Game::diploActionAllowed(int src, int tgt, const std::string& action,
 // === queueDiplomaticAction ===
 // The one door into m_pendingDiplomaticActions. See the note on the
 // declarations in Game.h for what was coming through the wall beside it.
+// These three also read the diplomacy the AI decision running on this thread
+// has issued but not applied (sim::forEachBuffered; nothing outside a buffered
+// decision). Without that, a buffered country would see its own declaration
+// as not yet made and declare again.
 bool Game::hasPendingDiplomacy(const std::string& sourceIso,
                                const std::string& targetIso) const {
     for (const auto& da : m_pendingDiplomaticActions)
         if (da.sourceIso == sourceIso && da.targetIso == targetIso) return true;
-    return false;
+    bool found = false;
+    sim::forEachBuffered<PendingDiplomaticAction>([&](const PendingDiplomaticAction& da) {
+        if (da.sourceIso == sourceIso && da.targetIso == targetIso) found = true;
+    });
+    return found;
 }
 
 bool Game::hasPendingDeclaration(const std::string& sourceIso) const {
-    for (const auto& da : m_pendingDiplomaticActions)
-        if (da.sourceIso == sourceIso && da.action == "declare_war") return true;
-    return false;
+    return countPendingDeclarations(sourceIso) > 0;
 }
 
 int Game::countPendingDeclarations(const std::string& sourceIso) const {
     int n = 0;
     for (const auto& da : m_pendingDiplomaticActions)
         if (da.sourceIso == sourceIso && da.action == "declare_war") ++n;
+    sim::forEachBuffered<PendingDiplomaticAction>([&](const PendingDiplomaticAction& da) {
+        if (da.sourceIso == sourceIso && da.action == "declare_war") ++n;
+    });
+    return n;
+}
+
+int Game::countAttackers(const std::string& targetIso) const {
+    int n = 0;
+    if (auto rt = m_relations.find(targetIso); rt != m_relations.end())
+        for (const auto& [iso, r] : rt->second) n += r.war ? 1 : 0;
+    for (const auto& a : m_pendingDiplomaticActions)
+        if (a.action == "declare_war" && a.targetIso == targetIso) ++n;
     return n;
 }
 
@@ -5602,6 +5672,23 @@ bool Game::submitDealOffer(int srcCid, int tgtCid, bool trade, CeasefireTerms te
     return true;
 }
 
+bool Game::diplomacyAllowed(const PendingDiplomaticAction& da) const {
+    if (da.sourceIso.empty() || da.targetIso.empty() ||
+        da.sourceIso == da.targetIso) return false;
+    const bool bookkeeping = (da.action == "apply_ceasefire" ||
+                              da.action == "apply_trade" || da.action == "cancel");
+    if (bookkeeping) return true;
+    if (hasPendingDiplomacy(da.sourceIso, da.targetIso)) return false;
+    if (da.action == "declare_war") {
+        int srcCid = 0;
+        for (const auto& [cid, c] : m_countries.getAll())
+            if (c.isoA3 == da.sourceIso) { srcCid = cid; break; }
+        if (countPendingDeclarations(da.sourceIso) >= warDeclarationLimit(srcCid))
+            return false;
+    }
+    return true;
+}
+
 bool Game::queueDiplomaticAction(PendingDiplomaticAction da) {
     if (da.sourceIso.empty() || da.targetIso.empty() ||
         da.sourceIso == da.targetIso) return false;
@@ -5609,22 +5696,11 @@ bool Game::queueDiplomaticAction(PendingDiplomaticAction da) {
     // BOOKKEEPING IS NOT AN OVERTURE. apply_ceasefire and cancel are the
     // deferred second halves of a decision already taken and already answered
     // -- the request they came from was erased when it resolved -- so the
-    // one-channel rule has nothing to say about them.
-    const bool bookkeeping = (da.action == "apply_ceasefire" ||
-                              da.action == "apply_trade" || da.action == "cancel");
-    if (!bookkeeping) {
-        if (hasPendingDiplomacy(da.sourceIso, da.targetIso)) return false;
-        if (da.action == "declare_war") {
-            // Against the country's OWN limit, which doctrine may raise. See
-            // Game::warDeclarationLimit for why this is a count and not the
-            // boolean it used to be.
-            int srcCid = 0;
-            for (const auto& [cid, c] : m_countries.getAll())
-                if (c.isoA3 == da.sourceIso) { srcCid = cid; break; }
-            if (countPendingDeclarations(da.sourceIso) >= warDeclarationLimit(srcCid))
-                return false;
-        }
-    }
+    // one-channel rule has nothing to say about them. Otherwise: one channel
+    // per pair, and declarations against the country's OWN limit, which
+    // doctrine may raise (Game::warDeclarationLimit). The rules live in
+    // diplomacyAllowed, so a buffered AI decision asks the same ones.
+    if (!diplomacyAllowed(da)) return false;
 
     // The pair is checked in ONE direction only. Both sides offering each other
     // a ceasefire in the same turn is a real position the game already knows

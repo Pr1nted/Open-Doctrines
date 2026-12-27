@@ -166,6 +166,28 @@ and the save round trip are unchanged.
      against the sequential turn: rating 135 +/- 11 vs 143 +/- 6, land 41.4%
      vs 43.7% -- inside the noise (~31 unpaired), in the direction a lost
      same-turn view would predict.
+   - **Diplomacy now goes through the sink** (Dec 2026). A buffered decision
+     checks `Game::diplomacyAllowed` (the rules `queueDiplomaticAction`
+     enforces, reading its own buffer too) and the order applies through
+     `queueDiplomaticAction` again. An opportunistic declaration carries the
+     pile-on cap and the decider's other admissible targets
+     (`sim::WarFallback`): refused at apply, it falls back to the first under
+     its cap. Calls to arms are split into `prepareCallToArms` and
+     `noteCallToArmsSent`, so the cooldown is spent only for a call sent. Wars
+     are counted when queued (`noteWarDeclared`), not when decided. Immediate
+     and buffered play stay byte-identical to the baseline (seeds 7, 520103).
+   - Deciding blind of each other cost more than the cap: on seed 7, 120 of
+     131 declarations were refused at apply, 119 of them by countries with no
+     other admissible target, and rebellion wars rose 23 -> 49. A refused war
+     still spent the turn. **The claims board** fixes it:
+     `AISystem::beginWarClaims` registers, in apply order, the target each
+     country's deterministic rule picks; deciding, the cap counts claims of
+     countries ahead in the order. Refusals 0, rebellion wars 26.
+     `OD_AI_SIMUL_CLAIMS_OFF=1` turns it off.
+   - Measured, same binary, same 8 seeds x 120 turns: sequential 143 +/- 6
+     (land 43.74%, survival 71), simultaneous with claims 139 +/- 7 (land
+     41.40%, survival 80). Inside the noise (~21 unpaired); the earlier
+     135 +/- 11 was before diplomacy went through the sink.
      `decide(const WorldView&, cid) -> vector<Order>` needs those reads gone,
      which needs `WorldState` (item 4). `Game::m_ai` is still an `AISystem*`
      for training, overlay and bench calls, and the diplomacy callers still

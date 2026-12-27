@@ -267,6 +267,7 @@ A/B switches from the AI loop (docs/ai/LOOP.md). Unset is the shipped AI; each o
 | `OD_AI_BUFFERED_SINK` | `src/Game_TurnLogic.cpp` | Diagnostic: hold each AI country's orders until it has decided, then apply them; must play exactly as without it (groundwork for parallel decisions) |
 | `OD_AI_ORDER_TRACE` | `src/Game_TurnLogic.cpp` | Diagnostic: print every order each AI country issues, byte-encoded, in issue order (`[ORD]` lines) |
 | `OD_AI_SIMULTANEOUS` | `src/Game_TurnLogic.cpp` | Experimental: every country runs its economy and decides from the same world before any of it resolves; orders applied in id order (single-threaded groundwork for parallel decisions) |
+| `OD_AI_SIMUL_CLAIMS_OFF` | `src/Game_TurnLogic.cpp` | With `OD_AI_SIMULTANEOUS`: skip the claims board, so each country decides its war target blind of the others (A/B against the default) |
 | `OD_AI_SPEARHEAD` | `src/ai/AISystem.cpp` | AI sends armour alone where it carries the attack, so it can exploit (default on; =0 off) |
 | `OD_AI_PACIFY_BAR` | `src/Game_Policies.cpp:5189` | move AI pacification unrest bar without rebuild |
 | `OD_AI_PACIFY_GROSS` | `src/Game_Policies.cpp:5209` | AI pays pacification from gross income (off until measured) |

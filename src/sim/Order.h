@@ -150,6 +150,9 @@ bool decodeOrders(const uint8_t* data, size_t size, std::vector<Order>& out);
  */
 void apply(Game& g, const Order& o);
 
+/// Another target for a guarded declaration of war; see issueGuarded.
+struct WarFallback { std::string targetIso; int cap = 0; };
+
 /**
  * Where an AI's orders go.
  *
@@ -178,6 +181,23 @@ public:
     /// Nothing to do when the sink applies at once: the caller has already
     /// removed it from the queue.
     virtual void retract(bool (*pred)(const Order&, int), int arg) { (void)pred; (void)arg; }
+    /// An opportunistic declaration of war, to be refused when it is applied
+    /// if `targetIso` is by then fighting `cap` or more countries (counting
+    /// declarations already applied that turn) -- the AI's pile-on cap,
+    /// enforced against the world as it is when the order lands rather than
+    /// as it was when the order was decided. A sink that applies at once has
+    /// nothing to defer: the caller checked the live world already.
+    ///
+    /// `fallbacks` are the deciding country's other admissible targets, best
+    /// first. If the declaration is refused, the first of them that is under
+    /// its own cap (0 = none: claimed land, the coalition's war) and that
+    /// queueDiplomaticAction accepts is declared on instead -- what deciding
+    /// against the live queue used to do by simply choosing that one.
+    virtual void issueGuarded(Order o, const std::string& targetIso, int cap,
+                              std::vector<WarFallback> fallbacks = {}) {
+        (void)targetIso; (void)cap; (void)fallbacks;
+        issue(std::move(o));
+    }
 };
 
 /// The sink of the AI decision running on this thread, or nullptr. Set by the
@@ -214,18 +234,42 @@ private:
 /// A difference is a read or an edit of a queue that bypasses the buffer.
 class BufferedOrderSink final : public OrderSink {
 public:
-    void issue(Order o) override { m_buf.push_back(std::move(o)); }
+    void issue(Order o) override { m_buf.push_back(std::move(o)); m_guard.emplace_back(); }
+    void issueGuarded(Order o, const std::string& targetIso, int cap,
+                      std::vector<WarFallback> fallbacks = {}) override {
+        m_buf.push_back(std::move(o));
+        m_guard.push_back({targetIso, cap, std::move(fallbacks)});
+    }
     const std::vector<Order>* buffered() const override { return &m_buf; }
     void retract(bool (*pred)(const Order&, int), int arg) override {
         std::vector<Order> keep;
+        std::vector<Guard> keepGuard;
         keep.reserve(m_buf.size());
-        for (Order& o : m_buf) if (!pred(o, arg)) keep.push_back(std::move(o));
+        for (size_t i = 0; i < m_buf.size(); ++i)
+            if (!pred(m_buf[i], arg)) {
+                keep.push_back(std::move(m_buf[i]));
+                keepGuard.push_back(std::move(m_guard[i]));
+            }
         m_buf = std::move(keep);
+        m_guard = std::move(keepGuard);
     }
-    void flush(Game& g);
+    /// Applies every order, oldest first. A diplomatic action goes through
+    /// Game::queueDiplomaticAction, so the one-channel rule and the
+    /// declaration limit are checked again against the queue as it is NOW --
+    /// which, when countries decide side by side, includes what the countries
+    /// applied before this one said. A guarded declaration is also refused if
+    /// its target has meanwhile reached the cap. Returns how many diplomatic
+    /// actions were refused at apply time.
+    int flush(Game& g);
     bool empty() const { return m_buf.empty(); }
 private:
+    struct Guard {
+        std::string targetIso;
+        int cap = 0;                          // 0 = unguarded
+        std::vector<WarFallback> fallbacks;   // tried in order if refused
+    };
     std::vector<Order> m_buf;
+    std::vector<Guard> m_guard;   // one per m_buf entry
 };
 
 } // namespace sim

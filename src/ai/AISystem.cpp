@@ -3867,7 +3867,11 @@ static void dumpWarMaskProbe() {
     fprintf(stderr, "[WARMASK] naval: no port or army<=1000 %lld, no naval target %lld, naval target found %lld\n",
             v(12), v(13), v(14));
 }
+// Set while the claims board is filled, so findWarTarget's probes count only
+// the real decisions (see AISystem::beginWarClaims).
+static bool s_claimPass = false;
 static bool wmCounting(int cid) {
+    if (s_claimPass) return false;
     static const bool on = OD_ENV("OD_WARMASK_PROBE") && atoi(OD_ENV("OD_WARMASK_PROBE")) != 0;
     if (!on || !s_wmFromMask || !actHistCountsCid(cid)) return false;
     static const bool reg = (atexit(&dumpWarMaskProbe), true);
@@ -3987,6 +3991,17 @@ void AISystem::takeTurn(int cid, sim::OrderSink& orders) {
 // Every executor's new order comes through here. With no sink in force (the
 // one-argument takeTurn, agentExec) it is applied to Game at once, which is
 // what ImmediateOrderSink does too -- so both paths are the old push_back.
+bool AISystem::queueDiplomacy(PendingDiplomaticAction da, int pileOnCap,
+                               std::vector<sim::WarFallback> fallbacks) {
+    if (!m_orderSink || !m_orderSink->buffered()) return m_g->queueDiplomaticAction(std::move(da));
+    if (!m_g->diplomacyAllowed(da)) return false;
+    const std::string target = da.targetIso;
+    if (pileOnCap > 0 || !fallbacks.empty())
+        m_orderSink->issueGuarded(sim::Order(std::move(da)), target, pileOnCap, std::move(fallbacks));
+    else m_orderSink->issue(sim::Order(std::move(da)));
+    return true;
+}
+
 template <class T>
 void AISystem::issueOrder(T&& order) {
     // ARMOUR MOVES AS ITS OWN FORCE (OD_AI_ARMOUR_MASS=0 to disable). A mixed
@@ -5820,6 +5835,44 @@ int AISystem::chooseWarTarget(int cid, const std::vector<WarCandidate>& cands) {
     return pick;
 }
 
+int AISystem::pileOnCap() {
+    static const int cap = OD_ENV("OD_AI_PILEON_CAP") ? atoi(OD_ENV("OD_AI_PILEON_CAP")) : 2;
+    return cap;
+}
+
+int AISystem::earlierClaims(int targetCid, int cid) const {
+    auto on = m_claimsOn.find(targetCid);
+    if (on == m_claimsOn.end()) return 0;
+    auto me = m_claimIndex.find(cid);
+    const int place = me == m_claimIndex.end() ? INT_MAX : me->second;
+    int n = 0;
+    for (int p : on->second) if (p < place) ++n;
+    return n;
+}
+
+void AISystem::beginWarClaims(const std::vector<int>& order) {
+    endWarClaims();
+    for (size_t i = 0; i < order.size(); ++i) m_claimIndex[order[i]] = (int)i;
+    // The aiming head's label is written by findWarTarget when the rule
+    // decides; a claim is not a decision, so it must leave no label behind.
+    const int savedChosen = m_pendingTargetChosen;
+    s_claimPass = true;
+    for (size_t i = 0; i < order.size(); ++i) {
+        const int cid = order[i];
+        const Country* c = m_g->m_countries.getCountry(cid);
+        if (!c || m_stats[cid].provinces == 0) continue;
+        std::vector<FogStatSave> fogTruth, fogSeen;
+        fogLensEnter(cid, fogTruth, fogSeen);
+        FogLensScope fogScope{[&] { fogLensLeave(fogTruth, fogSeen); }};
+        WarTarget wt;
+        // napBlocked: this turn would break the pact, not declare.
+        if (findWarTarget(cid, wt, /*learnedChoice=*/false) && !wt.napBlocked)
+            m_claimsOn[wt.cid].push_back((int)i);
+    }
+    s_claimPass = false;
+    m_pendingTargetChosen = savedChosen;
+}
+
 bool AISystem::findWarTarget(int cid, WarTarget& out, bool learnedChoice) {
     Game& g = *m_g;
     wmNote(cid, 0);
@@ -5842,20 +5895,20 @@ bool AISystem::findWarTarget(int cid, WarTarget& out, bool learnedChoice) {
     // declarations queued this turn, which is when the herd forms. Claimed
     // land and a coalition's joint war are exempt: those are reasons, not
     // opportunity. OD_AI_PILEON_CAP=0 turns it off for an A/B.
-    static const int kPileOnCap = OD_ENV("OD_AI_PILEON_CAP") ? atoi(OD_ENV("OD_AI_PILEON_CAP")) : 2;
+    const int kPileOnCap = pileOnCap();
     std::unordered_map<int, int> attackersOf;   // filled on first ask, one call only
     auto piledOn = [&](int target) -> bool {
         if (kPileOnCap <= 0) return false;
         auto hit = attackersOf.find(target);
         if (hit != attackersOf.end()) return hit->second >= kPileOnCap;
+        // Read from the live queue only, deliberately: in a simultaneous turn
+        // other countries' declarations are not in it yet, which is why a
+        // guarded declaration is counted again when it is applied
+        // (sim::BufferedOrderSink::flush, via queueDiplomacy).
         const Country* tc = g.m_countries.getCountry(target);
-        int n = 0;
-        if (tc) {
-            if (auto rt = g.m_relations.find(tc->isoA3); rt != g.m_relations.end())
-                for (const auto& [iso, r] : rt->second) n += r.war ? 1 : 0;
-            for (const auto& a : g.m_pendingDiplomaticActions)
-                if (a.action == "declare_war" && a.targetIso == tc->isoA3) ++n;
-        }
+        // Plus, in a simultaneous turn, the claims of countries ahead of this
+        // one -- what they would already have queued. See beginWarClaims.
+        const int n = (tc ? g.countAttackers(tc->isoA3) : 0) + earlierClaims(target, cid);
         attackersOf[target] = n;
         return n >= kPileOnCap;
     };
@@ -6131,7 +6184,7 @@ bool AISystem::findWarTarget(int cid, WarTarget& out, bool learnedChoice) {
             static const bool reg = (atexit(&AISystem::dumpWarBarProbe), true);
             (void)reg;
         }
-        if (barProbe) {
+        if (barProbe && !s_claimPass) {
             const double atk = g.getTotalEffect("armyAtkPct", cid);
             const double def = g.getTotalEffect("armyDefPct", fr.enemyCid);
             const bool passRaw = !((double)side < (double)ea * bar + 200.0);
@@ -6184,6 +6237,20 @@ bool AISystem::findWarTarget(int cid, WarTarget& out, bool learnedChoice) {
     }
     if (target >= 0) {
         wmNote(cid, 11);
+        // Every other admissible land target, best first by the same rule
+        // that picked `target`; see WarTarget::alternates. No RNG, no state.
+        auto withAlternates = [&](int chosen) {
+            std::vector<const WarCandidate*> alt;
+            std::unordered_set<int> seen{chosen};
+            for (const WarCandidate& wc : cands)
+                if (!wc.napBlocked && seen.insert(wc.cid).second) alt.push_back(&wc);
+            std::stable_sort(alt.begin(), alt.end(), [](const WarCandidate* a, const WarCandidate* b) {
+                if (a->claimed != b->claimed) return a->claimed;
+                return a->army < b->army;
+            });
+            out.alternates.clear();
+            for (const WarCandidate* wc : alt) out.alternates.emplace_back(wc->cid, wc->claimed);
+        };
         // ── THE ADVISOR'S NAMED TARGET, WHEN IT IS ADMISSIBLE ──
         //
         // Chosen HERE rather than as a weight inside chooseWarTarget, and the
@@ -6216,6 +6283,7 @@ bool AISystem::findWarTarget(int cid, WarTarget& out, bool learnedChoice) {
                 out.claimed = cands[i].claimed;
                 out.naval = false;
                 out.napBlocked = cands[i].napBlocked;
+                withAlternates(out.cid);
                 return true;
             }
         }
@@ -6225,6 +6293,7 @@ bool AISystem::findWarTarget(int cid, WarTarget& out, bool learnedChoice) {
             out.claimed = cands[pick].claimed;
             out.naval = false;
             out.napBlocked = cands[pick].napBlocked;
+            withAlternates(out.cid);
             return true;
         }
         // The rule decided. Tell the head what it picked, so a head that is
@@ -6237,6 +6306,7 @@ bool AISystem::findWarTarget(int cid, WarTarget& out, bool learnedChoice) {
         out.claimed = targetClaimed;
         out.naval = false;
         out.napBlocked = napBlocked.count(target) > 0;
+        withAlternates(out.cid);
         return true;
     }
 
@@ -7251,7 +7321,7 @@ std::string AISystem::execPolitics(int cid, int action) {
             // pending with, so this refuses nothing in practice -- it is here
             // so the cooldown and the stat are spent on overtures that were
             // actually made.
-            if (!g.queueDiplomaticAction({c->isoA3, ec->isoA3, req, 1}))
+            if (!queueDiplomacy({c->isoA3, ec->isoA3, req, 1}))
                 return didNothing(TextFormat("%s: already in talks with %s", req, ec->name.c_str()));
             diploCoolDown(cid, target);
             statsFor(cid).pactsProposed++;
@@ -7555,7 +7625,7 @@ std::string AISystem::execPolitics(int cid, int action) {
             }
             bestTerms.ourMoney = (int)askPrice;
 
-            if (!g.queueDiplomaticAction({c->isoA3, ec->isoA3, "propose_trade", 1}))
+            if (!queueDiplomacy({c->isoA3, ec->isoA3, "propose_trade", 1}))
                 return didNothing(TextFormat("trade: already in talks with %s", ec->name.c_str()));
             g.m_pendingCeasefireTerms[c->isoA3 + "|" + ec->isoA3] = bestTerms;
             diploCoolDown(cid, bestTarget);
@@ -8341,7 +8411,7 @@ std::string AISystem::execWar(int cid, int action) {
             // off-limits outright is what froze the late game, because every
             // border ended up pacted and nothing could ever be declared again.
             if (wt.napBlocked) {
-                if (!g.queueDiplomaticAction({c.isoA3, ec->isoA3, "break_nap", 1}))
+                if (!queueDiplomacy({c.isoA3, ec->isoA3, "break_nap", 1}))
                     return std::string("war: already in talks with ") + ec->name;
                 return std::string("break NAP with ") + ec->name +
                        (wt.naval ? " (naval war next turn)" : " (war next turn)");
@@ -8372,10 +8442,26 @@ std::string AISystem::execWar(int cid, int action) {
                 PendingDiplomaticAction pda{c.isoA3, ec->isoA3, "declare_war", 1};
                 const int truth = trueWarGoal(cid, wt.cid);
                 pda.statedGoal = chooseStatedWarGoal(cid, wt.cid, truth);
-                if (!g.queueDiplomaticAction(std::move(pda)))
+                // Opportunistic -- not claimed land, not the coalition's joint
+                // land war -- is what findWarTarget held to the pile-on cap.
+                const bool joint = !wt.naval && m_coalition.target == wt.cid && inCoalition(cid);
+                const int guard = (!wt.claimed && !joint) ? pileOnCap() : 0;
+                // Only a buffered decision can be overtaken before it lands, so
+                // only it carries somewhere else to go. Counted as a war when it
+                // is queued: now, or by the applier (noteWarDeclared).
+                const bool buffered = m_orderSink && m_orderSink->buffered();
+                std::vector<sim::WarFallback> fallbacks;
+                if (buffered)
+                    for (const auto& [acid, aclaimed] : wt.alternates) {
+                        const Country* ac = g.m_countries.getCountry(acid);
+                        if (!ac) continue;
+                        const bool ajoint = m_coalition.target == acid && inCoalition(cid);
+                        fallbacks.push_back({ac->isoA3, (!aclaimed && !ajoint) ? pileOnCap() : 0});
+                    }
+                if (!queueDiplomacy(std::move(pda), guard, std::move(fallbacks)))
                     return didNothing(std::string("war: declaration refused for ") + ec->name);
+                if (!buffered) statsFor(cid).warsDeclared++;
             }
-            statsFor(cid).warsDeclared++;
             if (OD_ENV("OD_DECL_TRACE") &&
                 (c.isoA3 == g.m_benchSeatIso || ec->isoA3 == g.m_benchSeatIso)) {
                 auto ia = m_stats.find(cid); auto id = m_stats.find(wt.cid);
@@ -8583,7 +8669,7 @@ std::string AISystem::execWar(int cid, int action) {
                 if (ex.first >= 100000 && ex.second >= 100000 && ex.second >= ex.first)
                     terms.popExchange = true;
             }
-            if (!g.queueDiplomaticAction({c.isoA3, ec->isoA3, "request_ceasefire", 1}))
+            if (!queueDiplomacy({c.isoA3, ec->isoA3, "request_ceasefire", 1}))
                 return didNothing(TextFormat("ceasefire: already in talks with %s", ec->name.c_str()));
             if (!terms.ourProvs.empty() || !terms.theirProvs.empty() ||
                 terms.ourMoney || terms.theirMoney || terms.popExchange ||
@@ -9367,7 +9453,17 @@ void AISystem::callToArmsReflex(int cid) {
     ++s_callPickDecisions;
     if (!best) return;
     std::string why;
-    if (g.requestAllyJoinWar(cid, *best, why)) {
+    // Through the sink like the rest of the AI's diplomacy: a buffered call is
+    // sent, and its cooldown spent, when the orders apply (noteCallToArmsSent).
+    PendingDiplomaticAction call;
+    bool asked = g.prepareCallToArms(cid, *best, call, why);
+    if (asked) {
+        const bool buffered = m_orderSink && m_orderSink->buffered();
+        asked = buffered ? queueDiplomacy(call) : g.queueDiplomaticAction(call);
+        if (asked && !buffered) g.noteCallToArmsSent(call);
+        if (!asked) why = "You are already in talks with them this turn.";
+    }
+    if (asked) {
         statsFor(cid).callsIssued++;
         if (traceCid == cid)
             fprintf(stderr, "[CALL] turn %d cid=%d asked %s (army %lld) while losing\n",
@@ -9621,7 +9717,7 @@ void AISystem::capitulationReflex(int cid) {
         if (!diploReady(cid, h)) continue;
         const Country* ec = g.m_countries.getCountry(h);
         if (!ec || g.hasPendingDiplomacy(c->isoA3, ec->isoA3)) continue;
-        if (!g.queueDiplomaticAction({c->isoA3, ec->isoA3, "request_ceasefire", 1})) continue;
+        if (!queueDiplomacy({c->isoA3, ec->isoA3, "request_ceasefire", 1})) continue;
         diploCoolDown(cid, h);
         statsFor(cid).ceasefiresOffered++;
         capitulationReport();
@@ -9674,7 +9770,7 @@ void AISystem::peaceReflex(int cid) {
     if (target < 0) return;
     const Country* ec = g.m_countries.getCountry(target);
     if (!ec) return;
-    if (g.queueDiplomaticAction({c->isoA3, ec->isoA3, "request_ceasefire", 1})) {
+    if (queueDiplomacy({c->isoA3, ec->isoA3, "request_ceasefire", 1})) {
         statsFor(cid).ceasefiresOffered++;
         if (traceCid == cid)
             fprintf(stderr, "[PEACE] turn %d cid=%d offers white peace to %s (army %lld) to concentrate on %d\n",

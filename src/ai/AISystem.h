@@ -2528,6 +2528,25 @@ public:
     // call, the ally deciding for an answer or a refusal. It selects which
     // cohort's counters move.
     void noteCallIssued(int cid)   { statsFor(cid).callsIssued++; }
+    // A war declaration that entered the queue. Counted here rather than when
+    // decided, so a buffered declaration refused at apply is not a war.
+    void noteWarDeclared(int cid)  { statsFor(cid).warsDeclared++; }
+
+    // ── THE CLAIMS BOARD (simultaneous turns only) ──
+    // Before a simultaneous turn's decisions, each country in `order` registers
+    // the war target the deterministic rule would give it, seeing the claims of
+    // the countries ahead of it. While deciding, the pile-on cap then counts the
+    // claims of countries ahead in the order -- the declarations they would
+    // have queued before this one in a sequential turn -- so a target already
+    // claimed to the cap is not offered, instead of being declared on blind and
+    // refused when applied. Read-only while decisions run. No RNG.
+    void beginWarClaims(const std::vector<int>& order);
+    void endWarClaims() { m_claimIndex.clear(); m_claimsOn.clear(); }
+    // The stated goal for a declaration redirected to another target at apply
+    // time (sim::WarFallback). Draws from the RNG, like the original choice.
+    int restateWarGoal(int selfCid, int defenderCid) {
+        return chooseStatedWarGoal(selfCid, defenderCid, trueWarGoal(selfCid, defenderCid));
+    }
     void noteCallAnswered(int cid) { statsFor(cid).callsAnswered++; }
     void noteCallRefused(int cid)  { statsFor(cid).callsRefused++; }
     /** One province changing hands, attributed to both sides by cause. */
@@ -4617,6 +4636,16 @@ private:
     //     features. Those are why a deferring sink is not behaviour-neutral yet.
     sim::OrderSink* m_orderSink = nullptr;
     template <class T> void issueOrder(T&& order);
+    /// Every diplomatic action the AI takes. Straight to
+    /// Game::queueDiplomaticAction unless this decision buffers its orders;
+    /// then the same rules are asked first (Game::diplomacyAllowed) and the
+    /// action goes into the sink, to be checked again when it is applied.
+    /// pileOnCap > 0 marks an opportunistic declaration, refused at apply
+    /// time if its target is by then fighting that many countries.
+    bool queueDiplomacy(PendingDiplomaticAction da, int pileOnCap = 0,
+                        std::vector<sim::WarFallback> fallbacks = {});
+    /// The pile-on cap (OD_AI_PILEON_CAP, default 2; 0 = off).
+    static int pileOnCap();
 
     // ── READING THE QUEUES THROUGH THE SINK ──
     //
@@ -4745,6 +4774,9 @@ private:
     float m_lastDiploLogProb = 0.0f;
     std::vector<std::vector<float>> m_pendingTargetCand;
     int m_pendingTargetChosen = -1;
+    std::unordered_map<int, int> m_claimIndex;               // claimant cid -> place in the order
+    std::unordered_map<int, std::vector<int>> m_claimsOn;    // target cid -> claimant places
+    int earlierClaims(int targetCid, int cid) const;
     /** Where to attack, scored the same way. See ATTACK_FEATURES. */
     NeuralNet m_attack;
     std::vector<std::vector<float>> m_pendingAttackCand;
@@ -5952,6 +5984,10 @@ private:
         bool claimed = false;   // they hold land we claim: a war of reconquest
         bool naval = false;     // overseas, reached by sea rather than a border
         bool napBlocked = false;// a pact stands and must be broken first
+        // The other land candidates, best first by the old rule, without a
+        // pact in the way: where a buffered declaration falls back to if the
+        // chosen one is refused when applied. Empty for a naval target.
+        std::vector<std::pair<int, bool>> alternates;   // cid, claimed
     };
     /** One neighbour that has cleared every gate and bar. */
     struct WarCandidate {

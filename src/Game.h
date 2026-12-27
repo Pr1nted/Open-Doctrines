@@ -5915,6 +5915,12 @@ public:
      * Returns false (and explains why) when the ask is not available.
      */
     bool requestAllyJoinWar(int callerCid, const std::string& allyIso, std::string& outWhy);
+    // requestAllyJoinWar in two halves, for an AI deciding into a buffered
+    // sink: build and check the call (no side effects), and -- once it is
+    // actually queued -- spend the cooldown and log it.
+    bool prepareCallToArms(int callerCid, const std::string& allyIso,
+                           PendingDiplomaticAction& out, std::string& outWhy);
+    void noteCallToArmsSent(const PendingDiplomaticAction& da);
     /** The player's own ask. */
     bool requestAllyJoinWar(const std::string& allyIso, std::string& outWhy);
     /**
@@ -7147,6 +7153,10 @@ private:
     bool hasPendingDeclaration(const std::string& sourceIso) const;
     /** How many declarations this country already has in flight this turn. */
     int countPendingDeclarations(const std::string& sourceIso) const;
+    /// Countries at war with targetIso plus declarations queued against it --
+    /// the AI's pile-on count. Read by the AI while deciding and by a buffered
+    /// sink when it applies a guarded declaration.
+    int countAttackers(const std::string& targetIso) const;
     /**
      * How many wars this country may declare in one turn.
      *
@@ -7180,6 +7190,9 @@ private:
      * on the attempt (a cooldown, a stat, money) can decline to spend it.
      */
     bool queueDiplomaticAction(PendingDiplomaticAction da);
+    /// queueDiplomaticAction's rules without the queueing, for a decision that
+    /// buffers its orders: would this action be accepted right now?
+    bool diplomacyAllowed(const PendingDiplomaticAction& da) const;
 
     // ─── Bulk upgrading, by painting over the map ───────────────────────
     //
