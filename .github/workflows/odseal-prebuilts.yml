@@ -118,6 +118,8 @@ jobs:
           - { name: freebsd-aarch64, os: ubuntu-24.04, bsd: freebsd, vm_arch: aarch64, timeout: 60 }
           - { name: openbsd-aarch64, os: ubuntu-24.04, bsd: openbsd, vm_arch: aarch64, timeout: 60 }
           - { name: netbsd-aarch64,  os: ubuntu-24.04, bsd: netbsd,  vm_arch: aarch64, timeout: 60 }
+          # DragonFly is amd64 only; it has no Arm port.
+          - { name: dragonfly-amd64, os: ubuntu-24.04, bsd: dragonfly, vm_arch: x86_64, timeout: 60 }
           # illumos, in an OpenIndiana VM: what CMakeLists.txt calls a SunOS
           # x86-64 build ("ILLUMOS" there). The game's other-os-game.yml job.
           - { name: illumos-amd64,   os: ubuntu-24.04, bsd: illumos, vm_arch: x86_64, timeout: 60 }
@@ -318,6 +320,15 @@ jobs:
         with:
           release: '14.2'
           arch: ${{ matrix.vm_arch }}
+          usesh: true
+          copyback: true
+          run: sh tools/odseal_bsd.sh
+
+      - name: Build and test (DragonFly ${{ matrix.vm_arch }})
+        if: matrix.bsd == 'dragonfly'
+        uses: vmactions/dragonflybsd-vm@v1
+        with:
+          release: '6.4.2'
           usesh: true
           copyback: true
           run: sh tools/odseal_bsd.sh

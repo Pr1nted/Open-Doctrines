@@ -1201,7 +1201,10 @@ else()
             math(EXPR _od_os_len "${_od_os_len} - 3")
             string(SUBSTRING "${ODSEAL_OS}" ${_od_os_len} 3 _od_os_tail)
         endif()
-        if(_od_os_tail STREQUAL "bsd")
+        # DragonFly is a BSD whose name does not say so (CMake calls it
+        # DragonFly), and it names x86-64 the FreeBSD way, so it gets the same
+        # amd64 archive name: dragonfly-amd64.
+        if(_od_os_tail STREQUAL "bsd" OR ODSEAL_OS STREQUAL "dragonfly")
             if(ODSEAL_ARCH STREQUAL "x86_64")
                 set(ODSEAL_ARCH "amd64")
             elseif(ODSEAL_ARCH STREQUAL "arm64")
@@ -1264,14 +1267,12 @@ endif()
 # links -- the mod menu then reports every mod as Failed with a diagnostic
 # saying the runtime is unavailable, rather than the build breaking.
 #
-# OFF BY DEFAULT ON OpenBSD, NetBSD, illumos, Haiku AND SerenityOS. WAMR has no
-# platform layer for any of them (its core/shared/platform has freebsd and no
-# other BSD, no solaris, haiku or serenity), so ON there fails at configure with a missing
-# directory that does not say why. The release builds pass OFF explicitly
-# anyway; this is so a source build on those systems works without knowing
-# that. README.md says the same under each system's section.
-od_contains_any(_od_sys_no_wamr "${CMAKE_SYSTEM_NAME}" OpenBSD NetBSD SunOS Haiku SerenityOS)
-if(_od_sys_no_wamr OR VITA)
+# WAMR has no platform layer for OpenBSD, NetBSD, DragonFly, illumos, Haiku
+# or SerenityOS (its core/shared/platform has freebsd and no other BSD, no
+# solaris, haiku or serenity). Those use a layer this project keeps instead,
+# cmake/wamr-posix: WAMR's FreeBSD layer is plain POSIX, and WAMR takes a
+# platform layer from outside its tree (SHARED_PLATFORM_CONFIG, set below).
+if(VITA)
     set(od_mods_default OFF)
 else()
     set(od_mods_default ON)
@@ -1474,6 +1475,19 @@ if(OD_ENABLE_MODS)
                            "(from CMAKE_SYSTEM_NAME, not the host)")
         endif()
 
+        # OpenBSD, NetBSD, DragonFly, illumos, Haiku and SerenityOS: the POSIX
+        # layer in cmake/wamr-posix, since WAMR ships none for them. Software bounds checks there, as on a
+        # mingw build: hardware checks need guard pages, a fault handler and the
+        # thread's stack bounds, which WAMR only knows how to ask Linux and
+        # macOS for. Slower, equally safe.
+        od_contains_any(_od_wamr_posix "${CMAKE_SYSTEM_NAME}"
+                        OpenBSD NetBSD DragonFly SunOS Haiku SerenityOS)
+        if(_od_wamr_posix AND NOT DEFINED SHARED_PLATFORM_CONFIG)
+            set(SHARED_PLATFORM_CONFIG "${CMAKE_CURRENT_SOURCE_DIR}/cmake/wamr-posix/shared_platform.cmake")
+            set(WAMR_DISABLE_HW_BOUND_CHECK 1)
+            message(STATUS "WAMR: project POSIX platform layer for ${CMAKE_SYSTEM_NAME}, software bounds checks")
+        endif()
+
         # WAMR traps out-of-bounds wasm memory access in hardware where it can:
         # guard pages, plus a handler to turn the fault into a wasm trap. On
         # Windows that handler is __try/__except -- Structured Exception
@@ -1599,19 +1613,22 @@ if(OD_ENABLE_MODS)
         # libdl to load -- so both come off there.
         #
         # mingw keeps -lm: it does provide a libm, if only a stub.
-        if(WIN32 AND TARGET vmlib)
+        #
+        # Haiku likewise has no libdl, and no libm: dlopen and the maths
+        # functions are both in libroot, which every program links anyway.
+        if((WIN32 OR HAIKU) AND TARGET vmlib)
             foreach(prop LINK_LIBRARIES INTERFACE_LINK_LIBRARIES)
                 get_target_property(od_vmlib_libs vmlib ${prop})
                 if(od_vmlib_libs)
                     list(REMOVE_ITEM od_vmlib_libs "-ldl")
-                    if(MSVC)
+                    if(MSVC OR HAIKU)
                         list(REMOVE_ITEM od_vmlib_libs "-lm")
                     endif()
                     set_target_properties(vmlib PROPERTIES ${prop} "${od_vmlib_libs}")
                 endif()
             endforeach()
-            if(MSVC)
-                message(STATUS "WAMR: dropped -ldl and -lm from vmlib (MSVC has neither)")
+            if(MSVC OR HAIKU)
+                message(STATUS "WAMR: dropped -ldl and -lm from vmlib (both in the C library here)")
             else()
                 message(STATUS "WAMR: dropped -ldl from vmlib (no libdl on Windows)")
             endif()

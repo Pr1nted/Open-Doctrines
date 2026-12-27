@@ -23,7 +23,8 @@
 # architecture its name says, load 1939 in the server, package -- the same
 # tools/bsd_game_build.sh the BSDs use -- then check the packaged copy
 # carries the account service and upload it under its release name. Mods are
-# off on all three: WAMR has a platform layer for none of them.
+# on: WAMR has a platform layer for none of the three, so CMakeLists.txt hands
+# it this project's POSIX one (cmake/wamr-posix), with software bounds checks.
 #
 # SerenityOS is the exception in HOW: it cross-compiles against a SerenityOS
 # sysroot built in the job (see its job below), so the binary is checked to
@@ -128,7 +129,7 @@ jobs:
             gcc --version | head -1
           run: |
             OD_ACHIEVEMENT_KEYS="${{ vars.OD_ACHIEVEMENT_KEYS }}" CC=gcc CXX=g++ \
-              sh tools/bsd_game_build.sh ${{ env.ARTIFACT }} ${{ matrix.machine }} -DOD_ENABLE_MODS=OFF
+              sh tools/bsd_game_build.sh ${{ env.ARTIFACT }} ${{ matrix.machine }}
 
       # HAIKU. GLFW has no Haiku backend, so this is the SDL build (raylib on
       # SDL3, as Linux and Windows are) against the system's own libsdl3 --
@@ -170,7 +171,7 @@ jobs:
             gcc --version | head -1
           run: |
             OD_ACHIEVEMENT_KEYS="${{ vars.OD_ACHIEVEMENT_KEYS }}" \
-              sh tools/bsd_game_build.sh ${{ env.ARTIFACT }} ${{ matrix.machine }} -DOD_ENABLE_MODS=OFF
+              sh tools/bsd_game_build.sh ${{ env.ARTIFACT }} ${{ matrix.machine }}
 
       - name: Clear the frozen Haiku VM
         if: matrix.os == 'haiku' && steps.haiku1.outcome != 'success'
@@ -207,7 +208,7 @@ jobs:
             gcc --version | head -1
           run: |
             OD_ACHIEVEMENT_KEYS="${{ vars.OD_ACHIEVEMENT_KEYS }}" \
-              sh tools/bsd_game_build.sh ${{ env.ARTIFACT }} ${{ matrix.machine }} -DOD_ENABLE_MODS=OFF
+              sh tools/bsd_game_build.sh ${{ env.ARTIFACT }} ${{ matrix.machine }}
 
       # The same check bsd-game.yml makes, for the same reason: a build that
       # silently lost its account service configures, builds and packages
@@ -354,7 +355,6 @@ jobs:
           export PATH="$PWD/serenity/Toolchain/Local/x86_64/bin:$PATH"
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_TOOLCHAIN_FILE="$PWD/serenity/Build/x86_64/CMakeToolchain.txt" \
-            -DOD_ENABLE_MODS=OFF \
             -DOD_ACCOUNT_ISSUER=https://opendoctrines-net.opendoctrines.workers.dev \
             "-DOD_ACHIEVEMENT_KEYS=${{ vars.OD_ACHIEVEMENT_KEYS }}" \
             -DOD_DISCORD_APP_ID=1547303703370014830

@@ -28,12 +28,10 @@
 #
 # WHAT IS DIFFERENT FROM A DESKTOP BUILD
 #
-# OpenBSD and NetBSD build with mods OFF. The Gearbox runtime is WAMR, which
-# has a FreeBSD platform layer and none for either of the others, and
-# OpenBSD's W^X policy is a poor fit for a WASM interpreter that wants
-# writable-then-executable pages anyway. Rather than ship a build whose mod
-# menu is there and does nothing, mods are compiled out and README.md says so.
-# FreeBSD keeps them, on both architectures.
+# All three build with mods. WAMR has a FreeBSD platform layer and none for
+# OpenBSD or NetBSD; CMakeLists.txt hands it this project's POSIX one
+# (cmake/wamr-posix) there, with software bounds checks. The interpreter never
+# maps writable-then-executable pages, so OpenBSD's W^X policy is no obstacle.
 #
 # The build, the headless run and the packaging are tools/bsd_game_build.sh,
 # one script for all six; the VM steps below only install packages.
@@ -110,6 +108,12 @@ jobs:
             {"name": "openbsd-arm64", "bsd": "openbsd", "arch": "aarch64", "machine": "aarch64", "odseal": "openbsd-aarch64", "timeout": 360},
             {"name": "netbsd-arm64",  "bsd": "netbsd",  "arch": "aarch64", "machine": "aarch64", "odseal": "netbsd-aarch64",  "timeout": 350},
           ]
+          # DragonFly joins once its odseal archive is committed: the game
+          # cannot link without one, and the archive is made by
+          # odseal-prebuilts.yml from the private source, not here. Until
+          # then the entry would only turn main red.
+          if os.path.isdir("third_party/odseal/dragonfly-amd64"):
+              entries.append({"name": "dragonfly-amd64", "bsd": "dragonfly", "arch": "x86_64", "machine": "x86_64", "odseal": "dragonfly-amd64", "timeout": 120})
           # Pull requests, pushes and the nightly run build amd64 only: the
           # arm64 entries are emulated, up to six hours each, and three of them
           # would hold three runner slots through the night. On every push they
@@ -193,6 +197,27 @@ jobs:
             OD_DROP_BUILD=1 OD_ACHIEVEMENT_KEYS="${{ vars.OD_ACHIEVEMENT_KEYS }}" \
               sh tools/bsd_game_build.sh ${{ matrix.artifact }} ${{ matrix.machine }}
 
+      # DragonFly: dports are FreeBSD's ports, so the same package names.
+      - name: Build and package (DragonFly ${{ matrix.arch }})
+        if: matrix.bsd == 'dragonfly'
+        uses: vmactions/dragonflybsd-vm@v1
+        with:
+          release: '6.4.2'
+          usesh: true
+          copyback: true
+          prepare: |
+            set -e
+            pkg install -y cmake ninja pkgconf python3 git \
+                           libglvnd mesa-libs xorgproto \
+                           libX11 libXext libXrandr libXi libXcursor \
+                           libXinerama libxkbcommon
+            for t in cmake ninja python3; do
+              command -v $t >/dev/null || { echo "prepare failed: no $t"; exit 1; }
+            done
+          run: |
+            OD_DROP_BUILD=1 OD_ACHIEVEMENT_KEYS="${{ vars.OD_ACHIEVEMENT_KEYS }}" \
+              sh tools/bsd_game_build.sh ${{ matrix.artifact }} ${{ matrix.machine }}
+
       - name: Build and package (OpenBSD ${{ matrix.arch }})
         if: matrix.bsd == 'openbsd'
         uses: vmactions/openbsd-vm@v1
@@ -235,10 +260,9 @@ jobs:
             python3 --version
           # OpenBSD ships X and Mesa in base (xenocara), so there is nothing
           # to install for them -- unlike FreeBSD, where they are ports.
-          # OD_ENABLE_MODS=OFF: see the note at the top of this file.
           run: |
             OD_DROP_BUILD=1 OD_ACHIEVEMENT_KEYS="${{ vars.OD_ACHIEVEMENT_KEYS }}" \
-              sh tools/bsd_game_build.sh ${{ matrix.artifact }} ${{ matrix.machine }} -DOD_ENABLE_MODS=OFF
+              sh tools/bsd_game_build.sh ${{ matrix.artifact }} ${{ matrix.machine }}
 
       - name: Build and package (NetBSD ${{ matrix.arch }})
         if: matrix.bsd == 'netbsd'
@@ -298,12 +322,11 @@ jobs:
               done
             fi
             test -f /usr/X11R7/include/GL/gl.h || { echo "prepare failed: no X11/Mesa sets in this image"; exit 1; }
-          # OD_ENABLE_MODS=OFF: see the note at the top of this file.
           run: |
             export PATH="/usr/pkg/sbin:/usr/pkg/bin:$PATH"
             OD_DROP_BUILD=1 OD_ACHIEVEMENT_KEYS="${{ vars.OD_ACHIEVEMENT_KEYS }}" \
               sh tools/bsd_game_build.sh ${{ matrix.artifact }} ${{ matrix.machine }} \
-                -DOD_ENABLE_MODS=OFF -DCMAKE_PREFIX_PATH=/usr/X11R7
+                -DCMAKE_PREFIX_PATH=/usr/X11R7
 
       # The same check the desktop jobs run, for the same reason: v1.0.4a
       # shipped with sign-in disabled on every platform and CI was green,

@@ -368,15 +368,14 @@ You need the usual X11 and Mesa runtime libraries. On FreeBSD they are ports
 libxkbcommon`); on OpenBSD and NetBSD X and Mesa are already in base (on
 NetBSD, install the X11 sets if you left them out).
 
-**Mods do not work on OpenBSD or NetBSD, and the build says so rather than
-pretending.** The Gearbox mod runtime is [WAMR](https://github.com/bytecodealliance/wasm-micro-runtime),
-which has a FreeBSD port and none for either of the others, and OpenBSD's W^X
-policy is a poor fit for an interpreter that wants pages it can write and then
-execute. Those builds are compiled with the runtime left out: there is no mod
-menu, rather than one that is there and does nothing. Everything else — the
-full game, scenarios, saves, multiplayer — is unaffected. FreeBSD has mods as
-normal, on both architectures. A source build on OpenBSD or NetBSD leaves mods
-out by default.
+**Mods work on all three.** The Gearbox mod runtime is
+[WAMR](https://github.com/bytecodealliance/wasm-micro-runtime), which has a
+FreeBSD port and none for OpenBSD or NetBSD. Its FreeBSD layer is plain POSIX,
+so this project keeps a generalised copy (`cmake/wamr-posix`) and hands it to
+WAMR on OpenBSD, NetBSD and DragonFly. There, memory bounds are checked in
+software rather than with guard pages: slower, equally safe. The runtime is an
+interpreter and never asks for pages it can write and then execute, so
+OpenBSD's W^X policy does not get in its way.
 
 Porting the runtime is a separate piece of work and not scheduled.
 
@@ -391,8 +390,8 @@ the X11 packages added — and needs `x11/library/mesa` and the usual X client
 libraries (`pkg install x11/library/mesa x11/library/libxrandr
 x11/library/libxinerama x11/library/libxcursor x11/library/libxi`).
 
-**Without mods**, for the same reason as OpenBSD and NetBSD: WAMR has no
-illumos platform layer. A source build there leaves mods out by default.
+**Mods work**, through the same POSIX platform layer as OpenBSD and NetBSD
+(WAMR has no illumos one).
 
 **No Arm build.** illumos on Arm is an early bring-up with no package
 repository — no X11, Mesa or compiler to build the game with or run it
@@ -413,7 +412,8 @@ against Haiku's own `libsdl3` from HaikuPorts, which carries a Haiku display
 fix upstream SDL does not have yet. OpenGL is Mesa's software renderer on most
 Haiku machines, so the globe and large maps are slower than on other systems.
 
-**Without mods** (WAMR has no Haiku platform layer). **x86-64 only:** the
+**Mods work**, through the project's POSIX platform layer (WAMR has no Haiku
+one). **x86-64 only:** the
 32-bit Haiku is the gcc2 hybrid, which cannot build C++20, and Haiku's Arm
 and RISC-V ports are not releases yet.
 
@@ -436,7 +436,8 @@ globe has no day/night lighting, atmosphere or stars, which are shaders. The
 political map and its overlays are painted on the CPU from the same tables the
 shaders read, so their colours are exact.
 
-**Without mods** (WAMR has no SerenityOS platform layer). It uses SerenityOS's
+**Mods are built in**, through the project's POSIX platform layer (WAMR has
+no SerenityOS one); like the rest of this build, not yet run. It uses SerenityOS's
 own SDL2 port for the window and input.
 
 ### PS Vita
@@ -1039,10 +1040,10 @@ playing:
   | **Windows (x64)** | qualified — built, tested, and played a game |
   | **macOS (arm64, x64)** | qualified *with one gap*: playing a real game is unproven |
   | **FreeBSD (amd64, arm64)** | builds, packages, and loads a world headlessly |
-  | **OpenBSD (amd64, arm64)** | builds, packages, and loads a world headlessly, **without mods** |
-  | **NetBSD (amd64, arm64)** | builds, packages, and loads a world headlessly, **without mods** |
-  | **OpenIndiana / illumos (amd64)** | builds, packages, and loads a world headlessly, **without mods** |
-  | **Haiku (x86-64)** | builds, packages, and loads a world headlessly, **without mods** |
+  | **OpenBSD (amd64, arm64)** | builds, packages, and loads a world headlessly |
+  | **NetBSD (amd64, arm64)** | builds, packages, and loads a world headlessly |
+  | **OpenIndiana / illumos (amd64)** | builds, packages, and loads a world headlessly |
+  | **Haiku (x86-64)** | builds, packages, and loads a world headlessly |
 
   The BSDs' arm64 builds run in emulated VMs and take hours, so pull requests
   build the three amd64 ones; every push to main and every release builds all

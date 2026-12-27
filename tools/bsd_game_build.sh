@@ -3,7 +3,7 @@
 # .github/workflows/bsd-game.yml.
 #
 #   tools/bsd_game_build.sh <artifact> <expected ELF machine> [extra cmake args...]
-#   tools/bsd_game_build.sh OpenDoctrines-netbsd-arm64 aarch64 -DOD_ENABLE_MODS=OFF
+#   tools/bsd_game_build.sh OpenDoctrines-netbsd-arm64 aarch64 -DCMAKE_PREFIX_PATH=/usr/X11R7
 #
 # One script for FreeBSD, OpenBSD and NetBSD on every architecture, and for
 # OpenIndiana (illumos) and Haiku, so the VM steps in that workflow differ
