@@ -760,6 +760,10 @@ PY
 step "documented example"
 "$root/tests/check_doc_examples.sh" "$build/doccheck" "$bin/odmod-check" || note_fail "doc examples"
 
+run "brainfuck compiler" $PY "$root/tests/bfc_test.py"
+run "malbolge program" $PY "$root/tests/malbolge_test.py"
+check "esoteric-language mods" "$root/tests/esolang_mod_test.sh" "$build/esomods" "$bin/odmod-check"
+
 step "shipped example mods"
 # Every .odmod that has been built, in any language. Each must load, and each
 # must be refused when its UI capability is revoked.

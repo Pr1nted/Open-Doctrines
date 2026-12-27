@@ -9,6 +9,7 @@
 // the one rule the whole security model rests on.
 //
 //   odmod-check mymod.odmod [--revoke UI] [--expect-refusal] [--no-run] [--decide N]
+//                           [--turns N]
 //
 // --expect-refusal inverts the verdict: the run PASSES when the mod is
 // refused and fails when it loads. It exists for --revoke, where being
@@ -29,6 +30,11 @@
 // commands, map marks, the mod list -- are still absent here, and a mod using
 // them sees the same zeroes; the summary below says so rather than letting a
 // silent 0 read as a working call.
+//
+// --turns calls mod_pre_turn and mod_post_turn for turns 1..N, in that order,
+// the way the game does, and fails on the first trap. Same reason as --decide
+// below: mod_load is one hook of several, and a turn hook that traps on its
+// first call was otherwise first called in somebody's game.
 //
 // --decide drives mod_ai_choose against a stub world for N turns. It exists
 // because mod_load proves only that a mod STARTS: for a Neural.Decide mod the
@@ -178,7 +184,7 @@ void reportContent(const std::string& modId) {
 int main(int argc, char** argv) {
     if (argc < 2) {
         printf("usage: odmod-check <file.odmod> [--revoke <Module>]... "
-               "[--expect-refusal] [--no-run]\n");
+               "[--expect-refusal] [--no-run] [--turns N] [--decide N]\n");
         return 2;
     }
     std::string path = argv[1];
@@ -186,10 +192,12 @@ int main(int argc, char** argv) {
     bool run = true;
     bool expectRefusal = false;
     int decideTurns = 0;
+    int turns = 0;
     for (int i = 2; i < argc; i++) {
         if (strcmp(argv[i], "--no-run") == 0) run = false;
         else if (strcmp(argv[i], "--expect-refusal") == 0) expectRefusal = true;
         else if (strcmp(argv[i], "--revoke") == 0 && i + 1 < argc) revoked.push_back(argv[++i]);
+        else if (strcmp(argv[i], "--turns") == 0 && i + 1 < argc) turns = atoi(argv[++i]);
         else if (strcmp(argv[i], "--decide") == 0)
             decideTurns = (i + 1 < argc && argv[i + 1][0] != '-') ? atoi(argv[++i]) : 8;
     }
@@ -271,6 +279,20 @@ int main(int argc, char** argv) {
         printf("  %-16s %s\n", h, inst->hasExport(h) ? "yes" : "-");
 
     reportContent(m.id);
+
+    if (turns > 0) {
+        printf("\nturn hooks, turns 1..%d\n", turns);
+        for (int t = 1; t <= turns; t++) {
+            uint32_t arg = (uint32_t)t;
+            for (const char* h : {"mod_pre_turn", "mod_post_turn"}) {
+                if (!inst->hasExport(h)) continue;
+                if (!inst->callExport(h, &arg, 1, nullptr, err)) {
+                    printf("%s(%d) FAILED: %s\n", h, t, err.c_str());
+                    return 1;
+                }
+            }
+        }
+    }
 
     if (decideTurns > 0) decide(inst.get(), decideTurns);
 

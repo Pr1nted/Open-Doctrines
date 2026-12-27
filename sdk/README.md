@@ -48,7 +48,8 @@ sdk/
 ├── rust/                     Rust binding + example
 ├── zig/                      Zig binding + example
 ├── go/                       TinyGo binding + example
-└── wat/                      raw WebAssembly text — the wire-level reference
+├── wat/                      raw WebAssembly text — the wire-level reference
+└── brainfuck/                Brainfuck, compiled by bfc.py: log, panel, turn hooks
 ```
 
 Every language directory has a `README.md` stating plainly whether the binding
@@ -59,6 +60,11 @@ one country's name, provinces and treasury.
 **All seven shipped SDKs are verified** — C, C++, Rust, Zig, TinyGo,
 AssemblyScript and raw WAT have each been compiled, packed, loaded by the host,
 and driven through their full draw path with output compared across languages.
+
+Brainfuck is an eighth, and a novelty: [`brainfuck/`](brainfuck/) compiles a
+program whose `.` and `,` become log lines, panel rows and questions to the
+game. It is not a full binding and does not draw the hello panel, but its
+example is built, loaded and driven through every hook it has by the test suite.
 
 C# and Swift were dropped; see [gearbox-languages.md](../docs/gearbox-languages.md).
 

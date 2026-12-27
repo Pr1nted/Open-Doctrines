@@ -39,6 +39,8 @@ try Rust           "$root/sdk/rust/build.sh"
 try Zig            "$root/sdk/zig/examples/hello-panel/build.sh"
 try Go             "$root/sdk/go/examples/hello-panel/build.sh"
 try WAT            "$root/sdk/wat/build.sh"
+try Brainfuck      "$root/sdk/brainfuck/build.sh"
+try Malbolge       "$root/sdk/examples/malbolge-hello/build.sh"
 # The six below were missing for as long as this script existed, and their
 # absence is not visible in its output: ModExamplesTest drives whatever .odmod
 # files are ON DISK, so a stale Java or Python module built months ago compares

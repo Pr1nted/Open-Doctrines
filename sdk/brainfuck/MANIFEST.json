@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "com.opendoctrines.hello-brainfuck",
+  "name": "Hello from Brainfuck",
+  "version": "1.0.0",
+  "description": "A panel and a log line, written in Brainfuck and compiled by sdk/brainfuck/bfc.py.",
+  "authors": ["OpenDoctrines"],
+  "gearbox": "1.0",
+  "modules": ["Core", "UI", "GameState.Read"],
+  "limits": { "memoryPages": 1, "fuelPerTurn": 200000 }
+}

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "com.opendoctrines.malbolge-hello",
+  "name": "Hello from Malbolge",
+  "version": "1.0.0",
+  "description": "A Malbolge interpreter that runs one program at load: it writes \"Hello from Malbolge!\" to the log.",
+  "authors": ["OpenDoctrines"],
+  "gearbox": "1.0",
+  "modules": ["Core"],
+  "limits": { "memoryPages": 8, "fuelPerTurn": 1000000 }
+}
