@@ -1,38 +1,27 @@
 # Changelog
 
-## sdk 1.8
+## game 1.4.1b
 
-Gearbox 1.8 opens the army's new rules to mods: troop kinds, the attack
-forecast and last turn's battles, under the existing **Military.Read** and
-**Military.Write** capabilities. Fifteen imports, all additive.
+Armies become a real choice: troop kinds that fight by their own rules, an
+attack forecast that says what a battle will cost, and a record of last turn's
+battles. Also: cross-play with Greater Diplomacy 5, hosting from a browser, a
+Discord Activity, a war-map timelapse, battle replays, peace terms and
+paratroopers.
 
-**Reading** (`Military.Read`):
+### Cross-play with Greater Diplomacy 5
 
-- `troop_type_stat`: a kind's row of the troop table (money, munitions,
-  people, frontage, attack, defence, fuel), and `country_troop_type_unlocked`:
-  whether a country may raise it. `troop_type_id` now also returns `para`.
-- `forecast_assault`, `forecast_assault_losses` and `forecast_men_to_carry`:
-  the attack forecast the move panel shows, from the same weighing.
-- `battle_count`, `battle_province`, `battle_attacker`, `battle_defender`,
-  `battle_captured`, `battle_walk_in` and `battle_men`: last turn's assaults,
-  the record the battles-this-turn panel is drawn from.
-- `country_territory_lost`: the share of its land, per mille, a country has
-  lost to the countries it is at war with. At 900 the AI capitulates.
+- **Join a Greater Diplomacy 5 game** from the Join page: paste an invite and
+  pick your GD5 folder; its data is prepared once.
+- **Seat a Greater Diplomacy 5 player** from the host console, which shows an
+  invite to copy.
+- It adds no mechanic: what GD5 has no word for is dropped or said in chat.
+  Built on [Mygrant](https://github.com/Pr1nted/mygrant) (MIT). Desktop only.
 
-**Acting** (`Military.Write`):
+### Flags
 
-- `order_recruit`: raises troops of a kind, with the same check and price as
-  the Recruit button.
-- `order_army_move_kind`: moves one kind and leaves the rest, as the move
-  panel does with a kind's tab selected.
-
-`order_air_mission` now documents that a paradrop carries the paratroopers
-stationed at its airfield and is refused without them.
-
-No capability was added, and nothing was renamed, removed or re-signed, so
-every 1.7 mod keeps working.
-
-## Unreleased
+- **Show Actual Flags** starts off in Germany and Austria, and stream-safe mode
+  always censors. What is hidden, and why, is written down in a new pledge,
+  CENSOR.md, under Pledges & Information.
 
 ### Armies
 
@@ -347,30 +336,6 @@ every 1.7 mod keeps working.
   lines were missing along coasts, and the selection outline was fainter than
   without it. All three now match the normal game exactly.
 
-### Gearbox 1.8
-
-- **`order_recruit`** (Military.Write) raises troops of a kind in a province the
-  country owns, with the same check and price as the Recruit button and the
-  multiplayer host: the kind must be researched, paratroopers only at an
-  airfield, and the money and munitions are charged at once.
-- **`country_territory_lost`** (Military.Read): the share of its land, per
-  mille, a country has lost to the countries it is at war with. At 900 the AI
-  capitulates.
-- `troop_type_id` now also returns `para`, and `order_air_mission` documents
-  that a paradrop carries the paratroopers stationed at its airfield and is
-  refused without them.
-- **The army changes, for mods** (Military.Read unless noted):
-  - `troop_type_stat` reads a kind's row of the troop table -- money,
-    munitions, people, frontage, attack, defence, fuel -- and
-    `country_troop_type_unlocked` whether a country may raise it.
-  - `order_army_move_kind` (Military.Write) moves one kind and leaves the
-    rest, as the move panel does with a kind's tab selected.
-  - `forecast_assault`, `forecast_assault_losses` and `forecast_men_to_carry`
-    give the attack forecast the move panel shows, from the same weighing.
-  - `battle_count` and `battle_province` / `_attacker` / `_defender` /
-    `_captured` / `_walk_in` / `_men` read last turn's assaults, the record the
-    battles-this-turn panel is drawn from.
-
 ### Air power and monuments
 
 - **Rebase and scrap aircraft.** Fly aircraft to another of your airfields
@@ -419,6 +384,38 @@ every 1.7 mod keeps working.
 ### Changed
 
 - The achievement for saving a map editor project is now "Redraw the World".
+
+## sdk 1.8
+
+Gearbox 1.8 opens the army's new rules to mods: troop kinds, the attack
+forecast and last turn's battles, under the existing **Military.Read** and
+**Military.Write** capabilities. Fifteen imports, all additive.
+
+**Reading** (`Military.Read`):
+
+- `troop_type_stat`: a kind's row of the troop table (money, munitions,
+  people, frontage, attack, defence, fuel), and `country_troop_type_unlocked`:
+  whether a country may raise it. `troop_type_id` now also returns `para`.
+- `forecast_assault`, `forecast_assault_losses` and `forecast_men_to_carry`:
+  the attack forecast the move panel shows, from the same weighing.
+- `battle_count`, `battle_province`, `battle_attacker`, `battle_defender`,
+  `battle_captured`, `battle_walk_in` and `battle_men`: last turn's assaults,
+  the record the battles-this-turn panel is drawn from.
+- `country_territory_lost`: the share of its land, per mille, a country has
+  lost to the countries it is at war with. At 900 the AI capitulates.
+
+**Acting** (`Military.Write`):
+
+- `order_recruit`: raises troops of a kind, with the same check and price as
+  the Recruit button.
+- `order_army_move_kind`: moves one kind and leaves the rest, as the move
+  panel does with a kind's tab selected.
+
+`order_air_mission` now documents that a paradrop carries the paratroopers
+stationed at its airfield and is refused without them.
+
+No capability was added, and nothing was renamed, removed or re-signed, so
+every 1.7 mod keeps working.
 
 ## game 1.4.0b
 
