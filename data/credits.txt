@@ -56,6 +56,7 @@ $--- generated from tools/provenance.json — do not edit below ---
 @Map & World Data
 ---
 - Natural Earth (Public domain)
+- Mozilla CA root certificates (curl's extraction) (MPL-2.0)
 - USGS Major Mineral Deposits of the World (Public domain (work of the US Government, 17 U.S.C. 105))
 - NGA World Port Index (Pub 150) (Public domain (work of the US Government))
 - World Bank Open Data (CC BY 4.0)

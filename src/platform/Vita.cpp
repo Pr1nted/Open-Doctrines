@@ -8,7 +8,11 @@
 #include <dirent.h>
 #include <sys/stat.h>
 
+#include <psp2/kernel/rng.h>
+#include <psp2/net/net.h>
+#include <psp2/net/netctl.h>
 #include <psp2/power.h>
+#include <psp2/sysmodule.h>
 
 extern const char* GAME_VERSION;
 
@@ -105,8 +109,49 @@ std::string odVitaPrepareData() {
     return data + "/";
 }
 
+bool odVitaNetInit() {
+    if (sceSysmoduleLoadModule(SCE_SYSMODULE_NET) < 0) {
+        std::printf("[VITA] the network module would not load\n");
+        return false;
+    }
+    // SceNet's own heap, handed over once and never returned: 1 MB is what
+    // VitaSDK's samples give it, and the game holds at most a few sockets.
+    static unsigned char netMemory[1024 * 1024];
+    if (sceNetShowNetstat() == SCE_NET_ERROR_ENOTINIT) {
+        SceNetInitParam p;
+        p.memory = netMemory;
+        p.size = (int)sizeof netMemory;
+        p.flags = 0;
+        if (sceNetInit(&p) < 0) {
+            std::printf("[VITA] sceNetInit failed\n");
+            return false;
+        }
+    }
+    if (sceNetCtlInit() < 0) std::printf("[VITA] sceNetCtlInit failed; DNS may not resolve\n");
+    return true;
+}
+
+// ── ENTROPY FOR TLS ──
+//
+// mbedTLS's own entropy sources are /dev/urandom and getrandom(), and the
+// Vita has neither, so the build turns them off (MBEDTLS_NO_PLATFORM_ENTROPY)
+// and asks for this instead (MBEDTLS_ENTROPY_HARDWARE_ALT). The kernel's
+// generator hands out at most 64 bytes a call.
+extern "C" int mbedtls_hardware_poll(void* data, unsigned char* output, size_t len, size_t* olen) {
+    (void)data;
+    size_t done = 0;
+    while (done < len) {
+        const size_t n = (len - done) < 64 ? (len - done) : 64;
+        if (sceKernelGetRandomNumber(output + done, (unsigned int)n) < 0) break;
+        done += n;
+    }
+    *olen = done;
+    return done == len ? 0 : -1;
+}
+
 #else
 
 std::string odVitaPrepareData() { return ""; }
+bool odVitaNetInit() { return false; }
 
 #endif

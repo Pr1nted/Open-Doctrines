@@ -23,3 +23,10 @@
 /// if the copy failed (the game then starts and says it has no data, rather
 /// than writing into a folder it cannot write to).
 std::string odVitaPrepareData();
+
+/// Load and start the network module (SceNet, then SceNetCtl). A Vita
+/// program's sockets do nothing until it has: newlib's socket calls go to
+/// SceNet, and nothing else in the game starts it. Returns false if the
+/// module would not start; multiplayer then fails to connect, as it does on
+/// a desktop with no network.
+bool odVitaNetInit();

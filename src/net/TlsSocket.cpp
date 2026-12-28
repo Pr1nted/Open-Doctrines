@@ -105,6 +105,12 @@ const char* const kTrustBundles[] = {
     "/etc/certs/ca-certificates.crt",           // illumos (OpenIndiana, OmniOS), Solaris
     "/boot/system/data/ssl/CARootCertificates.pem", // Haiku
     "/etc/cacert.pem",                          // SerenityOS (LibTLS reads it from here too)
+#if defined(__vita__)
+    // The console has no store a program can read, so the game ships Mozilla's
+    // roots (curl's extraction, MPL-2.0; data/certs, see NOTICE.md), read from
+    // the read-only install rather than the copy a player could edit.
+    "app0:data/certs/cacert.pem",
+#endif
 };
 
 #if defined(_WIN32)

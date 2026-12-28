@@ -57,6 +57,7 @@ int main(int argc, char** argv) {
 #if defined(__vita__)
     // The game's own folder (app0:) is read-only on a Vita; see platform/Vita.h.
     odVitaPrepareData();
+    odVitaNetInit();
 #endif
 
     // No dialogs in a run with nobody at the keyboard.

@@ -461,11 +461,14 @@ shader compiler every player would first have to extract from their own
 console. The globe has no lighting effects; the map, panels and text are as
 everywhere else. The game asks for the Vita's full clock speed.
 
-**Single player, for now.** Multiplayer and sign-in are off (the Vita's
-network stack has to be started by the game, which it does not do yet), and so
-is sound (raylib's audio library has no Vita backend), and mods (WAMR has no
-Vita platform layer). The in-game updater does not run: a new `.vpk` is the
-update.
+**Multiplayer and sign-in are built in, and untested on a console.** The game
+starts the Vita's network module itself, draws TLS's randomness from the
+kernel's generator, and carries Mozilla's root certificates
+(`data/certs/cacert.pem`, MPL-2.0), since the console has none a program can
+read. CI proves it compiles and links; nobody has yet joined a game from a
+Vita. Sound is off (raylib's audio library has no Vita backend), and so are
+mods (WAMR has no Vita platform layer). The in-game updater does not run: a
+new `.vpk` is the update.
 
 **Not yet played on a Vita.** CI builds it, links it against VitaSDK's
 database of the system's functions (an unknown import fails the build), and

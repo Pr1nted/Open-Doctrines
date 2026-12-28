@@ -434,7 +434,7 @@ def main():
 
     # ── Step 20: Clean up generated artifacts from data/ ──────────
     step(20, "Clean up generated artifacts from data/")
-    keep_dirs = {"STDmaps", "saves", "fonts", "Icon", "custom_maps", "licenses", "symbols", "scripts", "flags"}
+    keep_dirs = {"STDmaps", "saves", "fonts", "Icon", "custom_maps", "licenses", "symbols", "scripts", "flags", "certs"}
     keep_files = {"tips.json", "config.json", "map.odmap", "credits.txt", "maps_index.json"}
     for f in os.listdir(DATA_DIR):
         fp = os.path.join(DATA_DIR, f)

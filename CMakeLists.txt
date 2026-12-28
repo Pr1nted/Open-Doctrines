@@ -1683,15 +1683,10 @@ message(STATUS "Gearbox mod runtime backend: ${OD_MODS_BACKEND}")
 #
 # The web target needs nothing fetched: the browser already has a WebSocket and
 # already has the certificate store, and would not permit a raw socket anyway.
-# Off by default on the PS Vita for now: its sockets need the network module
-# loaded and initialised by the program first (sceNetInit), which nothing in
-# the game does yet. The build says multiplayer is unavailable there.
-if(VITA)
-    set(od_net_default OFF)
-else()
-    set(od_net_default ON)
-endif()
-option(OD_ENABLE_NET "Build the multiplayer transport" ${od_net_default})
+# On for the PS Vita as well: odVitaNetInit (src/platform/Vita.cpp) loads and
+# starts the network module, the kernel's generator stands in for mbedTLS's
+# entropy sources, and the game ships its own root certificates (data/certs).
+option(OD_ENABLE_NET "Build the multiplayer transport" ON)
 
 # Which account service a build points at, baked in at compile time.
 #
@@ -1771,6 +1766,21 @@ if(OD_ENABLE_NET)
         )
         FetchContent_MakeAvailable(mbedtls)
         set(OD_NET_BACKEND "mbedtls")
+        # THE PS VITA. mbedTLS's socket, timing and platform code #error on
+        # anything that is not Unix or Windows; VitaSDK's newlib has the BSD
+        # socket and clock calls they use, so they are told it is Unix. Its
+        # entropy sources (/dev/urandom, getrandom) do not exist there, so they
+        # are off and mbedtls_hardware_poll, on the kernel's generator, is the
+        # source instead. PUBLIC so the game compiles against the same config.
+        if(VITA)
+            foreach(_od_mbed mbedcrypto mbedx509 mbedtls)
+                if(TARGET ${_od_mbed})
+                    target_compile_definitions(${_od_mbed} PRIVATE __unix__=1)
+                endif()
+            endforeach()
+            target_compile_definitions(mbedcrypto PUBLIC
+                MBEDTLS_NO_PLATFORM_ENTROPY MBEDTLS_ENTROPY_HARDWARE_ALT)
+        endif()
     endif()
 endif()
 message(STATUS "Multiplayer transport backend: ${OD_NET_BACKEND}")
@@ -3435,7 +3445,7 @@ if(VITA)
     include("${VITASDK}/share/vita.cmake" REQUIRED)
     target_sources(OpenDoctrines PRIVATE src/platform/Vita.cpp src/platform/newlib_posix_stubs.cpp)
     target_include_directories(OpenDoctrines BEFORE PRIVATE src/platform/vita-include)
-    target_link_libraries(OpenDoctrines ScePower_stub)
+    target_link_libraries(OpenDoctrines ScePower_stub SceSysmodule_stub SceNet_stub SceNetCtl_stub)
     # VitaSDK's toolchain already links libpthread whole (its static
     # initialiser has to run), and SDL3's Threads::Threads adds -lpthread
     # again, so every pthread object is defined twice. They are the same

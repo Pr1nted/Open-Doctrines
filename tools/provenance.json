@@ -23,6 +23,15 @@
       "used_by": "tools/map_generator"
     },
     {
+      "name": "Mozilla CA root certificates (curl's extraction)",
+      "what": "The trusted roots for multiplayer and sign-in on the PS Vita, which has no certificate store a program can read",
+      "license": "MPL-2.0",
+      "url": "https://curl.se/docs/caextract.html",
+      "attribution": false,
+      "used_by": "src/net/TlsSocket.cpp (data/certs/cacert.pem, Vita only)",
+      "license_file": "MPL-2.0.txt"
+    },
+    {
       "name": "USGS Major Mineral Deposits of the World",
       "what": "Gold, gemstone and metal deposit locations",
       "license": "Public domain (work of the US Government, 17 U.S.C. 105)",

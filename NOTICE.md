@@ -28,6 +28,14 @@ Checked by `tools/check_data_licences.py`, which runs in the test suite.
 - **Source:** <https://www.naturalearthdata.com/about/terms-of-use/>
 - **Consumed by:** `tools/map_generator`
 
+### Mozilla CA root certificates (curl's extraction)
+
+- **Used for:** The trusted roots for multiplayer and sign-in on the PS Vita, which has no certificate store a program can read
+- **Licence:** MPL-2.0
+- **Source:** <https://curl.se/docs/caextract.html>
+- **Consumed by:** `src/net/TlsSocket.cpp (data/certs/cacert.pem, Vita only)`
+- **Full terms:** `data/licenses/MPL-2.0.txt`
+
 ### USGS Major Mineral Deposits of the World
 
 - **Used for:** Gold, gemstone and metal deposit locations
