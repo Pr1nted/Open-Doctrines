@@ -927,7 +927,7 @@ jobs:
             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI=${{ matrix.abi }} -DANDROID_PLATFORM=android-24 \
             -DPLATFORM=Android -DCMAKE_BUILD_TYPE=Release \
-            -DOD_ENABLE_MODS=OFF -DOD_ENABLE_NET=ON \
+            -DOD_ENABLE_MODS=ON -DOD_ENABLE_NET=ON \
             -DOD_ACCOUNT_ISSUER=https://opendoctrines-net.opendoctrines.workers.dev
           cmake --build build-android -j 4
 

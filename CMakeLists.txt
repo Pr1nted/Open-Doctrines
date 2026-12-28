@@ -1409,7 +1409,12 @@ if(OD_ENABLE_MODS)
         od_starts_with_any(_od_wamr_riscv64 "${od_wamr_arch}" riscv64)
         od_contains_any(_od_wamr_x64 "${od_wamr_arch}" x86_64 AMD64 amd64 x64 X64)
         if(CMAKE_SIZEOF_VOID_P EQUAL 4)
-            if(_od_wamr_head STREQUAL "arm" OR _od_wamr_aarch64)
+            if(ANDROID AND (_od_wamr_head STREQUAL "arm" OR _od_wamr_aarch64))
+                # armeabi-v7a is SOFTFP: floats travel in core registers, so the
+                # VFP trampoline below would hand a mod the wrong float
+                # arguments, silently. ARMV7 -> invokeNative_arm.s.
+                set(WAMR_BUILD_TARGET "ARMV7")
+            elseif(_od_wamr_head STREQUAL "arm" OR _od_wamr_aarch64)
                 # armhf: hard-float VFP calling convention -> invokeNative_arm_vfp.s
                 set(WAMR_BUILD_TARGET "ARMV7_VFP")
             else()
