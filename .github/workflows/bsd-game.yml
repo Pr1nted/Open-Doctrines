@@ -207,10 +207,19 @@ jobs:
           copyback: true
           prepare: |
             set -e
-            pkg install -y cmake ninja pkgconf python3 git \
+            # ca_root_nss: the image has no CA bundle, so every FetchContent
+            # download died with "SSL certificate problem: unable to get local
+            # issuer certificate" (curl 60). The link puts it where OpenSSL
+            # looks by default, whichever path cmake's curl was built with.
+            pkg install -y cmake ninja pkgconf python3 git ca_root_nss \
                            libglvnd mesa-libs xorgproto \
                            libX11 libXext libXrandr libXi libXcursor \
                            libXinerama libxkbcommon
+            if [ ! -e /etc/ssl/cert.pem ]; then
+              mkdir -p /etc/ssl
+              ln -s /usr/local/share/certs/ca-root-nss.crt /etc/ssl/cert.pem
+            fi
+            test -s /etc/ssl/cert.pem || { echo "prepare failed: no CA bundle"; exit 1; }
             for t in cmake ninja python3; do
               command -v $t >/dev/null || { echo "prepare failed: no $t"; exit 1; }
             done

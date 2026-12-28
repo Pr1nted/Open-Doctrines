@@ -1553,6 +1553,9 @@ if(OD_ENABLE_MODS)
                   # rules WAMR applies to every _WIN32. See the script.
                   COMMAND ${CMAKE_COMMAND} -DWAMR_SRC=<SOURCE_DIR>
                           -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/wamr_windows_arm64_abi.cmake
+                  # NetBSD's libc declares popcount32/64; WAMR's statics clash.
+                  COMMAND ${CMAKE_COMMAND} -DWAMR_SRC=<SOURCE_DIR>
+                          -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/wamr_netbsd_popcount.cmake
         )
         FetchContent_MakeAvailable(wamr)
 
@@ -1621,7 +1624,15 @@ if(OD_ENABLE_MODS)
         #
         # Haiku likewise has no libdl, and no libm: dlopen and the maths
         # functions are both in libroot, which every program links anyway.
-        if((WIN32 OR HAIKU) AND TARGET vmlib)
+        #
+        # OpenBSD has no libdl either (dlopen is in libc), and its ld says so:
+        #     ld: error: unable to find library -ldl
+        # It keeps -lm, which it does have.
+        set(od_vmlib_no_libdl FALSE)
+        if(WIN32 OR HAIKU OR CMAKE_SYSTEM_NAME STREQUAL "OpenBSD")
+            set(od_vmlib_no_libdl TRUE)
+        endif()
+        if(od_vmlib_no_libdl AND TARGET vmlib)
             foreach(prop LINK_LIBRARIES INTERFACE_LINK_LIBRARIES)
                 get_target_property(od_vmlib_libs vmlib ${prop})
                 if(od_vmlib_libs)
@@ -1635,8 +1646,15 @@ if(OD_ENABLE_MODS)
             if(MSVC OR HAIKU)
                 message(STATUS "WAMR: dropped -ldl and -lm from vmlib (both in the C library here)")
             else()
-                message(STATUS "WAMR: dropped -ldl from vmlib (no libdl on Windows)")
+                message(STATUS "WAMR: dropped -ldl from vmlib (no libdl here)")
             endif()
+        endif()
+
+        # WAMR's Android layer logs through __android_log_vprint, which lives in
+        # liblog. The game's own library links it already; odmod-check and the
+        # mod tests did not, and failed to link. On vmlib, so every user gets it.
+        if(ANDROID AND TARGET vmlib)
+            target_link_libraries(vmlib INTERFACE log)
         endif()
 
         # WAMR's wasm_export.h declares its whole API __declspec(dllimport) on
@@ -4648,7 +4666,8 @@ endif()
 # dragging the AI (and the whole game behind it) into the link.
 add_executable(LlmInfluenceTest EXCLUDE_FROM_ALL tests/llm_influence_test.cpp
                src/llm/Advisor.cpp src/Mail.cpp)
-target_include_directories(LlmInfluenceTest PRIVATE src src/llm)
+# raylib's headers: ai/AISystem.h reaches GameStructs.h through sim/Order.h.
+target_include_directories(LlmInfluenceTest PRIVATE src src/llm ${raylib_SOURCE_DIR}/src)
 add_executable(ResearchGroupsTest EXCLUDE_FROM_ALL tests/research_groups_test.cpp)
 add_executable(TroopTypesTest EXCLUDE_FROM_ALL tests/troop_types_test.cpp)
 # The military budget's arithmetic: at 100% every rule is exactly nothing.
