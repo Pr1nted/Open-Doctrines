@@ -149,6 +149,10 @@ jobs:
           # builds (cached under the key other-os-game.yml uses). CMakeLists.txt
           # asks for rtems-aarch64. Half an hour the first time, then cached.
           - { name: rtems-aarch64,     os: ubuntu-24.04, rtems: true, timeout: 90 }
+          # UEFI on x86-64, by the x86_64-elf GCC and newlib
+          # tools/uefi/build_toolchain.sh builds. CMakeLists.txt asks for
+          # uefi-x86_64. About 20 minutes the first time, then cached.
+          - { name: uefi-x86_64,       os: ubuntu-24.04, uefi: true, timeout: 90 }
 
     steps:
       - uses: actions/checkout@v5
@@ -504,6 +508,37 @@ jobs:
           "$TC-strip" --strip-unneeded odseal.o
           "$TC-ar" rcs out/libodseal.a odseal.o
 
+      # ── UEFI ──
+      #
+      # The flags cmake/uefi/uefi.toolchain.cmake gives every object of the
+      # image: position-independent (it relocates itself at entry) and no red
+      # zone (firmware interrupts run on the application's stack).
+      - name: The UEFI toolchain, cached
+        if: matrix.uefi
+        id: uefitc
+        uses: actions/cache@v4
+        with:
+          path: ~/opt/od-uefi
+          key: uefi-x86_64-elf-${{ runner.os }}-${{ hashFiles('tools/uefi/build_toolchain.sh', 'src/platform/uefi/sysroot-include/**') }}
+
+      - name: Build (UEFI, x86-64)
+        if: matrix.uefi
+        shell: bash
+        run: |
+          set -e
+          if [ "${{ steps.uefitc.outputs.cache-hit }}" != "true" ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq libgmp-dev libmpfr-dev libmpc-dev texinfo
+            bash tools/uefi/build_toolchain.sh "$HOME/opt/od-uefi"
+          fi
+          TC="$HOME/opt/od-uefi/bin/x86_64-elf"
+          mkdir -p out
+          "$TC-g++" -fPIC -mno-red-zone -march=x86-64 -ffunction-sections -fdata-sections \
+              -std=gnu++17 -O3 -fno-rtti -fomit-frame-pointer -fvisibility=hidden \
+              -c guard/odseal.cpp -o odseal.o
+          "$TC-strip" --strip-unneeded odseal.o
+          "$TC-ar" rcs out/libodseal.a odseal.o
+
       # ── THE WII ──
       #
       # In devkitPro's image, as the game is built. The machine flags are the
@@ -631,12 +666,14 @@ jobs:
       # running it means booting SerenityOS, which other-os-game.yml does not
       # do yet either. Plain nm reads an x86-64 ELF object whatever OS it is for.
       - name: Check the archive (android, SerenityOS, the consoles and DOS, symbols)
-        if: startsWith(matrix.name, 'android-') || matrix.serenity || matrix.vita || matrix.djgpp || matrix.wii || matrix.ctr || matrix.riscos || matrix.rtems
+        if: startsWith(matrix.name, 'android-') || matrix.serenity || matrix.vita || matrix.djgpp || matrix.wii || matrix.ctr || matrix.riscos || matrix.rtems || matrix.uefi
         shell: bash
         run: |
           set -e
           if [ -n "${{ matrix.rtems }}" ]; then
             NM="$HOME/opt/od-rtems/bin/aarch64-rtems6-nm"
+          elif [ -n "${{ matrix.uefi }}" ]; then
+            NM="$HOME/opt/od-uefi/bin/x86_64-elf-nm"
           elif [ -n "${{ matrix.wii }}" ] || [ -n "${{ matrix.ctr }}" ] || [ -n "${{ matrix.riscos }}" ]; then
             NM=nm   # the runner's GNU nm reads PowerPC and ARM ELF objects alike
           elif [ -n "${{ matrix.djgpp }}" ]; then

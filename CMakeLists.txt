@@ -349,8 +349,9 @@ endif()
 # Nor on RISC OS: UnixLib has no runtime for it either (the first GCCSDK link
 # failed on the same two symbols).
 od_contains_any(_od_cc_riscos "${CMAKE_C_COMPILER}" riscos)
-# Nor on RTEMS, whose GCC ships no ssp.h for _FORTIFY_SOURCE to include.
-if(NOT MSVC AND NOT EMSCRIPTEN AND NOT DJGPP AND NOT OD_RTEMS_TARGET AND
+# Nor on RTEMS, whose GCC ships no ssp.h for _FORTIFY_SOURCE to include,
+# or UEFI, whose newlib is built without libssp (tools/uefi/build_toolchain.sh).
+if(NOT MSVC AND NOT EMSCRIPTEN AND NOT DJGPP AND NOT OD_RTEMS_TARGET AND NOT OD_UEFI_TARGET AND
    NOT (CMAKE_SYSTEM_NAME STREQUAL "RISCOS" OR _od_cc_riscos))
     add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:-fstack-protector-strong>)
     add_compile_options($<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<NOT:$<CONFIG:Debug>>>:-U_FORTIFY_SOURCE>)
@@ -523,6 +524,40 @@ if(OD_DOS)
         list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/dos")
     endif()
     message(STATUS "OD_DOS: raylib on rlsw and the game's DOS platform layer; single-threaded, offline")
+endif()
+
+# ── UEFI, WITH NO OPERATING SYSTEM ──
+#
+# A UEFI application on x86-64, started from the firmware's boot menu or shell
+# (cmake/uefi/uefi.toolchain.cmake, tools/uefi/). As DOS: raylib on rlsw with
+# a platform layer of the game's own, src/platform/uefi/rcore_uefi.c -- the
+# Graphics Output Protocol for the screen, the firmware's keyboard and pointer
+# protocols for input -- and the game single-threaded and offline, without
+# HarfBuzz or the mods' WASM runtime. Underneath, newlib's system calls are
+# answered from boot services (src/platform/uefi/syscalls.c): files on the
+# volume the .efi was started from, a heap from the memory map, a TSC clock.
+#
+# The full world loads: QEMU's default 2 GiB is enough, and any PC with UEFI
+# has more.
+if(OD_UEFI_TARGET)
+    set(od_uefi_default ON)
+else()
+    set(od_uefi_default OFF)
+endif()
+option(OD_UEFI "Build for UEFI (x86-64, no OS): GOP framebuffer, rlsw, single-threaded, offline" ${od_uefi_default})
+if(OD_UEFI)
+    if(NOT OD_UEFI_TARGET)
+        message(FATAL_ERROR "OD_UEFI needs the UEFI toolchain: -DCMAKE_TOOLCHAIN_FILE=cmake/uefi/uefi.toolchain.cmake")
+    endif()
+    enable_language(ASM)
+    set(OD_SOFTWARE_RENDER ON CACHE BOOL "" FORCE)
+    set(OD_DESKTOP_SDL OFF CACHE BOOL "" FORCE)
+    set(OD_ENABLE_NET OFF CACHE BOOL "" FORCE)
+    set(OD_ENABLE_MODS OFF CACHE BOOL "" FORCE)
+    set(OD_ENABLE_SHAPING OFF CACHE BOOL "" FORCE)
+    # No threads to find: the DOS build's stand-in FindThreads serves.
+    list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/dos")
+    message(STATUS "OD_UEFI: raylib on rlsw and the game's UEFI platform layer; single-threaded, offline")
 endif()
 
 # ── RTEMS ──
@@ -739,7 +774,7 @@ set(OD_WEB_MAXIMUM_MEMORY "4GB" CACHE STRING
     # SDL's offscreen driver gives a GL 4.5 llvmpipe context on a Debian guest
     # with DISPLAY unset, and the game is pure raylib API, so its backend is a
     # build switch rather than a code change.
-    if(OD_DOS OR OD_WII OR OD_3DS OR OD_RISCOS OR OD_RTEMS)
+    if(OD_DOS OR OD_UEFI OR OD_WII OR OD_3DS OR OD_RISCOS OR OD_RTEMS)
         set(PLATFORM "Memory" CACHE STRING "raylib platform: memory framebuffer, replaced by the game's own layer" FORCE)
     endif()
     if(OD_HEADLESS_SDL)
@@ -887,6 +922,16 @@ set(OD_WEB_MAXIMUM_MEMORY "4GB" CACHE STRING
                 -include${CMAKE_CURRENT_SOURCE_DIR}/src/platform/dos/DosCompat.h)
         endif()
         message(STATUS "raylib: DOS platform layer in place of platforms/rcore_memory.c; raudio left out")
+    endif()
+    # UEFI's (see OD_UEFI above). efi.h is on raylib's include path for it.
+    if(OD_UEFI)
+        configure_file("${CMAKE_CURRENT_SOURCE_DIR}/src/platform/uefi/rcore_uefi.c"
+                       "${raylib_SOURCE_DIR}/src/platforms/rcore_memory.c" COPYONLY)
+        file(WRITE "${raylib_SOURCE_DIR}/src/raudio.c"
+             "// OD_UEFI: no audio device; src/platform/dos/NoAudio.cpp answers raylib's audio API.\n")
+        target_include_directories(raylib PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/platform/uefi")
+        target_compile_definitions(raylib PRIVATE OD_UEFI_TARGET=1)
+        message(STATUS "raylib: UEFI platform layer in place of platforms/rcore_memory.c; raudio left out")
     endif()
     # The Wii's, the same way (see OD_WII above).
     if(OD_WII)
@@ -1202,6 +1247,10 @@ else()
     elseif(OD_RTEMS_TARGET)
         # RTEMS 6 on aarch64: the BSP's Cortex-A53, LP64 (cmake/rtems).
         set(ODSEAL_PLATFORM "rtems-aarch64")
+        set(ODSEAL_LIBNAME  "libodseal.a")
+    elseif(OD_UEFI_TARGET)
+        # UEFI: x86-64 bare metal, PIC and no red zone (cmake/uefi).
+        set(ODSEAL_PLATFORM "uefi-x86_64")
         set(ODSEAL_LIBNAME  "libodseal.a")
     elseif(DJGPP)
         # DOS: one CPU target, the 32-bit protected-mode code DJGPP emits
@@ -2069,7 +2118,8 @@ set(CMAKE_SKIP_INSTALL_RULES "${_od_skip_install}")
 # at 16 (the AVX-512 tables want 64), SerenityOS's GCC knows no 'evex512',
 # and the console and RISC OS toolchains are old ARM GCCs. There, build the
 # portable C paths only: the same bytes out, slower, and nothing to miscompile.
-if(DJGPP OR VITA OR NINTENDO_3DS OR NINTENDO_WII OR OD_RISCOS
+# UEFI too: firmware enables no AVX state, so the wide paths would fault.
+if(DJGPP OR VITA OR NINTENDO_3DS OR NINTENDO_WII OR OD_RISCOS OR OD_UEFI_TARGET
    OR CMAKE_SYSTEM_NAME STREQUAL "SerenityOS")
     set(_od_ld_defs "${libdeflate_SOURCE_DIR}/common_defs.h")
     file(READ "${_od_ld_defs}" _od_ld)
@@ -2661,6 +2711,25 @@ if(OD_DOS)
             $<$<COMPILE_LANGUAGE:CXX>:-include${CMAKE_CURRENT_SOURCE_DIR}/src/platform/dos/NoThreads.h>)
     endif()
 endif()
+if(OD_UEFI)
+    # See OD_UEFI above. The entry point, the image relocating itself, and
+    # newlib's system calls; the DOS build's stand-in network headers (every
+    # call fails), over src/platform/uefi/include, which has what DJGPP's own
+    # headers give those stand-ins and newlib does not; the thread-less
+    # std::mutex, as on DJGPP, because libstdc++ here has no gthreads.
+    target_sources(OpenDoctrines PRIVATE
+        src/platform/uefi/crt0.S src/platform/uefi/reloc.c
+        src/platform/uefi/entry.c src/platform/uefi/syscalls.c
+        src/platform/dos/NoAudio.cpp src/platform/newlib_posix_stubs.cpp)
+    # Runs before the image's own relocations are applied: nothing that could
+    # touch the GOT or the vector registers the firmware still expects kept.
+    set_source_files_properties(src/platform/uefi/reloc.c PROPERTIES COMPILE_OPTIONS "-mgeneral-regs-only")
+    target_compile_definitions(OpenDoctrines PRIVATE OD_UEFI=1 OD_NO_THREADS=1 OD_SOFTWARE_RENDER=1)
+    target_include_directories(OpenDoctrines BEFORE PRIVATE
+        src/platform/uefi src/platform/dos/include src/platform/uefi/include)
+    target_compile_options(OpenDoctrines PRIVATE
+        $<$<COMPILE_LANGUAGE:CXX>:-include${CMAKE_CURRENT_SOURCE_DIR}/src/platform/dos/NoThreads.h>)
+endif()
 if(OD_WII)
     # See OD_WII above. NoAudio.cpp is the DOS build's, and is not DOS-specific:
     # raylib's audio API as no-ops. The .dol is what the Homebrew Channel runs.
@@ -2719,7 +2788,7 @@ endif()
 # library is not linked, and neither is GLFW, GL or an audio backend. A raylib
 # call with no server implementation is a LINK error naming the symbol, which
 # is the property that keeps the graphics layer out.
-if(NOT EMSCRIPTEN AND NOT ANDROID AND NOT OD_DOS AND NOT OD_WII AND NOT OD_3DS AND NOT OD_RISCOS)
+if(NOT EMSCRIPTEN AND NOT ANDROID AND NOT OD_DOS AND NOT OD_UEFI AND NOT OD_WII AND NOT OD_3DS AND NOT OD_RISCOS)
     set(SERVER_SOURCES ${GAME_SOURCES})
     list(REMOVE_ITEM SERVER_SOURCES main.cpp)
     list(APPEND SERVER_SOURCES

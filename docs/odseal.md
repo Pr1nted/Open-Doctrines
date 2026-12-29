@@ -29,6 +29,7 @@ one prebuilt per platform, and CMake picks the matching one:
 | Wii | `wii-ppc/` | devkitPPC's `powerpc-eabi` gcc in devkitPro's image; exports checked, not run |
 | DOS (32-bit) | `dos-i586/` | DJGPP's `i586-pc-msdosdjgpp` gcc (pinned by `tools/dos_toolchain.sh`); test run in DOSBox-X |
 | RTEMS 6 (aarch64) | `rtems-aarch64/` | the RTEMS 6.1 tools' `aarch64-rtems6` gcc 13.3 (built by `tools/rtems/build_toolchain.sh`), the zynqmp_qemu BSP's flags; exports checked, not run |
+| UEFI (x86-64, no OS) | `uefi-x86_64/` | an `x86_64-elf` gcc 14.2 with newlib (built by `tools/uefi/build_toolchain.sh`), `-fPIC -mno-red-zone`; exports checked, not run |
 | Web (wasm32) | `web-wasm32/` | emscripten `em++` |
 | Windows x86_64 | `windows-x86_64/` | MSVC, `/O2 /GR-` |
 | Windows x86 (32-bit) | `windows-x86/` | MSVC `amd64_x86`, `/O2 /GR-`, on the x64 runner |
