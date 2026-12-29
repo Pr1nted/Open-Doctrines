@@ -18,7 +18,27 @@
 #include "flag/FlagLookalike.h"
 #include "renderer/FlagColor.h"
 #include "raymath.h"
-#include <bit>          // std::popcount -- MSVC has no __builtin_popcount
+// std::popcount where the library has it -- MSVC has no __builtin_popcount --
+// and the builtin where it does not: DragonFly's system compiler is GCC 8,
+// whose library predates <bit> ("fatal error: bit: No such file or directory").
+#if defined(__has_include)
+#  if __has_include(<bit>)
+#    include <bit>
+#  endif
+#endif
+namespace {
+inline int odPopcount16(uint16_t x) {
+#if defined(__cpp_lib_bitops)
+    return std::popcount(x);
+#elif defined(__GNUC__) || defined(__clang__)
+    return __builtin_popcount((unsigned)x);
+#else
+    int n = 0;
+    for (; x; x &= (uint16_t)(x - 1)) ++n;
+    return n;
+#endif
+}
+}
 #include <iostream>
 #include <cmath>
 #include <algorithm>
@@ -8565,7 +8585,7 @@ void Game::buildNavGrid() {
     const int label = (int)denseLabel.size();
     long long edges = 0, cells = 0;
     for (size_t i = 0; i < n; ++i)
-        if (m_nav.navigable[i]) { ++cells; edges += std::popcount(m_nav.link[i]); }
+        if (m_nav.navigable[i]) { ++cells; edges += odPopcount16(m_nav.link[i]); }
     printf("  Sea routing: %dx%d cells, %d raster body(ies), %lld navigable cells, "
            "%lld sailable edges, %d reachable sea(s)\n",
            m_nav.w, m_nav.h, label, cells, edges, seas);
