@@ -1,0 +1,113 @@
+# The game on the systems built from FreeBSD: GhostBSD, HardenedBSD,
+# MidnightBSD, HyprBSD and NextBSD. Built and run, not released.
+#
+# All but MidnightBSD call themselves FreeBSD, run FreeBSD's packages and link
+# the freebsd-amd64 odseal archive, so a FreeBSD build should already run on
+# them. This is where that stops being a "should":
+#
+# - HardenedBSD enforces W^X, ASLR and stricter mmap rules by default. The
+#   mod runtime (WAMR) is an interpreter and never maps writable-then-
+#   executable pages, so it ought to be untouched -- this checks it.
+# - MidnightBSD names itself, has its own package manager (mport) and an
+#   older FreeBSD base. CMakeLists.txt maps it onto the FreeBSD odseal archive
+#   and the project's POSIX WAMR layer.
+#
+# Not part of a release: these ship the FreeBSD build, and a red entry here
+# says a derivative drifted, not that FreeBSD broke. Nightly, on demand, and
+# when this file or the build script changes.
+name: BSD derivatives
+
+on:
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/bsd-derivatives.yml
+      - tools/bsd_game_build.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bsd-derivatives-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: ghostbsd-amd64,    os: ghostbsd,    release: "26.2" }
+          - { name: hardenedbsd-amd64, os: hardenedbsd, release: "15" }
+          - { name: midnightbsd-amd64, os: midnightbsd, release: "4.1.1" }
+          - { name: hyprbsd-amd64,     os: hyprbsd,     release: "15.2" }
+          - { name: nextbsd-amd64,     os: nextbsd,     release: "continuous" }
+    steps:
+      - uses: actions/checkout@v5
+
+      # The FreeBSD package set, as bsd-game.yml installs it.
+      - name: GhostBSD
+        if: matrix.os == 'ghostbsd'
+        uses: vmactions/ghostbsd-vm@v1
+        with: &pkgvm
+          release: ${{ matrix.release }}
+          usesh: true
+          prepare: |
+            set -e
+            pkg install -y cmake ninja pkgconf python3 git \
+                           libglvnd mesa-libs xorgproto \
+                           libX11 libXext libXrandr libXi libXcursor \
+                           libXinerama libxkbcommon wayland
+            for t in cmake ninja python3; do
+              command -v $t >/dev/null || { echo "prepare failed: no $t"; exit 1; }
+            done
+          run: |
+            uname -a; sysctl -n kern.version | head -1
+            sh tools/bsd_game_build.sh OpenDoctrines-${{ matrix.name }} x86_64
+
+      - name: HardenedBSD
+        if: matrix.os == 'hardenedbsd'
+        uses: vmactions/hardenedbsd-vm@v1
+        with: *pkgvm
+
+      - name: HyprBSD
+        if: matrix.os == 'hyprbsd'
+        uses: vmactions/hyprbsd-vm@v1
+        with: *pkgvm
+
+      - name: NextBSD
+        if: matrix.os == 'nextbsd'
+        uses: vmactions/nextbsd-vm@v1
+        with: *pkgvm
+
+      # mport, not pkg. Package names follow the FreeBSD ports they came from,
+      # but not always, so each is tried alone and the tools are checked after.
+      - name: MidnightBSD
+        if: matrix.os == 'midnightbsd'
+        uses: vmactions/midnightbsd-vm@v1
+        with:
+          release: ${{ matrix.release }}
+          usesh: true
+          prepare: |
+            for p in cmake ninja pkgconf python3 python311 git \
+                     libglvnd mesa-libs xorgproto \
+                     libX11 libXext libXrandr libXi libXcursor \
+                     libXinerama libxkbcommon wayland; do
+              mport install $p || echo "mport: no $p"
+            done
+            command -v python3 >/dev/null || {
+              p=$(ls /usr/local/bin/python3.* 2>/dev/null | head -1)
+              [ -n "$p" ] && ln -s "$p" /usr/local/bin/python3
+            }
+            for t in cmake ninja python3; do
+              command -v $t >/dev/null || { echo "prepare failed: no $t"; exit 1; }
+            done
+          run: |
+            uname -a
+            sh tools/bsd_game_build.sh OpenDoctrines-${{ matrix.name }} x86_64

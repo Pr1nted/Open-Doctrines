@@ -1217,6 +1217,14 @@ else()
         # too, and the OS is called illumos: OpenIndiana and OmniOS are what
         # the archive is built and tested on, and Oracle Solaris, which also
         # says SunOS, is not.
+        # MIDNIGHTBSD is a FreeBSD fork that names itself (GhostBSD, HardenedBSD
+        # and the rest say FreeBSD and need nothing). The archive is a static
+        # library whose only outside references are libc's, which MidnightBSD
+        # kept, so it links FreeBSD's rather than wait for one of its own.
+        # bsd-derivatives.yml is what finds out if that ever stops being true.
+        if(ODSEAL_OS STREQUAL "midnightbsd")
+            set(ODSEAL_OS "freebsd")
+        endif()
         if(ODSEAL_OS STREQUAL "sunos")
             set(ODSEAL_OS "illumos")
             set(_od_x86_names i386 i486 i586 i686 i86pc x86_64 amd64)
@@ -1480,13 +1488,13 @@ if(OD_ENABLE_MODS)
                            "(from CMAKE_SYSTEM_NAME, not the host)")
         endif()
 
-        # OpenBSD, NetBSD, DragonFly, illumos, Haiku and SerenityOS: the POSIX
+        # OpenBSD, NetBSD, DragonFly, MidnightBSD, illumos, Haiku and SerenityOS: the POSIX
         # layer in cmake/wamr-posix, since WAMR ships none for them. Software bounds checks there, as on a
         # mingw build: hardware checks need guard pages, a fault handler and the
         # thread's stack bounds, which WAMR only knows how to ask Linux and
         # macOS for. Slower, equally safe.
         od_contains_any(_od_wamr_posix "${CMAKE_SYSTEM_NAME}"
-                        OpenBSD NetBSD DragonFly SunOS Haiku SerenityOS)
+                        OpenBSD NetBSD DragonFly MidnightBSD SunOS Haiku SerenityOS)
         if(_od_wamr_posix AND NOT DEFINED SHARED_PLATFORM_CONFIG)
             set(SHARED_PLATFORM_CONFIG "${CMAKE_CURRENT_SOURCE_DIR}/cmake/wamr-posix/shared_platform.cmake")
             set(WAMR_DISABLE_HW_BOUND_CHECK 1)
