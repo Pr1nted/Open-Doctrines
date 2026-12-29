@@ -107,6 +107,13 @@ endif()
 
 project(OpenDoctrines VERSION ${OD_VERSION_NUMERIC})
 
+# GCC 8's std::filesystem lives in a library of its own, libstdc++fs, which
+# GCC 9 folded into libstdc++. DragonFly's system compiler is GCC 8.3, where
+# every filesystem call was an undefined reference at link.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9)
+    link_libraries(stdc++fs)
+endif()
+
 # Haiku keeps the BSD socket API in libnetwork, not libc, and every target
 # here that touches the network -- the game, the server and a good share of
 # the tests -- would otherwise fail to link one undefined socket() at a time.

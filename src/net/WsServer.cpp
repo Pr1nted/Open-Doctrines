@@ -627,7 +627,10 @@ SocketFd openListener(int family, uint16_t& port, bool bindAll, bool dualStack) 
         sockaddr_in6 a{};
         a.sin6_family = AF_INET6;
         a.sin6_port = htons(port);
-        a.sin6_addr = bindAll ? in6addr_any : in6addr_loopback;
+        // :: is all zeros, which a{} already is; ::1 is a 1 in the last byte.
+        // Spelled out because the Vita's libc declares neither in6addr_any nor
+        // in6addr_loopback, and sin6_addr's member names vary between libcs.
+        if (!bindAll) reinterpret_cast<unsigned char*>(&a.sin6_addr)[15] = 1;
         rc = ::bind(fd, reinterpret_cast<sockaddr*>(&a), sizeof(a));
     } else {
         sockaddr_in a{};
