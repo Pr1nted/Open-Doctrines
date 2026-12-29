@@ -67,9 +67,22 @@ jobs:
             for t in cmake ninja python3; do
               command -v $t >/dev/null || { echo "prepare failed: no $t"; exit 1; }
             done
+          # NextBSD's image has no cc: the compiler pkg brings in is a
+          # versioned GCC (gcc17-devel, for cmake-doc), so the newest one
+          # found is used, with its libstdc++ linked in for players without it.
           run: |
             uname -a; sysctl -n kern.version | head -1
-            sh tools/bsd_game_build.sh OpenDoctrines-${{ matrix.name }} x86_64
+            set --
+            if ! command -v cc >/dev/null 2>&1; then
+              for v in 17 16 15 14 13 12; do
+                if command -v g++$v >/dev/null 2>&1; then
+                  CC=gcc$v; CXX=g++$v; export CC CXX
+                  set -- "-DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc"
+                  echo "compiler: $CXX"; break
+                fi
+              done
+            fi
+            sh tools/bsd_game_build.sh OpenDoctrines-${{ matrix.name }} x86_64 "$@"
 
       - name: HardenedBSD
         if: matrix.os == 'hardenedbsd'
@@ -108,6 +121,17 @@ jobs:
             for t in cmake ninja python3; do
               command -v $t >/dev/null || { echo "prepare failed: no $t"; exit 1; }
             done
+          # mport's cmake has a curl without https ("Protocol https not
+          # supported"), so the one dependency fetched by URL rather than git
+          # (libdeflate) is fetched by the system's fetch(1) and handed over.
+          # The URL is read from CMakeLists.txt, so the two cannot drift.
           run: |
             uname -a
-            sh tools/bsd_game_build.sh OpenDoctrines-${{ matrix.name }} x86_64
+            url=$(grep -F "URL https://github.com/ebiggers/libdeflate/" CMakeLists.txt | awk '{print $2}')
+            mkdir -p /tmp/od-deps
+            fetch -o /tmp/od-deps/libdeflate.tar.gz "$url" || curl -fsSL -o /tmp/od-deps/libdeflate.tar.gz "$url"
+            tar -xzf /tmp/od-deps/libdeflate.tar.gz -C /tmp/od-deps
+            src=$(ls -d /tmp/od-deps/libdeflate-*/ | head -1)
+            test -f "$src/CMakeLists.txt" || { echo "libdeflate: nothing unpacked from $url"; exit 1; }
+            sh tools/bsd_game_build.sh OpenDoctrines-${{ matrix.name }} x86_64 \
+              "-DFETCHCONTENT_SOURCE_DIR_LIBDEFLATE=$src"

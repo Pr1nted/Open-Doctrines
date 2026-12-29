@@ -229,9 +229,15 @@ jobs:
           # variable for the configure, the environment for the sub-builds.
           run: |
             CMAKE_TLS_CAINFO=/usr/local/share/certs/ca-root-nss.crt; export CMAKE_TLS_CAINFO
+            # gcc12, not the base system's GCC 8.3: that one has no
+            # <filesystem> library to link (no libstdc++fs either). gcc12 is
+            # already here, pulled in by cmake-doc. Its libstdc++ is linked in
+            # statically, so a player does not need gcc12 installed.
+            CC=gcc12; CXX=g++12; export CC CXX
             OD_DROP_BUILD=1 OD_ACHIEVEMENT_KEYS="${{ vars.OD_ACHIEVEMENT_KEYS }}" \
               sh tools/bsd_game_build.sh ${{ matrix.artifact }} ${{ matrix.machine }} \
-              -DCMAKE_TLS_CAINFO=/usr/local/share/certs/ca-root-nss.crt
+              -DCMAKE_TLS_CAINFO=/usr/local/share/certs/ca-root-nss.crt \
+              "-DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc"
 
       - name: Build and package (OpenBSD ${{ matrix.arch }})
         if: matrix.bsd == 'openbsd'

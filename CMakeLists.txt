@@ -429,6 +429,19 @@ option(OD_HEADLESS_SDL "Build the game on raylib's SDL backend for headless offs
 # THE PS VITA TOO (VITA, set by VitaSDK's toolchain file): SDL3 has a Vita
 # backend -- the screen, the buttons and sticks as a gamepad, both touch
 # panels -- and is built from source here as on Linux.
+# ── THE PS VITA LINKS NO POSITION-INDEPENDENT CODE ──
+#
+# Its loader has no GOT, and vita-elf-create refuses the R_ARM_BASE_PREL and
+# R_ARM_GOT_BREL a PIC object emits ("Invalid relocation type 25"). odseal and
+# dragoman already keep it off for themselves; with the network module on, 965
+# such relocations still reached the link from somewhere else. So it is forced
+# off for everything, here, before any dependency is added: these directory
+# options are inherited by every FetchContent project, and come after a
+# target's own -fPIC on its command line, where the last one wins.
+if(VITA)
+    set(CMAKE_POSITION_INDEPENDENT_CODE OFF)
+    add_compile_options($<$<COMPILE_LANGUAGE:C,CXX,ASM>:-fno-pic>)
+endif()
 if((WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux" OR HAIKU OR CMAKE_SYSTEM_NAME STREQUAL "SerenityOS" OR VITA)
    AND NOT ANDROID AND NOT EMSCRIPTEN)
     set(od_desktop_sdl_default ON)

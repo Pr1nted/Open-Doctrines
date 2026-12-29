@@ -5,6 +5,7 @@
 #include "util/OdEnv.h"
 #include <set>
 #include <utility>
+#include <type_traits>
 #include "NeuralNet.h"
 #include "AIPlayer.h"
 #include "../sim/Order.h"   // sim::Order and OrderSink, for pendingAny/pendingEach
@@ -3448,9 +3449,14 @@ public:
         // Every field is a sum, so one decision's counts fold into the cohort's
         // by adding (see DecisionLocal::stats). A new field must be added here:
         // the static_assert below the struct stops a build that forgot.
-        template <class T> static void addField(T& a, const T& b) { a += b; }
-        template <class T, size_t N> static void addField(T (&a)[N], const T (&b)[N]) {
-            for (size_t i = 0; i < N; ++i) addField(a[i], b[i]);
+        // One template, not a scalar and an array overload: MSVC found the
+        // pair ambiguous for array members (C2668), since T& also binds T[N].
+        template <class T> static void addField(T& a, const T& b) {
+            if constexpr (std::is_array_v<T>) {
+                for (size_t i = 0; i < std::extent_v<T>; ++i) addField(a[i], b[i]);
+            } else {
+                a += b;
+            }
         }
         void add(const TrainStats& o) {
             addField(bcSamples, o.bcSamples);
