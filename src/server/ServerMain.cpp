@@ -225,6 +225,30 @@ int llmCommand(const std::string& what, const std::string& dataDir) {
 
 int main(int argc, char** argv) {
     logPlatformInfo();   // ABI/platform report, before any path can fail. See PlatformInfo.
+    // --simulate <map.odmap> <turns> [world name]: the game's own self-play
+    // smoke test (main.cpp), here as well, so a system with no screen to run
+    // the game on -- RTEMS, a container -- still proves a build loads a map,
+    // resolves turns and writes a save. The model is opened read-only, as there.
+    for (int i = 1; i < argc; ++i) {
+        if (strcmp(argv[i], "--simulate") != 0) continue;
+        if (i + 2 >= argc) {
+            fprintf(stderr, "--simulate needs a map path and a turn count\n");
+            return 2;
+        }
+        AISystem::lockReadOnlyModel();
+        const int turns = atoi(argv[i + 2]);
+        if (turns < 1) {
+            fprintf(stderr, "--simulate: turn count must be at least 1\n");
+            return 2;
+        }
+        const std::string world = (i + 3 < argc && strncmp(argv[i + 3], "--", 2) != 0)
+                                      ? argv[i + 3] : "Simulated";
+        std::string dataDir;
+        for (int k = 1; k + 1 < argc; ++k)
+            if (strcmp(argv[k], "--data") == 0) dataDir = argv[k + 1];
+        Game g;
+        return g.runServerSimulation(dataDir, argv[i + 1], turns, world);
+    }
     // ── The advisor-runner flags, first ──
     //
     // Before any of the heavy paths below: installing or removing a runner

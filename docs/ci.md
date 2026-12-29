@@ -21,7 +21,7 @@ needs, and every expensive job waits on that answer.
 | core | the full suite on linux-x64, windows-x64, macos-arm64; the servers; web; Android arm64; tsan; asan+ubsan; the translation layer | always |
 | wide | windows-x86, windows-arm64, macos-x64; linux-x86/armv7/riscv64 (emulated); the other three Android ABIs and the APK | the change touches code that reads bytes, sizes or sockets, or the platform layer |
 | bsd | FreeBSD, OpenBSD, NetBSD, each in a VM | the change touches the BSD build |
-| otheros | OpenIndiana, Haiku, SerenityOS, the consoles, DOS, RISC OS | the change touches the platform layer or those builds |
+| otheros | OpenIndiana, Haiku, SerenityOS, the consoles, DOS, RISC OS, RTEMS | the change touches the platform layer or those builds |
 | full | all of the above | nightly on `main`, a release, a manual run, or a PR labelled `ci:full` |
 
 A change to the build itself (`CMakeLists.txt`, `cmake/`, `third_party/`, the

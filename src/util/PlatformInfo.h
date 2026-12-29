@@ -51,6 +51,8 @@ inline void logPlatformInfo() {
     LoadLog() << "[PLATFORM] os: Apple / macOS" << "\n";
 #elif defined(__linux__)
     LoadLog() << "[PLATFORM] os: Linux" << "\n";
+#elif defined(__rtems__)
+    LoadLog() << "[PLATFORM] os: RTEMS" << "\n";
 #else
     LoadLog() << "[PLATFORM] os: unknown" << "\n";
 #endif

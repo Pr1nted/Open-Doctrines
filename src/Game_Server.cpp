@@ -158,6 +158,25 @@ int Game::runHeadlessAI(const HeadlessAIOptions& o) {
                            o.vsModel, o.scenarios) ? 0 : 1;
 }
 
+/**
+ * --simulate, in a binary with no window: the self-play smoke test the game
+ * runs on every platform, for the systems that have no screen to run the game
+ * on (RTEMS, a container). runHeadlessSimulation is unchanged; only init(),
+ * which opens a window, is replaced by what runHeadlessAI does instead.
+ */
+int Game::runServerSimulation(const std::string& dataDir, const std::string& mapPath,
+                              int turns, const std::string& worldName) {
+    m_headless = true;
+    m_compactRaster = true;
+    Audio::s_disabled = true;
+    if (!srvResolveDataDir(dataDir)) {
+        fprintf(stderr, "no data directory at %s -- pass --data <dir>\n", m_dataDir.c_str());
+        return 2;
+    }
+    printf("[SIM] data: %s\n", m_dataDir.c_str());
+    return runHeadlessSimulation(mapPath, turns, worldName) ? 0 : 1;
+}
+
 // ════════════════════════════════════════════════════════════════
 //  The server
 // ════════════════════════════════════════════════════════════════

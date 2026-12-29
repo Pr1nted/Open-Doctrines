@@ -28,6 +28,7 @@ one prebuilt per platform, and CMake picks the matching one:
 | Nintendo 3DS | `3ds-arm/` | devkitARM's `arm-none-eabi` gcc (armv6k, hard float) in devkitPro's image; exports checked, not run |
 | Wii | `wii-ppc/` | devkitPPC's `powerpc-eabi` gcc in devkitPro's image; exports checked, not run |
 | DOS (32-bit) | `dos-i586/` | DJGPP's `i586-pc-msdosdjgpp` gcc (pinned by `tools/dos_toolchain.sh`); test run in DOSBox-X |
+| RTEMS 6 (aarch64) | `rtems-aarch64/` | the RTEMS 6.1 tools' `aarch64-rtems6` gcc 13.3 (built by `tools/rtems/build_toolchain.sh`), the zynqmp_qemu BSP's flags; exports checked, not run |
 | Web (wasm32) | `web-wasm32/` | emscripten `em++` |
 | Windows x86_64 | `windows-x86_64/` | MSVC, `/O2 /GR-` |
 | Windows x86 (32-bit) | `windows-x86/` | MSVC `amd64_x86`, `/O2 /GR-`, on the x64 runner |

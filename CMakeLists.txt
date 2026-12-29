@@ -349,7 +349,8 @@ endif()
 # Nor on RISC OS: UnixLib has no runtime for it either (the first GCCSDK link
 # failed on the same two symbols).
 od_contains_any(_od_cc_riscos "${CMAKE_C_COMPILER}" riscos)
-if(NOT MSVC AND NOT EMSCRIPTEN AND NOT DJGPP AND
+# Nor on RTEMS, whose GCC ships no ssp.h for _FORTIFY_SOURCE to include.
+if(NOT MSVC AND NOT EMSCRIPTEN AND NOT DJGPP AND NOT OD_RTEMS_TARGET AND
    NOT (CMAKE_SYSTEM_NAME STREQUAL "RISCOS" OR _od_cc_riscos))
     add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:-fstack-protector-strong>)
     add_compile_options($<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<NOT:$<CONFIG:Debug>>>:-U_FORTIFY_SOURCE>)
@@ -522,6 +523,39 @@ if(OD_DOS)
         list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/dos")
     endif()
     message(STATUS "OD_DOS: raylib on rlsw and the game's DOS platform layer; single-threaded, offline")
+endif()
+
+# ── RTEMS ──
+#
+# The headless server on RTEMS 6, the real-time OS that flies on spacecraft
+# (cmake/rtems/rtems.toolchain.cmake, tools/rtems/). The server, not the game:
+# an RTEMS board has a serial console and no screen. The application and the
+# kernel link into one image; src/platform/rtems/init.c configures RTEMS,
+# unpacks the game's data (linked in as a tar archive) into the in-memory file
+# system and calls the server's main(). What it runs is OD_RTEMS_ARGS --
+# by default the self-play smoke test.
+#
+# RTEMS has POSIX threads, so the AI's threads are real ones; it has no
+# network stack without libbsd, so the build is offline.
+if(OD_RTEMS_TARGET)
+    set(od_rtems_default ON)
+else()
+    set(od_rtems_default OFF)
+endif()
+option(OD_RTEMS "Build the headless server for RTEMS 6 (one image with the OS, data in RAM, offline)" ${od_rtems_default})
+set(OD_RTEMS_ARGS "--simulate data/STDmaps/1939.odmap 3 RtemsCheck" CACHE STRING
+    "The server command line an RTEMS image runs at start")
+if(OD_RTEMS)
+    if(NOT OD_RTEMS_TARGET)
+        message(FATAL_ERROR "OD_RTEMS needs the RTEMS toolchain: -DCMAKE_TOOLCHAIN_FILE=cmake/rtems/rtems.toolchain.cmake")
+    endif()
+    enable_language(ASM)
+    set(OD_SOFTWARE_RENDER ON CACHE BOOL "" FORCE)
+    set(OD_DESKTOP_SDL OFF CACHE BOOL "" FORCE)
+    set(OD_ENABLE_NET OFF CACHE BOOL "" FORCE)
+    set(OD_ENABLE_MODS OFF CACHE BOOL "" FORCE)
+    set(OD_ENABLE_SHAPING OFF CACHE BOOL "" FORCE)
+    message(STATUS "OD_RTEMS: the headless server only; build the OpenDoctrinesServer target")
 endif()
 
 # ── THE NINTENDO WII ──
@@ -705,7 +739,7 @@ set(OD_WEB_MAXIMUM_MEMORY "4GB" CACHE STRING
     # SDL's offscreen driver gives a GL 4.5 llvmpipe context on a Debian guest
     # with DISPLAY unset, and the game is pure raylib API, so its backend is a
     # build switch rather than a code change.
-    if(OD_DOS OR OD_WII OR OD_3DS OR OD_RISCOS)
+    if(OD_DOS OR OD_WII OR OD_3DS OR OD_RISCOS OR OD_RTEMS)
         set(PLATFORM "Memory" CACHE STRING "raylib platform: memory framebuffer, replaced by the game's own layer" FORCE)
     endif()
     if(OD_HEADLESS_SDL)
@@ -1164,6 +1198,10 @@ else()
     elseif(NINTENDO_WII)
         # The Wii: devkitPPC's powerpc-eabi gcc, Broadway (750CL), big-endian.
         set(ODSEAL_PLATFORM "wii-ppc")
+        set(ODSEAL_LIBNAME  "libodseal.a")
+    elseif(OD_RTEMS_TARGET)
+        # RTEMS 6 on aarch64: the BSP's Cortex-A53, LP64 (cmake/rtems).
+        set(ODSEAL_PLATFORM "rtems-aarch64")
         set(ODSEAL_LIBNAME  "libodseal.a")
     elseif(DJGPP)
         # DOS: one CPU target, the 32-bit protected-mode code DJGPP emits
@@ -2718,6 +2756,30 @@ if(NOT EMSCRIPTEN AND NOT ANDROID AND NOT OD_DOS AND NOT OD_WII AND NOT OD_3DS A
     if(UNIX AND NOT APPLE)
         find_package(Threads REQUIRED)
         target_link_libraries(OpenDoctrinesServer Threads::Threads)
+    endif()
+    if(OD_RTEMS)
+        # See OD_RTEMS above: RTEMS's configuration and first thread, and the
+        # game's data linked in as one tar archive, packed at build time.
+        find_package(Python3 COMPONENTS Interpreter REQUIRED)
+        set(_od_rtems_tar "${CMAKE_CURRENT_BINARY_DIR}/od-rtems-data.tar")
+        file(GLOB_RECURSE _od_rtems_data CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/data/*")
+        add_custom_command(OUTPUT "${_od_rtems_tar}"
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/rtems/pack_data.py"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/data" "${_od_rtems_tar}"
+            DEPENDS ${_od_rtems_data} "${CMAKE_CURRENT_SOURCE_DIR}/tools/rtems/pack_data.py"
+            COMMENT "Packing data/ for the RTEMS image")
+        target_sources(OpenDoctrinesServer PRIVATE
+            src/platform/rtems/init.c src/platform/rtems/data.S
+            src/platform/rtems/unlinkat.c)
+        target_link_options(OpenDoctrinesServer PRIVATE
+            -Wl,--wrap=opendir -Wl,--wrap=closedir)
+        set_source_files_properties(src/platform/rtems/data.S PROPERTIES
+            COMPILE_DEFINITIONS "OD_RTEMS_TAR=\"${_od_rtems_tar}\""
+            OBJECT_DEPENDS "${_od_rtems_tar}")
+        set_source_files_properties(src/platform/rtems/init.c PROPERTIES
+            COMPILE_DEFINITIONS "OD_RTEMS_ARGS=\"${OD_RTEMS_ARGS}\"")
+        target_compile_definitions(OpenDoctrinesServer PRIVATE OD_RTEMS=1)
+        target_include_directories(OpenDoctrinesServer PRIVATE src/platform/rtems/include)
     endif()
     if(APPLE)
         # The same power assertion the AI trainer takes (Game_AITrain.cpp), and

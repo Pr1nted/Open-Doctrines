@@ -563,6 +563,73 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # ── RTEMS ──
+  #
+  # The headless server on RTEMS 6, the real-time OS that flies on spacecraft:
+  # one image, the kernel and the server linked together, the game's data
+  # inside it as a tar archive unpacked to RAM at start (see OD_RTEMS in
+  # CMakeLists.txt). Built for the Xilinx ZynqMP's Cortex-A53s and booted on
+  # QEMU's emulation of that board, where it plays three turns of 1939 and
+  # writes the save -- the same check the other systems' builds pass.
+  #
+  # The toolchain is built from the RTEMS 6.1 release sources
+  # (tools/rtems/build_toolchain.sh): about half an hour, once, then cached.
+  rtems:
+    name: rtems-aarch64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: The odseal prebuilt for rtems-aarch64 is committed
+        run: |
+          lib="third_party/odseal/rtems-aarch64/libodseal.a"
+          if [ ! -f "$lib" ]; then
+            echo "::error title=No odseal for RTEMS::$lib is not committed. \
+          Run the 'odseal prebuilts' workflow (Actions tab) and merge the branch it pushes. \
+          See docs/odseal.md."
+            exit 1
+          fi
+          ls -l "$lib"
+
+      - name: Host packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build qemu-system-arm bison flex texinfo \
+            unzip xz-utils zlib1g-dev python-is-python3
+
+      - name: The RTEMS toolchain, cached
+        id: tc
+        uses: actions/cache@v4
+        with:
+          path: ~/opt/od-rtems
+          key: rtems-6.1-zynqmp-${{ runner.os }}-${{ hashFiles('tools/rtems/build_toolchain.sh') }}
+
+      - name: Build the RTEMS toolchain
+        if: steps.tc.outputs.cache-hit != 'true'
+        run: OD_RTEMS_WORK="$RUNNER_TEMP/rtems-work" bash tools/rtems/build_toolchain.sh "$HOME/opt/od-rtems"
+
+      - name: Build the server for RTEMS
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/rtems/rtems.toolchain.cmake" \
+            -DOD_RTEMS_PREFIX="$HOME/opt/od-rtems"
+          cmake --build build --target OpenDoctrinesServer -j 4
+          ls -l build/OpenDoctrinesServer
+
+      - name: Play three turns on RTEMS, in QEMU
+        run: tools/rtems/smoke.sh build/OpenDoctrinesServer rtems-sim.log 2400
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: OpenDoctrines-rtems-aarch64
+          path: |
+            rtems-sim.log
+            build/OpenDoctrinesServer
+          if-no-files-found: ignore
+          retention-days: 14
+
   # ── THE NINTENDO WII ──
   #
   # Homebrew, cross-compiled with devkitPPC and libogc inside devkitPro's own

@@ -147,6 +147,10 @@ public:
         std::string vsModel;
     };
     int runHeadlessAI(const HeadlessAIOptions& options);
+    /** --simulate in the server binary: runHeadlessSimulation with the
+     *  server's window-less setup instead of init(). See Game_Server.cpp. */
+    int runServerSimulation(const std::string& dataDir, const std::string& mapPath,
+                            int turns, const std::string& worldName);
     static constexpr int SPC_CID = 65533;
     static constexpr int UNC_CID = 65534;
     static constexpr int BLC_CID = 65535;

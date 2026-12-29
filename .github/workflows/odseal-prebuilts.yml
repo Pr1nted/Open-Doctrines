@@ -145,6 +145,10 @@ jobs:
           # RISC OS, by GCCSDK's arm-riscos-gnueabihf gcc in the riscos-crossdev
           # image (the digest other-os-game.yml pins). CMakeLists.txt asks for riscos-arm.
           - { name: riscos-arm,        os: ubuntu-24.04, riscos: true, timeout: 30 }
+          # RTEMS 6 on aarch64, by the RTEMS tools tools/rtems/build_toolchain.sh
+          # builds (cached under the key other-os-game.yml uses). CMakeLists.txt
+          # asks for rtems-aarch64. Half an hour the first time, then cached.
+          - { name: rtems-aarch64,     os: ubuntu-24.04, rtems: true, timeout: 90 }
 
     steps:
       - uses: actions/checkout@v5
@@ -467,6 +471,39 @@ jobs:
           "$TC-strip" --strip-unneeded odseal.o
           "$TC-ar" rcs out/libodseal.a odseal.o
 
+      # ── RTEMS ──
+      #
+      # The flags are the BSP's own (cmake/rtems/rtems.toolchain.cmake): the
+      # A53 errata workarounds go into every object of an image, this one too.
+      - name: The RTEMS toolchain, cached
+        if: matrix.rtems
+        id: rtemstc
+        uses: actions/cache@v4
+        with:
+          path: ~/opt/od-rtems
+          key: rtems-6.1-zynqmp-${{ runner.os }}-${{ hashFiles('tools/rtems/build_toolchain.sh') }}
+
+      - name: Build (RTEMS, aarch64)
+        if: matrix.rtems
+        shell: bash
+        run: |
+          set -e
+          if [ "${{ steps.rtemstc.outputs.cache-hit }}" != "true" ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq bison flex texinfo unzip xz-utils zlib1g-dev python-is-python3
+            OD_RTEMS_WORK="$RUNNER_TEMP/rtems-work" bash tools/rtems/build_toolchain.sh "$HOME/opt/od-rtems"
+          fi
+          P="$HOME/opt/od-rtems"
+          TC="$P/bin/aarch64-rtems6"
+          B="$P/aarch64-rtems6/zynqmp_qemu/lib"
+          mkdir -p out
+          "$TC-g++" -mno-outline-atomics -mcpu=cortex-a53 -mfix-cortex-a53-835769 -mfix-cortex-a53-843419 \
+              -isystem "$B/include" -B"$B" -qrtems \
+              -std=gnu++17 -O3 -fno-rtti -fomit-frame-pointer -fvisibility=hidden \
+              -ffunction-sections -fdata-sections -c guard/odseal.cpp -o odseal.o
+          "$TC-strip" --strip-unneeded odseal.o
+          "$TC-ar" rcs out/libodseal.a odseal.o
+
       # ── THE WII ──
       #
       # In devkitPro's image, as the game is built. The machine flags are the
@@ -594,11 +631,13 @@ jobs:
       # running it means booting SerenityOS, which other-os-game.yml does not
       # do yet either. Plain nm reads an x86-64 ELF object whatever OS it is for.
       - name: Check the archive (android, SerenityOS, the consoles and DOS, symbols)
-        if: startsWith(matrix.name, 'android-') || matrix.serenity || matrix.vita || matrix.djgpp || matrix.wii || matrix.ctr || matrix.riscos
+        if: startsWith(matrix.name, 'android-') || matrix.serenity || matrix.vita || matrix.djgpp || matrix.wii || matrix.ctr || matrix.riscos || matrix.rtems
         shell: bash
         run: |
           set -e
-          if [ -n "${{ matrix.wii }}" ] || [ -n "${{ matrix.ctr }}" ] || [ -n "${{ matrix.riscos }}" ]; then
+          if [ -n "${{ matrix.rtems }}" ]; then
+            NM="$HOME/opt/od-rtems/bin/aarch64-rtems6-nm"
+          elif [ -n "${{ matrix.wii }}" ] || [ -n "${{ matrix.ctr }}" ] || [ -n "${{ matrix.riscos }}" ]; then
             NM=nm   # the runner's GNU nm reads PowerPC and ARM ELF objects alike
           elif [ -n "${{ matrix.djgpp }}" ]; then
             NM="$HOME/dos/djgpp/bin/i586-pc-msdosdjgpp-nm"
