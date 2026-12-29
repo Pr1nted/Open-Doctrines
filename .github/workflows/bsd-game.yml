@@ -223,9 +223,15 @@ jobs:
             for t in cmake ninja python3; do
               command -v $t >/dev/null || { echo "prepare failed: no $t"; exit 1; }
             done
+          # The link above was not enough: cmake's own curl still answered
+          # "unable to get local issuer certificate" (curl 60) for every
+          # FetchContent download, so it is handed the bundle by name -- the
+          # variable for the configure, the environment for the sub-builds.
           run: |
+            CMAKE_TLS_CAINFO=/usr/local/share/certs/ca-root-nss.crt; export CMAKE_TLS_CAINFO
             OD_DROP_BUILD=1 OD_ACHIEVEMENT_KEYS="${{ vars.OD_ACHIEVEMENT_KEYS }}" \
-              sh tools/bsd_game_build.sh ${{ matrix.artifact }} ${{ matrix.machine }}
+              sh tools/bsd_game_build.sh ${{ matrix.artifact }} ${{ matrix.machine }} \
+              -DCMAKE_TLS_CAINFO=/usr/local/share/certs/ca-root-nss.crt
 
       - name: Build and package (OpenBSD ${{ matrix.arch }})
         if: matrix.bsd == 'openbsd'

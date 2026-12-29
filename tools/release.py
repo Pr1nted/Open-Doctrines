@@ -89,6 +89,11 @@ DATA_ALLOWLIST = [
     "icons",
     "symbols",
     "licenses",
+    "certs",          # Mozilla's root certificates (MPL-2.0, see NOTICE.md).
+                      # Only the PS Vita reads them -- it has no store a program
+                      # can open -- but its .vpk is built from this staging, so
+                      # leaving them out leaves the console unable to verify
+                      # any TLS server. Desktop builds use the system's store.
     "ai/model.bin",   # the trained model is game content. NAMED FILE, not the
                       # directory: data/ai/ is also the trainer's workspace, and
                       # listing "ai" made this one entry a denylist-shaped hole

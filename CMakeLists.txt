@@ -1625,11 +1625,14 @@ if(OD_ENABLE_MODS)
         # Haiku likewise has no libdl, and no libm: dlopen and the maths
         # functions are both in libroot, which every program links anyway.
         #
-        # OpenBSD has no libdl either (dlopen is in libc), and its ld says so:
-        #     ld: error: unable to find library -ldl
-        # It keeps -lm, which it does have.
+        # OpenBSD and NetBSD have no libdl either (dlopen is in libc), and
+        # their linkers say so:
+        #     ld: error: unable to find library -ldl     (OpenBSD)
+        #     ld: cannot find -ldl                        (NetBSD)
+        # Both keep -lm, which they have.
         set(od_vmlib_no_libdl FALSE)
-        if(WIN32 OR HAIKU OR CMAKE_SYSTEM_NAME STREQUAL "OpenBSD")
+        if(WIN32 OR HAIKU OR CMAKE_SYSTEM_NAME STREQUAL "OpenBSD"
+           OR CMAKE_SYSTEM_NAME STREQUAL "NetBSD")
             set(od_vmlib_no_libdl TRUE)
         endif()
         if(od_vmlib_no_libdl AND TARGET vmlib)
@@ -1772,6 +1775,10 @@ if(OD_ENABLE_NET)
         # entropy sources (/dev/urandom, getrandom) do not exist there, so they
         # are off and mbedtls_hardware_poll, on the kernel's generator, is the
         # source instead. PUBLIC so the game compiles against the same config.
+        # mbedTLS 3 also wants a millisecond clock (mbedtls_ms_time) and finds
+        # it only on Windows or where _POSIX_VERSION is set, which newlib on
+        # the Vita does not set: "#error No mbedtls_ms_time available". So the
+        # build supplies it too (MBEDTLS_PLATFORM_MS_TIME_ALT, in Vita.cpp).
         if(VITA)
             foreach(_od_mbed mbedcrypto mbedx509 mbedtls)
                 if(TARGET ${_od_mbed})
@@ -1779,7 +1786,8 @@ if(OD_ENABLE_NET)
                 endif()
             endforeach()
             target_compile_definitions(mbedcrypto PUBLIC
-                MBEDTLS_NO_PLATFORM_ENTROPY MBEDTLS_ENTROPY_HARDWARE_ALT)
+                MBEDTLS_NO_PLATFORM_ENTROPY MBEDTLS_ENTROPY_HARDWARE_ALT
+                MBEDTLS_PLATFORM_MS_TIME_ALT)
         endif()
     endif()
 endif()
@@ -2794,7 +2802,7 @@ endif()
 #
 # It lives HERE, above the Emscripten block, because the web preload is built
 # from it too. The install rules that also read it are much further down.
-set(OD_SHIPPED_DATA STDmaps audio flags fonts icons symbols licenses comms
+set(OD_SHIPPED_DATA STDmaps audio flags fonts icons symbols licenses certs comms
                     # THE GAME'S WORDS. Both of these were missing, and the
                     # failure was silent in the way this list's own comment
                     # below warns about -- except in reverse: not a stale name

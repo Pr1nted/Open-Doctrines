@@ -2,12 +2,14 @@
 
 #if defined(__vita__)
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <dirent.h>
 #include <sys/stat.h>
 
+#include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/rng.h>
 #include <psp2/net/net.h>
 #include <psp2/net/netctl.h>
@@ -147,6 +149,17 @@ extern "C" int mbedtls_hardware_poll(void* data, unsigned char* output, size_t l
     }
     *olen = done;
     return done == len ? 0 : -1;
+}
+
+// ── A CLOCK FOR TLS ──
+//
+// mbedTLS times handshakes and session tickets in milliseconds, and finds a
+// clock of its own only on Windows or a POSIX it recognises; newlib here is
+// neither, so the build asks for this one (MBEDTLS_PLATFORM_MS_TIME_ALT).
+// Only differences are taken, so the process's own clock -- microseconds
+// since it started -- serves.
+extern "C" int64_t mbedtls_ms_time(void) {
+    return (int64_t)(sceKernelGetProcessTimeWide() / 1000u);
 }
 
 #else

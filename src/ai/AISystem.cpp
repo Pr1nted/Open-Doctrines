@@ -12,6 +12,7 @@
 #include "../util/WebAssets.h"
 #include "../mods/ModManager.h"
 #include "../sim/Order.h"
+#include <climits>
 #include <algorithm>
 #include <functional>
 #include <chrono>

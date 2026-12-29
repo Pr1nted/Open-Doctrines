@@ -189,6 +189,8 @@ def check(path):
                 problems.append(f"{name} is mode {im.mode}; the Vita takes 8-bit palette PNGs")
         if not any(n.startswith("data/fonts/") and n.endswith(".ttf") for n in names):
             problems.append("no fonts under data/fonts")
+        if "data/certs/cacert.pem" not in names:
+            problems.append("no data/certs/cacert.pem: multiplayer could verify no server")
         if any(n.startswith("data/config.json") for n in names):
             problems.append("data/config.json is local state and must not ship")
     if problems:
