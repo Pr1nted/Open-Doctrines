@@ -105,6 +105,9 @@ if(OD_VERSION_NUMERIC STREQUAL "")
     message(FATAL_ERROR "VERSION file is malformed: '${OD_VERSION_FULL}'")
 endif()
 
+# Platform files for systems CMake does not know (cmake/platform/Platform/).
+# Read by project(), so set before it.
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/platform")
 project(OpenDoctrines VERSION ${OD_VERSION_NUMERIC})
 
 # GCC 8's std::filesystem lives in a library of its own, libstdc++fs, which
@@ -1242,7 +1245,9 @@ else()
         # library whose only outside references are libc's, which MidnightBSD
         # kept, so it links FreeBSD's rather than wait for one of its own.
         # bsd-derivatives.yml is what finds out if that ever stops being true.
-        if(ODSEAL_OS STREQUAL "midnightbsd")
+        # NEXTBSD likewise: FreeBSD's userland on its own kernel
+        # (cmake/platform/Platform/NextBSD.cmake).
+        if(ODSEAL_OS STREQUAL "midnightbsd" OR ODSEAL_OS STREQUAL "nextbsd")
             set(ODSEAL_OS "freebsd")
         endif()
         if(ODSEAL_OS STREQUAL "sunos")
