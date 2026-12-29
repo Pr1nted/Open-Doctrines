@@ -96,6 +96,10 @@ COMMERCIAL_OK = {
     "cc by sa 3.0": "attribution + share-alike on the asset",
     "cc by sa 4.0": "attribution + share-alike on the asset",
     "ogl om 1.0": "attribution",
+    # File-level copyleft: the file stays under the MPL with its notice, and a
+    # changed copy of it must be published. The bundle ships as curl extracts
+    # it, unmodified, and the rest of the game is untouched by it.
+    "mpl 2.0": "the file stays MPL-2.0 with its notice; changes to it published",
     # Per-file terms, resolved by the per-flag audit below rather than here.
     "public domain cc0 and ogl om 1.0 per file": "per file, see FLAGS.md",
 }

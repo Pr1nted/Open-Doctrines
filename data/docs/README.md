@@ -360,8 +360,8 @@ VM — not cross-compiled from Linux. Unpack and run.
 | System | Release built on | Downloads | Mods |
 |---|---|---|---|
 | FreeBSD | 14.2 | `freebsd-amd64`, `freebsd-arm64` | yes |
-| OpenBSD | 7.7 | `openbsd-amd64`, `openbsd-arm64` | no |
-| NetBSD | 10.1 (runs on 10 and later) | `netbsd-amd64`, `netbsd-arm64` | no |
+| OpenBSD | 7.7 | `openbsd-amd64`, `openbsd-arm64` | yes |
+| NetBSD | 10.1 (runs on 10 and later) | `netbsd-amd64`, `netbsd-arm64` | yes |
 
 You need the usual X11 and Mesa runtime libraries. On FreeBSD they are ports
 (`pkg install mesa-libs libX11 libXrandr libXi libXcursor libXinerama
@@ -376,8 +376,6 @@ WAMR on OpenBSD, NetBSD and DragonFly. There, memory bounds are checked in
 software rather than with guard pages: slower, equally safe. The runtime is an
 interpreter and never asks for pages it can write and then execute, so
 OpenBSD's W^X policy does not get in its way.
-
-Porting the runtime is a separate piece of work and not scheduled.
 
 ### OpenIndiana and illumos
 
@@ -463,11 +461,14 @@ shader compiler every player would first have to extract from their own
 console. The globe has no lighting effects; the map, panels and text are as
 everywhere else. The game asks for the Vita's full clock speed.
 
-**Single player, for now.** Multiplayer and sign-in are off (the Vita's
-network stack has to be started by the game, which it does not do yet), and so
-is sound (raylib's audio library has no Vita backend), and mods (WAMR has no
-Vita platform layer). The in-game updater does not run: a new `.vpk` is the
-update.
+**Multiplayer and sign-in are built in, and untested on a console.** The game
+starts the Vita's network module itself, draws TLS's randomness from the
+kernel's generator, and carries Mozilla's root certificates
+(`data/certs/cacert.pem`, MPL-2.0), since the console has none a program can
+read. CI proves it compiles and links; nobody has yet joined a game from a
+Vita. Sound is off (raylib's audio library has no Vita backend), and so are
+mods (WAMR has no Vita platform layer). The in-game updater does not run: a
+new `.vpk` is the update.
 
 **Not yet played on a Vita.** CI builds it, links it against VitaSDK's
 database of the system's functions (an unknown import fails the build), and
@@ -739,7 +740,10 @@ Specifically:
   ceiling is low. Laying the screens out for a phone properly is still to do.
 - **The map editor is desktop-only in practice.** It has its own input path that
   has not been taught about touch.
-- **Mods and multiplayer are not built in** this configuration.
+- **Multiplayer is built in**, signed in through the same account service as
+  the desktop builds. **Mods** load through WAMR's own Android platform layer;
+  32-bit Arm phones use its soft-float trampoline, because `armeabi-v7a`
+  passes floats in core registers.
 - **It is a large install** — roughly 110 MB downloaded, and the game unpacks
   its content on first run, so budget about twice that on disk. First launch
   therefore takes noticeably longer than later ones.
@@ -1080,24 +1084,12 @@ playing:
   attests to the packaging, the registry and the shortcuts rather than to the
   binary on x64 hardware.
 
-  **FreeBSD, OpenBSD and NetBSD ship, and they are not equal.**
+  **FreeBSD, OpenBSD and NetBSD ship, all with mods.**
   The mod runtime is WebAssembly Micro Runtime, and WAMR ships platform support
-  for `freebsd` and none for `openbsd` or `netbsd` — checked against its own
-  `core/shared/platform` directory, which lists sixteen platforms and not those
-  two. So:
-
-  | | the game | mods and the Gearbox SDK |
-  |---|---|---|
-  | **FreeBSD** | built every release | yes |
-  | **OpenBSD** | built every release | **not available** |
-  | **NetBSD** | built every release | **not available** |
-  | **OpenIndiana / illumos** | built every release | **not available** |
-  | **Haiku** | built every release | **not available** |
-
-  The OpenBSD and NetBSD builds are compiled with the runtime left out rather
-  than shipping one that loads nothing. Porting WAMR to them is a real piece of
-  work and belongs to its own project, not to a release of this one; if it
-  lands, those platforms gain mods without anything else changing.
+  for `freebsd` and none for `openbsd` or `netbsd`. Its FreeBSD layer is plain
+  POSIX, so `cmake/wamr-posix` generalises it, and OpenBSD, NetBSD, DragonFly,
+  illumos, Haiku and SerenityOS load mods through that, with software bounds
+  checks in place of guard pages.
 
   No BSD has a GitHub-hosted runner, so all three build inside a real BSD VM on
   a Linux runner (`.github/workflows/bsd-game.yml`) — by the target system's
