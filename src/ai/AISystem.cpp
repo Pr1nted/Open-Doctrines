@@ -48,6 +48,8 @@ long long g_f24BigN = 0;
 #else
 #include <sys/stat.h>
 #endif
+// TextFormat is the thread-safe one (i18n/Text.h, through Game.h): decisions
+// may run on threads (OD_AI_SIMUL_THREADS).
 
 // Cost tables mirrored from the player UI (Game_Render.cpp). Costs are charged
 // at ENQUEUE time, exactly like the player's buttons — the turn executors
@@ -478,12 +480,12 @@ bool AISystem::bestEmbarkPort(int cid, int& outPid, int& outGarrison) const {
     //    boat is finally aimed at is chosen later by the amphibious reflex
     //    (nearest landable). Passing here means "a target this force could
     //    take exists on that sea", not "this force is aimed at it".
-    //    m_scriptedThisCountry is the canonical flag (takeTurn sets it from all
+    //    L().scriptedThisCountry is the canonical flag (takeTurn sets it from all
     //    four scripted cases: tutorial, script duel, the vs-script control
     //    cohort, and the exploiter league) before the masks and executors of
     //    the same country run, so it is fresh on both paths that reach here
     //    (validWar's mask and execNavy's executor).
-    const bool scriptedOdds = m_scriptedThisCountry;
+    const bool scriptedOdds = L().scriptedThisCountry;
     auto garrisonOf = [&](int pid, int owner) {
         long long n = 0;
         auto it = g.m_provinceArmies.find(pid);
@@ -1536,7 +1538,7 @@ void AISystem::mctsPolicy(int module, const std::vector<float>& emb,
                         const std::vector<bool>* mask) -> int {
         Node n;
         n.emb = e;
-        // The acting policy for this module. `m_leagueThisCountry` is not
+        // The acting policy for this module. `L().leagueThisCountry` is not
         // consulted: a league opponent is frozen and does not search.
         const std::vector<float>& logits = m_policy[module].forward(e);
         n.P.assign((size_t)nActs, 0.0f);
@@ -1571,7 +1573,7 @@ void AISystem::mctsPolicy(int module, const std::vector<float>& emb,
         double dsum = 0.0;
         for (int a = 0; a < nActs; ++a) {
             if (a < (int)valid.size() && !valid[a]) continue;
-            d[(size_t)a] = g(m_rng);
+            d[(size_t)a] = g(L().rng);
             dsum += d[(size_t)a];
         }
         if (dsum > 0.0)
@@ -2002,7 +2004,7 @@ void AISystem::noteShipSunk(int attackerCid, int victimCid, int crew) {
 }
 
 std::string AISystem::didNothing(std::string why) {
-    m_execNoop = true;
+    L().execNoop = true;
     // OD_ACT_HIST counts refusals by reason. There are 58 of these across the
     // four exec functions and not one has ever been measured. Each is a place
     // where the POLICY chose an action and a rule then declined to carry it
@@ -2017,6 +2019,10 @@ std::string AISystem::didNothing(std::string why) {
 }
 
 std::map<std::string, long long> AISystem::s_noopWhy;
+// Guards the probes that are not plain counters (maps, vectors, doubles) when
+// simultaneous decisions run on threads. Their sums are diagnostics; a
+// decision never reads them.
+std::mutex AISystem::s_diagMu;
 
 void AISystem::dumpNoopHistogram() {
     if (s_noopWhy.empty()) return;
@@ -2052,8 +2058,10 @@ void AISystem::noteConquest(int winnerCid, int loserCid, bool contested) {
 }
 
 AISystem::TrainStats& AISystem::statsFor(int cid) {
-    if (cid >= Game::REBEL_CID_MIN) return m_rebelStats;
-    return isRandomCountry(cid) ? m_randomStats : m_trainStats;
+    const int k = cid >= Game::REBEL_CID_MIN ? 0 : isRandomCountry(cid) ? 1 : 2;
+    DecisionLocal& dl = L();
+    if (dl.statsLocal) return dl.stats[k];
+    return k == 0 ? m_rebelStats : k == 1 ? m_randomStats : m_trainStats;
 }
 
 void AISystem::setRandomCountries(std::unordered_set<int> cids) {
@@ -2847,7 +2855,7 @@ void AISystem::buildRelational(int cid, std::vector<std::vector<float>>& cand,
         if (!oc) {
             r[3] = 0.0f;
         } else if (!fogTreasury || published) {
-            r[3] = std::tanh((float)oc->treasury / 500.0f);
+            r[3] = std::tanh((float)seenTreasury(ocid, *oc) / 500.0f);
         } else {
             // A country that publishes nothing is judged on what it cannot
             // hide: factories and ground.
@@ -3063,6 +3071,10 @@ void AISystem::buildRelational(int cid, std::vector<std::vector<float>>& cand,
 }
 
 void AISystem::buildFeatures(int cid, std::vector<float>& f) {
+    if (m_simulRngOn && cid != L().simulDecider) {
+        auto it = m_simulFeatures.find(cid);
+        if (it != m_simulFeatures.end()) { f = it->second; return; }
+    }
     f.assign(FEATURE_COUNT, 0.0f);
     Game& g = *m_g;
     const Country* c = g.m_countries.getCountry(cid);
@@ -3198,7 +3210,7 @@ void AISystem::buildFeatures(int cid, std::vector<float>& f) {
     // The factor is accumulated over exactly the provinces sampled, in this loop, so
     // it describes the sample rather than the country. Meaningful only in the
     // aiming-on arm: without districts it is 1.0 by definition.
-    s_actHistGame = &g;
+    if (s_actHistGame != &g) s_actHistGame = &g;   // written once, read after
     static const bool f24Probe = OD_ENV("OD_F24") != nullptr;
     for (int pid : g.provincesOf(cid)) {
         unrestSum += g.getProvinceRebellionChance(pid, cid);
@@ -3246,8 +3258,8 @@ void AISystem::buildFeatures(int cid, std::vector<float>& f) {
     f[35] = (c->treasury >= IND_COST[1]) ? 1.0f : 0.0f;
     f[36] = std::tanh((float)g.m_rebellionsThisTurnByCid[cid] / 2.0f);
     f[37] = std::tanh(m_turn / 100.0f);
-    auto apIt = g.m_countryActivePolicyIndices.find(cid);
-    f[38] = apIt != g.m_countryActivePolicyIndices.end()
+    auto apIt = g.countryActivePolicyIndices().find(cid);
+    f[38] = apIt != g.countryActivePolicyIndices().end()
                 ? std::tanh(apIt->second.size() / 4.0f) : 0.0f;
     f[39] = inc.net > 0 ? 1.0f : 0.0f;
     double worldAvgArmy = (double)m_worldArmy / (double)std::max<size_t>(1, m_stats.size());
@@ -3465,7 +3477,7 @@ void AISystem::buildFeatures(int cid, std::vector<float>& f) {
         buildRelational(cid, cand, pooled);
         for (int i = 0; i < REL_EMBED && i < (int)pooled.size(); ++i)
             f[116 + i] = pooled[i];
-        m_lastRelCand = std::move(cand);
+        L().lastRelCand = std::move(cand);
     }
 
     // 112-115: THE STANCE in force. Set on a previous turn (see STANCE_WINDOW),
@@ -3697,7 +3709,7 @@ int AISystem::pickAction(NeuralNet& net, const std::vector<float>& feats,
     // The control group ignores the model entirely. Not "mostly random" — a
     // benchmark whose baseline occasionally consults the thing being measured
     // is not a baseline.
-    if (m_randomThisCountry) epsilon = 1.0f;
+    if (L().randomThisCountry) epsilon = 1.0f;
 
     // The exploration pool, built whether or not this draw explores: the
     // recorded probability below needs it either way.
@@ -3724,21 +3736,21 @@ int AISystem::pickAction(NeuralNet& net, const std::vector<float>& feats,
         // ...but not for the control group. For them the random pool IS
         // the whole policy, so removing an action from it removes the
         // action from their repertoire and quietly handicaps the baseline.
-        if ((int)i == graveAction && !selfPlayLearning() && !m_randomThisCountry)
+        if ((int)i == graveAction && !selfPlayLearning() && !L().randomThisCountry)
             continue;
         pool.push_back((int)i);
     }
 
     int a;
     std::uniform_real_distribution<float> d(0.0f, 1.0f);
-    if (epsilon > 0.0f && d(m_rng) < epsilon && !pool.empty()) {
+    if (epsilon > 0.0f && d(L().rng) < epsilon && !pool.empty()) {
         // Deliberately dumb: uniform over the valid actions.
-        a = pool[(size_t)(d(m_rng) * pool.size()) % pool.size()];
+        a = pool[(size_t)(d(L().rng) * pool.size()) % pool.size()];
     } else {
         // Either the policy's turn, or every valid action was grave — fall
         // back to the policy rather than action 0, which would silently make
         // the module inert in exactly the situations that matter most.
-        a = NeuralNet::samplePolicy(masked, temperature, m_rng);
+        a = NeuralNet::samplePolicy(masked, temperature, L().rng);
     }
     if (a < 0 || a >= (int)logits.size()) a = 0;
     scoreOut = std::isfinite(logits[a]) ? logits[a] : 0.0f;
@@ -3762,15 +3774,15 @@ int AISystem::pickAction(NeuralNet& net, const std::vector<float>& feats,
     // The mixture this draw came from, kept for the update. Members rather
     // than out-parameters: every call site would otherwise have to thread two
     // more floats it has no other use for. See Experience::mixScale.
-    m_lastMixScale = 1.0f - epsilon;
-    m_lastMixFloor = 0.0f;
+    L().lastMixScale = 1.0f - epsilon;
+    L().lastMixFloor = 0.0f;
     {
         const bool inPool = std::find(pool.begin(), pool.end(), a) != pool.end();
-        if (inPool && !pool.empty()) m_lastMixFloor = epsilon / (float)pool.size();
+        if (inPool && !pool.empty()) L().lastMixFloor = epsilon / (float)pool.size();
     }
     if (logProbOut) {
         const float pPol = std::exp(NeuralNet::logProbOf(masked, a));
-        const float pMix = m_lastMixScale * pPol + m_lastMixFloor;
+        const float pMix = L().lastMixScale * pPol + L().lastMixFloor;
         *logProbOut = std::log(std::max(1e-8f, pMix));
     }
     return a;
@@ -3780,6 +3792,7 @@ void AISystem::logDecision(int cid, int module, int action, float score, const s
     Decision d;
     d.turn = m_turn; d.cid = cid; d.module = module; d.action = action;
     d.score = score; d.label = label;
+    if (L().statsLocal) { L().log.push_back(d); L().decisions++; return; }
     m_log.push_back(d);
     while (m_log.size() > 400) m_log.pop_front();
     m_decisionsThisTurn++;
@@ -3983,23 +3996,25 @@ struct FogLensScope {
 // duration. Restored rather than cleared, so a takeTurn nested inside another
 // (none exists today) would not strand the outer one's sink.
 void AISystem::takeTurn(int cid, sim::OrderSink& orders) {
-    sim::OrderSink* const prev = m_orderSink;
-    m_orderSink = &orders;
+    sim::OrderSink* const prev = L().orderSink;
+    L().orderSink = &orders;
     takeTurn(cid);
-    m_orderSink = prev;
+    L().orderSink = prev;
 }
 
 // Every executor's new order comes through here. With no sink in force (the
 // one-argument takeTurn, agentExec) it is applied to Game at once, which is
 // what ImmediateOrderSink does too -- so both paths are the old push_back.
 bool AISystem::queueDiplomacy(PendingDiplomaticAction da, int pileOnCap,
-                               std::vector<sim::WarFallback> fallbacks) {
-    if (!m_orderSink || !m_orderSink->buffered()) return m_g->queueDiplomaticAction(std::move(da));
+                               std::vector<sim::WarFallback> fallbacks, bool closesDoor) {
+    if (!L().orderSink || !L().orderSink->buffered()) return m_g->queueDiplomaticAction(std::move(da));
     if (!m_g->diplomacyAllowed(da)) return false;
     const std::string target = da.targetIso;
-    if (pileOnCap > 0 || !fallbacks.empty())
-        m_orderSink->issueGuarded(sim::Order(std::move(da)), target, pileOnCap, std::move(fallbacks));
-    else m_orderSink->issue(sim::Order(std::move(da)));
+    const bool door = closesDoor && m_simulRngOn;
+    if (pileOnCap > 0 || !fallbacks.empty() || door)
+        L().orderSink->issueGuarded(sim::Order(std::move(da)), target, pileOnCap,
+                                  std::move(fallbacks), door);
+    else L().orderSink->issue(sim::Order(std::move(da)));
     return true;
 }
 
@@ -4012,7 +4027,7 @@ void AISystem::issueOrder(T&& order) {
     if constexpr (std::is_same_v<std::decay_t<T>, PendingMoveOrder>) {
         if (order.troopType < 0 && armourMassOn() && splitAroundArmour(order)) return;
     }
-    if (m_orderSink) { m_orderSink->issue(sim::Order(std::forward<T>(order))); return; }
+    if (L().orderSink) { L().orderSink->issue(sim::Order(std::forward<T>(order))); return; }
     sim::apply(*m_g, sim::Order(std::forward<T>(order)));
 }
 
@@ -4032,14 +4047,14 @@ void AISystem::traceDecision(int cid, int module, int pick, int action, const ch
     d.valid = valid;
     d.probs = probs;
     if (qbias) d.qbias = *qbias;   // the steering added to the policy's logits
-    const NeuralNet& trunk = m_leagueThisCountry ? m_leagueTrunk : m_trunk;
+    const NeuralNet& trunk = L().leagueThisCountry ? m_leagueTrunk : m_trunk;
     if (trunk.valid() && (int)features.size() == trunk.inputSize()) {
         NeuralNet::Scratch ts;
         trunk.initScratch(ts);
         const std::vector<float> emb = trunk.forwardInto(ts, features);
         d.trunkActs = ts.acts;
         if (module >= 0 && module < MOD_COUNT) {
-            const NeuralNet& pol = m_leagueThisCountry ? m_leaguePolicy[module] : m_policy[module];
+            const NeuralNet& pol = L().leagueThisCountry ? m_leaguePolicy[module] : m_policy[module];
             if (pol.valid() && (int)emb.size() == pol.inputSize()) {
                 NeuralNet::Scratch ps;
                 pol.initScratch(ps);
@@ -4099,7 +4114,7 @@ void AISystem::takeTurn(int cid) {
     // ── IS THE TRAINING VARIANT MIX ACTUALLY REACHABLE? ──
     // m_randomCids is populated only by setRandomCountries, whose sole caller
     // is runAIEvaluation. If that holds, isRandomCountry() is false for every
-    // country during --train-ai, m_scriptedThisCountry can never be set, and
+    // country during --train-ai, L().scriptedThisCountry can never be set, and
     // the variant MIX below -- labelled TRAINING ONLY -- is unreachable while
     // training. Counted rather than argued.
     if (OD_ENV("OD_TRAIN_PROBE")) {
@@ -4113,7 +4128,7 @@ void AISystem::takeTurn(int cid) {
                     "(selfPlayLearning=%d scriptedControl=%d)\n",
                     seen, randoms, scripted, (int)selfPlayLearning(), (int)s_scriptedControl);
     }
-    m_scriptedThisCountry = s_tutorialAI || s_scriptDuel ||
+    L().scriptedThisCountry = s_tutorialAI || s_scriptDuel ||
                             (isRandomCountry(cid) && s_scriptedControl) ||
                             // The league slot is the rusher: its countries play
                             // the script, so they must NOT also be treated as
@@ -4164,12 +4179,12 @@ void AISystem::takeTurn(int cid) {
         exploitHere ? s_exploitVariant
       : (s_tutorialAI || (s_scriptDuel && !isRandomCountry(cid))) ? SCRIPT_TURTLE
                                                                   : trainingVariant;
-    m_randomThisCountry = isRandomCountry(cid) && !m_opponentLoaded &&
-                          !m_scriptedThisCountry;
+    L().randomThisCountry = isRandomCountry(cid) && !m_opponentLoaded &&
+                          !L().scriptedThisCountry;
     // A league country acts with a frozen past policy and teaches nothing.
     // NOT when the slot is the exploiter: those countries play SCRIPT_BLITZ and
     // there are no league weights to reach for. See m_leagueIsExploiter.
-    m_leagueThisCountry = !m_leagueIsExploiter && m_leagueCids.count(cid) > 0;
+    L().leagueThisCountry = !m_leagueIsExploiter && m_leagueCids.count(cid) > 0;
 
     Experience exp;
     buildFeatures(cid, exp.features);
@@ -4220,7 +4235,7 @@ void AISystem::takeTurn(int cid) {
     }
     auto resIt2 = g.m_countryResearched.find(cid);
     exp.researched = resIt2 != g.m_countryResearched.end() ? (int)resIt2->second.size() : 0;
-    exp.relCand = m_lastRelCand;
+    exp.relCand = L().lastRelCand;
     // Standing at decision time, against which the window's standing is scored.
     // m_world is rebuilt in beginTurn, so this is current.
     exp.worldRank  = m_world.rankOf(cid);
@@ -4258,7 +4273,7 @@ void AISystem::takeTurn(int cid) {
     // Copied rather than referenced: forward() returns the net's own buffer,
     // and a league country runs a different trunk a few lines down.
     const std::vector<float> emb =
-        m_leagueThisCountry ? m_leagueTrunk.forward(exp.features)
+        L().leagueThisCountry ? m_leagueTrunk.forward(exp.features)
                             : m_trunk.forward(exp.features);
 
     // ── The stance, re-chosen every STANCE_WINDOW turns ──
@@ -4273,16 +4288,15 @@ void AISystem::takeTurn(int cid) {
     //
     // Its experience is discarded at the end of this function either way, so
     // writing the choice into `exp` costs nothing and keeps one code path.
-    const bool pickStance = !m_leagueThisCountry || m_leagueStanceLoaded;
+    const bool pickStance = !L().leagueThisCountry || m_leagueStanceLoaded;
     if (pickStance) {
-        auto stIt = m_stance.find(cid);
-        const bool due = stIt == m_stance.end() ||
-                         (m_turn - stIt->second.second) >= STANCE_WINDOW;
+        const std::pair<int, int>* stE = stanceEntry(cid);
+        const bool due = !stE || (m_turn - stE->second) >= STANCE_WINDOW;
         if (due) {
             std::vector<bool> anyStance((size_t)STANCE_COUNT, true);
             float sScore = 0.0f;
             float sLogProb = 0.0f;
-            int sc = pickAction(m_leagueThisCountry ? m_leagueStance
+            int sc = pickAction(L().leagueThisCountry ? m_leagueStance
                                                     : m_stanceHead,
                                 emb, anyStance, sScore,
                                 /*graveAction=*/-1, nullptr, &sLogProb);
@@ -4291,7 +4305,7 @@ void AISystem::takeTurn(int cid) {
             // PRIMARY model cohort to a chosen fixed stance while the opponent
             // cohort keeps its natural one, so --vs-model same-vs-same measures
             // whether a different fixed stance beats the natural default. Applied
-            // only to !m_leagueThisCountry so the two cohorts differ by exactly
+            // only to !L().leagueThisCountry so the two cohorts differ by exactly
             // the stance. graveAction/logProb left as-is: this is a measurement
             // override, not a learned choice.
             static const int s_forceStance = []{
@@ -4299,14 +4313,14 @@ void AISystem::takeTurn(int cid) {
                 return e ? atoi(e) : -1;
             }();
             if (s_forceStance >= 0 && s_forceStance < STANCE_COUNT &&
-                !m_leagueThisCountry)
+                !L().leagueThisCountry)
                 sc = s_forceStance;
             // [STANCE] -- does this decision ever get made? A switching cost
             // on a head that never switches would be friction on nothing, and
             // saturated-heads-return-one-number says a rule built on a head
             // that returns one number vanishes. Counted at the point of
             // CHOICE, not per turn held, so the denominator is decisions.
-            if (stIt != m_stance.end() && stIt->second.first != sc) ++s_stanceSwitch;
+            if (stE && stE->first != sc) ++s_stanceSwitch;
             ++s_stancePick;
             if (sc >= 0 && sc < STANCE_COUNT) ++s_stanceChosen[sc];
             // OD_STANCE_DIAG: per-decision stance logits + input spread, to tell
@@ -4314,7 +4328,7 @@ void AISystem::takeTurn(int cid) {
             // wins while emb varies) and reachability (emb itself flat) apart.
             static const bool s_sdiag = std::getenv("OD_STANCE_DIAG") != nullptr;
             if (s_sdiag) {
-                const NeuralNet& sn = m_leagueThisCountry ? m_leagueStance
+                const NeuralNet& sn = L().leagueThisCountry ? m_leagueStance
                                                           : m_stanceHead;
                 const std::vector<float>& lg = sn.debugLastOutput();
                 double mn = 0.0; const size_t en = emb.empty() ? 1 : emb.size();
@@ -4338,7 +4352,7 @@ void AISystem::takeTurn(int cid) {
                 // (320). Across decisions, the deepest layer whose mean still
                 // VARIES is the one a rescale can act on; a layer already flat
                 // and saturated (satFrac high) has destroyed the information.
-                if (!m_leagueThisCountry) {
+                if (!L().leagueThisCountry) {
                     const auto& A = m_trunk.debugActs();
                     auto sig = [](const std::vector<float>& v, double& mean, double& satf) {
                         mean = 0.0; satf = 0.0; const size_t n = v.empty() ? 1 : v.size();
@@ -4355,7 +4369,8 @@ void AISystem::takeTurn(int cid) {
                     }
                 }
             }
-            m_stance[cid] = {sc, m_turn};
+            if (L().statsLocal) { L().stanceSet = true; L().stance = {sc, m_turn}; }
+            else m_stance[cid] = {sc, m_turn};
             exp.action[MOD_COUNT + 1] = sc;
             exp.acted[MOD_COUNT + 1]  = true;
             exp.logProb[MOD_COUNT + 1] = sLogProb;
@@ -4462,7 +4477,7 @@ void AISystem::takeTurn(int cid) {
         // as; letting the CURRENT forward model re-rank its actions would make
         // it a moving target again, which is the one thing the league exists to
         // prevent. Same rule the critic answers to below.
-        if (!m_leagueThisCountry && searchReady()) {
+        if (!L().leagueThisCountry && searchReady()) {
             std::vector<float> ss;
             // `emb`, the turn-opening embedding -- the same one the Q head
             // below is evaluated on. Later picks in a module see a state the
@@ -4477,7 +4492,7 @@ void AISystem::takeTurn(int cid) {
             }
         }
 
-        if (Q_BLEND > 0.0f && difficulty().useCritic && !m_leagueThisCountry &&
+        if (Q_BLEND > 0.0f && difficulty().useCritic && !L().leagueThisCountry &&
             m_q[m].updateCount() >= qWarmup()) {
             const std::vector<float>& q = m_q[m].forward(emb);
             if (!q.empty()) {
@@ -4497,7 +4512,7 @@ void AISystem::takeTurn(int cid) {
     // frozen past self: it is never trained, so it consults no Q and its
     // experience is discarded below.
     auto brainFor = [&](int m) -> NeuralNet& {
-        return m_leagueThisCountry ? m_leaguePolicy[m] : m_policy[m];
+        return L().leagueThisCountry ? m_leaguePolicy[m] : m_policy[m];
     };
 
     // Solvency, counted once per country-turn HERE rather than in endTurn --
@@ -4512,7 +4527,7 @@ void AISystem::takeTurn(int cid) {
     // Only where a net is driving: the random cohort's choices are dice and the
     // scripted rung never consults a net, so a distribution recorded for either
     // would describe a policy that had no say in what they did.
-    const bool netDriven = !m_randomThisCountry && !m_scriptedThisCountry;
+    const bool netDriven = !L().randomThisCountry && !L().scriptedThisCountry;
     std::vector<float> nprob;
     int a = 0;
 
@@ -4597,7 +4612,7 @@ void AISystem::takeTurn(int cid) {
                 if (curFeat == prevFeat) {
                     if (k == 1) curEmb = emb;
                 } else {
-                    curEmb = m_leagueThisCountry ? m_leagueTrunk.forward(curFeat)
+                    curEmb = L().leagueThisCountry ? m_leagueTrunk.forward(curFeat)
                                                  : m_trunk.forward(curFeat);
                 }
                 lastFeat = curFeat;
@@ -4625,7 +4640,7 @@ void AISystem::takeTurn(int cid) {
             // played from the script by everyone, so training and play meet the
             // same midgame. The choice is still recorded below, so the policy
             // learns the book rather than merely being overridden by it.
-            const bool inBook = (m_turn < openingTurns()) && !m_leagueThisCountry;
+            const bool inBook = (m_turn < openingTurns()) && !L().leagueThisCountry;
             // ── SEARCH, WHEN IT IS ON ──
             // The visit distribution replaces the policy as the BEHAVIOUR
             // policy, so `lp` must be its log-probability: PPO's ratio is
@@ -4634,7 +4649,7 @@ void AISystem::takeTurn(int cid) {
             // searched sample look off-policy by exactly the amount the search
             // improved it. Root noise only while learning.
             std::vector<float> visits;
-            if (!m_scriptedThisCountry && !inBook && !m_leagueThisCountry &&
+            if (!L().scriptedThisCountry && !inBook && !L().leagueThisCountry &&
                 mod >= 0 && mod < MOD_COUNT && mctsSims() > 0)
                 mctsPolicy(mod, useEmb, valid, visits, g.m_config.aiLearning);
             int act;
@@ -4649,7 +4664,7 @@ void AISystem::takeTurn(int cid) {
                 double tot = 0.0;
                 for (int a = 0; a < (int)visits.size(); ++a)
                     if (a >= (int)valid.size() || valid[a]) tot += visits[(size_t)a];
-                double r = tot * std::uniform_real_distribution<double>(0.0, 1.0)(m_rng);
+                double r = tot * std::uniform_real_distribution<double>(0.0, 1.0)(L().rng);
                 act = -1;
                 for (int a = 0; a < (int)visits.size(); ++a) {
                     if (a < (int)valid.size() && !valid[a]) continue;
@@ -4660,9 +4675,9 @@ void AISystem::takeTurn(int cid) {
                 const double p = tot > 0.0 ? visits[(size_t)act] / tot : 1.0;
                 lp = (float)std::log(std::max(1e-8, p));
                 score = visits[(size_t)act];
-            } else if (m_scriptedThisCountry || inBook) {
+            } else if (L().scriptedThisCountry || inBook) {
                 act = scriptedChoice(mod, cid, valid, scriptVariant,
-                                     /*bookTurn=*/inBook && !m_scriptedThisCountry);
+                                     /*bookTurn=*/inBook && !L().scriptedThisCountry);
             } else {
                 qbUsed = qBiasFor(mod);
                 act = pickAction(brainFor(mod), useEmb, valid, score, graveAction,
@@ -4671,7 +4686,7 @@ void AISystem::takeTurn(int cid) {
                 // policy logits it is added to (read-only; see the namespace
                 // above dynamicsInput). Recompute ss in isolation so the ratio
                 // is attributable to search alone, not the whole qbias.
-                if (g_searchDiag && netDriven && !m_leagueThisCountry &&
+                if (g_searchDiag && netDriven && !L().leagueThisCountry &&
                     mod >= 0 && mod < MOD_COUNT && searchReady()) {
                     std::vector<float> ssD;
                     searchScores(mod, emb, exp.features, valid, ssD);
@@ -4709,10 +4724,10 @@ void AISystem::takeTurn(int cid) {
             if (m_traceSink) {
                 const char* src = modChose ? "mod"
                                 : !visits.empty() ? "search"
-                                : m_scriptedThisCountry ? "script"
+                                : L().scriptedThisCountry ? "script"
                                 : inBook ? "book"
-                                : m_randomThisCountry ? "random"
-                                : m_leagueThisCountry ? "league" : "policy";
+                                : L().randomThisCountry ? "random"
+                                : L().leagueThisCountry ? "league" : "policy";
                 traceDecision(cid, mod, k, act, src, k == 0 ? exp.features : curFeat,
                               valid, nprob, qbUsed);
             }
@@ -4729,8 +4744,8 @@ void AISystem::takeTurn(int cid) {
             // policy-gradient sample, so it is marked and the surrogate skips
             // it; its value target, its Q target and its demonstration value
             // are all still used. See Experience::fromBook.
-            const bool booked = inBook && !m_scriptedThisCountry;
-            if (booked) { lp = 0.0f; m_lastMixScale = 1.0f; m_lastMixFloor = 0.0f; }
+            const bool booked = inBook && !L().scriptedThisCountry;
+            if (booked) { lp = 0.0f; L().lastMixScale = 1.0f; L().lastMixFloor = 0.0f; }
             // ACCUMULATED ONLY WHERE THE ACTION WAS OFFERED, so the denominator
             // is the take rate's denominator and the two are directly
             // comparable. Averaged over every decision instead, an action that
@@ -4785,7 +4800,7 @@ void AISystem::takeTurn(int cid) {
             // teacher and the other is frozen on purpose.
             int teach = -1;
             if ((s_bcWeight > 0.0f || s_bcObserve) && selfPlayLearning() &&
-                !m_scriptedThisCountry && !m_leagueThisCountry &&
+                !L().scriptedThisCountry && !L().leagueThisCountry &&
                 bcCloneModule(mod)) {
                 const int t = scriptedChoice(mod, cid, valid, scriptVariant);
                 if (t >= 0 && t < (int)valid.size() && valid[t]) {
@@ -4809,7 +4824,7 @@ void AISystem::takeTurn(int cid) {
             // LEARN the conditioning the saturated trunk could not? Training-only,
             // self-play seats only, extreme-trait countries only; off => no change.
             if (aiPersTeach() && aiPersonalitiesEnabled() && selfPlayLearning() &&
-                !m_scriptedThisCountry && !m_leagueThisCountry) {
+                !L().scriptedThisCountry && !L().leagueThisCountry) {
                 Country* mc = m_g->m_countries.getCountry(cid);
                 if (mc) {
                     if (!mc->personality.set)
@@ -4859,15 +4874,15 @@ void AISystem::takeTurn(int cid) {
                     // it very nearly became the answer. Journal 315.
                     const int why = !netDriven            ? 0
                                   : booked                ? 2
-                                  : m_scriptedThisCountry ? 3
-                                  : m_leagueThisCountry   ? 4
+                                  : L().scriptedThisCountry ? 3
+                                  : L().leagueThisCountry   ? 4
                                   : nprob.empty()         ? 1
                                                           : 5;
                     if (actHistCountsCid(cid)) ++s_gateWhy[mod][why];
                 }
             }
-            if (netDriven && !nprob.empty() && !booked && !m_scriptedThisCountry &&
-                !m_leagueThisCountry && mod >= 0 && mod < MOD_COUNT) {
+            if (netDriven && !nprob.empty() && !booked && !L().scriptedThisCountry &&
+                !L().leagueThisCountry && mod >= 0 && mod < MOD_COUNT) {
                 // The POLICY'S OWN PICK, behind this same gate. s_actHist
                 // further down counts the action PLAYED -- including every turn
                 // the book answered and every scripted or league cohort turn --
@@ -4906,8 +4921,9 @@ void AISystem::takeTurn(int cid) {
             // the book, which is the densest teacher in the run and would
             // otherwise skew the balance it is not counted in.
             if (teach >= 0 && mod >= 0 && mod < MOD_COUNT && teach < MAX_MODULE_ACTIONS) {
-                m_teacherCount[mod][teach] += 1.0;
-                m_teacherTotal[mod]        += 1.0;
+                DecisionLocal& tdl = L();
+                (tdl.statsLocal ? tdl.teacherCount : m_teacherCount)[mod][teach] += 1.0;
+                (tdl.statsLocal ? tdl.teacherTotal : m_teacherTotal)[mod]        += 1.0;
             }
 
             // The mask travels with the sample: the update must renormalise
@@ -4948,8 +4964,8 @@ void AISystem::takeTurn(int cid) {
                     ++s_decisionCount;
                 }
                 exp.validMask[mod] = std::move(maskCopy);
-                exp.mixScale[mod] = m_lastMixScale;
-                exp.mixFloor[mod] = m_lastMixFloor;
+                exp.mixScale[mod] = L().lastMixScale;
+                exp.mixFloor[mod] = L().lastMixFloor;
                 exp.teacher[mod]  = teach;
                 exp.fromBook[mod] = booked;
             } else {
@@ -4957,8 +4973,8 @@ void AISystem::takeTurn(int cid) {
                 ea.module = mod; ea.action = act; ea.logProb = lp;
                 ea.features = curFeat;          // the state THIS action saw
                 ea.validMask = std::move(maskCopy);
-                ea.mixScale = m_lastMixScale;
-                ea.mixFloor = m_lastMixFloor;
+                ea.mixScale = L().lastMixScale;
+                ea.mixFloor = L().lastMixFloor;
                 ea.teacher = teach;
                 ea.fromBook = booked;
                 m_policy[mod].snapshotActs(ea.acts);
@@ -4967,7 +4983,7 @@ void AISystem::takeTurn(int cid) {
             a = act;
 
             std::string label;
-            m_execNoop = false;
+            L().execNoop = false;
             // Asking somebody for something is the rate-limited kind of action;
             // see AI_REQUESTS_PER_TURN. Counted before the executor runs so a
             // refusal still spends the request -- the cost is the asking.
@@ -5000,7 +5016,7 @@ void AISystem::takeTurn(int cid) {
                             act, label.empty() ? "(pass)" : label.c_str());
             }
             // Action 0 is the pass; doing nothing IS what it is for.
-            if (m_execNoop && act > 0 && act < MAX_MODULE_ACTIONS &&
+            if (L().execNoop && act > 0 && act < MAX_MODULE_ACTIONS &&
                 mod >= 0 && mod < MOD_COUNT)
                 statsFor(cid).noopChosen[mod][act]++;
             if (mod == MOD_WAR) {
@@ -5010,18 +5026,18 @@ void AISystem::takeTurn(int cid) {
                 // assault of the turn is recorded: Experience carries one
                 // candidate set, and a turn that both declares and assaults is
                 // rare enough that a second set is not worth the width.
-                if (m_pendingTargetChosen >= 0 && exp.targetChosen < 0) {
-                    exp.targetCand = std::move(m_pendingTargetCand);
-                    exp.targetChosen = m_pendingTargetChosen;
+                if (L().pendingTargetChosen >= 0 && exp.targetChosen < 0) {
+                    exp.targetCand = std::move(L().pendingTargetCand);
+                    exp.targetChosen = L().pendingTargetChosen;
                 }
-                m_pendingTargetCand.clear();
-                m_pendingTargetChosen = -1;
-                if (m_pendingAttackChosen >= 0 && exp.attackChosen < 0) {
-                    exp.attackCand = std::move(m_pendingAttackCand);
-                    exp.attackChosen = m_pendingAttackChosen;
+                L().pendingTargetCand.clear();
+                L().pendingTargetChosen = -1;
+                if (L().pendingAttackChosen >= 0 && exp.attackChosen < 0) {
+                    exp.attackCand = std::move(L().pendingAttackCand);
+                    exp.attackChosen = L().pendingAttackChosen;
                 }
-                m_pendingAttackCand.clear();
-                m_pendingAttackChosen = -1;
+                L().pendingAttackCand.clear();
+                L().pendingAttackChosen = -1;
             }
             logDecision(cid, mod, act, score, label);
             if (act == 0) break;   // passed: this module is done for the turn
@@ -5097,7 +5113,7 @@ void AISystem::takeTurn(int cid) {
     // sampled so that action sees the move orders it has already issued.
     amphibiousReflex(cid);
 
-    m_declaredUnprovoked = false;
+    L().declaredUnprovoked = false;
     // 4 = declare war; see the graveAction note in pickAction.
     {
         TrainStats& ps = statsFor(cid);
@@ -5112,7 +5128,7 @@ void AISystem::takeTurn(int cid) {
         if (spent > 0.0) ps.warSpent++;
         ps.spendWar += spent;  cashMark = c->treasury;
     }
-    exp.aggressor = m_declaredUnprovoked;
+    exp.aggressor = L().declaredUnprovoked;
 
     // DECISION TRACE. OD_DEC_TRACE=1 prints one line per country-turn: the
     // features that produced the decision, and what each module chose. Two runs
@@ -5152,8 +5168,8 @@ void AISystem::takeTurn(int cid) {
     // have spent what they spend. Not for the control cohorts (dice, league,
     // scripted): they neither play it nor teach it. OD_AI_AIR unset: skipped
     // whole, and nothing above or below this line sees a difference.
-    if (m_air && AirBrain::enabled() && !m_randomThisCountry && !m_leagueThisCountry &&
-        !m_scriptedThisCountry) {
+    if (m_air && AirBrain::enabled() && !L().randomThisCountry && !L().leagueThisCountry &&
+        !L().scriptedThisCountry) {
         std::vector<float> af;
         buildFeatures(cid, af);
         NeuralNet::Scratch ts;
@@ -5161,18 +5177,18 @@ void AISystem::takeTurn(int cid) {
         const std::vector<float> aemb = m_trunk.forwardInto(ts, af);
         float temp = 1.0f, eps = 0.0f;
         difficultyParams(temp, eps);
-        m_air->decide(g, cid, af, aemb, temp, eps, m_turn, !s_readOnlyModel && g.m_config.aiLearning, m_orderSink);
+        m_air->decide(g, cid, af, aemb, temp, eps, m_turn, !s_readOnlyModel && g.m_config.aiLearning, L().orderSink);
     }
 
     // A control-group country's choices are coin flips, so training on them
     // would be teaching the model to imitate noise. They play; they do not
     // teach. (Learning is off during evaluation anyway — this makes the
     // mechanism safe to use anywhere, including a mixed training run.)
-    if (m_randomThisCountry) { m_randomThisCountry = false; return; }
+    if (L().randomThisCountry) { L().randomThisCountry = false; return; }
     // Same rule, different reason: a league country's choices come from a
     // policy that is not being trained, so its experience would teach the
     // learner to imitate its own past rather than to beat it.
-    if (m_leagueThisCountry) { m_leagueThisCountry = false; return; }
+    if (L().leagueThisCountry) { L().leagueThisCountry = false; return; }
 
     auto& dq = m_pending[cid];
     dq.push_back(std::move(exp));
@@ -5390,8 +5406,8 @@ void AISystem::validPolitics(int cid, std::vector<bool>& v) {
         socialBill < std::max(0.0f, socInc.total) * AI_SOCIAL_BUDGET_SHARE;
     v[2] = pac < 0.99f && socialRoom;
     v[3] = pac > 0.01f;
-    auto apIt = g.m_countryActivePolicyIndices.find(cid);
-    v[4] = apIt != g.m_countryActivePolicyIndices.end() && !apIt->second.empty();
+    auto apIt = g.countryActivePolicyIndices().find(cid);
+    v[4] = apIt != g.countryActivePolicyIndices().end() && !apIt->second.empty();
     // Diplomacy proposals need someone to talk to (target picked at exec) AND
     // this country's overture budget. Marking them permanently valid parked
     // ~3/8 of the politics softmax on "propose something" every single turn,
@@ -5471,9 +5487,18 @@ bool AISystem::popActionsAllowed() const {
 // Atrocities setting and the treasury are never second-guessed here.
 AISystem::PopPick AISystem::popPick(int cid, int action) {
     Game& g = *m_g;
-    if (m_popPickTurn != g.m_turnNumber) { m_popPickCache.clear(); m_popPickTurn = g.m_turnNumber; }
-    auto cached = m_popPickCache.find(cid);
-    if (cached != m_popPickCache.end()) return cached->second[action - POP_ACTION_FIRST];
+    // In a simultaneous decision the answers are the decision's own: the
+    // shared cache is cleared on a turn's first call and filled through [cid],
+    // neither of which two threads may do at once. Only cid's decision asks.
+    DecisionLocal& pdl = L();
+    const bool localPicks = pdl.statsLocal && cid == pdl.simulDecider;
+    if (localPicks) {
+        if (pdl.popPickSet) return pdl.popPicks[action - POP_ACTION_FIRST];
+    } else {
+        if (m_popPickTurn != g.m_turnNumber) { m_popPickCache.clear(); m_popPickTurn = g.m_turnNumber; }
+        auto cached = m_popPickCache.find(cid);
+        if (cached != m_popPickCache.end()) return cached->second[action - POP_ACTION_FIRST];
+    }
     std::array<PopPick, 4> picks{};
     const std::string& titular = g.titularGroupOf(cid);
     const Country* self = g.m_countries.getCountry(cid);
@@ -5531,7 +5556,8 @@ AISystem::PopPick AISystem::popPick(int cid, int action) {
             consider(3, Game::POPA_KILL, 15.0f, 0);
         }
     }
-    m_popPickCache[cid] = picks;
+    if (localPicks) { pdl.popPickSet = true; pdl.popPicks = picks; }
+    else m_popPickCache[cid] = picks;
     return picks[action - POP_ACTION_FIRST];
 }
 
@@ -5674,7 +5700,7 @@ void AISystem::buildTargetFeatures(int cid, const WarCandidate& cand,
         // someone at peace, and the old rule could not see the difference.
         out[5] = std::tanh(theirWars / 2.0f);
         out[6] = std::tanh(theirAllies / 2.0f);
-        out[7] = (float)std::tanh(tc->treasury / 300.0);
+        out[7] = (float)std::tanh(seenTreasury(cand.cid, *tc) / 300.0);
         out[8] = g.warWearinessOf(cand.cid) / 20.0f;
     }
     out[9]  = std::tanh(th.frontiers.size() / 10.0f);
@@ -5734,8 +5760,8 @@ void AISystem::buildAttackFeatures(int cid, const AttackCandidate& cand,
 
 int AISystem::chooseAttack(int cid, const std::vector<AttackCandidate>& cands,
                            std::vector<int>* rankingOut) {
-    m_pendingAttackCand.clear();
-    m_pendingAttackChosen = -1;
+    L().pendingAttackCand.clear();
+    L().pendingAttackChosen = -1;
     if (rankingOut) rankingOut->clear();
     // Nothing to choose between, and nothing to learn from a choice of one.
     if (cands.size() < 2) return -1;
@@ -5766,16 +5792,16 @@ int AISystem::chooseAttack(int cid, const std::vector<AttackCandidate>& cands,
         // skips the shared half.
         const std::vector<float>& o = m_attack.forwardSuffix(candFeat);
         scores[i] = o.empty() || !std::isfinite(o[0]) ? 0.0f : o[0];
-        m_pendingAttackCand.push_back(std::move(in));
+        L().pendingAttackCand.push_back(std::move(in));
     }
 
     if (!maySteer) return -1;   // recorded, but the rule still decides
 
     float temperature, epsilon;
     difficultyParams(temperature, epsilon);
-    const int pick = NeuralNet::samplePolicy(scores, temperature, m_rng);
+    const int pick = NeuralNet::samplePolicy(scores, temperature, L().rng);
     if (pick < 0 || pick >= (int)n) return -1;
-    m_pendingAttackChosen = pick;
+    L().pendingAttackChosen = pick;
 
     // THE WHOLE ORDER, not only the winner. See ATTACK_ORDERS_PER_TURN: one
     // decision to attack covers several fronts, and they should be pressed in
@@ -5797,8 +5823,8 @@ int AISystem::chooseAttack(int cid, const std::vector<AttackCandidate>& cands,
 }
 
 int AISystem::chooseWarTarget(int cid, const std::vector<WarCandidate>& cands) {
-    m_pendingTargetCand.clear();
-    m_pendingTargetChosen = -1;
+    L().pendingTargetCand.clear();
+    L().pendingTargetChosen = -1;
     // Nothing to choose between, and nothing to learn from a choice of one.
     if (cands.size() < 2) return -1;
 
@@ -5823,16 +5849,16 @@ int AISystem::chooseWarTarget(int cid, const std::vector<WarCandidate>& cands) {
         in.insert(in.end(), candFeat.begin(), candFeat.end());
         const std::vector<float>& o = m_target.forward(in);
         scores[i] = o.empty() || !std::isfinite(o[0]) ? 0.0f : o[0];
-        m_pendingTargetCand.push_back(std::move(in));
+        L().pendingTargetCand.push_back(std::move(in));
     }
 
     if (!maySteer) return -1;   // recorded, but the rule still decides
 
     float temperature, epsilon;
     difficultyParams(temperature, epsilon);
-    const int pick = NeuralNet::samplePolicy(scores, temperature, m_rng);
+    const int pick = NeuralNet::samplePolicy(scores, temperature, L().rng);
     if (pick < 0 || pick >= (int)n) return -1;
-    m_pendingTargetChosen = pick;
+    L().pendingTargetChosen = pick;
     return pick;
 }
 
@@ -5856,7 +5882,7 @@ void AISystem::beginWarClaims(const std::vector<int>& order) {
     for (size_t i = 0; i < order.size(); ++i) m_claimIndex[order[i]] = (int)i;
     // The aiming head's label is written by findWarTarget when the rule
     // decides; a claim is not a decision, so it must leave no label behind.
-    const int savedChosen = m_pendingTargetChosen;
+    const int savedChosen = L().pendingTargetChosen;
     s_claimPass = true;
     for (size_t i = 0; i < order.size(); ++i) {
         const int cid = order[i];
@@ -5871,7 +5897,132 @@ void AISystem::beginWarClaims(const std::vector<int>& order) {
             m_claimsOn[wt.cid].push_back((int)i);
     }
     s_claimPass = false;
-    m_pendingTargetChosen = savedChosen;
+    L().pendingTargetChosen = savedChosen;
+}
+
+thread_local AISystem::DecisionLocal* AISystem::t_local = nullptr;
+
+void AISystem::beginSimulDecisions() {
+    m_simulRngBase = (uint32_t)L().rng();
+    m_simulSavedRng = L().rng;
+    m_simulFeatures.clear();
+    L().simulDecider = -1;
+    m_simulTreasury.clear();
+    for (const auto& [cid, c] : m_g->m_countries.getAll())
+        m_simulTreasury[cid] = c.treasury;
+    if (!m_g->fogOn()) {
+        for (const auto& [cid, c] : m_g->m_countries.getAll()) {
+            if (cid <= 0 || cid >= Game::SPC_CID) continue;
+            auto st = m_stats.find(cid);   // find, not []: no empty stat inserted
+            if (st == m_stats.end() || st->second.provinces == 0) continue;
+            buildFeatures(cid, m_simulFeatures[cid]);
+        }
+    }
+    m_simulRngOn = true;
+}
+
+void AISystem::seedSimulDecision(int cid) {
+    if (!m_simulRngOn) return;
+    L().simulDecider = cid;
+    // splitmix64 of (base, cid): neighbouring ids get unrelated streams.
+    uint64_t z = ((uint64_t)m_simulRngBase << 32) ^ (uint64_t)(uint32_t)cid;
+    z += 0x9E3779B97F4A7C15ULL;
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+    z ^= z >> 31;
+    std::seed_seq seq{(uint32_t)z, (uint32_t)(z >> 32)};
+    L().rng.seed(seq);
+}
+
+bool AISystem::learnsThisTurn() const {
+    return selfPlayLearning() || (!s_readOnlyModel && m_g && m_g->m_config.aiLearning);
+}
+
+void AISystem::prepareSimulDecisions(const std::vector<int>& cids) {
+    m_simulLocals.clear();
+    for (int cid : cids) {
+        // Starts as the main thread's does, so a decision here begins where a
+        // sequential one would; its stream is reseeded in decideOnWorker.
+        auto dl = std::make_unique<DecisionLocal>(m_local);
+        dl->owner = this;
+        dl->orderSink = nullptr;
+        dl->statsLocal = true;
+        m_simulLocals[cid] = std::move(dl);
+    }
+    // takeTurn ends with m_pending[cid].push_back, and the per-country caches
+    // are written through [cid]: every entry is made here, on this thread, so
+    // a decision on another finds its own rather than inserting into a shared
+    // map. A cache entry made here is stale (turn -1), the same as none.
+    for (int cid : cids) {
+        m_pending[cid];
+        m_portBuyCache[cid]; m_pactTargetCache[cid]; m_attackScanCache[cid];
+        m_enactCache[cid]; m_bombardCache[cid]; m_shipScanCache[cid];
+        // Per-country tallies and switches a decision writes through [cid].
+        // For each, a missing entry already reads as the value made here:
+        // [] gives 0/false, and the finds treat "missing" as "ready"/"no".
+        m_requestsThisTurn[cid]; m_monLeanTurns[cid]; m_monFlushTurns[cid];
+        m_monWantsTech[cid]; m_lastNavalBuy[cid]; m_lastIndustryBuy[cid];
+        m_shipsBoughtThisTurn[cid]; m_shipsScrappedThisTurn[cid];
+        m_diploNextTurn[cid];
+        m_monRevivedAt[cid];
+    }
+    ensureTrendBounds();   // lazily computed once; never on two threads at a time
+    (void)medianLivingArmy();   // once per turn, from m_stats, which decisions do not write
+    s_actHistGame = m_g;   // buildFeatures only writes it when it differs
+}
+
+void AISystem::decideOnWorker(int cid, sim::OrderSink& orders) {
+    auto it = m_simulLocals.find(cid);   // find: workers never insert
+    if (it == m_simulLocals.end()) return;
+    DecisionLocal* saved = t_local;
+    t_local = it->second.get();
+    const bool wasIn = sim::t_inSimulDecision;
+    sim::t_inSimulDecision = true;
+    m_g->beginSimulIncome();
+    seedSimulDecision(cid);
+    takeTurn(cid, orders);
+    sim::t_inSimulDecision = wasIn;
+    t_local = saved;
+}
+
+void AISystem::endSimulDecisions() {
+    if (!m_simulRngOn) return;
+    L().rng = m_simulSavedRng;
+    m_simulRngOn = false;
+    L().simulDecider = -1;
+    m_simulFeatures.clear();
+    m_simulTreasury.clear();    // What each decision counted or wrote for others, applied in id order:
+    // the same order a sequential turn would have written it in.
+    for (auto& [cid, dl] : m_simulLocals) {
+        m_rebelStats.add(dl->stats[0]);
+        m_randomStats.add(dl->stats[1]);
+        m_trainStats.add(dl->stats[2]);
+        if (dl->stanceSet) m_stance[cid] = dl->stance;
+        for (const Decision& d : dl->log) {
+            m_log.push_back(d);
+            while (m_log.size() > 400) m_log.pop_front();
+            if (m_g->m_config.aiDebug) {
+                const Country* c = m_g->m_countries.getCountry(d.cid);
+                printf("[AI] t%d %s [%s] %s (score %.2f)\n", d.turn,
+                       c ? c->name.c_str() : "?", MODULE_NAMES[d.module], d.label.c_str(), d.score);
+            }
+        }
+        m_decisionsThisTurn += dl->decisions;
+        for (auto& [key, t] : dl->ceasefireTerms) m_g->m_pendingCeasefireTerms[key] = t;
+        if (!dl->withdrawnShipMoves.empty()) {
+            auto& q = m_g->m_pendingShipMoveOrders;
+            for (auto it = q.begin(); it != q.end(); ) {
+                bool w = false;
+                for (int s : dl->withdrawnShipMoves) if (s == it->shipIndex) { w = true; break; }
+                if (w) it = q.erase(it); else ++it;
+            }
+        }
+        for (int m = 0; m < MOD_COUNT; ++m) {
+            m_teacherTotal[m] += dl->teacherTotal[m];
+            for (int a = 0; a < MAX_MODULE_ACTIONS; ++a) m_teacherCount[m][a] += dl->teacherCount[m][a];
+        }
+    }
+    m_simulLocals.clear();
 }
 
 bool AISystem::findWarTarget(int cid, WarTarget& out, bool learnedChoice) {
@@ -6278,8 +6429,8 @@ bool AISystem::findWarTarget(int cid, WarTarget& out, bool learnedChoice) {
                 // Tell the aiming head what was picked, exactly as the rule
                 // path below does, so a head that is still learning has a
                 // label rather than a gap.
-                if (!m_pendingTargetCand.empty() && i < m_pendingTargetCand.size())
-                    m_pendingTargetChosen = (int)i;
+                if (!L().pendingTargetCand.empty() && i < L().pendingTargetCand.size())
+                    L().pendingTargetChosen = (int)i;
                 out.cid = cands[i].cid;
                 out.claimed = cands[i].claimed;
                 out.naval = false;
@@ -6299,9 +6450,9 @@ bool AISystem::findWarTarget(int cid, WarTarget& out, bool learnedChoice) {
         }
         // The rule decided. Tell the head what it picked, so a head that is
         // not yet trusted still has something to learn from.
-        if (!m_pendingTargetCand.empty()) {
-            for (size_t i = 0; i < cands.size() && i < m_pendingTargetCand.size(); ++i)
-                if (cands[i].cid == target) { m_pendingTargetChosen = (int)i; break; }
+        if (!L().pendingTargetCand.empty()) {
+            for (size_t i = 0; i < cands.size() && i < L().pendingTargetCand.size(); ++i)
+                if (cands[i].cid == target) { L().pendingTargetChosen = (int)i; break; }
         }
         out.cid = target;
         out.claimed = targetClaimed;
@@ -6868,7 +7019,10 @@ std::string AISystem::execEconomy(int cid, int action) {
             // ACTIONS_PER_MODULE_MAX goes in one -- so a stale cache would send
             // the next pick at the harbour just bought and turn it into a
             // no-op, which is the exact defect the cache is meant to serve.
-            m_portBuyCache.erase(cid);
+            // Marked stale, not erased: a simultaneous turn made every entry
+            // before its threads started, and nothing may restructure the map.
+            if (auto pbIt = m_portBuyCache.find(cid); pbIt != m_portBuyCache.end())
+                pbIt->second.turn = -1;
             return TextFormat("port lvl %d in prov %d ($%.0f)", next, pid, cost);
         }
         case 4: { // specialize the province the mask costed -- see nextSpecBuy
@@ -7170,7 +7324,8 @@ std::string AISystem::execPolitics(int cid, int action) {
             // The budget this turn has just changed, and a module gets several
             // goes in one -- a stale answer would send the next pick at a
             // doctrine there is no longer room for.
-            m_enactCache.erase(cid);
+            if (auto ecIt = m_enactCache.find(cid); ecIt != m_enactCache.end())
+                ecIt->second.turn = -1;   // stale, not erased: see the port cache
             return "enact policy " + pid;
         }
         case 2: {
@@ -7208,13 +7363,13 @@ std::string AISystem::execPolitics(int cid, int action) {
             return TextFormat("pacification down to %.0f%%", pac * 100);
         }
         case 4: { // cancel the costliest active policy (budget rescue)
-            auto apIt = g.m_countryActivePolicyIndices.find(cid);
-            if (apIt == g.m_countryActivePolicyIndices.end() || apIt->second.empty())
+            auto apIt = g.countryActivePolicyIndices().find(cid);
+            if (apIt == g.countryActivePolicyIndices().end() || apIt->second.empty())
                 return didNothing("cancel: none active");
             int bestIdx = -1; int bestCost = -1;
             for (int idx : apIt->second) {
-                if (idx < 0 || idx >= (int)g.m_activePolicies.size()) continue;
-                auto& ap = g.m_activePolicies[idx];
+                if (idx < 0 || idx >= (int)g.activePolicies().size()) continue;
+                auto& ap = g.activePolicies()[idx];
                 if (ap.turnsRemaining < 0) continue;
                 for (auto& p : g.m_allPolicies)
                     if (p.id == ap.policyId && p.costPerTurn > bestCost) {
@@ -7222,7 +7377,7 @@ std::string AISystem::execPolitics(int cid, int action) {
                     }
             }
             if (bestIdx < 0) return didNothing("cancel: none active");
-            std::string pid = g.m_activePolicies[bestIdx].policyId;
+            std::string pid = g.activePolicies()[bestIdx].policyId;
             g.cancelPolicy(bestIdx);
             return "cancel policy " + pid;
         }
@@ -7308,7 +7463,7 @@ std::string AISystem::execPolitics(int cid, int action) {
                 // usually still wins, and the tail gets sampled.
                 if (selfPlayLearning()) {
                     std::uniform_real_distribution<double> jitter(0.35, 1.65);
-                    worth *= jitter(m_rng);
+                    worth *= jitter(L().rng);
                 }
                 if (worth > bestWorth) { bestWorth = worth; targetArmy = ea; target = fr.enemyCid; }
             }
@@ -7322,7 +7477,7 @@ std::string AISystem::execPolitics(int cid, int action) {
             // pending with, so this refuses nothing in practice -- it is here
             // so the cooldown and the stat are spent on overtures that were
             // actually made.
-            if (!queueDiplomacy({c->isoA3, ec->isoA3, req, 1}))
+            if (!queueDiplomacy({c->isoA3, ec->isoA3, req, 1}, 0, {}, true))
                 return didNothing(TextFormat("%s: already in talks with %s", req, ec->name.c_str()));
             diploCoolDown(cid, target);
             statsFor(cid).pactsProposed++;
@@ -7622,11 +7777,11 @@ std::string AISystem::execPolitics(int cid, int action) {
             if (selfPlayLearning()) {
                 std::uniform_real_distribution<float> k(AI_TRADE_TRAIN_PRICE_MIN,
                                                         AI_TRADE_TRAIN_PRICE_MAX);
-                askPrice = bestPrice * (double)k(m_rng);
+                askPrice = bestPrice * (double)k(L().rng);
             }
             bestTerms.ourMoney = (int)askPrice;
 
-            if (!queueDiplomacy({c->isoA3, ec->isoA3, "propose_trade", 1}))
+            if (!queueDiplomacy({c->isoA3, ec->isoA3, "propose_trade", 1}, 0, {}, true))
                 return didNothing(TextFormat("trade: already in talks with %s", ec->name.c_str()));
             g.m_pendingCeasefireTerms[c->isoA3 + "|" + ec->isoA3] = bestTerms;
             diploCoolDown(cid, bestTarget);
@@ -8052,14 +8207,14 @@ std::string AISystem::execWar(int cid, int action) {
                 if (pick >= 0) {
                     statsFor(cid).attackSteered++;
                 } else {
-                    if (!m_pendingAttackCand.empty()) {
+                    if (!L().pendingAttackCand.empty()) {
                         // Below warmup: record WHICH candidate the rule took, so
                         // the head learns from a policy that already works.
                         // Without this the samples carry inputs and no label.
                         for (size_t i = 0; i < cands.size() &&
-                                           i < m_pendingAttackCand.size(); ++i)
+                                           i < L().pendingAttackCand.size(); ++i)
                             if (cands[i].fromPid == bestFrom && cands[i].toPid == bestTo) {
-                                m_pendingAttackChosen = (int)i;
+                                L().pendingAttackChosen = (int)i;
                                 break;
                             }
                     }
@@ -8431,7 +8586,7 @@ std::string AISystem::execWar(int cid, int action) {
                 // never happens must cost neither. (The RNG stream is replayed
                 // by determinism_check.sh; a stray draw is a desync.)
                 // A refused declaration is a NO-OP, not an action: didNothing
-                // sets m_execNoop so the choice is counted as one the executor
+                // sets L().execNoop so the choice is counted as one the executor
                 // could not honour (noopChosen), rather than as a war declared.
                 // The pre-check mirrors queueDiplomaticAction's own rule (one
                 // declaration per country per turn, any pending talk with the
@@ -8450,7 +8605,7 @@ std::string AISystem::execWar(int cid, int action) {
                 // Only a buffered decision can be overtaken before it lands, so
                 // only it carries somewhere else to go. Counted as a war when it
                 // is queued: now, or by the applier (noteWarDeclared).
-                const bool buffered = m_orderSink && m_orderSink->buffered();
+                const bool buffered = L().orderSink && L().orderSink->buffered();
                 std::vector<sim::WarFallback> fallbacks;
                 if (buffered)
                     for (const auto& [acid, aclaimed] : wt.alternates) {
@@ -8472,7 +8627,7 @@ std::string AISystem::execWar(int cid, int action) {
                         ia != m_stats.end() ? ia->second.army : -1,
                         id != m_stats.end() ? id->second.army : -1);
             }
-            m_declaredUnprovoked = !wt.claimed;
+            L().declaredUnprovoked = !wt.claimed;
             if (wt.naval)
                 return std::string("declare NAVAL war on ") + ec->name +
                        (wt.claimed ? " (claims)" : " (overseas)");
@@ -8620,7 +8775,7 @@ std::string AISystem::execWar(int cid, int action) {
                             if (iso == c.isoA3) { st2.ceasefireClaimedAsked++; break; }
                     }
                 }
-                terms.theirMoney = (int)std::max(0.0, std::min(tc.treasury * 0.25, 2000.0));
+                terms.theirMoney = (int)std::max(0.0, std::min(seenTreasury(target, tc) * 0.25, 2000.0));
                 // Make them renounce claims on us as part of the settlement.
                 auto clIt = g.m_claims.find(tc.isoA3);
                 if (clIt != g.m_claims.end())
@@ -8670,12 +8825,16 @@ std::string AISystem::execWar(int cid, int action) {
                 if (ex.first >= 100000 && ex.second >= 100000 && ex.second >= ex.first)
                     terms.popExchange = true;
             }
-            if (!queueDiplomacy({c.isoA3, ec->isoA3, "request_ceasefire", 1}))
+            if (!queueDiplomacy({c.isoA3, ec->isoA3, "request_ceasefire", 1}, 0, {}, true))
                 return didNothing(TextFormat("ceasefire: already in talks with %s", ec->name.c_str()));
             if (!terms.ourProvs.empty() || !terms.theirProvs.empty() ||
                 terms.ourMoney || terms.theirMoney || terms.popExchange ||
                 !terms.ourDropClaims.empty() || !terms.theirDropClaims.empty())
-                g.m_pendingCeasefireTerms[c.isoA3 + "|" + ec->isoA3] = terms;
+            {
+                std::string key = c.isoA3 + "|" + ec->isoA3;
+                if (L().statsLocal) L().ceasefireTerms.emplace_back(std::move(key), terms);
+                else g.m_pendingCeasefireTerms[key] = terms;
+            }
             diploCoolDown(cid, target);
             statsFor(cid).ceasefiresOffered++;
             return TextFormat("offer ceasefire (%s) to %s", posture, ec->name.c_str());
@@ -9228,12 +9387,12 @@ void AISystem::austerityReflex(int cid) {
 
     // ── 2. Repeal the costliest doctrine ──
     if (!what && inc.policyCosts > 0.0f) {
-        auto apIt = g.m_countryActivePolicyIndices.find(cid);
-        if (apIt != g.m_countryActivePolicyIndices.end()) {
+        auto apIt = g.countryActivePolicyIndices().find(cid);
+        if (apIt != g.countryActivePolicyIndices().end()) {
             int bestIdx = -1, bestCost = 0;
             for (int idx : apIt->second) {
-                if (idx < 0 || idx >= (int)g.m_activePolicies.size()) continue;
-                const ActivePolicy& ap = g.m_activePolicies[idx];
+                if (idx < 0 || idx >= (int)g.activePolicies().size()) continue;
+                const ActivePolicy& ap = g.activePolicies()[idx];
                 if (ap.countryId != cid || ap.turnsRemaining < 0) continue;
                 for (const auto& p : g.m_allPolicies)
                     if (p.id == ap.policyId) {
@@ -9386,8 +9545,8 @@ bool AISystem::besieged(const CountryStat& st) const {
 // from the list the RULE produced -- callableFriends already excludes the
 // enemy, the already-committed and the cooled-down, so this does not
 // re-derive eligibility and cannot drift from it.
-long long AISystem::s_callPickDecisions = 0;
-long long AISystem::s_callPickReorders = 0;
+std::atomic<long long> AISystem::s_callPickDecisions = 0;
+std::atomic<long long> AISystem::s_callPickReorders = 0;
 
 void AISystem::callToArmsReflex(int cid) {
     // OFF by default. It fills the hole it was written for -- calls go from
@@ -9459,7 +9618,7 @@ void AISystem::callToArmsReflex(int cid) {
     PendingDiplomaticAction call;
     bool asked = g.prepareCallToArms(cid, *best, call, why);
     if (asked) {
-        const bool buffered = m_orderSink && m_orderSink->buffered();
+        const bool buffered = L().orderSink && L().orderSink->buffered();
         asked = buffered ? queueDiplomacy(call) : g.queueDiplomaticAction(call);
         if (asked && !buffered) g.noteCallToArmsSent(call);
         if (!asked) why = "You are already in talks with them this turn.";
@@ -9718,7 +9877,7 @@ void AISystem::capitulationReflex(int cid) {
         if (!diploReady(cid, h)) continue;
         const Country* ec = g.m_countries.getCountry(h);
         if (!ec || g.hasPendingDiplomacy(c->isoA3, ec->isoA3)) continue;
-        if (!queueDiplomacy({c->isoA3, ec->isoA3, "request_ceasefire", 1})) continue;
+        if (!queueDiplomacy({c->isoA3, ec->isoA3, "request_ceasefire", 1}, 0, {}, true)) continue;
         diploCoolDown(cid, h);
         statsFor(cid).ceasefiresOffered++;
         capitulationReport();
@@ -9799,8 +9958,12 @@ void AISystem::colonizeReflex(int cid) {
     // Pace: at most ONE claim per country every few turns, so expansion is a
     // slow frontier creep, not a sprint across a continent. Keyed per country.
     static std::unordered_map<int,int> s_lastColonize;
-    auto lc = s_lastColonize.find(cid);
-    if (lc != s_lastColonize.end() && m_turn - lc->second < 3) return;
+    static std::mutex s_lastColonizeMu;   // decisions may be on threads; each touches its own key
+    {
+        std::lock_guard<std::mutex> lk(s_lastColonizeMu);
+        auto lc = s_lastColonize.find(cid);
+        if (lc != s_lastColonize.end() && m_turn - lc->second < 3) return;
+    }
     auto garrisonOf = [&](int pid) -> long long {
         auto it = g.m_provinceArmies.find(pid); long long n = 0;
         if (it != g.m_provinceArmies.end())
@@ -9820,7 +9983,7 @@ void AISystem::colonizeReflex(int cid) {
             auto np = allProv.find(nid);
             if (np == allProv.end() || np->second.countryId != Game::UNC_CID) continue;
             issueOrder(PendingMoveOrder{pid, nid, 30, cid});   // 30% of the garrison claims it
-            s_lastColonize[cid] = m_turn;
+            { std::lock_guard<std::mutex> lk(s_lastColonizeMu); s_lastColonize[cid] = m_turn; }
             return;                                         // one claim per country per visit
         }
     }
@@ -10367,16 +10530,23 @@ void AISystem::amphibiousReflex(int cid) {
                        (enemyPid >= 0 && sailingTo(i, enemyPid)) ? 1 : 0, homePid);
         }
         if (sailingTo(i, enemyPid)) continue;
-        for (auto it = g.m_pendingShipMoveOrders.begin();
-             it != g.m_pendingShipMoveOrders.end(); ) {
-            if (it->shipIndex == (int)i) it = g.m_pendingShipMoveOrders.erase(it);
-            else ++it;
+        if (L().statsLocal) {
+            // Simultaneous: the shared queue is everyone's; withdrawn when the
+            // decisions end, hidden from this decision until then.
+            auto& w = L().withdrawnShipMoves;
+            if (std::find(w.begin(), w.end(), (int)i) == w.end()) w.push_back((int)i);
+        } else {
+            for (auto it = g.m_pendingShipMoveOrders.begin();
+                 it != g.m_pendingShipMoveOrders.end(); ) {
+                if (it->shipIndex == (int)i) it = g.m_pendingShipMoveOrders.erase(it);
+                else ++it;
+            }
         }
         // And a voyage issued earlier this turn that a buffering sink still
         // holds. Old queue, then the rest of the buffer, then the new order:
         // the same sequence the immediate sink leaves behind.
-        if (m_orderSink)
-            m_orderSink->retract([](const sim::Order& o, int ship) {
+        if (L().orderSink)
+            L().orderSink->retract([](const sim::Order& o, int ship) {
                 const PendingShipMoveOrder* m = std::get_if<PendingShipMoveOrder>(&o);
                 return m && m->shipIndex == ship;
             }, (int)i);
@@ -10701,7 +10871,10 @@ std::string AISystem::execNavy(int cid, int action) {
                             s_landPorts += hostilePorts;
                             if (rng > 0.0 && nearest < 1e29) {
                                 const double r = nearest / rng;
-                                s_landNearSum += nearest; s_landRngSum += rng;
+                                {
+                                    std::lock_guard<std::mutex> lk(s_diagMu);
+                                    s_landNearSum += nearest; s_landRngSum += rng;
+                                }
                                 ++s_landRatN;
                                 const int b = r <= 1.0 ? 0 : r <= 2.0 ? 1 : r <= 4.0 ? 2
                                             : r <= 8.0 ? 3 : 4;
@@ -10718,7 +10891,10 @@ std::string AISystem::execNavy(int cid, int action) {
                         // 1.5x is the threshold journal 341 pre-registered.
                         if (firstDef >= weakDef * 1.5) ++s_land[4];
                         if (weakDef <= 0.0 && firstDef > 0.0) ++s_land[5];  // undefended passed over
-                        if (weakDef > 0.0) s_landRatio += firstDef / weakDef;
+                        if (weakDef > 0.0) {
+                            std::lock_guard<std::mutex> lk(s_diagMu);
+                            s_landRatio += firstDef / weakDef;
+                        }
                         if (weakDef > 0.0) ++s_land[6];
                     }
                 }
@@ -11269,7 +11445,7 @@ int AISystem::chooseStatedWarGoal(int selfCid, int defenderCid, int trueGoal) {
     // is one a player can stop reading.
     {
         std::uniform_real_distribution<float> d(0.0f, 1.0f);
-        if (d(m_rng) < WAR_GOAL_SILENCE_CHANCE) stated = WAR_GOAL_NONE;
+        if (d(L().rng) < WAR_GOAL_SILENCE_CHANCE) stated = WAR_GOAL_NONE;
     }
 
     if (stated == WAR_GOAL_NONE)        s.warGoalSilent++;
@@ -11332,7 +11508,7 @@ int AISystem::chooseStatedRefusal(int selfCid, int askerCid, int trueReason) {
     // usually informative.
     if (stated != REFUSE_NONE) {
         std::uniform_real_distribution<float> d(0.0f, 1.0f);
-        if (d(m_rng) < REFUSAL_SILENCE_CHANCE) stated = REFUSE_NONE;
+        if (d(L().rng) < REFUSAL_SILENCE_CHANCE) stated = REFUSE_NONE;
     }
 
     if (stated == REFUSE_NONE)            s.refusalsSilent++;
@@ -11398,7 +11574,7 @@ bool AISystem::decideDiplomacy(int targetCid, const std::string& action,
     // refusing return below; a request we accept explains nothing.
     int trueReason = REFUSE_NO_INTEREST;
     // ALWAYS chosen, whether or not the caller asked for it. The choice draws
-    // from m_rng for the silence roll and increments the counters, so making it
+    // from L().rng for the silence roll and increments the counters, so making it
     // conditional on the out-parameter would give a ceasefire refusal a
     // different random stream from an alliance refusal and would leave whole
     // categories of refusal uncounted -- a difference in behaviour created by
@@ -11424,7 +11600,7 @@ bool AISystem::decideDiplomacy(int targetCid, const std::string& action,
     // heuristic gates below still apply to it, because those are machinery
     // rather than policy and the baseline is meant to differ in exactly one
     // thing.
-    m_randomThisCountry = isRandomCountry(targetCid) && !m_opponentLoaded;
+    L().randomThisCountry = isRandomCountry(targetCid) && !m_opponentLoaded;
     // Counted here, before the gates: this country was asked, whatever it goes
     // on to answer. See TrainStats::diploRequests.
     statsFor(targetCid).diploRequests++;
@@ -11436,7 +11612,7 @@ bool AISystem::decideDiplomacy(int targetCid, const std::string& action,
     struct ClearFlag {
         bool& f;
         ~ClearFlag() { f = false; }
-    } clearFlag{m_randomThisCountry};
+    } clearFlag{L().randomThisCountry};
 
     // WHOSE DIPLOMACY NET ANSWERS THIS.
     //
@@ -12178,7 +12354,7 @@ bool AISystem::decideDiplomacy(int targetCid, const std::string& action,
         // embedding from a state with no request in it and teaches the head to
         // answer a question it was never asked.
         it->second.back().diploFeatures = feats;
-        it->second.back().diploRelCand  = m_lastRelCand;
+        it->second.back().diploRelCand  = L().lastRelCand;
     }
     if (answer == 1) {
         statsFor(targetCid).diploAccepted++;
@@ -15527,7 +15703,7 @@ bool AISystem::loadLeagueOpponent() {
     //      are never recorded. Its weight stays at the no-data prior (loss rate
     //      0.5) forever and never responds to the policy losing.
     //   2. unloadGameData() deletes the AISystem before every training map, so
-    //      m_rng restarts at its seed before this first-turn draw. With both
+    //      L().rng restarts at its seed before this first-turn draw. With both
     //      slots' weights frozen, every map draws from the same weights in the
     //      same random state, and the same slot wins every time.
     // Net effect: the cap below bounds the rusher's WEIGHT, not how often it
@@ -15535,7 +15711,7 @@ bool AISystem::loadLeagueOpponent() {
     // (journal 366) and 7 of 8 (journal 368). Backlog item 97.
     // **OD_LEAGUE_FIX=1 repairs both** (journal 377): recordLeagueOutcome
     // accepts the exploiter slot, and the draw below takes a process-lifetime
-    // RNG instead of m_rng. Off by default so the journal 366 recipe still
+    // RNG instead of L().rng. Off by default so the journal 366 recipe still
     // reproduces; turning it on changes what OD_LEAGUE_EXPLOIT does.
     //
     // Always available: unlike a checkpoint it needs no file, so a young run
@@ -15566,7 +15742,7 @@ bool AISystem::loadLeagueOpponent() {
 
     std::discrete_distribution<size_t> pick(weight.begin(), weight.end());
     if (s_leagueFix) {
-        // Defect 2: m_rng is a member, and this object is rebuilt before every
+        // Defect 2: L().rng is a member, and this object is rebuilt before every
         // training map, so drawing from it repeats the first map's draw. A
         // static survives the rebuild and advances once per map.
         static std::mt19937 leagueDraw{1337};
@@ -15577,7 +15753,7 @@ bool AISystem::loadLeagueOpponent() {
                m_leagueSlot, present.size(),
                present.back() == EXPLOIT_SLOT && tot > 0.0 ? weight.back() / tot : 0.0);
     } else {
-        m_leagueSlot = present[pick(m_rng)];
+        m_leagueSlot = present[pick(L().rng)];
     }
     m_leagueIsExploiter = (m_leagueSlot == EXPLOIT_SLOT);
     if (m_leagueIsExploiter) {
@@ -15765,7 +15941,7 @@ void AISystem::assignLeagueCountries() {
         pool.push_back(cid);
     }
     if (pool.size() < 3) return;   // too small a map to give a third away
-    std::shuffle(pool.begin(), pool.end(), m_rng);
+    std::shuffle(pool.begin(), pool.end(), L().rng);
     const size_t take = (size_t)(pool.size() * LEAGUE_SHARE);
     for (size_t i = 0; i < take && i < pool.size(); ++i)
         m_leagueCids.insert(pool[i]);
@@ -16050,27 +16226,27 @@ std::string AISystem::countrySummary(int cid) const {
 
 // Action histogram storage and dump. See OD_ACT_HIST at the module dispatch.
 int AISystem::s_actHist[AISystem::MOD_COUNT][AISystem::MAX_MODULE_ACTIONS] = {};
-long long AISystem::s_portFail[3] = {0,0,0};
-long long AISystem::s_enactGate[4] = {0,0,0,0};
-long long AISystem::s_stanceChosen[4] = {0,0,0,0};
-long long AISystem::s_stanceSwitch = 0;
-long long AISystem::s_stancePick = 0;
-long long AISystem::s_portCapSeen[4] = {0,0,0,0};
-long long AISystem::s_fleetUseful[2] = {0,0};
-long long AISystem::s_warBar[8] = {};
-long long AISystem::s_land[7] = {};
-long long AISystem::s_landWhy[6] = {};
-long long AISystem::s_navySplit[5] = {};
-long long AISystem::s_camp[12] = {};
-long long AISystem::s_campRej[8] = {0};
-long long AISystem::s_campReinf = 0;
-long long AISystem::s_hullType[3] = {};
-long long AISystem::s_landDist[5] = {};
-long long AISystem::s_landPorts = 0;
-long long AISystem::s_landRatN = 0;
+std::atomic<long long> AISystem::s_portFail[3] = {0,0,0};
+std::atomic<long long> AISystem::s_enactGate[4] = {0,0,0,0};
+std::atomic<long long> AISystem::s_stanceChosen[4] = {0,0,0,0};
+std::atomic<long long> AISystem::s_stanceSwitch = 0;
+std::atomic<long long> AISystem::s_stancePick = 0;
+std::atomic<long long> AISystem::s_portCapSeen[4] = {0,0,0,0};
+std::atomic<long long> AISystem::s_fleetUseful[2] = {0,0};
+std::atomic<long long> AISystem::s_warBar[8] = {};
+std::atomic<long long> AISystem::s_land[7] = {};
+std::atomic<long long> AISystem::s_landWhy[6] = {};
+std::atomic<long long> AISystem::s_navySplit[5] = {};
+std::atomic<long long> AISystem::s_camp[12] = {};
+std::atomic<long long> AISystem::s_campRej[8] = {0};
+std::atomic<long long> AISystem::s_campReinf = 0;
+std::atomic<long long> AISystem::s_hullType[3] = {};
+std::atomic<long long> AISystem::s_landDist[5] = {};
+std::atomic<long long> AISystem::s_landPorts = 0;
+std::atomic<long long> AISystem::s_landRatN = 0;
 double AISystem::s_landNearSum = 0.0;
 double AISystem::s_landRngSum = 0.0;
-long long AISystem::s_landCands = 0;
+std::atomic<long long> AISystem::s_landCands = 0;
 double AISystem::s_landRatio = 0.0;
 double AISystem::s_warBarAtk = 0.0;
 double AISystem::s_warBarDef = 0.0;
@@ -16082,24 +16258,24 @@ std::map<std::string, long long> AISystem::s_doctrineReflexByCountry;
 std::map<std::pair<int,int>, int> AISystem::s_warOpen;
 std::map<std::pair<int,int>, std::pair<int,int>> AISystem::s_warProvAtStart;
 std::map<std::pair<int,int>, std::pair<int,int>> AISystem::s_reatkSeen;
-long long AISystem::s_reatkOrders = 0;
-long long AISystem::s_reatkRepeats = 0;
-long long AISystem::s_reatkConsecutive = 0;
+std::atomic<long long> AISystem::s_reatkOrders = 0;
+std::atomic<long long> AISystem::s_reatkRepeats = 0;
+std::atomic<long long> AISystem::s_reatkConsecutive = 0;
 std::map<std::pair<int,int>, std::pair<int,float>> AISystem::s_reatkRatio;
-long long AISystem::s_reatkSuppressed = 0;
-long long AISystem::s_atkCapHit = 0;
-long long AISystem::s_atkTurns = 0;
-long long AISystem::s_atkIssuedSum = 0;
-long long AISystem::s_atkIssuedHist[9] = {0};
+std::atomic<long long> AISystem::s_reatkSuppressed = 0;
+std::atomic<long long> AISystem::s_atkCapHit = 0;
+std::atomic<long long> AISystem::s_atkTurns = 0;
+std::atomic<long long> AISystem::s_atkIssuedSum = 0;
+std::atomic<long long> AISystem::s_atkIssuedHist[9] = {0};
 int AISystem::s_reatkMax = 0;
 std::map<std::pair<int,int>, std::pair<int,bool>> AISystem::s_reatkOutcome;
-long long AISystem::s_reatkAfterRepulse = 0;
-long long AISystem::s_reatkAfterCarry = 0;
-long long AISystem::s_reatkAfterUnknown = 0;
-long long AISystem::s_reatkAssaults = 0;
-long long AISystem::s_reatkAssaultsRepulsed = 0;
-long long AISystem::s_reatkAssaultsDefended = 0;
-long long AISystem::s_reatkKeptAfterWin = 0;
+std::atomic<long long> AISystem::s_reatkAfterRepulse = 0;
+std::atomic<long long> AISystem::s_reatkAfterCarry = 0;
+std::atomic<long long> AISystem::s_reatkAfterUnknown = 0;
+std::atomic<long long> AISystem::s_reatkAssaults = 0;
+std::atomic<long long> AISystem::s_reatkAssaultsRepulsed = 0;
+std::atomic<long long> AISystem::s_reatkAssaultsDefended = 0;
+std::atomic<long long> AISystem::s_reatkKeptAfterWin = 0;
 
 // ── THE RE-ATTACK JOIN (backlog 139 step 1, journal 516) ──
 //
@@ -16143,8 +16319,8 @@ void AISystem::noteAssaultOutcome(int attackerCid, int dstPid, bool repulsed, bo
     s_reatkOutcome[std::make_pair(attackerCid, dstPid)] = {m_turn, repulsed};
 }
 std::vector<int> AISystem::s_warTransfers;
-long long AISystem::s_warStalemates = 0;
-long long AISystem::s_warEliminations = 0;
+std::atomic<long long> AISystem::s_warStalemates = 0;
+std::atomic<long long> AISystem::s_warEliminations = 0;
 std::atomic<long long> AISystem::s_pacCooldownRefused{0};
 std::atomic<long long> AISystem::s_recruitMunClamped{0};
 std::map<std::string, long long> AISystem::s_researchPickBy;
@@ -16164,33 +16340,33 @@ std::atomic<long long> AISystem::s_monumentsUpgraded{0};
 // nothing looks the same as one that is never reached, and this says which.
 static std::atomic<long long> s_monWhy[6];
 enum { MW_LEAN, MW_MARGIN, MW_NO_TECH, MW_TREASURY, MW_NO_SITE, MW_BUILT };
-long long AISystem::s_warsStarted = 0, AISystem::s_warsEnded = 0,
+std::atomic<long long> AISystem::s_warsStarted = 0, AISystem::s_warsEnded = 0,
           AISystem::s_warLenSum = 0, AISystem::s_warOpenSum = 0,
           AISystem::s_warTurns = 0;
 double AISystem::s_warBarDefRes = 0.0;
-long long AISystem::s_gateWhy[4][6] = {};
+std::atomic<long long> AISystem::s_gateWhy[4][6] = {};
 int AISystem::s_netPicked[MOD_COUNT][MAX_MODULE_ACTIONS] = {};
 double AISystem::s_probSum[MOD_COUNT][MAX_MODULE_ACTIONS] = {};
-long long AISystem::s_probN[MOD_COUNT][MAX_MODULE_ACTIONS] = {};
+std::atomic<long long> AISystem::s_probN[MOD_COUNT][MAX_MODULE_ACTIONS] = {};
 int AISystem::s_offHist[AISystem::MOD_COUNT][AISystem::MAX_MODULE_ACTIONS] = {};
-long long AISystem::s_navalPorts = 0;
-long long AISystem::s_navalShips = 0;
-long long AISystem::s_industryBuys = 0;
-long long AISystem::s_austeritySteps = 0;
+std::atomic<long long> AISystem::s_navalPorts = 0;
+std::atomic<long long> AISystem::s_navalShips = 0;
+std::atomic<long long> AISystem::s_industryBuys = 0;
+std::atomic<long long> AISystem::s_austeritySteps = 0;
 // Which austerity branch actually fired. The shipped win was a REORDER of this
 // list (research moved from first to last, +71/+42 rating), so whether any
 // further reorder is worth trying depends entirely on which branches fire at
 // all. Trace firings before attributing.
-long long AISystem::s_austBranch[6] = {0,0,0,0,0,0};
+std::atomic<long long> AISystem::s_austBranch[6] = {0,0,0,0,0,0};
 // WHERE THE MONEY ACTUALLY GOES. The econ head withholds industry for want of
 // cash on 90.4% of the turns it wants it, and industry compounds the same way
 // research does -- so whatever is consuming the budget is the largest untapped
 // lever in the game. Never measured; this measures it.
 double AISystem::s_expense[8] = {0,0,0,0,0,0,0,0};
-long long AISystem::s_expenseN = 0;
+std::atomic<long long> AISystem::s_expenseN = 0;
 std::atomic<long long> AISystem::s_anchorFired{0};
 unsigned long long AISystem::s_decisionHash = 1469598103934665603ull;   // FNV-1a offset
-long long AISystem::s_decisionCount = 0;
+std::atomic<long long> AISystem::s_decisionCount = 0;
 std::atomic<long long> AISystem::s_anchorWhy[4];
 
 
@@ -16206,14 +16382,14 @@ std::atomic<long long> AISystem::s_anchorWhy[4];
 // nodes completed also move with income, territory and time. This reads the
 // quantity the explanation actually names.
 double AISystem::s_researchSum = 0.0;
-long long AISystem::s_researchN = 0;
+std::atomic<long long> AISystem::s_researchN = 0;
 
-long long AISystem::s_gateOffered[ECON_ACTIONS]    = {0};
-long long AISystem::s_gateNoCash[ECON_ACTIONS]    = {0};
-long long AISystem::s_gateImpossible[ECON_ACTIONS] = {0};
+std::atomic<long long> AISystem::s_gateOffered[ECON_ACTIONS]    = {0};
+std::atomic<long long> AISystem::s_gateNoCash[ECON_ACTIONS]    = {0};
+std::atomic<long long> AISystem::s_gateImpossible[ECON_ACTIONS] = {0};
 
-long long AISystem::s_embWhy[12]  = {0};
-long long AISystem::s_embPort[8] = {0};
+std::atomic<long long> AISystem::s_embWhy[12]  = {0};
+std::atomic<long long> AISystem::s_embPort[8] = {0};
 
 // Idempotent: both exit hooks may be registered, and the line must appear once.
 void AISystem::dumpDecisionHash() {
@@ -16221,7 +16397,7 @@ void AISystem::dumpDecisionHash() {
     if (done || s_decisionCount <= 0) return;
     done = true;
     fprintf(stderr, "[DECHASH] %llu over %lld decisions\n",
-            s_decisionHash, s_decisionCount);
+            s_decisionHash, s_decisionCount.load());
 }
 
 // Idempotent, and registered by the probe itself -- journal 300's lesson: an
@@ -16247,50 +16423,50 @@ void AISystem::dumpCampaignProbe() {
         fprintf(stderr, "[CAMPREJ] candidates %lld   margin<%.2f %lld (%.1f%%)   "
                         "!finishes %lld (%.1f%%)   surviving<%.2f %lld (%.1f%%)   "
                         "scored %lld (%.1f%%)\n",
-                s_campRej[0], (double)AI_CAMPAIGN_MIN_MARGIN,
-                s_campRej[1], 100.0 * (double)s_campRej[1] / n,
-                s_campRej[2], 100.0 * (double)s_campRej[2] / n,
+                s_campRej[0].load(), (double)AI_CAMPAIGN_MIN_MARGIN,
+                s_campRej[1].load(), 100.0 * (double)s_campRej[1] / n,
+                s_campRej[2].load(), 100.0 * (double)s_campRej[2] / n,
                 (double)AI_CAMPAIGN_MIN_LEFT,
-                s_campRej[3], 100.0 * (double)s_campRej[3] / n,
-                s_campRej[4], 100.0 * (double)s_campRej[4] / n);
+                s_campRej[3].load(), 100.0 * (double)s_campRej[3] / n,
+                s_campRej[4].load(), 100.0 * (double)s_campRej[4] / n);
         fprintf(stderr, "[CAMPREJ] and before those: not-the-threat %lld (%.1f%%)   "
                         "enemy has no provinces %lld (%.1f%%)   below minVictim %lld (%.1f%%)"
                         "   | MIN_LEFT and !finishes sit inside OD_CAMPAIGN_PROJECT, "
                         "which is OFF by default -- they cannot reject anything\n",
-                s_campRej[5], 100.0 * (double)s_campRej[5] / n,
-                s_campRej[6], 100.0 * (double)s_campRej[6] / n,
-                s_campRej[7], 100.0 * (double)s_campRej[7] / n);
+                s_campRej[5].load(), 100.0 * (double)s_campRej[5] / n,
+                s_campRej[6].load(), 100.0 * (double)s_campRej[6] / n,
+                s_campRej[7].load(), 100.0 * (double)s_campRej[7] / n);
     }
     if (s_camp[0] <= 0) return;
     const double a = (double)s_camp[0];
     fprintf(stderr, "[CAMPGATE] recruit decisions %lld   campaign OPEN %lld (%.1f%%)   "
                     "open AND home losing %lld (%.1f%% of all, %.1f%% of open)\n",
-            s_camp[0], s_camp[1], 100.0 * (double)s_camp[1] / a,
-            s_camp[2], 100.0 * (double)s_camp[2] / a,
+            s_camp[0].load(), s_camp[1].load(), 100.0 * (double)s_camp[1] / a,
+            s_camp[2].load(), 100.0 * (double)s_camp[2] / a,
             s_camp[1] ? 100.0 * (double)s_camp[2] / (double)s_camp[1] : 0.0);
     if (s_camp[1] > 0) {
         const double o = (double)s_camp[1];
         fprintf(stderr, "[CAMPGATE] of campaign-open decisions: provincesLost>0 %lld (%.1f%%)  "
                         "worstDeficit>0 %lld (%.1f%%)  lost-ONLY %lld (%.1f%%)  "
                         "deficit-ONLY %lld (%.1f%%)\n",
-                s_camp[3], 100.0 * (double)s_camp[3] / o,
-                s_camp[4], 100.0 * (double)s_camp[4] / o,
-                s_camp[5], 100.0 * (double)s_camp[5] / o,
-                s_camp[6], 100.0 * (double)s_camp[6] / o);
+                s_camp[3].load(), 100.0 * (double)s_camp[3] / o,
+                s_camp[4].load(), 100.0 * (double)s_camp[4] / o,
+                s_camp[5].load(), 100.0 * (double)s_camp[5] / o,
+                s_camp[6].load(), 100.0 * (double)s_camp[6] / o);
     }
     if (s_camp[7] > 0)
         fprintf(stderr, "[CAMPGATE] recruit, where the gate could act (%lld): the threat rule "
                         "picks a DIFFERENT province %lld (%.1f%%)\n",
-                s_camp[7], s_camp[8], 100.0 * (double)s_camp[8] / (double)s_camp[7]);
+                s_camp[7].load(), s_camp[8].load(), 100.0 * (double)s_camp[8] / (double)s_camp[7]);
     if (s_camp[9] > 0)
         fprintf(stderr, "[CAMPGATE] reinforce decisions %lld   campaign OPEN %lld (%.1f%%)   "
                         "and home losing %lld (%.1f%% of open)   staging province in the "
                         "ordinary top slots anyway %lld (%.1f%%)\n",
-                s_campReinf, s_camp[9],
+                s_campReinf.load(), s_camp[9].load(),
                 s_campReinf ? 100.0 * (double)s_camp[9] / (double)s_campReinf : 0.0,
-                s_camp[10],
+                s_camp[10].load(),
                 100.0 * (double)s_camp[10] / (double)s_camp[9],
-                s_camp[11],
+                s_camp[11].load(),
                 s_camp[10] ? 100.0 * (double)s_camp[11] / (double)s_camp[10] : 0.0);
 }
 
@@ -16303,8 +16479,8 @@ void AISystem::dumpNavySplit() {
     fprintf(stderr, "[NAVYSPLIT] embarks (head, the only site) %lld   "
                     "HOSTILE landings %lld = reflex %lld + head %lld   "
                     "home unloads (reflex) %lld\n",
-            s_navySplit[2], land, s_navySplit[0],
-            s_navySplit[3] + s_navySplit[4], s_navySplit[1]);
+            s_navySplit[2].load(), land, s_navySplit[0].load(),
+            s_navySplit[3] + s_navySplit[4], s_navySplit[1].load());
     if (land > 0)
         fprintf(stderr, "[NAVYSPLIT] of hostile landings: reflex %.1f%%  head %.1f%%\n",
                 100.0 * (double)s_navySplit[0] / (double)land,
@@ -16324,26 +16500,26 @@ void AISystem::dumpLandingProbe() {
         const double e = (double)s_landWhy[1];
         fprintf(stderr, "[HULLTYPE] own hull-turns %lld, of which type \"boat\" %lld (%.1f%%)   "
                         "crew<=0: boats %lld (%.1f%% of crewless)  NON-boat %lld (%.1f%%)\n",
-                s_landWhy[0], s_hullType[0],
+                s_landWhy[0].load(), s_hullType[0].load(),
                 100.0 * (double)s_hullType[0] / (double)s_landWhy[0],
-                s_hullType[1], 100.0 * (double)s_hullType[1] / e,
-                s_hullType[2], 100.0 * (double)s_hullType[2] / e);
+                s_hullType[1].load(), 100.0 * (double)s_hullType[1] / e,
+                s_hullType[2].load(), 100.0 * (double)s_hullType[2] / e);
     }
     if (s_landWhy[0] > 0) {
         const double t = (double)s_landWhy[0];
         fprintf(stderr, "[LANDWHY] own hulls seen %lld   no crew %lld (%.1f%%)   "
                         "already ordered %lld (%.1f%%)   reached the port scan %lld (%.1f%%)\n",
-                s_landWhy[0], s_landWhy[1], 100.0 * (double)s_landWhy[1] / t,
-                s_landWhy[2], 100.0 * (double)s_landWhy[2] / t,
-                s_landWhy[3], 100.0 * (double)s_landWhy[3] / t);
+                s_landWhy[0].load(), s_landWhy[1].load(), 100.0 * (double)s_landWhy[1] / t,
+                s_landWhy[2].load(), 100.0 * (double)s_landWhy[2] / t,
+                s_landWhy[3].load(), 100.0 * (double)s_landWhy[3] / t);
     }
     if (s_landWhy[4] + s_landWhy[5] > 0) {
         const double t = (double)(s_landWhy[4] + s_landWhy[5]);
         fprintf(stderr, "[LANDWHY] of the hull-turns that scanned: NO hostile port exists "
                         "%lld (%.1f%%)   one exists %lld (%.1f%%)   mean hostile ports "
                         "when any %.1f\n",
-                s_landWhy[4], 100.0 * (double)s_landWhy[4] / t,
-                s_landWhy[5], 100.0 * (double)s_landWhy[5] / t,
+                s_landWhy[4].load(), 100.0 * (double)s_landWhy[4] / t,
+                s_landWhy[5].load(), 100.0 * (double)s_landWhy[5] / t,
                 s_landWhy[5] ? (double)s_landPorts / (double)s_landWhy[5] : 0.0);
     }
     if (s_landRatN > 0) {
@@ -16351,20 +16527,20 @@ void AISystem::dumpLandingProbe() {
         fprintf(stderr, "[LANDWHY] nearest hostile port / hull range, %lld hull-turns: "
                         "<=1x %lld (%.1f%%)  1-2x %lld (%.1f%%)  2-4x %lld (%.1f%%)  "
                         "4-8x %lld (%.1f%%)  >8x %lld (%.1f%%)\n",
-                s_landRatN,
-                s_landDist[0], 100.0 * (double)s_landDist[0] / t,
-                s_landDist[1], 100.0 * (double)s_landDist[1] / t,
-                s_landDist[2], 100.0 * (double)s_landDist[2] / t,
-                s_landDist[3], 100.0 * (double)s_landDist[3] / t,
-                s_landDist[4], 100.0 * (double)s_landDist[4] / t);
+                s_landRatN.load(),
+                s_landDist[0].load(), 100.0 * (double)s_landDist[0] / t,
+                s_landDist[1].load(), 100.0 * (double)s_landDist[1] / t,
+                s_landDist[2].load(), 100.0 * (double)s_landDist[2] / t,
+                s_landDist[3].load(), 100.0 * (double)s_landDist[3] / t,
+                s_landDist[4].load(), 100.0 * (double)s_landDist[4] / t);
         fprintf(stderr, "[LANDWHY] mean nearest %.1f deg   mean hull range %.1f deg\n",
                 s_landNearSum / t, s_landRngSum / t);
     }
     const double n = (double)s_land[0];
     fprintf(stderr, "[LANDPICK] hulls asked %lld   a shore in range %lld (%.1f%%)   "
                     "A CHOICE (>=2) %lld (%.1f%% of asked, %.1f%% of those with a shore)\n",
-            s_land[0], s_land[1], 100.0 * (double)s_land[1] / n,
-            s_land[2], 100.0 * (double)s_land[2] / n,
+            s_land[0].load(), s_land[1].load(), 100.0 * (double)s_land[1] / n,
+            s_land[2].load(), 100.0 * (double)s_land[2] / n,
             s_land[1] ? 100.0 * (double)s_land[2] / (double)s_land[1] : 0.0);
     if (s_land[2] > 0) {
         const double c = (double)s_land[2];
@@ -16372,9 +16548,9 @@ void AISystem::dumpLandingProbe() {
                         "!= weakest %lld (%.1f%%)   first >= 1.5x weakest %lld (%.1f%%)   "
                         "undefended shore passed over %lld (%.1f%%)   mean first/weakest %.2f\n",
                 (double)s_landCands / c,
-                s_land[3], 100.0 * (double)s_land[3] / c,
-                s_land[4], 100.0 * (double)s_land[4] / c,
-                s_land[5], 100.0 * (double)s_land[5] / c,
+                s_land[3].load(), 100.0 * (double)s_land[3] / c,
+                s_land[4].load(), 100.0 * (double)s_land[4] / c,
+                s_land[5].load(), 100.0 * (double)s_land[5] / c,
                 s_land[6] ? s_landRatio / (double)s_land[6] : 0.0);
     }
 }
@@ -16387,17 +16563,17 @@ void AISystem::dumpWarBarProbe() {
     fprintf(stderr, "[WARBAR] evaluations %lld   pass raw %lld (%.2f%%)  "
                     "pass research %lld (%.2f%%)   FLIP to-pass %lld  "
                     "to-fail %lld  (%.2f%% of evaluations)\n",
-            s_warBar[0], s_warBar[1], 100.0*(double)s_warBar[1]/n,
-            s_warBar[2], 100.0*(double)s_warBar[2]/n,
-            s_warBar[3], s_warBar[4],
+            s_warBar[0].load(), s_warBar[1].load(), 100.0*(double)s_warBar[1]/n,
+            s_warBar[2].load(), 100.0*(double)s_warBar[2]/n,
+            s_warBar[3].load(), s_warBar[4].load(),
             100.0*(double)(s_warBar[3]+s_warBar[4])/n);
     fprintf(stderr, "[WARBAR] atkPct nonzero %lld (%.1f%%)  defPct nonzero "
                     "%lld (%.1f%%)   mean atk %+.2f  mean def %+.2f   "
                     "refused by the +200 floor alone %lld (%.2f%%)\n",
-            s_warBar[5], 100.0*(double)s_warBar[5]/n,
-            s_warBar[6], 100.0*(double)s_warBar[6]/n,
+            s_warBar[5].load(), 100.0*(double)s_warBar[5]/n,
+            s_warBar[6].load(), 100.0*(double)s_warBar[6]/n,
             s_warBarAtk/n, s_warBarDef/n,
-            s_warBar[7], 100.0*(double)s_warBar[7]/n);
+            s_warBar[7].load(), 100.0*(double)s_warBar[7]/n);
     fprintf(stderr, "[WARBAR] of which research: atk %+.2f  def %+.2f   doctrine: atk %+.2f  def %+.2f\n",
             s_warBarAtkRes/n, s_warBarDefRes/n,
             (s_warBarAtk - s_warBarAtkRes)/n, (s_warBarDef - s_warBarDefRes)/n);
@@ -16415,7 +16591,7 @@ void AISystem::dumpActionHistogram() {
                 const long long tot = s_gateOffered[i] + s_gateNoCash[i] + s_gateImpossible[i];
                 if (!tot) continue;
                 printf("[GATE]   a%-2d  %9lld  %9lld  %9lld    offered %5.1f%%  cash-blocked %5.1f%%\n",
-                       i, s_gateOffered[i], s_gateNoCash[i], s_gateImpossible[i],
+                       i, s_gateOffered[i].load(), s_gateNoCash[i].load(), s_gateImpossible[i].load(),
                        100.0 * (double)s_gateOffered[i] / (double)tot,
                        100.0 * (double)s_gateNoCash[i] / (double)tot);
             }
@@ -16427,51 +16603,51 @@ void AISystem::dumpActionHistogram() {
         // worth widening -- widening a test that does not bind is a no-op, and
         // a no-op benches as a null nothing can tell from a real null.
         const double d = (double)s_embWhy[7];
-        printf("[EMBARK] %lld naval decisions; why embark was not offered\n", s_embWhy[7]);
-        printf("[EMBARK] (first two rows are shares of the DECISIONS; the rest of bestEmbarkPort's %lld CALLS)\n", s_embWhy[0]);
-        printf("[EMBARK]   no harbour (maxPort < 1)        %9lld  %5.1f%%\n", s_embWhy[8], 100.0*s_embWhy[8]/d);
-        printf("[EMBARK]   no naval war target            %9lld  %5.1f%%\n", s_embWhy[9], 100.0*s_embWhy[9]/d);
-        printf("[EMBARK]   -- mask reaches bestEmbarkPort %9lld  %5.1f%%\n", s_embWhy[10], 100.0*s_embWhy[10]/d);
+        printf("[EMBARK] %lld naval decisions; why embark was not offered\n", s_embWhy[7].load());
+        printf("[EMBARK] (first two rows are shares of the DECISIONS; the rest of bestEmbarkPort's %lld CALLS)\n", s_embWhy[0].load());
+        printf("[EMBARK]   no harbour (maxPort < 1)        %9lld  %5.1f%%\n", s_embWhy[8].load(), 100.0*s_embWhy[8]/d);
+        printf("[EMBARK]   no naval war target            %9lld  %5.1f%%\n", s_embWhy[9].load(), 100.0*s_embWhy[9]/d);
+        printf("[EMBARK]   -- mask reaches bestEmbarkPort %9lld  %5.1f%%\n", s_embWhy[10].load(), 100.0*s_embWhy[10]/d);
         printf("[EMBARK]      (the function also runs %lld times for the EXECUTOR, which is not a\n"
                "[EMBARK]       decision and is NOT in this denominator -- see s_embWhy)\n",
                s_embWhy[0] - s_embWhy[10]);
-        printf("[EMBARK]   no relations entry             %9lld  %5.1f%%\n", s_embWhy[1], 100.0*s_embWhy[1]/(double)std::max(1LL, s_embWhy[0]));
-        printf("[EMBARK]   no enemy port on any sea       %9lld  %5.1f%%\n", s_embWhy[2], 100.0*s_embWhy[2]/(double)std::max(1LL, s_embWhy[0]));
-        printf("[EMBARK]   share full already (aboard)    %9lld  %5.1f%%   AMPHIB_ARMY_SHARE\n", s_embWhy[3], 100.0*s_embWhy[3]/(double)std::max(1LL, s_embWhy[0]));
-        printf("[EMBARK]   no harbour survived the loop   %9lld  %5.1f%%\n", s_embWhy[4], 100.0*s_embWhy[4]/(double)std::max(1LL, s_embWhy[0]));
-        printf("[EMBARK]   garrison under the floor       %9lld  %5.1f%%   the 1000-man floor\n", s_embWhy[5], 100.0*s_embWhy[5]/(double)std::max(1LL, s_embWhy[0]));
-        printf("[EMBARK]   OFFERED                        %9lld  %5.1f%%\n", s_embWhy[6], 100.0*s_embWhy[6]/(double)std::max(1LL, s_embWhy[0]));
+        printf("[EMBARK]   no relations entry             %9lld  %5.1f%%\n", s_embWhy[1].load(), 100.0*s_embWhy[1]/(double)std::max(1LL, s_embWhy[0].load()));
+        printf("[EMBARK]   no enemy port on any sea       %9lld  %5.1f%%\n", s_embWhy[2].load(), 100.0*s_embWhy[2]/(double)std::max(1LL, s_embWhy[0].load()));
+        printf("[EMBARK]   share full already (aboard)    %9lld  %5.1f%%   AMPHIB_ARMY_SHARE\n", s_embWhy[3].load(), 100.0*s_embWhy[3]/(double)std::max(1LL, s_embWhy[0].load()));
+        printf("[EMBARK]   no harbour survived the loop   %9lld  %5.1f%%\n", s_embWhy[4].load(), 100.0*s_embWhy[4]/(double)std::max(1LL, s_embWhy[0].load()));
+        printf("[EMBARK]   garrison under the floor       %9lld  %5.1f%%   the 1000-man floor\n", s_embWhy[5].load(), 100.0*s_embWhy[5]/(double)std::max(1LL, s_embWhy[0].load()));
+        printf("[EMBARK]   OFFERED                        %9lld  %5.1f%%\n", s_embWhy[6].load(), 100.0*s_embWhy[6]/(double)std::max(1LL, s_embWhy[0].load()));
         long long pt = 0; for (int i = 0; i < 6; ++i) pt += s_embPort[i];
         if (pt) {
             printf("[EMBARK] per-harbour rejections inside the loop (%lld examined):\n", pt);
             static const char* pn[6] = {"wrong ocean", "already loading", "threatened neighbour",
                                         "empty harbour", "AMPHIB_ARMY_SHARE", "AMPHIB_ODDS (scripted)"};
             for (int i = 0; i < 6; ++i)
-                if (s_embPort[i]) printf("[EMBARK]   %-24s %9lld  %5.1f%%\n", pn[i], s_embPort[i], 100.0*s_embPort[i]/(double)pt);
+                if (s_embPort[i]) printf("[EMBARK]   %-24s %9lld  %5.1f%%\n", pn[i], s_embPort[i].load(), 100.0*s_embPort[i]/(double)pt);
         }
     }
     if (s_researchN > 0) {
         printf("[ACTHIST] mean research allocation %.4f over %lld country-turns\n",
-               s_researchSum / (double)s_researchN, s_researchN);
+               s_researchSum / (double)s_researchN, s_researchN.load());
         // od_bench runs the binary with capture_output=True and parses only the
         // score, so anything printed here is discarded. OD_ACT_HIST_FILE gets
         // the number out of a benched process, which is the only place these
         // rules fire often enough for the mean to mean anything.
         if (const char* f = OD_ENV("OD_ACT_HIST_FILE")) {
             if (FILE* fp = fopen(f, "a")) {
-                fprintf(fp, "%.4f %lld\n", s_researchSum / (double)s_researchN, s_researchN);
+                fprintf(fp, "%.4f %lld\n", s_researchSum / (double)s_researchN, s_researchN.load());
                 fclose(fp);
             }
         }
     }
     static const char* names[] = {"ECON", "POLITICS", "WAR", "NAVY"};
     fprintf(stderr, "[ACTHIST] naval reflex bought: %lld ports, %lld destroyers; industry reflex: %lld\n",
-            s_navalPorts, s_navalShips, s_industryBuys);
-    fprintf(stderr, "[ACTHIST] research austerity steps: %lld\n", s_austeritySteps);
+            s_navalPorts.load(), s_navalShips.load(), s_industryBuys.load());
+    fprintf(stderr, "[ACTHIST] research austerity steps: %lld\n", s_austeritySteps.load());
     if (s_expenseN > 0) {
         static const char* en[8] = {"army","navy","policy","minority",
                                     "research","pacification","indUpkeep","GROSS"};
-        fprintf(stderr, "[ACTHIST] mean expenses over %lld country-turns:\n", s_expenseN);
+        fprintf(stderr, "[ACTHIST] mean expenses over %lld country-turns:\n", s_expenseN.load());
         for (int i = 0; i < 8; ++i)
             fprintf(stderr, "[ACTHIST]   %-14s %8.2f   %5.1f%% of gross\n", en[i],
                     s_expense[i] / (double)s_expenseN,
@@ -16534,33 +16710,33 @@ void AISystem::dumpActionHistogram() {
             fprintf(stderr, "[ENACTGATE] asked %lld  losing-ground %lld (%.1f%%)  "
                     "budget-committed %lld (%.1f%%)  nothing-eligible %lld (%.1f%%)  "
                     "OFFERED %lld (%.1f%%)\n", tot,
-                    s_enactGate[0], 100.0 * s_enactGate[0] / tot,
-                    s_enactGate[1], 100.0 * s_enactGate[1] / tot,
-                    s_enactGate[2], 100.0 * s_enactGate[2] / tot,
-                    s_enactGate[3], 100.0 * s_enactGate[3] / tot);
+                    s_enactGate[0].load(), 100.0 * s_enactGate[0] / tot,
+                    s_enactGate[1].load(), 100.0 * s_enactGate[1] / tot,
+                    s_enactGate[2].load(), 100.0 * s_enactGate[2] / tot,
+                    s_enactGate[3].load(), 100.0 * s_enactGate[3] / tot);
     }
     if (s_stancePick > 0)
         fprintf(stderr, "[STANCE] picks %lld  switched %lld (%.1f%%)  "
                 "expand %lld  consolidate %lld  defend %lld  develop %lld\n",
-                s_stancePick, s_stanceSwitch, 100.0 * s_stanceSwitch / s_stancePick,
-                s_stanceChosen[0], s_stanceChosen[1], s_stanceChosen[2], s_stanceChosen[3]);
+                s_stancePick.load(), s_stanceSwitch.load(), 100.0 * s_stanceSwitch / s_stancePick,
+                s_stanceChosen[0].load(), s_stanceChosen[1].load(), s_stanceChosen[2].load(), s_stanceChosen[3].load());
     fprintf(stderr, "[ACTHIST] austerity branches: research-first %lld  pacification %lld  "
             "doctrine %lld  minority %lld  scrap-ship %lld  research-last %lld\n",
-            s_austBranch[0], s_austBranch[1], s_austBranch[2],
-            s_austBranch[3], s_austBranch[4], s_austBranch[5]);
+            s_austBranch[0].load(), s_austBranch[1].load(), s_austBranch[2].load(),
+            s_austBranch[3].load(), s_austBranch[4].load(), s_austBranch[5].load());
     if (s_portFail[0] + s_portFail[1] + s_portFail[2] > 0) {
         const long long tp = s_portFail[0] + s_portFail[1] + s_portFail[2];
         fprintf(stderr, "[PORTFAIL] cap-bound %lld (%.1f%%)  top4-window %lld (%.1f%%)  "
                         "none-exists %lld (%.1f%%)\n",
-                s_portFail[0], 100.0*s_portFail[0]/tp,
-                s_portFail[1], 100.0*s_portFail[1]/tp,
-                s_portFail[2], 100.0*s_portFail[2]/tp);
+                s_portFail[0].load(), 100.0*s_portFail[0]/tp,
+                s_portFail[1].load(), 100.0*s_portFail[1]/tp,
+                s_portFail[2].load(), 100.0*s_portFail[2]/tp);
     }
     if (s_portCapSeen[0]+s_portCapSeen[1]+s_portCapSeen[2]+s_portCapSeen[3] > 0) {
         const long long tot = s_portCapSeen[0]+s_portCapSeen[1]+s_portCapSeen[2]+s_portCapSeen[3];
         fprintf(stderr, "[PORTCAP] cap0 %lld  cap1 %lld  cap2 %lld  cap3 %lld   "
-                        "above-1 %.2f%%\n", s_portCapSeen[0], s_portCapSeen[1],
-                s_portCapSeen[2], s_portCapSeen[3],
+                        "above-1 %.2f%%\n", s_portCapSeen[0].load(), s_portCapSeen[1].load(),
+                s_portCapSeen[2].load(), s_portCapSeen[3].load(),
                 100.0 * (double)(s_portCapSeen[2]+s_portCapSeen[3]) / (double)tot);
     }
     dumpWarBarProbe();
@@ -16583,7 +16759,7 @@ void AISystem::dumpActionHistogram() {
             if (!any) continue;
             fprintf(stderr, "[GATEWHY] %-8s", names[m]);
             for (int w = 0; w < 6; ++w)
-                fprintf(stderr, "  %s %lld", why[w], s_gateWhy[m][w]);
+                fprintf(stderr, "  %s %lld", why[w], s_gateWhy[m][w].load());
             fprintf(stderr, "\n");
         }
     }
@@ -16600,7 +16776,7 @@ void AISystem::dumpActionHistogram() {
                         s_offHist[m][a],
                         s_offHist[m][a] ? 100.0 * s_actHist[m][a] / (double)s_offHist[m][a] : 0.0,
                         s_probN[m][a] ? s_probSum[m][a] / (double)s_probN[m][a] : 0.0,
-                        s_probN[m][a]);
+                        s_probN[m][a].load());
     }
 }
 
@@ -16886,7 +17062,7 @@ void AISystem::doctrineReflex(int cid) {
     };
     // Already carrying one: the point is to hold an attack doctrine, not to
     // collect them.
-    for (const auto& ap : g.m_activePolicies) {
+    for (const auto& ap : g.activePolicies()) {
         if (ap.countryId != cid || !ap.inForce()) continue;   // a running campaign counts (#16)
         for (const auto& q : g.m_allPolicies)
             if (q.id == ap.policyId) { if (atkOf(q) > 0.0f) return; break; }
@@ -16906,6 +17082,7 @@ void AISystem::doctrineReflex(int cid) {
     }
     if (!best) return;
     ++s_doctrineReflexFired;
+    std::lock_guard<std::mutex> diagLk(s_diagMu);   // decisions may be on threads
     s_doctrineReflexBy[best->id]++;
     // Journal 404 (backlog 102). The counter above says WHAT was bought and not
     // BY WHOM, so journal 403 could not check whether the scored seat arms
@@ -17139,12 +17316,12 @@ void AISystem::dumpAttackCap() {
     const double n = (double)s_atkTurns;
     fprintf(stderr, "[ATKCAP] attacking country-turns %lld   mean orders issued %.2f   "
                     "HIT THE CAP OF %d: %lld (%.1f%%)\n",
-            s_atkTurns, (double)s_atkIssuedSum / n, ATTACK_ORDERS_PER_TURN,
-            s_atkCapHit, 100.0 * (double)s_atkCapHit / n);
+            s_atkTurns.load(), (double)s_atkIssuedSum / n, ATTACK_ORDERS_PER_TURN,
+            s_atkCapHit.load(), 100.0 * (double)s_atkCapHit / n);
     fprintf(stderr, "[ATKCAP] orders issued per turn:");
     for (int i = 0; i <= 8; ++i)
         if (s_atkIssuedHist[i])
-            fprintf(stderr, "  %d:%lld(%.1f%%)", i, s_atkIssuedHist[i],
+            fprintf(stderr, "  %d:%lld(%.1f%%)", i, s_atkIssuedHist[i].load(),
                     100.0 * (double)s_atkIssuedHist[i] / n);
     fprintf(stderr, "\n");
 }
@@ -17157,8 +17334,8 @@ void AISystem::dumpReattack() {
     fprintf(stderr, "[REATTACK] attack orders %lld over %zu distinct province pairs   "
                     "REPEATS %lld (%.1f%%)   of those on the very next turn %lld (%.1f%% of orders)   "
                     "most-attacked pair ordered %d times\n",
-            s_reatkOrders, s_reatkSeen.size(), s_reatkRepeats,
-            100.0 * (double)s_reatkRepeats / n, s_reatkConsecutive,
+            s_reatkOrders.load(), s_reatkSeen.size(), s_reatkRepeats.load(),
+            100.0 * (double)s_reatkRepeats / n, s_reatkConsecutive.load(),
             100.0 * (double)s_reatkConsecutive / n, s_reatkMax);
     fprintf(stderr, "[REATTACK] counted at ISSUE, so a pair re-attacked after the defence "
                     "genuinely changed counts as a repeat too.\n");
@@ -17169,30 +17346,30 @@ void AISystem::dumpReattack() {
         const double c = (double)s_reatkConsecutive;
         fprintf(stderr, "[REATTACK] of the %lld next-turn repeats: after a REPULSE %lld (%.1f%%), "
                         "after a carried/walk-in assault %lld (%.1f%%), no record %lld (%.1f%%)\n",
-                s_reatkConsecutive, s_reatkAfterRepulse, 100.0 * (double)s_reatkAfterRepulse / c,
-                s_reatkAfterCarry, 100.0 * (double)s_reatkAfterCarry / c,
-                s_reatkAfterUnknown, 100.0 * (double)s_reatkAfterUnknown / c);
+                s_reatkConsecutive.load(), s_reatkAfterRepulse.load(), 100.0 * (double)s_reatkAfterRepulse / c,
+                s_reatkAfterCarry.load(), 100.0 * (double)s_reatkAfterCarry / c,
+                s_reatkAfterUnknown.load(), 100.0 * (double)s_reatkAfterUnknown / c);
     }
     if (s_reatkAssaults > 0)
         fprintf(stderr, "[REATTACK] BASE RATES: %lld assaults resolved, of which %lld were DEFENDED "
                         "(%.1f%%); repulsed %lld = %.1f%% of all assaults but %.1f%% OF DEFENDED ONES "
                         "-- the defended figure is the chance level for the line above\n",
-                s_reatkAssaults, s_reatkAssaultsDefended,
+                s_reatkAssaults.load(), s_reatkAssaultsDefended.load(),
                 100.0 * (double)s_reatkAssaultsDefended / (double)s_reatkAssaults,
-                s_reatkAssaultsRepulsed,
+                s_reatkAssaultsRepulsed.load(),
                 100.0 * (double)s_reatkAssaultsRepulsed / (double)s_reatkAssaults,
                 s_reatkAssaultsDefended > 0
                     ? 100.0 * (double)s_reatkAssaultsRepulsed / (double)s_reatkAssaultsDefended : 0.0);
     if (s_reatkSuppressed > 0)
         fprintf(stderr, "[REATTACK] cooldown suppressed %lld next-turn re-orders "
-                        "(%.1f%% of issues)\n", s_reatkSuppressed,
+                        "(%.1f%% of issues)\n", s_reatkSuppressed.load(),
                 100.0 * (double)s_reatkSuppressed / n);
     // Backlog 208: how many suppressions the repulse condition HANDED BACK -- the
     // false positives of the ratio-only rule, measured rather than inferred.
     if (s_reatkKeptAfterWin > 0)
         fprintf(stderr, "[REATTACK] repulse condition allowed %lld re-orders the ratio rule "
                         "would have suppressed (%.1f%% of issues) -- repeats after a WIN\n",
-                s_reatkKeptAfterWin, 100.0 * (double)s_reatkKeptAfterWin / n);
+                s_reatkKeptAfterWin.load(), 100.0 * (double)s_reatkKeptAfterWin / n);
 }
 
 void AISystem::dumpResearchPicks() {
@@ -17248,10 +17425,10 @@ void AISystem::dumpWarLife() {
     // cost this project an iteration before (memory rates-need-counts).
     fprintf(stderr, "[WARLIFE] started %lld  ended %lld  still open %zu  "
             "mean length %.1f turns  mean concurrent %.2f  over %lld turns\n",
-            s_warsStarted, s_warsEnded, s_warOpen.size(),
+            s_warsStarted.load(), s_warsEnded.load(), s_warOpen.size(),
             s_warsEnded ? (double)s_warLenSum / (double)s_warsEnded : 0.0,
             s_warTurns ? (double)s_warOpenSum / (double)s_warTurns : 0.0,
-            s_warTurns);
+            s_warTurns.load());
     // ── OD_WARLIFE_FILE, AND WHY IT HAS TO EXIST (journal 518) ──
     //
     // od_bench.py runs the binary with capture_output=True and reads only
@@ -17264,10 +17441,10 @@ void AISystem::dumpWarLife() {
     if (const char* f = OD_ENV("OD_WARLIFE_FILE")) {
         if (FILE* fp = fopen(f, "a")) {
             fprintf(fp, "started %lld ended %lld open %zu meanlen %.4f meanconc %.4f turns %lld\n",
-                    s_warsStarted, s_warsEnded, s_warOpen.size(),
+                    s_warsStarted.load(), s_warsEnded.load(), s_warOpen.size(),
                     s_warsEnded ? (double)s_warLenSum / (double)s_warsEnded : 0.0,
                     s_warTurns ? (double)s_warOpenSum / (double)s_warTurns : 0.0,
-                    s_warTurns);
+                    s_warTurns.load());
             fclose(fp);
         }
     }
@@ -17279,8 +17456,8 @@ void AISystem::dumpWarLife() {
         fprintf(stderr, "[WARLIFE] provinces moved per ended war: mean %.2f  median %d  "
                         "max %d   STALEMATES (zero ground) %lld of %zu (%.1f%%)   "
                         "eliminations %lld\n",
-                mean, med, v.back(), s_warStalemates, v.size(),
-                100.0 * (double)s_warStalemates / (double)v.size(), s_warEliminations);
+                mean, med, v.back(), s_warStalemates.load(), v.size(),
+                100.0 * (double)s_warStalemates / (double)v.size(), s_warEliminations.load());
         fprintf(stderr, "[WARLIFE] NET change per side, not transfers between them: a side "
                         "that lost ground to a third party is counted here.\n");
     }
@@ -17581,10 +17758,14 @@ void AISystem::monumentReflex(int cid) {
                 // journal 530 is a third mover on the same pair of gates, and an
                 // extra 120 idlings against 168 revivals (journal 531) looks like
                 // that bug in a new place. Measured rather than assumed.
-                auto rv = m_monRevivedAt.find(std::make_pair(cid, it->provinceId));
-                if (rv != m_monRevivedAt.end()) {
-                    s_reviveDwell.push_back(g.m_turnNumber - rv->second);
-                    m_monRevivedAt.erase(rv);
+                auto& revived = m_monRevivedAt[cid];
+                auto rv = revived.find(it->provinceId);
+                if (rv != revived.end()) {
+                    {
+                        std::lock_guard<std::mutex> lk(s_diagMu);
+                        s_reviveDwell.push_back(g.m_turnNumber - rv->second);
+                    }
+                    revived.erase(rv);
                 }
                 if (monumentTrace()) fprintf(stderr, "[MONTRACE] turn %d cid %d IDLE prov %d\n",
                                              g.m_turnNumber, cid, it->provinceId);
@@ -17632,7 +17813,7 @@ void AISystem::monumentReflex(int cid) {
             if (h.active) continue;
             if (g.setMonumentActive(cid, h.provinceId, true)) {
                 ++s_monumentsRevived;
-                m_monRevivedAt[std::make_pair(cid, h.provinceId)] = g.m_turnNumber;
+                m_monRevivedAt[cid][h.provinceId] = g.m_turnNumber;
                 if (monumentTrace())
                     fprintf(stderr, "[MONTRACE] turn %d cid %d REVIVE prov %d\n",
                             g.m_turnNumber, cid, h.provinceId);

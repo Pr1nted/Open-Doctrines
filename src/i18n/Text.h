@@ -140,3 +140,7 @@ int measureWrapped(const char* text, int maxWidth, int fontSize);
 // After the declarations, so the definitions above are not rewritten by them.
 #define DrawText     odText::drawText
 #define MeasureText  odText::measureText
+// And TextFormat, whose ring of buffers raylib shares between threads: AI
+// decisions may format on several at once. See util/ThreadTextFormat.h.
+#include "../util/ThreadTextFormat.h"
+#define TextFormat   odThreadTextFormat

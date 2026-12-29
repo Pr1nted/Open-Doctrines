@@ -117,13 +117,13 @@ void Game::drawDoctrinesSheet(Rectangle c) {
     const Vector2 mouse = getMouse();
     const bool click = !m_paused && clickReleasedHere();
 
-    // What this country already runs: doctrine -> its row in m_activePolicies.
+    // What this country already runs: doctrine -> its row in activePolicies().
     std::unordered_map<std::string, int> running;
-    for (int i = 0; i < (int)m_activePolicies.size(); ++i)
-        if (m_activePolicies[i].countryId == cid && m_activePolicies[i].turnsRemaining != -1) running[m_activePolicies[i].policyId] = i;
+    for (int i = 0; i < (int)activePolicies().size(); ++i)
+        if (activePolicies()[i].countryId == cid && activePolicies()[i].turnsRemaining != -1) running[activePolicies()[i].policyId] = i;
     auto turnsOf = [&](const Policy& p) {
         auto f = running.find(p.id);
-        return f == running.end() ? -1 : m_activePolicies[f->second].turnsRemaining;
+        return f == running.end() ? -1 : activePolicies()[f->second].turnsRemaining;
     };
     std::map<std::string, std::vector<int>> found;
     int total = 0;

@@ -1732,7 +1732,7 @@ std::string Game::saveStateJson() {
     }
 
     // Active policies
-    for (auto& ap : m_activePolicies) {
+    for (auto& ap : activePolicies()) {
         nlohmann::json entry;
         entry["policyId"] = ap.policyId;
         entry["countryId"] = ap.countryId;
@@ -2543,8 +2543,8 @@ void Game::loadStateJsonBody(const std::string& json) {
     // wiping the starting policies for it would strip every doctrine off an old
     // game instead of doubling them.
     if (j.contains("activePolicies")) {
-        m_activePolicies.clear();
-        m_countryActivePolicyIndices.clear();
+        activePolicies().clear();
+        countryActivePolicyIndices().clear();
         // ── AND SAVES WRITTEN WHILE IT WAS BROKEN ARE REPAIRED ON THE WAY IN ──
         //
         // Clearing stops NEW doubling; it cannot undo a save whose list was
@@ -2578,8 +2578,8 @@ void Game::loadStateJsonBody(const std::string& json) {
             ap.targetMinority = entry.value("targetMinority", "");
             if (!seen.emplace(ap.countryId, ap.policyId, ap.targetProvince,
                               ap.targetMinority).second) { ++dropped; continue; }
-            m_activePolicies.push_back(ap);
-            m_countryActivePolicyIndices[ap.countryId].push_back((int)m_activePolicies.size() - 1);
+            activePolicies().push_back(ap);
+            countryActivePolicyIndices()[ap.countryId].push_back((int)activePolicies().size() - 1);
         }
         if (dropped > 0)
             printf("[LOAD] repaired %d duplicate active doctrine(s) from an older save\n",

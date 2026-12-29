@@ -3376,14 +3376,14 @@ std::string Game::modPolicyName(int i) const {
     return (i >= 0 && (size_t)i < m_allPolicies.size()) ? m_allPolicies[i].name : std::string();
 }
 bool Game::modCountryHasPolicy(int cid, const std::string& policyId) const {
-    auto it = m_countryActivePolicyIndices.find(cid);
-    if (it == m_countryActivePolicyIndices.end()) return false;
+    auto it = countryActivePolicyIndices().find(cid);
+    if (it == countryActivePolicyIndices().end()) return false;
     for (int idx : it->second)
-        if (idx >= 0 && (size_t)idx < m_activePolicies.size() &&
-            m_activePolicies[idx].policyId == policyId) return true;
+        if (idx >= 0 && (size_t)idx < activePolicies().size() &&
+            activePolicies()[idx].policyId == policyId) return true;
     return false;
 }
-// ROUTED THROUGH enactPolicy/cancelPolicy, NOT written into m_activePolicies.
+// ROUTED THROUGH enactPolicy/cancelPolicy, NOT written into activePolicies().
 // A mod that appended the struct itself would skip canCountryEnactPolicy -- the
 // cost, the prerequisites, the per-turn enactment cap -- and produce a country
 // running policies it could never have afforded. The same rule as every other
@@ -3404,11 +3404,11 @@ bool Game::modSetCountryPolicy(int cid, const std::string& policyId, bool on) {
         return modCountryHasPolicy(cid, policyId);
     }
 
-    auto it = m_countryActivePolicyIndices.find(cid);
-    if (it == m_countryActivePolicyIndices.end()) return false;
+    auto it = countryActivePolicyIndices().find(cid);
+    if (it == countryActivePolicyIndices().end()) return false;
     for (int idx : it->second) {
-        if (idx >= 0 && (size_t)idx < m_activePolicies.size() &&
-            m_activePolicies[idx].policyId == policyId) {
+        if (idx >= 0 && (size_t)idx < activePolicies().size() &&
+            activePolicies()[idx].policyId == policyId) {
             cancelPolicy(idx);
             return true;
         }

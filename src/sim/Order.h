@@ -193,9 +193,12 @@ public:
     /// its own cap (0 = none: claimed land, the coalition's war) and that
     /// queueDiplomaticAction accepts is declared on instead -- what deciding
     /// against the live queue used to do by simply choosing that one.
+    /// `door`: a proposal that closes the pair's and the target's diplomacy
+    /// doors (AISystem::diploCloseDoor) -- closed when applied, and refused
+    /// at apply if another proposal applied earlier this turn closed them.
     virtual void issueGuarded(Order o, const std::string& targetIso, int cap,
-                              std::vector<WarFallback> fallbacks = {}) {
-        (void)targetIso; (void)cap; (void)fallbacks;
+                              std::vector<WarFallback> fallbacks = {}, bool door = false) {
+        (void)targetIso; (void)cap; (void)fallbacks; (void)door;
         issue(std::move(o));
     }
 };
@@ -205,6 +208,10 @@ public:
 /// (projectIncome) see what it has issued but not yet applied. Thread-local
 /// because decisions on different threads will each have their own.
 extern thread_local const OrderSink* t_decisionSink;
+// True while this thread runs one decision of a simultaneous turn (phase A,
+// AISystem::decideOnWorker), on whichever thread. Shared diagnostics that
+// would be written by several decisions at once check it and stay out.
+extern thread_local bool t_inSimulDecision;
 
 /// Calls fn on every buffered order of type T in the decision running on this
 /// thread. Nothing when no decision is running or its sink applies at once.
@@ -236,9 +243,9 @@ class BufferedOrderSink final : public OrderSink {
 public:
     void issue(Order o) override { m_buf.push_back(std::move(o)); m_guard.emplace_back(); }
     void issueGuarded(Order o, const std::string& targetIso, int cap,
-                      std::vector<WarFallback> fallbacks = {}) override {
+                      std::vector<WarFallback> fallbacks = {}, bool door = false) override {
         m_buf.push_back(std::move(o));
-        m_guard.push_back({targetIso, cap, std::move(fallbacks)});
+        m_guard.push_back({targetIso, cap, std::move(fallbacks), door});
     }
     const std::vector<Order>* buffered() const override { return &m_buf; }
     void retract(bool (*pred)(const Order&, int), int arg) override {
@@ -267,6 +274,7 @@ private:
         std::string targetIso;
         int cap = 0;                          // 0 = unguarded
         std::vector<WarFallback> fallbacks;   // tried in order if refused
+        bool door = false;                    // see issueGuarded
     };
     std::vector<Order> m_buf;
     std::vector<Guard> m_guard;   // one per m_buf entry

@@ -1,4 +1,5 @@
 #include "Game.h"
+#include <mutex>
 #include "Theme.h"   // chromeLedger (force-included in the client, not the server)
 #include "util/OdEnv.h"
 #include "Palette.h"
@@ -97,7 +98,7 @@ void Game::setSpecTaxPct(int cid, int res, float pct) {
 void Game::setSpecTaxInForce(int cid, int res, float pct) {
     if (res < 0 || res >= 5 || cid <= 0) return;
     m_specTax.setInForce(cid, res, pct, specTaxRoomFor(cid));
-    m_countryIncomeCache.erase(cid);
+    dropIncomeSnapshot(cid);
     invalidateIncomeCache();
 }
 
@@ -1268,7 +1269,7 @@ float Game::pacificationRebate(int countryId) const {
 
     const int cid = (countryId >= 0) ? countryId : m_playerCountryId;
     float total = 0.0f;
-    for (const auto& ap : m_activePolicies) {
+    for (const auto& ap : activePolicies()) {
         // In force only, the same test getTotalEffect applies to levers: a
         // doctrine still being implemented has not started paying for itself.
         if (ap.countryId != cid || !ap.inForce()) continue;
@@ -1373,10 +1374,64 @@ CountryIncomeSnapshot Game::projectIncome(int countryId, int turns) const {
     return cs;
 }
 
+// ── INCOME CACHES IN A SIMULTANEOUS TURN ──
+// m_countryIncomeCache is the turn's snapshot and m_lastIncome* a one-entry
+// cache of whatever was asked last. Decisions on several threads must neither
+// restructure the first nor share the second, and must not see each other's
+// spending: so inside a decision the one-entry cache is the thread's own,
+// started empty, and a dropped snapshot is dropped for this thread only, then
+// for everyone when the decisions end. Another country's income still comes
+// from the snapshot, as the turn began.
+namespace {
+struct SimIncome {
+    int lastCid = -1;
+    CountryIncomeSnapshot last;
+    std::vector<int> dropped;   // this decision's, a handful at most
+};
+thread_local SimIncome t_simIncome;
+std::mutex g_simIncomeDropsMu;
+}
+
+void Game::invalidateIncomeCache() const {
+    if (sim::t_inSimulDecision) { t_simIncome.lastCid = -1; return; }
+    m_lastIncomeCountryId = -1;
+}
+
+void Game::beginSimulIncome() const {
+    t_simIncome.lastCid = -1;
+    t_simIncome.dropped.clear();
+    t_policyView = nullptr;   // a decision starts reading the shared doctrines
+    t_campaignView = nullptr; // ...and the shared campaigns
+}
+
+void Game::dropIncomeSnapshot(int cid) {
+    if (!sim::t_inSimulDecision) { m_countryIncomeCache.erase(cid); return; }
+    t_simIncome.dropped.push_back(cid);
+    std::lock_guard<std::mutex> lk(g_simIncomeDropsMu);
+    m_simulIncomeDrops.insert(cid);
+}
+
+void Game::applySimulIncomeDrops() {
+    for (int cid : m_simulIncomeDrops) m_countryIncomeCache.erase(cid);   // std::set: id order
+    m_simulIncomeDrops.clear();
+    m_lastIncomeCountryId = -1;
+}
+
 CountryIncomeSnapshot Game::computeCountryIncome(int countryId) const {
-    auto cacheIt = m_countryIncomeCache.find(countryId);
-    if (cacheIt != m_countryIncomeCache.end()) return cacheIt->second;
-    if (countryId == m_lastIncomeCountryId) return m_cachedIncome;
+    const bool simul = sim::t_inSimulDecision;
+    if (simul) {
+        if (countryId == t_simIncome.lastCid) return t_simIncome.last;
+        bool dropped = false;
+        for (int d : t_simIncome.dropped) if (d == countryId) { dropped = true; break; }
+        if (!dropped) {
+            auto cacheIt = m_countryIncomeCache.find(countryId);
+            if (cacheIt != m_countryIncomeCache.end()) return cacheIt->second;
+        }
+    } else {
+        auto cacheIt = m_countryIncomeCache.find(countryId);
+        if (cacheIt != m_countryIncomeCache.end()) return cacheIt->second;
+        if (countryId == m_lastIncomeCountryId) return m_cachedIncome;
+    }
     CountryIncomeSnapshot cs;
     const auto& allProvs = m_provinces.getAllProvinces();
     for (int pid : provincesOf(countryId)) {
@@ -1454,11 +1509,11 @@ CountryIncomeSnapshot Game::computeCountryIncome(int countryId) const {
         cs.airRequired = airUpkeepRequired(countryId);
         cs.airExpenses = cs.airRequired * militaryFunding(countryId, odmil::BRANCH_AIR);
     }
-    auto it = m_countryActivePolicyIndices.find(countryId);
-    if (it != m_countryActivePolicyIndices.end()) {
+    auto it = countryActivePolicyIndices().find(countryId);
+    if (it != countryActivePolicyIndices().end()) {
         for (int apIdx : it->second) {
-            if (apIdx >= (int)m_activePolicies.size()) continue;
-            auto& ap = m_activePolicies[apIdx];
+            if (apIdx >= (int)activePolicies().size()) continue;
+            auto& ap = activePolicies()[apIdx];
             if (ap.countryId != countryId) continue;
             if (ap.turnsRemaining == -1) continue;   // removed; below -1 is a running campaign
             const Policy* p = nullptr;
@@ -1540,6 +1595,7 @@ CountryIncomeSnapshot Game::computeCountryIncome(int countryId) const {
     }
     cs.expenses = baseExpenses + cs.researchCost + cs.pacificationCost;
     cs.net = cs.total - cs.expenses;
+    if (simul) { t_simIncome.lastCid = countryId; t_simIncome.last = cs; return cs; }
     m_lastIncomeCountryId = countryId;
     m_cachedIncome = cs;
     return cs;
@@ -1649,11 +1705,11 @@ void Game::refreshIncomeCache() {
                 cs.airExpenses = ai->second * militaryFunding(cid, odmil::BRANCH_AIR);
             }
         }
-        auto pIt = m_countryActivePolicyIndices.find(cid);
-        if (pIt != m_countryActivePolicyIndices.end()) {
+        auto pIt = countryActivePolicyIndices().find(cid);
+        if (pIt != countryActivePolicyIndices().end()) {
             for (int apIdx : pIt->second) {
-                if (apIdx >= (int)m_activePolicies.size()) continue;
-                auto& ap = m_activePolicies[apIdx];
+                if (apIdx >= (int)activePolicies().size()) continue;
+                auto& ap = activePolicies()[apIdx];
                 // -1 is removed. Below -1 is a campaign still running, and it
                 // is billed like any doctrine in force (GitHub issue #16).
                 if (ap.countryId != cid || ap.turnsRemaining == -1) continue;
@@ -2132,7 +2188,7 @@ void Game::drawEconomySectors(int centerX, int startY, int maxW) {
     // Which doctrines moved the ceilings, so a player can see why a button is
     // stuck and what to repeal.
     std::string why;
-    for (const auto& ap : m_activePolicies) {
+    for (const auto& ap : activePolicies()) {
         if (ap.countryId != cid || !ap.inForce()) continue;
         for (const auto& q : m_allPolicies) {
             if (q.id != ap.policyId) continue;

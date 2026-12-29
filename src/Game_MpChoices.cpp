@@ -555,7 +555,7 @@ void Game::mpApplyChoices(int countryId, const nlohmann::json& j, size_t maxEntr
             if (haveP) pacify = std::min(pacify, pacificationAllocationCap(cs, research));
             if (haveR) modSetCountryResearchFunding(countryId, research);
             if (haveP) m_countryPacification[countryId] = pacify;
-            m_countryIncomeCache.erase(countryId);
+            dropIncomeSnapshot(countryId);
             invalidateIncomeCache();
         }
     }
@@ -722,11 +722,11 @@ void Game::mpApplyChoices(int countryId, const nlohmann::json& j, size_t maxEntr
                 const long long id = intOr(e, "id", -1);
                 if (id < 1 || !cancelAirMission(countryId, (int)id)) refused("a mission recall", "unknown mission");
             } else if (op == "cancel") {
-                auto ix = m_countryActivePolicyIndices.find(countryId);
-                if (ix == m_countryActivePolicyIndices.end()) continue;
+                auto ix = countryActivePolicyIndices().find(countryId);
+                if (ix == countryActivePolicyIndices().end()) continue;
                 for (int idx : ix->second) {
-                    if (idx < 0 || idx >= (int)m_activePolicies.size()) continue;
-                    const ActivePolicy& ap = m_activePolicies[idx];
+                    if (idx < 0 || idx >= (int)activePolicies().size()) continue;
+                    const ActivePolicy& ap = activePolicies()[idx];
                     if (ap.policyId != id || ap.turnsRemaining == -1) continue;
                     if (e.contains("province") && ap.targetProvince != province) continue;
                     if (e.contains("minority") && ap.targetMinority != minority) continue;

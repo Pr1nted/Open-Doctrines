@@ -1,4 +1,6 @@
+#include <mutex>
 #include "Game.h"
+#include "sim/Order.h"
 #include "util/OdEnv.h"
 #include <cstdlib>
 #include "util/LoadLog.h"
@@ -403,9 +405,9 @@ void Game::applyStartingPolicies() {
 
             // Check incompatibility with already-active policies
             bool incompatible = false;
-            for (int apIdx : m_countryActivePolicyIndices[cid]) {
-                if (apIdx >= (int)m_activePolicies.size()) continue;
-                const auto& ap = m_activePolicies[apIdx];
+            for (int apIdx : countryActivePolicyIndices()[cid]) {
+                if (apIdx >= (int)activePolicies().size()) continue;
+                const auto& ap = activePolicies()[apIdx];
                 if (!ap.inForce()) continue;
                 if (policiesConflict(pid, ap.policyId)) { incompatible = true; break; }
             }
@@ -419,9 +421,9 @@ void Game::applyStartingPolicies() {
             ap.targetProvince = -1;
             ap.targetMinority = "";
 
-            int idx = (int)m_activePolicies.size();
-            m_activePolicies.push_back(ap);
-            m_countryActivePolicyIndices[cid].push_back(idx);
+            int idx = (int)activePolicies().size();
+            activePolicies().push_back(ap);
+            countryActivePolicyIndices()[cid].push_back(idx);
 
             // Apply compass shift
             shiftCountryCompass(cid, pit->econShift, pit->socShift);
@@ -472,11 +474,62 @@ std::vector<std::string> Game::conflictingPolicyNames(const Policy& p) const {
     return out;
 }
 
+thread_local Game::SimPolicyView* Game::t_policyView = nullptr;
+
+// A SIMULTANEOUS DECISION WRITES ITS OWN COPY. Doctrines are read for every
+// country by every decision (effects, unrest, what an enemy holds), so a
+// decision appending to the shared list while another iterates it is a
+// reallocation under a reader, and a repeal seen by whichever country happens
+// to decide later is the order dependence phase A exists to remove. The copy is
+// made on the first write only -- most decisions enact nothing -- and the
+// thread's reads switch to it from then on.
+void Game::policyViewForWrite(int cid) {
+    if (!sim::t_inSimulDecision || policyView()) return;
+    static std::mutex mu;
+    std::unique_ptr<SimPolicyView> v(new SimPolicyView);
+    v->owner = this;
+    v->cid = cid;
+    v->baseSize = m_activePoliciesStore.size();
+    v->list = m_activePoliciesStore;
+    v->indices = m_policyIndicesStore;
+    SimPolicyView* raw = v.get();
+    {
+        std::lock_guard<std::mutex> lk(mu);
+        m_simulPolicyViews[cid] = std::move(v);
+    }
+    t_policyView = raw;
+}
+
+void Game::applySimulPolicyViews() {
+    t_policyView = nullptr;
+    for (auto& [cid, v] : m_simulPolicyViews) {      // std::map: id order
+        // A decision changes its own country's rows only: repeals in place...
+        for (size_t i = 0; i < v->baseSize && i < m_activePoliciesStore.size(); ++i) {
+            const ActivePolicy& mine = v->list[i];
+            if (mine.countryId != cid) continue;
+            ActivePolicy& live = m_activePoliciesStore[i];
+            if (live.turnsRemaining != mine.turnsRemaining) live = mine;
+        }
+        // ...and appends, which land after everything earlier ids appended.
+        const int shift = (int)m_activePoliciesStore.size() - (int)v->baseSize;
+        for (size_t i = v->baseSize; i < v->list.size(); ++i)
+            m_activePoliciesStore.push_back(v->list[i]);
+        auto own = v->indices.find(cid);
+        if (own != v->indices.end()) {
+            std::vector<int> idx = own->second;
+            for (int& k : idx) if (k >= (int)v->baseSize) k += shift;
+            m_policyIndicesStore[cid] = std::move(idx);
+        }
+    }
+    m_simulPolicyViews.clear();
+}
+
 void Game::enactPolicy(int countryId, const std::string& policyId, int targetProvince, const std::string& targetMinority) {
     auto it = std::find_if(m_allPolicies.begin(), m_allPolicies.end(),
         [&](const Policy& p) { return p.id == policyId; });
     if (it == m_allPolicies.end()) return;
     if (!canCountryEnactPolicy(countryId, *it)) return;
+    policyViewForWrite(countryId);
  
     ActivePolicy ap;
     ap.policyId = policyId;
@@ -485,9 +538,9 @@ void Game::enactPolicy(int countryId, const std::string& policyId, int targetPro
     ap.targetProvince = targetProvince;
     ap.targetMinority = targetMinority;
  
-    int idx = (int)m_activePolicies.size();
-    m_activePolicies.push_back(ap);
-    m_countryActivePolicyIndices[countryId].push_back(idx);
+    int idx = (int)activePolicies().size();
+    activePolicies().push_back(ap);
+    countryActivePolicyIndices()[countryId].push_back(idx);
     if (countryId == m_playerCountryId) achNote("policies_enacted");
     // ON A CLIENT THIS IS ONLY A PICTURE OF THE DECISION. The host is what
     // resolves the turn, so the decision itself is written down to be sent
@@ -497,8 +550,9 @@ void Game::enactPolicy(int countryId, const std::string& policyId, int targetPro
 }
  
 void Game::cancelPolicy(int activePolicyIndex) {
-    if (activePolicyIndex < 0 || activePolicyIndex >= (int)m_activePolicies.size()) return;
-    auto& ap = m_activePolicies[activePolicyIndex];
+    if (activePolicyIndex < 0 || activePolicyIndex >= (int)activePolicies().size()) return;
+    policyViewForWrite(activePolicies()[activePolicyIndex].countryId);
+    auto& ap = activePolicies()[activePolicyIndex];
     // Named BEFORE it is cancelled: afterwards the row reads as repealed, and
     // the turn's clean-up may already have moved it.
     if (ap.countryId == m_playerCountryId && ap.countryId > 0 && mpIsClient() &&
@@ -761,12 +815,12 @@ void Game::applyPolicyEffects(int countryId) {
     auto cs = computeCountryIncome(countryId);
     float totalCost = 0;
  
-    auto& indices = m_countryActivePolicyIndices[countryId];
+    auto& indices = countryActivePolicyIndices()[countryId];
     // Process in reverse to allow erasing
     for (int i = (int)indices.size() - 1; i >= 0; --i) {
         int apIdx = indices[i];
-        if (apIdx >= (int)m_activePolicies.size()) continue;
-        auto& ap = m_activePolicies[apIdx];
+        if (apIdx >= (int)activePolicies().size()) continue;
+        auto& ap = activePolicies()[apIdx];
         if (ap.countryId != countryId) continue;
  
         const Policy* p = nullptr;
@@ -1119,15 +1173,15 @@ void Game::updatePolicies() {
     // Clean up cancelled/completed policies
     std::vector<ActivePolicy> newActive;
     std::unordered_map<int, std::vector<int>> newIndices;
-    for (size_t i = 0; i < m_activePolicies.size(); ++i) {
-        if (m_activePolicies[i].turnsRemaining != -1) {  // Keep implementing, active, and propaganda
+    for (size_t i = 0; i < activePolicies().size(); ++i) {
+        if (activePolicies()[i].turnsRemaining != -1) {  // Keep implementing, active, and propaganda
             int newIdx = (int)newActive.size();
-            newActive.push_back(m_activePolicies[i]);
-            newIndices[m_activePolicies[i].countryId].push_back(newIdx);
+            newActive.push_back(activePolicies()[i]);
+            newIndices[activePolicies()[i].countryId].push_back(newIdx);
         }
     }
-    m_activePolicies = std::move(newActive);
-    m_countryActivePolicyIndices = std::move(newIndices);
+    activePolicies() = std::move(newActive);
+    countryActivePolicyIndices() = std::move(newIndices);
 }
  
 float Game::getCountryUnrest(int countryId) const {
@@ -1180,11 +1234,11 @@ float Game::getCountryUnrest(int countryId) const {
     }
  
     // Active policy effects
-    auto idxIt = m_countryActivePolicyIndices.find(countryId);
-    if (idxIt != m_countryActivePolicyIndices.end()) {
+    auto idxIt = countryActivePolicyIndices().find(countryId);
+    if (idxIt != countryActivePolicyIndices().end()) {
         for (int apIdx : idxIt->second) {
-            if (apIdx >= (int)m_activePolicies.size()) continue;
-            const auto& ap = m_activePolicies[apIdx];
+            if (apIdx >= (int)activePolicies().size()) continue;
+            const auto& ap = activePolicies()[apIdx];
             if (ap.turnsRemaining != -1) {   // implementing, in force, or a running campaign
                 for (const auto& p : m_allPolicies) {
                     if (p.id == ap.policyId) {
@@ -1275,11 +1329,15 @@ float Game::ethnicUnrestOf(int provinceId, int countryId) const {
         if (term > worst) worst = term;
         if (term > 0.001f) ++contributing;
     }
-    g_ethSum += sum;
-    g_ethWorst += worst;
-    g_ethGroups += contributing;
-    if (contributing > 1) ++g_ethMulti;
-    ++g_ethN;
+    // A probe, not a rule: summed by whoever asks, so not by a simultaneous
+    // decision, which may be one of several running at once.
+    if (!sim::t_inSimulDecision) {
+        g_ethSum += sum;
+        g_ethWorst += worst;
+        g_ethGroups += contributing;
+        if (contributing > 1) ++g_ethMulti;
+        ++g_ethN;
+    }
 
     // Returning `sum` when the rule is off, which is the same float the
     // accumulate-in-place loop produced: same terms, same order, same
@@ -1399,11 +1457,11 @@ float Game::getProvinceRebellionChance(int provinceId, int countryId) const {
     // Active policies advertising "unrest reduction" now actually reduce it.
     // (The effect used to be applied only in getCountryUnrest(), which nothing
     // ever called — the tooltip promised a reduction that never happened.)
-    auto apIt = m_countryActivePolicyIndices.find(countryId);
-    if (apIt != m_countryActivePolicyIndices.end()) {
+    auto apIt = countryActivePolicyIndices().find(countryId);
+    if (apIt != countryActivePolicyIndices().end()) {
         for (int idx : apIt->second) {
-            if (idx < 0 || idx >= (int)m_activePolicies.size()) continue;
-            const ActivePolicy& ap = m_activePolicies[idx];
+            if (idx < 0 || idx >= (int)activePolicies().size()) continue;
+            const ActivePolicy& ap = activePolicies()[idx];
             if (!ap.inForce()) continue; // only policies in force
             for (const auto& p : m_allPolicies)
                 if (p.id == ap.policyId) { total -= policyUnrestPct(p); break; }
@@ -1847,8 +1905,8 @@ int xw = MeasureText("X", 20);
     std::string activeSummary;
     std::string implementingSummary;
     int activeCount = 0, implementingCount = 0;
-    for (size_t i = 0; i < m_activePolicies.size(); ++i) {
-        const auto& ap = m_activePolicies[i];
+    for (size_t i = 0; i < activePolicies().size(); ++i) {
+        const auto& ap = activePolicies()[i];
         if (ap.countryId != m_playerCountryId) continue;
         const Policy* p = nullptr;
         for (const auto& pol : m_allPolicies) if (pol.id == ap.policyId) { p = &pol; break; }
@@ -2135,8 +2193,8 @@ int xw = MeasureText("X", 20);
         drawPolicySearchBox(mouse, startY);
         int y = startY;
         bool any = false;
-        for (size_t i = 0; i < m_activePolicies.size(); ++i) {
-            const auto& ap = m_activePolicies[i];
+        for (size_t i = 0; i < activePolicies().size(); ++i) {
+            const auto& ap = activePolicies()[i];
             if (ap.countryId != m_playerCountryId || ap.turnsRemaining <= 0) continue;
             const Policy* p = nullptr;
             for (const auto& pol : m_allPolicies) if (pol.id == ap.policyId) { p = &pol; break; }
@@ -2192,8 +2250,8 @@ int xw = MeasureText("X", 20);
         drawPolicySearchBox(mouse, startY);
         int y = startY;
         bool any = false;
-        for (size_t i = 0; i < m_activePolicies.size(); ++i) {
-            const auto& ap = m_activePolicies[i];
+        for (size_t i = 0; i < activePolicies().size(); ++i) {
+            const auto& ap = activePolicies()[i];
             if (ap.countryId != m_playerCountryId) continue;
             // Active if: permanent (turnsRemaining == 0) OR propaganda (-1 < turnsRemaining < 0)
             if (ap.turnsRemaining != 0 && (ap.turnsRemaining >= -1 || ap.turnsRemaining > 0)) continue;
@@ -2601,7 +2659,7 @@ void Game::drawAnalysisTab() {
 
     // Policy alignment modifiers
     std::unordered_map<std::string, float> alignMod;
-    for (auto& ap : m_activePolicies) {
+    for (auto& ap : activePolicies()) {
         const Policy* pp = nullptr;
         for (auto& p : m_allPolicies) if (p.id == ap.policyId) { pp = &p; break; }
         if (!pp) continue;
@@ -4167,13 +4225,13 @@ float Game::disclosureAppealFor(int cid, unsigned bits) const {
         // as "this place is governed", and they are already the ones the game
         // measures per province.
         float calm = 0.0f;
-        auto apIt = m_countryActivePolicyIndices.find(cid);
-        if (apIt != m_countryActivePolicyIndices.end())
+        auto apIt = countryActivePolicyIndices().find(cid);
+        if (apIt != countryActivePolicyIndices().end())
             for (int idx : apIt->second) {
-                if (idx < 0 || idx >= (int)m_activePolicies.size()) continue;
-                if (!m_activePolicies[idx].inForce()) continue;
+                if (idx < 0 || idx >= (int)activePolicies().size()) continue;
+                if (!activePolicies()[idx].inForce()) continue;
                 for (const auto& p : m_allPolicies)
-                    if (p.id == m_activePolicies[idx].policyId) {
+                    if (p.id == activePolicies()[idx].policyId) {
                         calm += policyUnrestPct(p) * 0.02f;
                         break;
                     }
@@ -4404,11 +4462,11 @@ std::string Game::disclosureValue(int cid, unsigned bit) const {
         value = TextFormat(T("%d law(s) across its districts"), laws);
     } else if (bit == DISCLOSE_DOCTRINES) {
         int count = 0;
-        auto apIt = m_countryActivePolicyIndices.find(cid);
-        if (apIt != m_countryActivePolicyIndices.end())
+        auto apIt = countryActivePolicyIndices().find(cid);
+        if (apIt != countryActivePolicyIndices().end())
             for (int idx : apIt->second)
-                if (idx >= 0 && idx < (int)m_activePolicies.size() &&
-                    m_activePolicies[idx].inForce()) ++count;
+                if (idx >= 0 && idx < (int)activePolicies().size() &&
+                    activePolicies()[idx].inForce()) ++count;
         value = TextFormat(T("%d in force"), count);
     } else if (bit == DISCLOSE_POPULATION && hh) {
         value = formatPop(ih->second.back().population);
@@ -4426,13 +4484,13 @@ std::string Game::disclosureValue(int cid, unsigned bit) const {
 
 std::vector<std::string> Game::doctrinesInForce(int cid) const {
     std::vector<std::string> names;
-    auto apIt = m_countryActivePolicyIndices.find(cid);
-    if (apIt != m_countryActivePolicyIndices.end())
+    auto apIt = countryActivePolicyIndices().find(cid);
+    if (apIt != countryActivePolicyIndices().end())
         for (int idx : apIt->second) {
-            if (idx < 0 || idx >= (int)m_activePolicies.size()) continue;
-            if (!m_activePolicies[idx].inForce()) continue;   // still arriving
+            if (idx < 0 || idx >= (int)activePolicies().size()) continue;
+            if (!activePolicies()[idx].inForce()) continue;   // still arriving
             for (const auto& p : m_allPolicies)
-                if (p.id == m_activePolicies[idx].policyId) {
+                if (p.id == activePolicies()[idx].policyId) {
                     names.push_back(T(p.name.c_str()));
                     break;
                 }

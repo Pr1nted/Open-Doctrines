@@ -1669,11 +1669,11 @@ std::string Game::answerAdvisorTool(int me, const std::string& tool,
 
     if (tool == "our_doctrines") {
         std::vector<std::string> active, coming;
-        auto idx = m_countryActivePolicyIndices.find(me);
-        if (idx != m_countryActivePolicyIndices.end()) {
+        auto idx = countryActivePolicyIndices().find(me);
+        if (idx != countryActivePolicyIndices().end()) {
             for (int i : idx->second) {
-                if (i < 0 || i >= (int)m_activePolicies.size()) continue;
-                const ActivePolicy& ap = m_activePolicies[i];
+                if (i < 0 || i >= (int)activePolicies().size()) continue;
+                const ActivePolicy& ap = activePolicies()[i];
                 if (ap.turnsRemaining == -1) continue;   // cancelled (below -1: a running campaign)
                 std::string label = ap.policyId;
                 for (const Policy& def : m_allPolicies)

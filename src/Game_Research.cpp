@@ -1471,7 +1471,7 @@ float Game::getTotalEffect(const std::string& effectField, int countryId) const 
     // decoration. Only doctrines that have finished implementing count --
     // turnsRemaining > 0 is still being enacted, < 0 is not in force at all --
     // which is what the implementation delay is for.
-    for (const auto& ap : m_activePolicies) {
+    for (const auto& ap : activePolicies()) {
         if (ap.countryId != cid || !ap.inForce()) continue;
         for (const auto& q : m_allPolicies) {
             if (q.id != ap.policyId) continue;
@@ -1507,7 +1507,7 @@ void Game::setMilitaryFunding(int countryId, int branch, float f) {
     // the map empty in a world where every slider went back, which is what
     // lets getTotalEffect skip the lookup altogether.
     if (b.isDefault()) m_countryMilitaryBudget.erase(countryId);
-    m_countryIncomeCache.erase(countryId);
+    dropIncomeSnapshot(countryId);
     invalidateIncomeCache();
 }
 
@@ -1574,7 +1574,7 @@ std::string Game::policyBlockReason(int countryId, const Policy& p) const {
         return id;
     };
 
-    for (const auto& ap : m_activePolicies) {
+    for (const auto& ap : activePolicies()) {
         if (ap.countryId != countryId || ap.turnsRemaining == -1) continue;
         if (ap.policyId == p.id)
             return ap.turnsRemaining > 0 ? T("Already being implemented.")

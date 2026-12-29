@@ -4074,10 +4074,10 @@ void Game::mpApplyHeldTurnState() {
                     ap.turnsRemaining = def->implementationTurns;
                     ap.targetProvince = op.province;
                     ap.targetMinority = op.minority;
-                    m_countryActivePolicyIndices[me].push_back((int)m_activePolicies.size());
-                    m_activePolicies.push_back(ap);
+                    countryActivePolicyIndices()[me].push_back((int)activePolicies().size());
+                    activePolicies().push_back(ap);
                 } else {
-                    for (ActivePolicy& ap : m_activePolicies)
+                    for (ActivePolicy& ap : activePolicies())
                         if (ap.countryId == me && ap.policyId == op.id && ap.turnsRemaining != -1) {
                             ap.turnsRemaining = -1;
                             break;

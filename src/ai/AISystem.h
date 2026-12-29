@@ -23,6 +23,7 @@ struct PendingMoveOrder;   // GameStructs.h; by reference only
 #include <unordered_map>
 #include <unordered_set>
 #include <atomic>
+#include <mutex>
 #include <vector>
 
 class Game;
@@ -141,12 +142,13 @@ public:
     // Refused executions by reason (OD_ACT_HIST only): the 58 didNothing
     // sites, where the policy chose and a rule declined.
     static std::map<std::string, long long> s_noopWhy;
+    static std::mutex s_diagMu;
     static void dumpNoopHistogram();
-    static long long s_gateOffered[12];
-    static long long s_gateNoCash[12];
-    static long long s_gateImpossible[12];
+    static std::atomic<long long> s_gateOffered[12];
+    static std::atomic<long long> s_gateNoCash[12];
+    static std::atomic<long long> s_gateImpossible[12];
     static double    s_researchSum;
-    static long long s_researchN;
+    static std::atomic<long long> s_researchN;
     static int s_offHist[4][16];   // [MOD_COUNT][MAX_MODULE_ACTIONS], asserted below
     /// Mean pi(a) per action while OFFERED, over the run: the "exponent"
     /// LOOP.md says to read before targeting a dead action. Filled only
@@ -170,7 +172,7 @@ public:
     /// Why nextPortBuy failed: 0 cap-bound, 1 a coastal portless province
     /// exists but sits outside the top-4-by-population window, 2 none
     /// exists at all. Journal 325. Filled only under OD_ACT_HIST.
-    static long long s_portFail[3];
+    static std::atomic<long long> s_portFail[3];
     /**
      * WHY enactablePolicy SAID NO -- the question that decides whether the
      * doctrine ceiling is worth raising.
@@ -180,12 +182,12 @@ public:
      * that the action is offered and never picked; this says whether the
      * offers are rare because the gate binds or because the world is quiet.
      */
-    static long long s_enactGate[4];
+    static std::atomic<long long> s_enactGate[4];
     /** Which posture was chosen, how often, and how often it CHANGED. */
-    static long long s_stanceChosen[4];
-    static long long s_stanceSwitch;
-    static long long s_stancePick;
-    static long long s_portCapSeen[4];
+    static std::atomic<long long> s_stanceChosen[4];
+    static std::atomic<long long> s_stanceSwitch;
+    static std::atomic<long long> s_stancePick;
+    static std::atomic<long long> s_portCapSeen[4];
     // Journal 509 / backlog 201: WHY embark is absent from the naval menu.
     // The policy takes embark on 120 of 120 offers, so the mask is the whole
     // story -- but bestEmbarkPort is a conjunction of eight tests and two bare
@@ -193,76 +195,76 @@ public:
     // call so the shares sum to the calls and name the binding test; the port
     // array counts rejections across every harbour examined by a call that
     // then found no candidate. Under OD_ACT_HIST only.
-    static long long s_embWhy[12];
-    static long long s_embPort[8];
-    static long long s_fleetUseful[2];
+    static std::atomic<long long> s_embWhy[12];
+    static std::atomic<long long> s_embPort[8];
+    static std::atomic<long long> s_fleetUseful[2];
     /// Journal 337: is OD_WAR_BAR_RESEARCH live? 0 evaluations, 1 pass under
     /// the shipped headcount test, 2 pass under the research-scaled one,
     /// 3 flips the research scaling OPENS, 4 flips it CLOSES, 5/6 how often
     /// each modifier is nonzero, 7 refused by the additive +200 alone.
     /// Filled only under OD_WAR_BAR_PROBE; the decision never reads them.
-    static long long s_warBar[8];
+    static std::atomic<long long> s_warBar[8];
     /// Journal 341: is the landing head ever offered a choice of shore?
     /// 0 hulls asked, 1 at least one shore in range, 2 two or more (a
     /// CHOICE), 3 container order differs from the weakest, 4 the container
     /// pick is >= 1.5x the weakest defence, 5 an undefended shore was passed
     /// over, 6 denominator of the ratio. Filled only under OD_LANDING_PROBE;
     /// the decision never reads them.
-    static long long s_land[7];
+    static std::atomic<long long> s_land[7];
     /// Journal 342 (item 78): WHY a shore is so rarely in range.
     /// s_landWhy 0 own hulls seen, 1 no crew, 2 already ordered, 3 reached
     /// the port scan, 4 no hostile port exists at all, 5 one exists.
     /// s_landDist buckets the nearest hostile port over the hull's own range.
-    static long long s_landWhy[6];
+    static std::atomic<long long> s_landWhy[6];
     /// Journal 343: which code path orders what. 0 reflex hostile landing,
     /// 1 reflex home unload, 2 head embark (the only embark site), 3 head
     /// landing on the container-order shore, 4 head landing on the weakest.
     /// Always counted; OD_NAVY_SPLIT only decides whether they are printed.
-    static long long s_navySplit[5];
+    static std::atomic<long long> s_navySplit[5];
     /// Journal 344: OD_CAMPAIGN_HOMEFIRST's reach, as a product. 0 recruit
     /// decisions, 1 campaign open, 2 open and home losing, 3/4 the two
     /// condition terms, 5/6 each term alone, 7 where the gate could act,
     /// 8 of those the threat rule picks elsewhere; 9/10/11 the same at the
     /// reinforce site, 11 being "staging was in the ordinary top slots".
-    static long long s_camp[12];
+    static std::atomic<long long> s_camp[12];
     /// Journal 441: which of the three candidate gates in openCampaignFor
     /// actually rejects. [0] candidates seen, [1] margin < MIN_MARGIN,
     /// [2] !finishes, [3] survivingShare < MIN_LEFT, [4] survived all three.
     /// Printed under OD_CAMPAIGN_PROBE; a constant nobody has shown to BIND is
     /// not worth a two-hour sweep.
-    static long long s_campRej[8];
-    static long long s_campReinf;
+    static std::atomic<long long> s_campRej[8];
+    static std::atomic<long long> s_campReinf;
     /// Journal 346: 0 hull-turns whose type is "boat", 1 crewless boats,
     /// 2 crewless non-boats. Filled under OD_LANDING_PROBE.
-    static long long s_hullType[3];
-    static long long s_landDist[5];
-    static long long s_landPorts;
-    static long long s_landRatN;
+    static std::atomic<long long> s_hullType[3];
+    static std::atomic<long long> s_landDist[5];
+    static std::atomic<long long> s_landPorts;
+    static std::atomic<long long> s_landRatN;
     static double s_landNearSum;
     static double s_landRngSum;
-    static long long s_landCands;
+    static std::atomic<long long> s_landCands;
     static double s_landRatio;
     static double s_warBarAtk;
     static double s_warBarDef;
     static double s_warBarAtkRes;   // the research share of the two above (journal 373)
     static double s_warBarDefRes;
-    static long long s_gateWhy[4][6];
+    static std::atomic<long long> s_gateWhy[4][6];
     static int s_netPicked[4][16];   // [MOD_COUNT][MAX_MODULE_ACTIONS], asserted below
     static double s_probSum[4][16];   // [MOD_COUNT][MAX_MODULE_ACTIONS], asserted below
-    static long long s_probN[4][16];   // [MOD_COUNT][MAX_MODULE_ACTIONS], asserted below
-    static long long s_navalPorts;
-    static long long s_navalShips;
-    static long long s_industryBuys;
-    static long long s_austeritySteps;
-    static long long s_austBranch[6];
+    static std::atomic<long long> s_probN[4][16];   // [MOD_COUNT][MAX_MODULE_ACTIONS], asserted below
+    static std::atomic<long long> s_navalPorts;
+    static std::atomic<long long> s_navalShips;
+    static std::atomic<long long> s_industryBuys;
+    static std::atomic<long long> s_austeritySteps;
+    static std::atomic<long long> s_austBranch[6];
     static double s_expense[8];      ///< army navy policy minority research pacification indUpkeep gross
-    static long long s_expenseN;
+    static std::atomic<long long> s_expenseN;
     static std::atomic<long long> s_anchorFired;
     /// Rolling hash of every decision this process made, in order: the cheapest
     /// way to ask whether two runs DECIDED the same things before asking why
     /// their models differ. See journal 267.
     static unsigned long long s_decisionHash;
-    static long long s_decisionCount;
+    static std::atomic<long long> s_decisionCount;
     static std::atomic<long long> s_anchorWhy[4];
     static void dumpActionHistogram();
     /// Prints the decision hash, once, from whichever atexit hook runs first.
@@ -343,7 +345,9 @@ public:
     static int transportFlights(const Game& g, int cid, int pid, std::vector<odair::Flight>& out);
     /// Journal 534: (cid, province) -> the turn its monument was revived, so an
     /// idle can say how long the revive lasted. Erased when it is undone.
-    std::map<std::pair<int,int>,int> m_monRevivedAt;
+    // cid -> (province -> turn revived). Per country so a simultaneous
+    // decision edits only its own country's map (each made up front).
+    std::map<int, std::map<int,int>> m_monRevivedAt;
     /// Dwell of every undone revival, in turns. Instrument only.
     static std::vector<int> s_reviveDwell;
     static std::atomic<long long> s_monumentsUpgraded;
@@ -353,7 +357,7 @@ public:
     static std::atomic<long long> s_recruitMunClamped;
     static std::atomic<long long> s_pacCooldownRefused;
     static std::map<std::pair<int,int>, int> s_warOpen;   ///< pair -> turn it opened
-    static long long s_warsStarted, s_warsEnded, s_warLenSum, s_warOpenSum, s_warTurns;
+    static std::atomic<long long> s_warsStarted, s_warsEnded, s_warLenSum, s_warOpenSum, s_warTurns;
     /// Backlog item 105, journal 448: what a war ACHIEVES, not just how long it
     /// lasts. Province counts for both sides at the moment a war opens, so the
     /// census can report net change when it closes -- the war slot is the only
@@ -366,7 +370,7 @@ public:
     /// width-makes-numbers-irrelevant), so a repeat is a spent turn that cannot
     /// change the position. Keyed (fromPid, toPid) -> {times ordered, last turn}.
     static std::map<std::pair<int,int>, std::pair<int,int>> s_reatkSeen;
-    static long long s_reatkOrders, s_reatkRepeats, s_reatkConsecutive;
+    static std::atomic<long long> s_reatkOrders, s_reatkRepeats, s_reatkConsecutive;
     /// Journal 516 / backlog 139 step 1: THE JOIN. The issue site cannot tell a
     /// deterministic re-loss from genuine pressure, because only the resolver
     /// knows how the last assault went. Keyed (attackerCid, dstPid) -> {turn,
@@ -375,22 +379,22 @@ public:
     /// province fail" is the question the step-2 rule would ask, and because
     /// the resolver does not know fromPid.
     static std::map<std::pair<int,int>, std::pair<int,bool>> s_reatkOutcome;
-    static long long s_reatkAfterRepulse, s_reatkAfterCarry, s_reatkAfterUnknown;
-    static long long s_reatkAssaults, s_reatkAssaultsRepulsed, s_reatkAssaultsDefended;
+    static std::atomic<long long> s_reatkAfterRepulse, s_reatkAfterCarry, s_reatkAfterUnknown;
+    static std::atomic<long long> s_reatkAssaults, s_reatkAssaultsRepulsed, s_reatkAssaultsDefended;
     /// Backlog 208: re-orders the repulse condition handed back to the AI.
-    static long long s_reatkKeptAfterWin;
+    static std::atomic<long long> s_reatkKeptAfterWin;
     /// Journal 450: last turn and garrison ratio per pair, for the cooldown.
     static std::map<std::pair<int,int>, std::pair<int,float>> s_reatkRatio;
-    static long long s_reatkSuppressed;
+    static std::atomic<long long> s_reatkSuppressed;
     /// Journal 456: is ATTACK_ORDERS_PER_TURN ever reached? Counted under
     /// OD_ATTACK_CAP_PROBE; a limit nobody reaches cannot be raised usefully.
-    static long long s_atkCapHit, s_atkTurns, s_atkIssuedSum;
-    static long long s_atkIssuedHist[9];
+    static std::atomic<long long> s_atkCapHit, s_atkTurns, s_atkIssuedSum;
+    static std::atomic<long long> s_atkIssuedHist[9];
     static void dumpAttackCap();
     static int s_reatkMax;
     static void dumpReattack();
     static std::vector<int> s_warTransfers;   ///< |net province change|, per war
-    static long long s_warStalemates, s_warEliminations;
+    static std::atomic<long long> s_warStalemates, s_warEliminations;
     std::unordered_map<int,int> m_lastNavalBuy;   ///< cid -> turn of last hull/port
     std::unordered_map<int,int> m_lastIndustryBuy;///< cid -> turn of last industry level
     // Politics: 0 hold, 1 enact policy, 2 pac up, 3 pac down, 4 cancel policy,
@@ -2542,6 +2546,23 @@ public:
     // refused when applied. Read-only while decisions run. No RNG.
     void beginWarClaims(const std::vector<int>& order);
     void endWarClaims() { m_claimIndex.clear(); m_claimsOn.clear(); }
+    // Simultaneous decisions draw from a stream of their own per country,
+    // seeded from one draw of L().rng and the country's id, so a country's picks
+    // do not depend on which countries decided before it. L().rng itself is put
+    // back afterwards, advanced by that one draw. See Game::decideSimultaneously.
+    void beginSimulDecisions();
+    void seedSimulDecision(int cid);
+    // One simultaneous decision on a worker thread: a private DecisionLocal
+    // (a copy of the main thread's, so it starts where a sequential decision
+    // would), seeded for `cid`, then takeTurn. Between beginSimulDecisions and
+    // endSimulDecisions only.
+    void prepareSimulDecisions(const std::vector<int>& cids);
+    // Whether a decision this turn can feed learning: self-play training, or
+    // "AI Learning" in a game with a writable model. Simultaneous decisions
+    // go on threads only when it cannot.
+    bool learnsThisTurn() const;
+    void decideOnWorker(int cid, sim::OrderSink& orders);
+    void endSimulDecisions();
     // The stated goal for a declaration redirected to another target at apply
     // time (sim::WarFallback). Draws from the RNG, like the original choice.
     int restateWarGoal(int selfCid, int defenderCid) {
@@ -2849,7 +2870,7 @@ public:
     /// different friend than raw army would have. Public because the eval
     /// prints it: an unchanged OUTCOME cannot distinguish "no reordering"
     /// from "not running" -- see the saturated predictAcceptance head.
-    static long long s_callPickDecisions, s_callPickReorders;
+    static std::atomic<long long> s_callPickDecisions, s_callPickReorders;
 
     static int s_exploitVariant;
     /**
@@ -3423,7 +3444,143 @@ public:
          */
         long long thinkMicros = 0;
         long long thinkCalls  = 0;
+
+        // Every field is a sum, so one decision's counts fold into the cohort's
+        // by adding (see DecisionLocal::stats). A new field must be added here:
+        // the static_assert below the struct stops a build that forgot.
+        template <class T> static void addField(T& a, const T& b) { a += b; }
+        template <class T, size_t N> static void addField(T (&a)[N], const T (&b)[N]) {
+            for (size_t i = 0; i < N; ++i) addField(a[i], b[i]);
+        }
+        void add(const TrainStats& o) {
+            addField(bcSamples, o.bcSamples);
+            addField(bcAgreed, o.bcAgreed);
+            addField(warsDeclared, o.warsDeclared);
+            addField(ceasefiresOffered, o.ceasefiresOffered);
+            addField(pactsProposed, o.pactsProposed);
+            addField(researchCompleted, o.researchCompleted);
+            addField(tradesOffered, o.tradesOffered);
+            addField(tradesAccepted, o.tradesAccepted);
+            addField(tradesRefused, o.tradesRefused);
+            addField(embarks, o.embarks);
+            addField(landings, o.landings);
+            addField(unloadsHome, o.unloadsHome);
+            addField(shipsScrapped, o.shipsScrapped);
+            addField(destroyersBuilt, o.destroyersBuilt);
+            addField(carriersBuilt, o.carriersBuilt);
+            addField(callsIssued, o.callsIssued);
+            addField(callsAnswered, o.callsAnswered);
+            addField(callsRefused, o.callsRefused);
+            addField(stagingMoves, o.stagingMoves);
+            addField(diploRequests, o.diploRequests);
+            addField(diploAccepted, o.diploAccepted);
+            addField(diploAskedOf, o.diploAskedOf);
+            addField(diploSaidYes, o.diploSaidYes);
+            addField(diploAskedFromStronger, o.diploAskedFromStronger);
+            addField(diploYesToStronger, o.diploYesToStronger);
+            addField(cfAsked, o.cfAsked);
+            addField(cfYes, o.cfYes);
+            addField(tradeRuleAccepts, o.tradeRuleAccepts);
+            addField(tradeRuleRefusals, o.tradeRuleRefusals);
+            addField(ceasefireRuleAccepts, o.ceasefireRuleAccepts);
+            addField(ceasefireRuleRefusals, o.ceasefireRuleRefusals);
+            addField(boatsParkedOutOfRange, o.boatsParkedOutOfRange);
+            addField(boatsSailing, o.boatsSailing);
+            addField(diploReachedNet, o.diploReachedNet);
+            addField(diploEntropySum, o.diploEntropySum);
+            addField(diploEntropyN, o.diploEntropyN);
+            addField(refusalsSilent, o.refusalsSilent);
+            addField(refusalsTrue, o.refusalsTrue);
+            addField(refusalsLied, o.refusalsLied);
+            addField(refusalsCaught, o.refusalsCaught);
+            addField(refusalsHeard, o.refusalsHeard);
+            addField(refusalsHeardFalse, o.refusalsHeardFalse);
+            addField(warGoalSilent, o.warGoalSilent);
+            addField(warGoalTrue, o.warGoalTrue);
+            addField(warGoalPretext, o.warGoalPretext);
+            addField(warGoalCaught, o.warGoalCaught);
+            addField(ceasefireProvsAsked, o.ceasefireProvsAsked);
+            addField(ceasefireClaimedAsked, o.ceasefireClaimedAsked);
+            addField(ceasefireHeldClaim, o.ceasefireHeldClaim);
+            addField(stanceHeld, o.stanceHeld);
+            addField(provTakenFromCountry, o.provTakenFromCountry);
+            addField(provTakenInBattle, o.provTakenInBattle);
+            addField(provWalkedInto, o.provWalkedInto);
+            addField(provTakenFromRebel, o.provTakenFromRebel);
+            addField(provLostToCountry, o.provLostToCountry);
+            addField(provLostToRebel, o.provLostToRebel);
+            addField(provByTreaty, o.provByTreaty);
+            addField(provCededByTreaty, o.provCededByTreaty);
+            addField(calmingPolicies, o.calmingPolicies);
+            addField(minorityConciliations, o.minorityConciliations);
+            addField(minorityRepressions, o.minorityRepressions);
+            addField(bankruptTurns, o.bankruptTurns);
+            addField(austerityCuts, o.austerityCuts);
+            addField(warOffered, o.warOffered);
+            addField(warChosen, o.warChosen);
+            addField(warProbMass, o.warProbMass);
+            addField(warProbN, o.warProbN);
+            addField(warDecisions, o.warDecisions);
+            addField(warAdvSum, o.warAdvSum);
+            addField(warAdvN, o.warAdvN);
+            addField(diploAdvSum, o.diploAdvSum);
+            addField(diploAdvN, o.diploAdvN);
+            addField(warImmSum, o.warImmSum);
+            addField(warBootSum, o.warBootSum);
+            addField(warBaseSum, o.warBaseSum);
+            addField(econOffered, o.econOffered);
+            addField(econChosen, o.econChosen);
+            addField(econCashBlocked, o.econCashBlocked);
+            addField(econProbMass, o.econProbMass);
+            addField(econProbN, o.econProbN);
+            addField(econDecisions, o.econDecisions);
+            addField(purseTreasury, o.purseTreasury);
+            addField(purseGross, o.purseGross);
+            addField(purseNet, o.purseNet);
+            addField(purseUpkeep, o.purseUpkeep);
+            addField(purseTurns, o.purseTurns);
+            addField(purseNetNegative, o.purseNetNegative);
+            addField(purseBroke, o.purseBroke);
+            addField(spendEcon, o.spendEcon);
+            addField(spendPol, o.spendPol);
+            addField(spendWar, o.spendWar);
+            addField(spendNavy, o.spendNavy);
+            addField(cashAtWar, o.cashAtWar);
+            addField(spendTurns, o.spendTurns);
+            addField(warRich, o.warRich);
+            addField(warSpent, o.warSpent);
+            addField(upkeepPolicy, o.upkeepPolicy);
+            addField(upkeepMinority, o.upkeepMinority);
+            addField(upkeepPacify, o.upkeepPacify);
+            addField(expArmy, o.expArmy);
+            addField(expNavy, o.expNavy);
+            addField(expIndustry, o.expIndustry);
+            addField(expResearch, o.expResearch);
+            addField(pactTried, o.pactTried);
+            addField(pactNoTarget, o.pactNoTarget);
+            addField(noopChosen, o.noopChosen);
+            addField(polOffered, o.polOffered);
+            addField(polChosen, o.polChosen);
+            addField(navyOffered, o.navyOffered);
+            addField(navyChosen, o.navyChosen);
+            addField(researchStalls, o.researchStalls);
+            addField(researchPicked, o.researchPicked);
+            addField(researchArmed, o.researchArmed);
+            addField(researchNothingLeft, o.researchNothingLeft);
+            addField(researchFundedTurns, o.researchFundedTurns);
+            addField(turnsAtWar, o.turnsAtWar);
+            addField(attackIssued, o.attackIssued);
+            addField(attackSteered, o.attackSteered);
+            addField(attackNoTarget, o.attackNoTarget);
+            addField(attackPending, o.attackPending);
+            addField(attacksRepulsed, o.attacksRepulsed);
+            addField(troopsLostAttacking, o.troopsLostAttacking);
+            addField(thinkMicros, o.thinkMicros);
+            addField(thinkCalls, o.thinkCalls);
+        }
     };
+    static_assert(sizeof(TrainStats) == 3376,
+                  "TrainStats changed: add the new field to TrainStats::add, then update this size");
     const TrainStats& trainStats() const { return m_trainStats; }
     /**
      * Mean and worst political distance across every live real country.
@@ -4634,7 +4791,6 @@ private:
     //   * Game::orderWithdraw (validates the battle is ours);
     //   * every READ of the queues -- the executors' dedup scans and the
     //     features. Those are why a deferring sink is not behaviour-neutral yet.
-    sim::OrderSink* m_orderSink = nullptr;
     template <class T> void issueOrder(T&& order);
     /// Every diplomatic action the AI takes. Straight to
     /// Game::queueDiplomaticAction unless this decision buffers its orders;
@@ -4642,8 +4798,11 @@ private:
     /// action goes into the sink, to be checked again when it is applied.
     /// pileOnCap > 0 marks an opportunistic declaration, refused at apply
     /// time if its target is by then fighting that many countries.
+    /// closesDoor marks a proposal followed by diploCoolDown: in a
+    /// simultaneous turn the doors it closes are closed when it is applied.
     bool queueDiplomacy(PendingDiplomaticAction da, int pileOnCap = 0,
-                        std::vector<sim::WarFallback> fallbacks = {});
+                        std::vector<sim::WarFallback> fallbacks = {},
+                        bool closesDoor = false);
     /// The pile-on cap (OD_AI_PILEON_CAP, default 2; 0 = off).
     static int pileOnCap();
 
@@ -4655,18 +4814,27 @@ private:
     // they are the old loops. With a buffering one (OD_AI_BUFFERED_SINK, and
     // later parallel decisions) they are what stops an executor issuing the
     // same order twice because the first is not in the queue yet.
+    template <class T>
+    bool withdrawn(const T& x) const {
+        if constexpr (std::is_same_v<T, PendingShipMoveOrder>) {
+            const DecisionLocal& dl = L();
+            for (int s : dl.withdrawnShipMoves) if (s == x.shipIndex) return true;
+        }
+        (void)x;
+        return false;
+    }
     template <class T, class Pred>
     bool pendingAny(const std::vector<T>& queue, Pred&& pred) const {
-        for (const T& x : queue) if (pred(x)) return true;
-        if (const std::vector<sim::Order>* b = m_orderSink ? m_orderSink->buffered() : nullptr)
+        for (const T& x : queue) if (!withdrawn(x) && pred(x)) return true;
+        if (const std::vector<sim::Order>* b = L().orderSink ? L().orderSink->buffered() : nullptr)
             for (const sim::Order& o : *b)
                 if (const T* x = std::get_if<T>(&o)) if (pred(*x)) return true;
         return false;
     }
     template <class T, class Fn>
     void pendingEach(const std::vector<T>& queue, Fn&& fn) const {
-        for (const T& x : queue) fn(x);
-        if (const std::vector<sim::Order>* b = m_orderSink ? m_orderSink->buffered() : nullptr)
+        for (const T& x : queue) if (!withdrawn(x)) fn(x);
+        if (const std::vector<sim::Order>* b = L().orderSink ? L().orderSink->buffered() : nullptr)
             for (const sim::Order& o : *b)
                 if (const T* x = std::get_if<T>(&o)) fn(*x);
     }
@@ -4772,15 +4940,11 @@ private:
      */
     /** log pi of the last diplomatic answer, handed to the Experience below. */
     float m_lastDiploLogProb = 0.0f;
-    std::vector<std::vector<float>> m_pendingTargetCand;
-    int m_pendingTargetChosen = -1;
     std::unordered_map<int, int> m_claimIndex;               // claimant cid -> place in the order
     std::unordered_map<int, std::vector<int>> m_claimsOn;    // target cid -> claimant places
     int earlierClaims(int targetCid, int cid) const;
     /** Where to attack, scored the same way. See ATTACK_FEATURES. */
     NeuralNet m_attack;
-    std::vector<std::vector<float>> m_pendingAttackCand;
-    int m_pendingAttackChosen = -1;
     NeuralNet m_diplo;
     /**
      * The baseline the diplomacy head never had.
@@ -4800,9 +4964,92 @@ private:
      * answered 0, refused 181.
      */
     NeuralNet m_diploValue;
-    /// The mixture the last pickAction() drew from. See Experience::mixScale.
-    float m_lastMixScale = 1.0f, m_lastMixFloor = 0.0f;
-    std::mt19937 m_rng{1337}; // fixed seed: identical state -> identical picks
+    /**
+     * What one decision reads and writes as it runs and nothing else does:
+     * its random stream, where its orders go, and the per-country switches
+     * takeTurn sets at the start. The main thread has `m_local`. A worker
+     * thread deciding in a simultaneous turn points `t_local` at its own copy
+     * for that one decision, so two decisions never share one of these.
+     */
+    struct PopPick { int pid = 0, dst = 0, kind = 0; std::string group; };
+    struct DecisionLocal {
+        const AISystem* owner = nullptr;
+        std::mt19937 rng{1337}; // fixed seed: identical state -> identical picks
+        sim::OrderSink* orderSink = nullptr;
+        int pendingTargetChosen = -1;
+        /// The mixture the last pickAction() drew from. See Experience::mixScale.
+        float lastMixScale = 1.0f, lastMixFloor = 0.0f;
+        int simulDecider = -1;
+        bool leagueThisCountry = false;
+        bool randomThisCountry = false;
+        /** This country is playing the scripted rung. See s_scriptedControl. */
+        bool scriptedThisCountry = false;
+        // What this decision counted, per cohort (statsFor's three), added to
+        // the cohort's totals in country-id order when the turn's decisions end.
+        bool statsLocal = false;
+        TrainStats stats[3];
+        // Per-decision scratch that used to be members (see their old notes
+        // at the use sites): the relational candidates buildFeatures last saw,
+        // and the executor's "did nothing" flag.
+        std::vector<std::vector<float>> lastRelCand;
+        bool execNoop = false;
+        // The candidates the target and attack heads scored this decision,
+        // and which attack was chosen: kept for the experience record.
+        std::vector<std::vector<float>> pendingTargetCand;
+        std::vector<std::vector<float>> pendingAttackCand;
+        int pendingAttackChosen = -1;
+        bool declaredUnprovoked = false;   // this decision declared a war without a claim
+        // Ships whose carried-over voyage this decision withdrew. The shared
+        // queue is not edited until the decisions end; until then this
+        // decision's own reads of it skip these (pendingAny / pendingEach).
+        std::vector<int> withdrawnShipMoves;
+        // Ceasefire terms this decision offered, keyed "us|them". Game's map
+        // is everyone's; they reach it when the decisions end, in id order.
+        std::vector<std::pair<std::string, CeasefireTerms>> ceasefireTerms;
+        // popPick's answers for the deciding country, this decision only.
+        bool popPickSet = false;
+        std::array<PopPick, 4> popPicks{};
+        // What a simultaneous decision writes that others may read, held here
+        // and applied, in id order, when the turn's decisions end.
+        bool stanceSet = false;
+        std::pair<int, int> stance{-1, -1};
+        std::vector<Decision> log;
+        int decisions = 0;
+        double teacherCount[MOD_COUNT][MAX_MODULE_ACTIONS] = {};
+        double teacherTotal[MOD_COUNT] = {};
+    };
+    std::map<int, std::unique_ptr<DecisionLocal>> m_simulLocals;   // made before any thread starts
+    DecisionLocal m_local;
+    static thread_local DecisionLocal* t_local;
+    DecisionLocal& L() { return (t_local && t_local->owner == this) ? *t_local : m_local; }
+    const DecisionLocal& L() const { return (t_local && t_local->owner == this) ? *t_local : m_local; }
+    std::mt19937 m_simulSavedRng;     // L().rng while simultaneous decisions run
+    uint32_t m_simulRngBase = 0;
+    bool m_simulRngOn = false;
+    // Every country's features as the turn's decisions began, for the
+    // decisions of OTHER countries to read (predictAcceptance and the like):
+    // what a partner would answer must not depend on whether it has already
+    // decided this turn. The decider reads its own live. Not under fog, where
+    // what one country sees of another depends on who is looking.
+    std::unordered_map<int, std::vector<float>> m_simulFeatures;
+    // Every country's treasury as the simultaneous turn began. A decision
+    // spends its own treasury as it goes; another country's is read here, so
+    // what it sees does not depend on whether that country decided first.
+    std::unordered_map<int, double> m_simulTreasury;
+public:
+    // The treasury of `cid` as the deciding country should see it: the live
+    // value for itself (or outside a simultaneous turn), the turn-start value
+    // for anyone else.
+    // Takes the Country, not its treasury: the live field may be read only
+    // when it is the reader's own or no decision is running -- reading it to
+    // pass it in would be the very read the snapshot exists to avoid.
+    template <class CountryT>
+    double seenTreasury(int cid, const CountryT& c) const {
+        if (!m_simulRngOn || cid == L().simulDecider) return c.treasury;
+        auto it = m_simulTreasury.find(cid);
+        return it == m_simulTreasury.end() ? c.treasury : it->second;
+    }
+private:
     int m_turn = 0;
     int m_decisionsThisTurn = 0;
 
@@ -4901,13 +5148,28 @@ private:
         return it == m_diploCooldownUntil.end() || m_turn >= it->second;
     }
     void diploCoolDown(int sourceCid, int targetCid) {
-        m_diploCooldownUntil[diploKey(sourceCid, targetCid)] = m_turn + 25;
         m_diploNextTurn[sourceCid] = m_turn + 5;
-        // Four turns of quiet for whoever was just asked. Deliberately shorter
-        // than the proposer's own budget: this is meant to stop a queue
-        // forming at one country's door, not to stop the world from talking.
+        // In a simultaneous turn the doors close when the proposal is applied
+        // (diploCloseDoor, from OrderApplier), so no decision this turn reads
+        // a door another decision closed: they all see the turn's start.
+        if (!m_simulRngOn) diploCloseDoor(sourceCid, targetCid);
+    }
+public:   // OrderApplier closes and checks them at apply time
+    /// The two doors a proposal closes: the pair's (both directions, 25 turns)
+    /// and four turns of quiet for whoever was just asked. Deliberately shorter
+    /// than the proposer's own budget: this is meant to stop a queue forming
+    /// at one country's door, not to stop the world from talking.
+    void diploCloseDoor(int sourceCid, int targetCid) {
+        m_diploCooldownUntil[diploKey(sourceCid, targetCid)] = m_turn + 25;
         m_diploNextIncoming[targetCid] = m_turn + 4;
     }
+    /// Both doors open: what diploReady asks, less the proposer's own budget.
+    bool diploDoorOpen(int sourceCid, int targetCid) const {
+        if (!diploIncomingReady(targetCid)) return false;
+        auto it = m_diploCooldownUntil.find(diploKey(sourceCid, targetCid));
+        return it == m_diploCooldownUntil.end() || m_turn >= it->second;
+    }
+private:
     long long m_worldArmy = 0;
     long long m_worldProvinces = 0;
     double m_medianArmyPerProvince = 0.0;  // typical country, not the aggregate
@@ -5191,7 +5453,6 @@ private:
     mutable std::unordered_map<int, BombardSlot> m_bombardCache;
     mutable std::unordered_map<int, ShipScan> m_shipScanCache;
     /** Cleared before every exec call, set by didNothing. See noopChosen. */
-    bool m_execNoop = false;
     TrainStats m_trainStats;
     TrainStats m_randomStats;
     // Rebels belong to NEITHER cohort, and until they had somewhere of their
@@ -5260,7 +5521,6 @@ private:
     // takeTurn on the way back. execWar returns a label, not a verdict, and
     // threading one through every case for the benefit of one of them is worse
     // than a flag that lives for the length of a single call.
-    bool m_declaredUnprovoked = false;
 
     // Bounds on getMinorityAlignmentTrend, i.e. what the most conciliatory and
     // most repressive option sets are worth per turn. Fixed for a given set of
@@ -5311,12 +5571,19 @@ private:
     WorldSnapshot m_world;
     CoalitionState m_coalition;
     std::string m_loadError;   ///< see loadError()
-    std::vector<std::vector<float>> m_lastRelCand;
     /** cid -> (stance, turn it was chosen). Held for STANCE_WINDOW turns. */
     std::unordered_map<int, std::pair<int,int>> m_stance;
-    int stanceOf(int cid) const {
+    // The (stance, turn) in force for cid, or null. A simultaneous decision
+    // sees its own new pick; everyone else's as the turn began.
+    const std::pair<int, int>* stanceEntry(int cid) const {
+        const DecisionLocal& dl = L();
+        if (dl.statsLocal && dl.stanceSet && cid == dl.simulDecider) return &dl.stance;
         auto it = m_stance.find(cid);
-        return it == m_stance.end() ? -1 : it->second.first;
+        return it == m_stance.end() ? nullptr : &it->second;
+    }
+    int stanceOf(int cid) const {
+        const std::pair<int, int>* e = stanceEntry(cid);
+        return e ? e->first : -1;
     }
     void updateWorld();
     void backpropRelational(WorkerScratch& ws, const WorkItem& w);
@@ -5369,7 +5636,7 @@ private:
      * fact and throws the run away; this trains against it instead.
      *
      * No file is loaded — the league countries are marked scripted and play
-     * SCRIPT_BLITZ, so `m_leagueThisCountry` must stay FALSE for them or the
+     * SCRIPT_BLITZ, so `L().leagueThisCountry` must stay FALSE for them or the
      * turn would reach for league weights that were never read.
      */
     bool m_leagueIsExploiter = false;
@@ -5404,7 +5671,6 @@ private:
      */
     static bool s_leagueFix;
     std::unordered_set<int> m_leagueCids;
-    bool m_leagueThisCountry = false;
     /**
      * The diplomacy net of the frozen side, and whether we have one.
      *
@@ -5489,9 +5755,6 @@ private:
     bool loadLeagueOpponent();
     /** Choose which countries the frozen opponent plays, for a fresh map. */
     void assignLeagueCountries();
-    bool m_randomThisCountry = false;
-    /** This country is playing the scripted rung. See s_scriptedControl. */
-    bool m_scriptedThisCountry = false;
 
     // Research is player-only, so AI countries would report level-0 build caps
     // forever; these give them a baseline capability (research still raises it).
@@ -5952,7 +6215,6 @@ private:
     static constexpr int POP_ACTION_FIRST = 12;
     /** Masked off for a model whose politics head predates them; see loadModel. */
     bool m_popGated = false;
-    struct PopPick { int pid = 0, dst = 0, kind = 0; std::string group; };
     /** What politics action `action` (12-15) would do for `cid` this turn, if
      *  anything: kind 0 means nothing it may do. Cached for the turn. */
     PopPick popPick(int cid, int action);

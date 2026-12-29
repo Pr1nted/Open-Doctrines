@@ -25,10 +25,18 @@ struct OrderApplier {
     static bool applyDiplomacy(Game& g, const PendingDiplomaticAction& da, const Guard& gd) {
         static const bool trace = OD_ENV("OD_AI_ORDER_TRACE") != nullptr;
         const bool capped = gd.cap > 0 && g.countAttackers(gd.targetIso) >= gd.cap;
-        if (!capped && g.queueDiplomaticAction(da)) { noteQueued(g, da); return true; }
+        // A proposal whose door a proposal applied earlier this turn has closed.
+        const int dsrc = gd.door ? g.cidForIso(da.sourceIso) : -1;
+        const int dtgt = gd.door ? g.cidForIso(da.targetIso) : -1;
+        const bool shut = gd.door && g.m_ai && !g.m_ai->diploDoorOpen(dsrc, dtgt);
+        if (!capped && !shut && g.queueDiplomaticAction(da)) {
+            if (gd.door && g.m_ai) g.m_ai->diploCloseDoor(dsrc, dtgt);
+            noteQueued(g, da);
+            return true;
+        }
         if (trace) {
             printf("[ORD] refused %s %s->%s: %s;", da.action.c_str(), da.sourceIso.c_str(),
-                   da.targetIso.c_str(), capped ? "pile-on cap" : "channel or limit");
+                   da.targetIso.c_str(), capped ? "pile-on cap" : shut ? "door closed" : "channel or limit");
             for (const sim::WarFallback& f : gd.fallbacks)
                 printf(" else %s/%d(%d)", f.targetIso.c_str(), f.cap, g.countAttackers(f.targetIso));
             printf("\n");
@@ -79,6 +87,7 @@ namespace sim {
 void apply(Game& g, const Order& o) { OrderApplier::apply(g, o); }
 
 thread_local const OrderSink* t_decisionSink = nullptr;
+thread_local bool t_inSimulDecision = false;
 
 int BufferedOrderSink::flush(Game& g) {
     // Moved out first: an apply that re-entered the sink would otherwise

@@ -3368,8 +3368,8 @@ void Game::unloadGameData() {
     m_pendingArtilleryOrders.clear();
     m_researchNodes.clear();
     m_countryResearched.clear();
-    m_activePolicies.clear();
-    m_countryActivePolicyIndices.clear();
+    activePolicies().clear();
+    countryActivePolicyIndices().clear();
     m_ethnicPolicies.clear();
     m_ethnicPolicyCategories.clear();
     m_minorityAlignmentDrift.clear();

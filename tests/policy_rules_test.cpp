@@ -75,7 +75,7 @@ struct PolicyRules {
     }
 
     bool holds(const std::string& id) const {
-        for (const auto& ap : game.m_activePolicies)
+        for (const auto& ap : game.activePolicies())
             if (ap.countryId == cid && ap.policyId == id && ap.turnsRemaining >= 0)
                 return true;
         return false;
@@ -83,8 +83,8 @@ struct PolicyRules {
 
     /// Forget everything this country has enacted, so each case starts clean.
     void reset() {
-        game.m_activePolicies.clear();
-        game.m_countryActivePolicyIndices.clear();
+        game.activePolicies().clear();
+        game.countryActivePolicyIndices().clear();
     }
 
     /// Remove every gate EXCEPT the conflict, so a refusal can only mean one
@@ -251,7 +251,7 @@ struct PolicyRules {
             mine->minSoc  = -1000; mine->maxSoc  = 1000;
             mine->costPerTurn = 0;
             game.enactPolicy(cid, id, -1, "");
-            for (auto& ap : game.m_activePolicies)
+            for (auto& ap : game.activePolicies())
                 if (ap.policyId == id) ap.turnsRemaining = 0;   // in force
             const float total = game.getTotalEffect("industryCostPct", cid);
             check(total == indPct, "a held doctrine's lever reaches getTotalEffect");
@@ -408,7 +408,7 @@ struct PolicyRules {
             };
             const float before = income();
             game.enactPolicy(cid, ids[1], -1, "");
-            for (auto& ap : game.m_activePolicies)
+            for (auto& ap : game.activePolicies())
                 if (ap.policyId == ids[1]) ap.turnsRemaining = 0;   // in force
             const float after = income();
             check(after > before,
@@ -493,7 +493,7 @@ struct PolicyRules {
 
             makeAlwaysAffordable("secret_police");
             game.enactPolicy(rich, "secret_police", -1, "");
-            for (auto& ap : game.m_activePolicies)
+            for (auto& ap : game.activePolicies())
                 if (ap.policyId == "secret_police") ap.turnsRemaining = 0;
             const float after = bill();
 
@@ -546,9 +546,9 @@ struct PolicyRules {
         ap.policyId = "mass_mobilisation";
         ap.countryId = other;
         ap.turnsRemaining = 0;              // in force
-        game.m_activePolicies.push_back(ap);
-        game.m_countryActivePolicyIndices[other].push_back(
-            (int)game.m_activePolicies.size() - 1);
+        game.activePolicies().push_back(ap);
+        game.countryActivePolicyIndices()[other].push_back(
+            (int)game.activePolicies().size() - 1);
 
         const long long withDoctrine = game.recruitCap(pool, pid, other);
         if (capOn) {
@@ -911,8 +911,8 @@ struct PolicyRules {
         enacted.policyId = "literacy_campaign";
         enacted.countryId = cid;
         enacted.turnsRemaining = lit->implementationTurns;
-        game.m_activePolicies.push_back(enacted);
-        game.m_countryActivePolicyIndices[cid].push_back((int)game.m_activePolicies.size() - 1);
+        game.activePolicies().push_back(enacted);
+        game.countryActivePolicyIndices()[cid].push_back((int)game.activePolicies().size() - 1);
         int workedTurns = 0, billedTurns = 0, firstDead = -1;
         for (int turn = 0; turn < run + lit->implementationTurns + 4; ++turn) {
             game.applyPolicyEffects(cid);
@@ -1389,15 +1389,15 @@ struct PolicyRules {
         reset();
         makeAlwaysAffordable("professional_army");   // the gate under test is the save, not the budget
         game.enactPolicy(cid, "professional_army");
-        if (game.m_activePolicies.empty()) { check(false, "the fixture enacted one"); return; }
-        game.m_activePolicies[0].turnsRemaining = 0;
-        game.m_activePolicies[0].turnsHeld = 17;
+        if (game.activePolicies().empty()) { check(false, "the fixture enacted one"); return; }
+        game.activePolicies()[0].turnsRemaining = 0;
+        game.activePolicies()[0].turnsHeld = 17;
 
         const std::string saved = game.saveStateJson();
         game.loadStateJsonBody(saved);
 
         const ActivePolicy* back = nullptr;
-        for (const auto& ap : game.m_activePolicies)
+        for (const auto& ap : game.activePolicies())
             if (ap.countryId == cid && ap.policyId == "professional_army") back = &ap;
         check(back != nullptr, "the doctrine comes back");
         if (back) check(back->turnsHeld == 17, "and remembers how long it has been held");
@@ -1411,7 +1411,7 @@ struct PolicyRules {
             older.replace(at, 12, "\"turnsOld_\":");
         game.loadStateJsonBody(older);
         const ActivePolicy* old = nullptr;
-        for (const auto& ap : game.m_activePolicies)
+        for (const auto& ap : game.activePolicies())
             if (ap.countryId == cid && ap.policyId == "professional_army") old = &ap;
         check(old && old->turnsHeld == 0,
               "a save written before the rule existed starts at zero");
@@ -1800,7 +1800,7 @@ struct PolicyRules {
         // any doctrine allows keeps most of its output, because this is a
         // trade the player weighs and not a punishment for touching the dial.
         reset();
-        g.m_activePolicies.push_back({"wealth_tax", cid, 0});   // 50% ceiling
+        g.activePolicies().push_back({"wealth_tax", cid, 0});   // 50% ceiling
         g.setSpecTaxPct(cid, oil, 50.0f);
         settle();
         check(g.specTaxExtractMul(cid, "Oil") >= 0.5f,
@@ -1823,15 +1823,15 @@ struct PolicyRules {
         // Doctrine ceilings, read when the rate is read.
         g.setSpecTaxPct(cid, oil, 30.0f);
         settle();
-        g.m_activePolicies.push_back({"flat_tax", cid, 0});
+        g.activePolicies().push_back({"flat_tax", cid, 0});
         check(g.specTaxRoom(cid) == 0.0f, "Flat Tax leaves no room to tax a sector");
         check(g.specTaxRate(cid, oil) == 0.0f && fresh().specTax == 0.0f, "and a tax already set stops being charged");
         check(g.m_specTax.target(cid, oil) == 30.0f, "while the rate the player chose is kept");
         reset();
-        g.m_activePolicies.push_back({"wealth_tax", cid, 0});
+        g.activePolicies().push_back({"wealth_tax", cid, 0});
         check(g.specTaxRoom(cid) == 50.0f, "a Progressive Wealth Tax raises the ceiling to 50%");
         reset();
-        g.m_activePolicies.push_back({"privatization", cid, 0});
+        g.activePolicies().push_back({"privatization", cid, 0});
         check(g.specSubsidyRoom(cid) == 0.0f, "Privatisation leaves no room to subsidise");
         reset();
 

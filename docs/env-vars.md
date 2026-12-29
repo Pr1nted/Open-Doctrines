@@ -268,6 +268,9 @@ A/B switches from the AI loop (docs/ai/LOOP.md). Unset is the shipped AI; each o
 | `OD_AI_ORDER_TRACE` | `src/Game_TurnLogic.cpp` | Diagnostic: print every order each AI country issues, byte-encoded, in issue order (`[ORD]` lines) |
 | `OD_AI_SIMULTANEOUS` | `src/Game_TurnLogic.cpp` | Experimental: every country runs its economy and decides from the same world before any of it resolves; orders applied in id order (single-threaded groundwork for parallel decisions) |
 | `OD_AI_SIMUL_CLAIMS_OFF` | `src/Game_TurnLogic.cpp` | With `OD_AI_SIMULTANEOUS`: skip the claims board, so each country decides its war target blind of the others (A/B against the default) |
+| `OD_AI_SIMUL_ORDER` | `src/Game_TurnLogic.cpp` | With `OD_AI_SIMULTANEOUS`: `reverse` decides in the opposite order (orders still apply in the usual order). A run that differs from the forward one has decisions sharing state, which threads would race on |
+| `OD_AI_SIMUL_THREADS` | `src/Game_TurnLogic.cpp` | With `OD_AI_SIMULTANEOUS`: decide on N threads. **Development only.** ThreadSanitizer-clean on the runs so far and byte-identical to one thread, but population actions and a few other executors are not yet audited (see `docs/ai/REWORK_PLAN.md`, Toward threads). Ignored under fog, the surrogate advisor, learning, the probes a decision reads back (`OD_ACT_HIST`, the reattack and war-bar probes), and in the browser build |
+| `OD_AI_SIMUL_TIME` | `src/Game_TurnLogic.cpp` | With `OD_AI_SIMULTANEOUS`: print `[SIMTIME]` per turn -- milliseconds spent deciding (the part threads can split), deciders, threads |
 | `OD_AI_SPEARHEAD` | `src/ai/AISystem.cpp` | AI sends armour alone where it carries the attack, so it can exploit (default on; =0 off) |
 | `OD_AI_PACIFY_BAR` | `src/Game_Policies.cpp:5189` | move AI pacification unrest bar without rebuild |
 | `OD_AI_PACIFY_GROSS` | `src/Game_Policies.cpp:5209` | AI pays pacification from gross income (off until measured) |

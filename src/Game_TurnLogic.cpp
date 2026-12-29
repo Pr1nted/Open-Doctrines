@@ -1,4 +1,7 @@
 #include "map/RasterScale.h"
+#include <atomic>
+#include <mutex>
+#include <thread>
 #include <cstdlib>
 #include "util/OdEnv.h"
 #include "Game.h"
@@ -1243,16 +1246,17 @@ void Game::decideCountry(int countryId) {
                 }
                 const std::vector<sim::Order>* buffered() const override { return inner->buffered(); }
                 void issueGuarded(sim::Order o, const std::string& iso, int cap,
-                                  std::vector<sim::WarFallback> fallbacks = {}) override {
+                                  std::vector<sim::WarFallback> fallbacks = {},
+                                  bool door = false) override {
                     std::vector<uint8_t> bytes;
                     sim::encodeOrder(o, bytes);
                     printf("[ORD] cid=%d ", cid);
                     for (uint8_t b : bytes) printf("%02x", b);
-                    printf(" guard %s/%d", iso.c_str(), cap);
+                    printf(" guard %s/%d%s", iso.c_str(), cap, door ? " door" : "");
                     for (const sim::WarFallback& f : fallbacks)
                         printf(" else %s/%d", f.targetIso.c_str(), f.cap);
                     printf("\n");
-                    inner->issueGuarded(std::move(o), iso, cap, std::move(fallbacks));
+                    inner->issueGuarded(std::move(o), iso, cap, std::move(fallbacks), door);
                 }
                 void retract(bool (*pred)(const sim::Order&, int), int arg) override {
                     printf("[ORD] cid=%d retract %d\n", cid, arg);
@@ -1302,19 +1306,121 @@ void Game::decideSimultaneously(const std::vector<int>& cids) {
                 order.push_back(cid);
         m_ai->beginWarClaims(order);
     }
+    // Every economy first, so no decision sees some economies run and others
+    // not: what a country decides must not depend on where it sits in the list.
+    std::vector<int> deciders;
     for (int cid : cids) {
         if (!m_countries.getCountry(cid)) continue;
         if (cid <= 0 || cid == SPC_CID || cid == UNC_CID || cid == BLC_CID) continue;
         processEconomy(cid);
-        sim::BufferedOrderSink& orders = m_simulHold->sinks[cid];
-        if (m_ai && !humanHolds(cid)) {
+        m_simulHold->sinks[cid];   // a held (possibly empty) turn for phase B
+        deciders.push_back(cid);
+    }
+    // OD_AI_SIMUL_ORDER=reverse decides in the opposite order. Orders are
+    // applied in the same order either way, so a run that differs from the
+    // forward one has a decision reading something an earlier decision wrote
+    // -- exactly what would race once decisions run on threads.
+    static const char* simulOrder = OD_ENV("OD_AI_SIMUL_ORDER");
+    if (simulOrder && std::string(simulOrder) == "reverse")
+        std::reverse(deciders.begin(), deciders.end());
+    if (m_ai) m_ai->beginSimulDecisions();
+    // OD_AI_SIMUL_TIME: how long the decisions take, the part threads can split.
+    static const bool simulTime = OD_ENV("OD_AI_SIMUL_TIME") != nullptr;
+    const auto decideT0 = std::chrono::steady_clock::now();
+    // OD_AI_SIMUL_THREADS=N decides on N threads. Not under fog (the lens
+    // swaps a shared table per decision) or the surrogate advisor (it writes
+    // Game state per decision); those decide one at a time as before.
+    int threads = 1;
+#if !defined(OD_NO_THREADS) && !defined(__EMSCRIPTEN__)
+    static const int simulThreads = [] {
+        const char* e = OD_ENV("OD_AI_SIMUL_THREADS");
+        return e ? std::max(1, atoi(e)) : 1;
+    }();
+    // Nor while the AI learns: training reads a network's activations after
+    // the decision that left them, and a thread's own copy is gone by then.
+    // Nor under the probes whose tallies every decision writes and some
+    // decisions read back (OD_ACT_HIST and the opt-in diagnostics below).
+    static const bool probesOn = [] {
+        for (const char* v : {"OD_ACT_HIST", "OD_WAR_BAR_PROBE", "OD_REATTACK",
+                              "OD_REATTACK_COOLDOWN", "OD_REATTACK_REPULSE",
+                              "OD_AI_REL_STATS", "OD_F24", "OD_STANCE_DIAG"})
+            if (OD_ENV(v)) return true;
+        return false;
+    }();
+    if (m_ai && !fogOn() && !aiSurrogateEnabled() && !m_ai->learnsThisTurn() && !probesOn)
+        threads = simulThreads;
+#endif
+    std::vector<std::pair<int, sim::BufferedOrderSink*>> work;
+    for (int cid : deciders) {
+        if (!m_ai || humanHolds(cid)) continue;
+        work.emplace_back(cid, &m_simulHold->sinks[cid]);   // no insert after this
+    }
+    if (m_ai) {
+        std::vector<int> ids;
+        for (auto& w : work) ids.push_back(w.first);
+        m_ai->prepareSimulDecisions(ids);
+        // A decision that picks research writes these three through [cid].
+        // Every entry is made now, on this thread, with the value a missing
+        // one already stands for (-1 = none, 0, 0), so no decision inserts.
+        for (int cid : ids) {
+            if (!m_countryResearchActive.count(cid)) m_countryResearchActive[cid] = -1;
+            m_countryResearchInvested[cid];
+            m_countryResearchAllocation[cid];
+        }
+        prepareSimulGameState(ids);
+    }
+    // One thread or many, a decision runs the same way (decideOnWorker): its
+    // own DecisionLocal, its own counts. So N threads must match one exactly.
+    if (threads <= 1 || work.size() < 2) {
+        for (auto& [cid, orders] : work) {
             if (aiSurrogateEnabled()) computeSurrogateIntent(cid);
-            sim::t_decisionSink = &orders;
-            static_cast<AIPlayer*>(m_ai)->takeTurn(cid, orders);
+            sim::t_decisionSink = orders;
+            m_ai->decideOnWorker(cid, *orders);
             sim::t_decisionSink = nullptr;
         }
     }
-    if (m_ai) m_ai->endWarClaims();
+#if !defined(OD_NO_THREADS) && !defined(__EMSCRIPTEN__)
+    else {
+        std::atomic<size_t> next{0};
+        auto worker = [&] {
+            NeuralNet::setThreadPrivate(true);
+            for (size_t i; (i = next.fetch_add(1)) < work.size();) {
+                sim::t_decisionSink = work[i].second;
+                m_ai->decideOnWorker(work[i].first, *work[i].second);
+                sim::t_decisionSink = nullptr;
+            }
+            NeuralNet::setThreadPrivate(false);
+        };
+        std::vector<std::thread> pool;
+        const int n = std::min<int>(threads, (int)work.size());
+        for (int t = 1; t < n; ++t) pool.emplace_back(worker);
+        worker();   // the calling thread takes a share too
+        for (auto& th : pool) th.join();
+    }
+#endif
+    if (m_ai) { m_ai->endSimulDecisions(); m_ai->endWarClaims(); }
+    applySimulIncomeDrops();
+    applySimulPolicyViews();
+    applySimulCampaignViews();
+    finishSimulGameState();
+    if (simulTime)
+        printf("[SIMTIME] turn=%d decide_ms=%.1f deciders=%zu threads=%d\n", m_turnNumber,
+               std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - decideT0).count(),
+               deciders.size(), threads);
+    // OD_AI_ORDER_TRACE: every held order, by country id, whatever order they
+    // were decided in -- so a forward run and an OD_AI_SIMUL_ORDER=reverse run
+    // can be diffed to the first country whose decision moved.
+    if (OD_ENV("OD_AI_ORDER_TRACE")) {
+        for (const auto& [cid, orders] : m_simulHold->sinks) {   // std::map: id order
+            for (const sim::Order& o : *orders.buffered()) {
+                std::vector<uint8_t> bytes;
+                sim::encodeOrder(o, bytes);
+                printf("[SIMORD] turn=%d cid=%d ", m_turnNumber, cid);
+                for (uint8_t b : bytes) printf("%02x", b);
+                printf("\n");
+            }
+        }
+    }
 }
 
 void Game::processCountryTurn(int countryId) {
@@ -3111,16 +3217,16 @@ void Game::applyBankruptcyPenalties(int countryId, float shortfall,
     // it, at the cost of waiting out its implementation turns.
     int repealed = 0;
     if (remaining > 0.0f) {
-        auto apIt = m_countryActivePolicyIndices.find(countryId);
-        if (apIt != m_countryActivePolicyIndices.end()) {
+        auto apIt = countryActivePolicyIndices().find(countryId);
+        if (apIt != countryActivePolicyIndices().end()) {
             // (this turn's bill, activeIndex). The BILL, not the sticker price:
             // repealing a half-built doctrine frees only what it is costing
             // today, and counting the full price here would have the country
             // stop repealing while it was still overdrawn.
             std::vector<std::pair<float, int>> costly;
             for (int idx : apIt->second) {
-                if (idx < 0 || idx >= (int)m_activePolicies.size()) continue;
-                const ActivePolicy& ap = m_activePolicies[idx];
+                if (idx < 0 || idx >= (int)activePolicies().size()) continue;
+                const ActivePolicy& ap = activePolicies()[idx];
                 if (ap.countryId != countryId || ap.turnsRemaining == -1) continue;
                 for (const auto& p : m_allPolicies)
                     if (p.id == ap.policyId) {
@@ -3752,20 +3858,111 @@ void Game::traceDisband(const char* origin, int pid, int count, int countryId) c
 // badly" from one turn's evidence, so opening is the only choice anyone
 // makes and closing is arithmetic.
 
+thread_local Game::SimCampaignView* Game::t_campaignView = nullptr;
+
+void Game::prepareSimulGameState(const std::vector<int>& deciders) {
+    (void)titularGroupOf(0);   // the per-turn titular-group table, built here once
+    for (size_t pid = 1; pid < m_provinceBounds.size(); ++pid) {
+        if (isProvinceCoastal((int)pid)) (void)portAnchor((int)pid);
+    }
+    m_simulAddedNationalised.clear();
+    m_simulAddedEthnic.clear();
+    for (int cid : deciders) {
+        if (!m_nationalised.count(cid)) { m_nationalised[cid]; m_simulAddedNationalised.push_back(cid); }
+        if (!m_ethnicPolicies.count(cid)) { m_ethnicPolicies[cid]; m_simulAddedEthnic.push_back(cid); }
+    }
+}
+
+void Game::finishSimulGameState() {
+    for (int cid : m_simulAddedNationalised) {
+        auto it = m_nationalised.find(cid);
+        if (it != m_nationalised.end() && it->second.empty()) m_nationalised.erase(it);
+    }
+    for (int cid : m_simulAddedEthnic) {
+        auto it = m_ethnicPolicies.find(cid);
+        if (it != m_ethnicPolicies.end() && it->second.empty()) m_ethnicPolicies.erase(it);
+    }
+    m_simulAddedNationalised.clear();
+    m_simulAddedEthnic.clear();
+}
+
+// The list a question about countryId's campaigns is answered from: the
+// decision's own copy when it is the decider asking about itself, else the
+// shared list. Every reader below filters on countryId, so the two agree on
+// everything except what this decision changed.
+const std::vector<Game::Campaign>* Game::campaignsFor(int countryId,
+                                                      const std::vector<int>** origin) const {
+    const SimCampaignView* v = t_campaignView;
+    if (v && v->owner == this && v->cid == countryId) {
+        if (origin) *origin = &v->origin;
+        return &v->own;
+    }
+    if (origin) *origin = nullptr;
+    return &m_campaigns;
+}
+
+Game::SimCampaignView* Game::campaignViewForWrite(int countryId) {
+    if (!sim::t_inSimulDecision) return nullptr;
+    SimCampaignView* v = t_campaignView;
+    if (v && v->owner == this && v->cid == countryId) return v;
+    if (v && v->owner == this) return nullptr;   // not the decider's own: never happens
+    static std::mutex mu;
+    std::unique_ptr<SimCampaignView> nv(new SimCampaignView);
+    nv->owner = this;
+    nv->cid = countryId;
+    for (size_t i = 0; i < m_campaigns.size(); ++i)
+        if (m_campaigns[i].countryId == countryId) {
+            nv->own.push_back(m_campaigns[i]);
+            nv->origin.push_back((int)i);
+        }
+    SimCampaignView* raw = nv.get();
+    {
+        std::lock_guard<std::mutex> lk(mu);
+        m_simulCampaignViews[countryId] = std::move(nv);
+    }
+    t_campaignView = raw;
+    return raw;
+}
+
+// After the decisions: closed rows leave the shared list where they stood,
+// opened ones are appended in id order -- what a sequential pass leaves.
+void Game::applySimulCampaignViews() {
+    t_campaignView = nullptr;
+    if (m_simulCampaignViews.empty()) return;
+    std::vector<char> drop(m_campaigns.size(), 0);
+    std::vector<Campaign> opened;
+    for (auto& [cid, v] : m_simulCampaignViews) {           // std::map: id order
+        std::vector<char> kept(m_campaigns.size(), 0);
+        for (size_t k = 0; k < v->own.size(); ++k)
+            if (v->origin[k] >= 0) kept[(size_t)v->origin[k]] = 1;
+        for (size_t i = 0; i < m_campaigns.size(); ++i)
+            if (m_campaigns[i].countryId == cid && !kept[i]) drop[i] = 1;
+        for (size_t k = 0; k < v->own.size(); ++k)
+            if (v->origin[k] < 0) opened.push_back(v->own[k]);
+    }
+    std::vector<Campaign> out;
+    out.reserve(m_campaigns.size() + opened.size());
+    for (size_t i = 0; i < m_campaigns.size(); ++i)
+        if (!drop[i]) out.push_back(m_campaigns[i]);
+    for (auto& c : opened) out.push_back(c);
+    m_campaigns = std::move(out);
+    m_simulCampaignViews.clear();
+}
+
 const Game::Campaign* Game::campaignAt(int countryId, int targetProvince) const {
-    for (const auto& c : m_campaigns)
+    for (const auto& c : *campaignsFor(countryId))
         if (c.countryId == countryId && c.targetProvince == targetProvince) return &c;
     return nullptr;
 }
 
 const Game::Campaign* Game::campaignAgainst(int countryId, int enemyCid) const {
-    for (const auto& c : m_campaigns)
+    for (const auto& c : *campaignsFor(countryId))
         if (c.countryId == countryId && c.targetCountry == enemyCid) return &c;
     return nullptr;
 }
 
 const Game::Campaign* Game::campaignOf(int countryId) const {
-    for (const auto& c : m_campaigns)
+    for (const auto& c : *campaignsFor(countryId))
         if (c.countryId == countryId) return &c;
     return nullptr;
 }
@@ -3793,20 +3990,27 @@ bool Game::openCampaign(const Campaign& c) {
                                  ? atoi(OD_ENV("OD_BIG_PROVINCES")) : 0;
         static const int maxOpen = OD_ENV("OD_CAMPAIGN_MAX")
                                  ? atoi(OD_ENV("OD_CAMPAIGN_MAX")) : 1;
+        const std::vector<Campaign>& mine = *campaignsFor(c.countryId);
         if (bigProv > 0 && (int)provincesOf(c.countryId).size() < bigProv) {
             int openNow = 0;
-            for (const auto& x : m_campaigns) if (x.countryId == c.countryId) ++openNow;
+            for (const auto& x : mine) if (x.countryId == c.countryId) ++openNow;
             if (openNow >= 1) return false;
         }
         int open = 0;
-        for (const auto& x : m_campaigns) if (x.countryId == c.countryId) ++open;
+        for (const auto& x : mine) if (x.countryId == c.countryId) ++open;
         if (open >= std::max(1, maxOpen)) return false;
         // A second campaign against the same country is not a second war.
-        for (const auto& x : m_campaigns)
+        for (const auto& x : mine)
             if (x.countryId == c.countryId && x.targetCountry == c.targetCountry) return false;
     }
-    m_campaigns.push_back(c);
-    m_campaigns.back().startedTurn = m_turnNumber;
+    if (SimCampaignView* v = campaignViewForWrite(c.countryId)) {
+        v->own.push_back(c);
+        v->own.back().startedTurn = m_turnNumber;
+        v->origin.push_back(-1);
+    } else {
+        m_campaigns.push_back(c);
+        m_campaigns.back().startedTurn = m_turnNumber;
+    }
     if (OD_ENV("OD_CAMPAIGN_TRACE"))
         fprintf(stderr, "[CAMPAIGN] turn %d cid=%d OPEN vs=%d first=%d staging=%d men=%lld deadline=%d\n",
                 m_turnNumber, c.countryId, c.targetCountry, c.targetProvince, c.stagingProvince,
@@ -3815,6 +4019,20 @@ bool Game::openCampaign(const Campaign& c) {
 }
 
 bool Game::closeCampaign(int countryId, const char* why) {
+    if (SimCampaignView* v = campaignViewForWrite(countryId)) {
+        for (size_t i = 0; i < v->own.size(); ++i) {
+            if (v->own[i].countryId != countryId) continue;
+            if (OD_ENV("OD_CAMPAIGN_TRACE"))
+                fprintf(stderr, "[CAMPAIGN] turn %d cid=%d CLOSE vs=%d after %d turns (%s, took %d)\n",
+                        m_turnNumber, countryId, v->own[i].targetCountry,
+                        m_turnNumber - v->own[i].startedTurn, why ? why : "asked",
+                        v->own[i].provincesTaken);
+            v->own.erase(v->own.begin() + i);
+            v->origin.erase(v->origin.begin() + i);
+            return true;
+        }
+        return false;
+    }
     for (size_t i = 0; i < m_campaigns.size(); ++i) {
         if (m_campaigns[i].countryId != countryId) continue;
         if (OD_ENV("OD_CAMPAIGN_TRACE"))
@@ -9414,7 +9632,7 @@ void Game::processPopulation() {
     // policies -- an entry never read, because a destination of the source's
     // own country is rejected before the boost is looked up.
     std::unordered_map<int, float> immigBoostByCountry;
-    for (auto& ap : m_activePolicies) {
+    for (auto& ap : activePolicies()) {
         for (auto& p : m_allPolicies) {
             if (p.id == ap.policyId && p.effect.immigrationBoost > 0) {
                 immigBoostByCountry[ap.countryId] += p.effect.immigrationBoost;

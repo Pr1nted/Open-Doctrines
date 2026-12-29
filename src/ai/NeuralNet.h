@@ -50,11 +50,11 @@ public:
     // debugRowSqNorm(o): squared L2 of output o's weight row (caller sqrts),
     //   to tell a weight-collapsed row (≈0) from a live one.
     const std::vector<float>& debugLastOutput() const {
-        return m_acts.empty() ? m_empty : m_acts.back();
+        return inf().acts.empty() ? m_empty : inf().acts.back();
     }
     // Activations of every layer from the most recent forward() (index 0 is the
     // input copy, back() is the output), to locate where a trunk saturates.
-    const std::vector<std::vector<float>>& debugActs() const { return m_acts; }
+    const std::vector<std::vector<float>>& debugActs() const { return inf().acts; }
     // OD_TRUNK_RESCALE: divide every layer's weights and biases by k, shrinking
     // each layer's pre-activations so tanh units leave saturation. Mutates the
     // in-memory net only (the on-disk model is untouched). Adam moments are
@@ -105,7 +105,7 @@ public:
      * that, which is why the Accelerate path below declines to split -- BLAS
      * chooses its own summation order (see the note in forward()).
      *
-     * m_acts[0] is still filled with the whole input, because backprop reads it.
+     * inf().acts[0] is still filled with the whole input, because backprop reads it.
      */
     void primePrefix(const std::vector<float>& prefix);
     const std::vector<float>& forwardSuffix(const std::vector<float>& suffix);
@@ -391,14 +391,14 @@ public:
     bool valid() const { return m_sizes.size() >= 2; }
 
     // Introspection for the AI debug overlay.
-    const std::vector<float>& lastOutput() const { return m_acts.empty() ? m_empty : m_acts.back(); }
+    const std::vector<float>& lastOutput() const { return inf().acts.empty() ? m_empty : inf().acts.back(); }
     uint64_t updateCount() const { return m_updates; }
 
     // Activation snapshot/restore: lets a caller run forward() once, stash the
     // activations, and later apply policyGradientUpdate() WITHOUT re-running
     // the forward pass (the update only needs the cached activations).
-    void snapshotActs(std::vector<std::vector<float>>& out) const { out = m_acts; }
-    void restoreActs(std::vector<std::vector<float>>&& in) { m_acts = std::move(in); }
+    void snapshotActs(std::vector<std::vector<float>>& out) const { out = inf().acts; }
+    void restoreActs(std::vector<std::vector<float>>&& in) { inf().acts = std::move(in); }
 
     // ── Helpers used by the AI system ──
     static void softmax(const std::vector<float>& logits, float temperature,
@@ -420,11 +420,31 @@ private:
 
     std::vector<int> m_sizes;
     std::vector<Layer> m_layers;
-    std::vector<std::vector<float>> m_acts;   // activations per layer (incl. input copy)
-    // The shared slice and layer one's partial sums for it. See primePrefix.
-    std::vector<float> m_prefix;
-    std::vector<float> m_prefixPartial;
-    int m_prefixLen = 0;
+    // What one forward pass leaves behind: the activations (backprop and
+    // lastOutput() read them) and the primed prefix. A thread deciding in a
+    // simultaneous turn has its own copy (see setThreadPrivate), so two
+    // decisions on two threads never write the same one.
+public:
+    struct InferState {
+        std::vector<std::vector<float>> acts;   // activations per layer (incl. input copy)
+        // The shared slice and layer one's partial sums for it. See primePrefix.
+        std::vector<float> prefix;
+        std::vector<float> prefixPartial;
+        int prefixLen = 0;
+    };
+private:
+    InferState m_inf;
+    static thread_local bool t_private;
+    InferState& privateInf() const;
+    InferState& inf() { return t_private ? privateInf() : m_inf; }
+    const InferState& inf() const { return t_private ? privateInf() : m_inf; }
+public:
+    // On: this thread's forward passes use its own InferState per network,
+    // copied from the shared one on first use. Off: back to the shared one, and
+    // this thread's copies are dropped (a model reloaded at the same address
+    // must not find a copy shaped for the old one).
+    static void setThreadPrivate(bool on);
+private:
     std::vector<std::vector<float>> m_grads;  // scratch for backprop
     std::vector<float> m_empty;
     uint64_t m_updates = 0;

@@ -361,7 +361,7 @@ struct OrderValidationTest {
             game.m_countryPacification[cid] = 0.03f;
             game.m_countryDisclosure[cid] = 1u;
             const int act = game.m_countryResearchActive.count(cid) ? game.m_countryResearchActive[cid] : -1;
-            const size_t policies = game.m_activePolicies.size();
+            const size_t policies = game.activePolicies().size();
             const size_t pending = game.m_pendingDiplomaticActions.size();
             const auto districts = game.m_districts[cid].size();
             const auto claims = game.m_claims[me].size();
@@ -373,7 +373,7 @@ struct OrderValidationTest {
             check((game.m_countryResearchActive.count(cid) ? game.m_countryResearchActive[cid] : -1) == act,
                   "and the research project");
             check(game.m_countryDisclosure[cid] == 1u, "and what the country publishes");
-            check(game.m_activePolicies.size() == policies &&
+            check(game.activePolicies().size() == policies &&
                   game.m_pendingDiplomaticActions.size() == pending &&
                   game.m_districts[cid].size() == districts && game.m_claims[me].size() == claims,
                   "and its doctrines, diplomacy, districts and claims");
@@ -478,7 +478,7 @@ struct OrderValidationTest {
                 // Repealed means marked: the row leaves the list at the turn's
                 // clean-up, which this fixture never runs.
                 bool live = false;
-                for (const ActivePolicy& ap : game.m_activePolicies)
+                for (const ActivePolicy& ap : game.activePolicies())
                     if (ap.countryId == cid && ap.policyId == open[0] && ap.turnsRemaining != -1) live = true;
                 check(!live, "and can be repealed");
             } else {

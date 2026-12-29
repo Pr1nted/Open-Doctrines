@@ -2633,7 +2633,7 @@ bool Game::runAIEvaluation(int numMaps, int turnsPerMap, unsigned int baseSeed,
            m_navBoatMovesArrived, m_navBoatMovesStuck);
     printf("[EVAL]   call picker: %lld decisions with a choice, %lld reordered by "
            "\"is the friend free\" (0 reorderings = the term is inert, not that it agrees)\n",
-           AISystem::s_callPickDecisions, AISystem::s_callPickReorders);
+           AISystem::s_callPickDecisions.load(), AISystem::s_callPickReorders.load());
     if (m_navEmbarkWrongSea || m_navGridLandDisagree)
         printf("[EVAL]   embarkation resolver: %lld hulls skipped on another sea, %lld nav-grid/land disagreements\n",
                m_navEmbarkWrongSea, m_navGridLandDisagree);

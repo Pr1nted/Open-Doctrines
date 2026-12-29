@@ -188,6 +188,112 @@ and the save round trip are unchanged.
      (land 43.74%, survival 71), simultaneous with claims 139 +/- 7 (land
      41.40%, survival 80). Inside the noise (~21 unpaired); the earlier
      135 +/- 11 was before diplomacy went through the sink.
+   - **Toward threads.** A decision that can run on a thread is one whose
+     orders do not depend on which decisions ran before it. Phase A now runs
+     every economy before any decision, and each country draws from its own
+     RNG stream (`AISystem::seedSimulDecision`: one draw of `m_rng`, mixed
+     with the id; `m_rng` is put back afterwards). `OD_AI_SIMUL_ORDER=reverse`
+     decides in the opposite order and applies in the usual one;
+     `OD_AI_ORDER_TRACE` dumps every held order by id (`[SIMORD]`), so the two
+     runs diff to the first country that moved. Seed 7: the first difference
+     is turn 0, NAP requests from cids 4, 6 and 7 naming other partners. The
+     partner is scored by `predictAcceptance` on the partner's own state, and
+     a partner that decided first has already written to it.
+   - That was not the features (snapshotting every country's features
+     before the decisions, `m_simulFeatures`, left it unchanged, though it
+     stays: threads need that read to be a copy). It was the diplomacy
+     doors: `diploCoolDown` closes the pair's cooldown (symmetric) and gives
+     the target four quiet turns, so the first proposer in the list shut the
+     door on everyone after it. In a simultaneous turn the doors now close
+     when the proposal is APPLIED (`diploCloseDoor`, from OrderApplier), every
+     decision reads them as the turn began, and a proposal whose door an
+     earlier one closed is refused at apply (`issueGuarded(..., door)`;
+     "door closed" under `OD_AI_ORDER_TRACE`). Seed 7, 4 turns: forward and
+     reverse held orders identical (2,172 each), 7 refused at apply. 100
+     turns x 2 maps: 3 lines differ, all ceasefire payments a few gold apart
+     -- a demand is a quarter of the other side's treasury, and the
+     treasury-moving executors below spend during the decision. Immediate
+     and buffered still match the baseline.
+   - **Forward equals reverse, exactly.** The ceasefire demand read the
+     other side's live treasury, which that side spends during its own
+     decision. It now reads `AISystem::seenTreasury`: the decider's own live,
+     everyone else's as the turn began (`m_simulTreasury`). Every direct
+     treasury write in `AISystem.cpp` is to the decider's own, so that was
+     the only cross read. Five seeds x 2 maps x 100 turns: forward and
+     reverse byte-identical; seed 11, 30 turns: all 20,166 held orders
+     identical. So a decision now depends only on the turn's start and its
+     own writes -- the rule threads need: **a decision writes only its own
+     country, and reads others as the turn began.**
+   - **What threads would buy.** `OD_AI_SIMUL_TIME`: deciding is 1.4 s of a
+     19 s eval run (43 countries, about 7%), and 64 ms a turn on 1939 (66
+     countries, roughly 15-20% of a turn without loading). Resolution stays
+     serial, so four threads save at most about an eighth of a turn.
+   - **Per-decision state (done).** `AISystem::DecisionLocal` holds what one
+     decision reads and writes and nothing else does: the RNG stream, the
+     order sink, the per-country switches, the relational candidates, the
+     no-op flag, and, held for the end of the phase, the stance pick, the
+     decision log, the teacher counts, the stance counters and a TrainStats
+     per cohort (`TrainStats::add`; a `static_assert` on its size stops a
+     new field being left out). `L()` is the main thread's copy or a
+     worker's. One thread or many, a simultaneous decision runs the same way
+     (`decideOnWorker`) and its writes land in id order, so one thread and N
+     must match exactly. Networks keep their activations and primed prefix
+     in a `NeuralNet::InferState`, private per thread while a worker decides.
+     `TextFormat` is per thread everywhere (`util/ThreadTextFormat.h`, shadowed
+     in `i18n/Text.h` like `DrawText`). The per-country caches, `m_pending`
+     and the three research maps get every decider's entry before any thread
+     starts (each with the value a missing entry already meant). The income
+     caches are per thread inside a decision, and a dropped snapshot reaches
+     the shared map afterwards (`Game::dropIncomeSnapshot`). The default
+     mode, the buffered mode and the one-thread simultaneous trace are all
+     unchanged by this.
+   - **Threads (`OD_AI_SIMUL_THREADS`, development only).** Built behind
+     the flag and run under a ThreadSanitizer build until it reported nothing
+     (3 maps x 10 turns, seed 520103, 4 threads). Measured: the decision
+     phase after turn 0 went 1,657 ms -> 702 ms over 60 turns (2.4x), and
+     the whole run 19.7 s -> 18.5-19.0 s, because deciding is that small a
+     share of a turn. Four threads produce the same 30-turn order trace as one, byte
+     for byte, and one produces the same as before threads existed. What it
+     took, by kind:
+     - **per-decision state** in `DecisionLocal` (stats, stance, log, teacher
+       counts, the pending target/attack candidates, `declaredUnprovoked`,
+       `popPick`'s answers, withdrawn ship voyages);
+     - **entries made up front** for every `[cid]` write into a shared map
+       (AISystem's per-country maps, research, nationalisation and ethnic
+       policy -- the last two taken out again if still empty, so saves do not
+       change), and lazily built caches filled before the threads start
+       (coastal provinces, port anchors, trend bounds, the median army);
+     - **atomic counters** for every `static long long` probe, a mutex for the
+       probe maps and sums; and threads refuse to start under the probes that
+       a decision also reads back (`OD_ACT_HIST`, the reattack and war-bar
+       probes);
+     - **copy-on-write for the two Game lists a decision appends to**:
+       `enactPolicy`/`cancelPolicy` (`Game::activePolicies()`, a decision's
+       own copy from its first write) and `openCampaign`/`closeCampaign`.
+       Each decision sees its own changes and everyone else's as the turn
+       began; the copies are merged in id order before phase B, which is the
+       layout a sequential pass leaves;
+     - other countries' treasuries read from the turn-start snapshot
+       (`seenTreasury`).
+     Still to do before it is more than a development flag: TSan over long
+     runs, monuments, population actions (`populationExchange` runs inside
+     a decision and moves people between TWO countries -- a cross-country
+     write TSan has not caught only because it is rare),
+     `payWarMaterials` and ships audited the same way, and a measured
+     speedup -- which can be an eighth of a turn at most (above).
+   - What the executors still write to `Game` directly, bypassing the sink
+     (`AISystem.cpp`, `AirBrain.cpp`): research choice and allocation,
+     pacification, `enactPolicy`/`cancelPolicy`, `setEthnicPolicyOption`,
+     monuments (build, upgrade, activate), `nationalise`, `issuePopAction`,
+     `populationExchange`, `payWarMaterials`, `openCampaign`, ceasefire terms,
+     `m_ships` and ship move orders. Each needs an `Order` (applied in phase
+     B, in id order) or a proof that no other decision reads it, before the
+     reverse run can match. Then threads also need: the per-decision members
+     (`m_scriptedThisCountry`, `m_leagueThisCountry`, `m_randomThisCountry`,
+     `m_pendingTargetChosen`, `m_orderSink`, `m_lastMixScale`, the fog lens's
+     swap of `m_stats`) moved into a per-decision context, the per-country
+     maps pre-sized so no insert rehashes under a reader, and about 260
+     function statics in `AISystem.cpp` made atomic, const or per-thread.
      `decide(const WorldView&, cid) -> vector<Order>` needs those reads gone,
      which needs `WorldState` (item 4). `Game::m_ai` is still an `AISystem*`
      for training, overlay and bench calls, and the diplomacy callers still

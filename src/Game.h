@@ -61,6 +61,8 @@
 #include "raymath.h"
 #include <deque>
 #include <set>
+#include <map>
+#include <memory>
 #include <random>
 #include <unordered_map>
 #include <unordered_set>
@@ -5065,8 +5067,47 @@ public:
 
     std::unordered_map<std::string, std::vector<std::string>> m_startingPolicies; // isoA3 -> [policyId]
 
-    std::vector<ActivePolicy> m_activePolicies;  // implementing + active
-    std::unordered_map<int, std::vector<int>> m_countryActivePolicyIndices; // countryId -> indices in m_activePolicies
+    // THE DOCTRINES HELD, implementing + active, and countryId -> indices
+    // into that list. Reached through activePolicies() and
+    // countryActivePolicyIndices(), never directly: inside a simultaneous
+    // decision that has enacted or repealed something they answer from the
+    // decision's own copy (see Game::policyViewForWrite), so the deciding
+    // country sees its own change and every other country, on any thread,
+    // reads the list as the turn began.
+    std::vector<ActivePolicy> m_activePoliciesStore;
+    std::unordered_map<int, std::vector<int>> m_policyIndicesStore;
+    struct SimPolicyView {
+        const Game* owner = nullptr;
+        int cid = -1;
+        size_t baseSize = 0;
+        std::vector<ActivePolicy> list;
+        std::unordered_map<int, std::vector<int>> indices;
+    };
+    static thread_local SimPolicyView* t_policyView;
+    std::map<int, std::unique_ptr<SimPolicyView>> m_simulPolicyViews;   // by cid
+    SimPolicyView* policyView() const {
+        return (t_policyView && t_policyView->owner == this) ? t_policyView : nullptr;
+    }
+public:
+    std::vector<ActivePolicy>& activePolicies() {
+        SimPolicyView* v = policyView(); return v ? v->list : m_activePoliciesStore;
+    }
+    const std::vector<ActivePolicy>& activePolicies() const {
+        const SimPolicyView* v = policyView(); return v ? v->list : m_activePoliciesStore;
+    }
+    std::unordered_map<int, std::vector<int>>& countryActivePolicyIndices() {
+        SimPolicyView* v = policyView(); return v ? v->indices : m_policyIndicesStore;
+    }
+    const std::unordered_map<int, std::vector<int>>& countryActivePolicyIndices() const {
+        const SimPolicyView* v = policyView(); return v ? v->indices : m_policyIndicesStore;
+    }
+    // Before a write inside a simultaneous decision: give the decision its
+    // own copy, once. A no-op outside one.
+    void policyViewForWrite(int cid);
+    // After the decisions: every copy's changes reach the shared list, in id
+    // order -- the layout a sequential pass would have made.
+    void applySimulPolicyViews();
+public:
 
     // Policy UI state
     int m_policyTab = 0;        // 0=Available, 1=Implementing, 2=Active, 3=Analysis
@@ -6473,6 +6514,31 @@ private:
         int roundsFought = 0;
     };
     std::vector<Campaign> m_campaigns;
+    // A simultaneous decision's own campaigns, once it has opened or closed
+    // one: the shared list is read by every decision, and every read is for
+    // one country's campaigns, so the decider's are answered from here and
+    // everyone else's from the list. `origin` is each row's index in the
+    // shared list, or -1 for one opened this decision.
+    struct SimCampaignView {
+        const Game* owner = nullptr;
+        int cid = -1;
+        std::vector<Campaign> own;
+        std::vector<int> origin;
+    };
+    static thread_local SimCampaignView* t_campaignView;
+    std::map<int, std::unique_ptr<SimCampaignView>> m_simulCampaignViews;   // by cid
+    const std::vector<Campaign>* campaignsFor(int countryId, const std::vector<int>** origin = nullptr) const;
+    SimCampaignView* campaignViewForWrite(int countryId);
+public:
+    void applySimulCampaignViews();
+    // Phase A setup: fill the lazily built map caches (coastal, port anchors)
+    // on this thread, and make the per-country entries a decision writes
+    // through [cid], so no decision inserts into a shared map. The entries made
+    // only for this are taken out again afterwards if still empty, so a save
+    // cannot tell the difference.
+    void prepareSimulGameState(const std::vector<int>& deciders);
+    void finishSimulGameState();
+    std::vector<int> m_simulAddedNationalised, m_simulAddedEthnic;
     /** Turns before a campaign may be closed for having spent its force.
      *  On the opening turn the staging garrison has just marched, so a
      *  working campaign and a dead one look identical. */
@@ -8107,6 +8173,7 @@ private:
     // Cached computeCountryIncome (recomputed when player country changes)
     mutable int m_lastIncomeCountryId = -1;
     mutable CountryIncomeSnapshot m_cachedIncome;
+    std::set<int> m_simulIncomeDrops;   // see dropIncomeSnapshot
 public:
     /**
      * DROP THE INCOME SNAPSHOT, because something just changed what it
@@ -8120,7 +8187,15 @@ public:
      * bills while being told eight times that it could afford the first.
      * See AISystem::runModule.
      */
-    void invalidateIncomeCache() const { m_lastIncomeCountryId = -1; }
+    void invalidateIncomeCache() const;
+    // Drop cid's turn snapshot in m_countryIncomeCache (its finances changed).
+    // Inside a simultaneous decision the drop is the deciding thread's own,
+    // and reaches the shared map when the decisions end (applySimulIncomeDrops).
+    void dropIncomeSnapshot(int cid);
+    // Phase A: a decision starts with no income of its own cached; afterwards
+    // the drops its decisions made reach the shared map, in id order.
+    void beginSimulIncome() const;
+    void applySimulIncomeDrops();
 private:
 
     // ─── Ceasefire / Peace negotiation state ───

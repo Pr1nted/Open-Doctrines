@@ -1,4 +1,5 @@
 #include "NeuralNet.h"
+#include <unordered_map>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -156,12 +157,31 @@ NeuralNet::NeuralNet(const std::vector<int>& layerSizes, uint32_t seed) {
         L.mb.assign(L.out, 0.0f);
         L.vb.assign(L.out, 0.0f);
     }
-    m_acts.resize(m_sizes.size());
+    inf().acts.resize(m_sizes.size());
     m_grads.resize(m_sizes.size());
     for (size_t i = 0; i < m_sizes.size(); ++i) {
-        m_acts[i].assign(m_sizes[i], 0.0f);
+        inf().acts[i].assign(m_sizes[i], 0.0f);
         m_grads[i].assign(m_sizes[i], 0.0f);
     }
+}
+
+thread_local bool NeuralNet::t_private = false;
+
+namespace {
+thread_local std::unordered_map<const NeuralNet*, NeuralNet::InferState>* t_privateInf = nullptr;
+}
+
+NeuralNet::InferState& NeuralNet::privateInf() const {
+    if (!t_privateInf) t_privateInf = new std::unordered_map<const NeuralNet*, InferState>();
+    auto it = t_privateInf->find(this);
+    if (it == t_privateInf->end() || it->second.acts.size() != m_inf.acts.size())
+        it = t_privateInf->insert_or_assign(this, m_inf).first;
+    return it->second;
+}
+
+void NeuralNet::setThreadPrivate(bool on) {
+    t_private = on;
+    if (!on && t_privateInf) { delete t_privateInf; t_privateInf = nullptr; }
 }
 
 const std::vector<float>& NeuralNet::forward(const std::vector<float>& in) {
@@ -169,11 +189,11 @@ const std::vector<float>& NeuralNet::forward(const std::vector<float>& in) {
         static std::vector<float> bad;
         return bad;
     }
-    m_acts[0] = in;
+    inf().acts[0] = in;
     for (size_t l = 0; l < m_layers.size(); ++l) {
         const Layer& L = m_layers[l];
-        const std::vector<float>& x = m_acts[l];
-        std::vector<float>& y = m_acts[l + 1];
+        const std::vector<float>& x = inf().acts[l];
+        std::vector<float>& y = inf().acts[l + 1];
         bool hidden = (l + 1 < m_layers.size()) || m_tanhOutput;
 #if defined(OD_USE_ACCELERATE) && !defined(OD_FORCE_SCALAR)
         // y = W*x + b. W is (out x in) row-major, so this is a plain sgemv with
@@ -206,22 +226,22 @@ const std::vector<float>& NeuralNet::forward(const std::vector<float>& in) {
         denseLayer(L.w.data(), L.b.data(), x.data(), y.data(), L.in, L.out, hidden); // hidden: tanh, output: linear
 #endif
     }
-    return m_acts.back();
+    return inf().acts.back();
 }
 
 void NeuralNet::primePrefix(const std::vector<float>& prefix) {
-    m_prefixLen = 0;
+    inf().prefixLen = 0;
     if (!valid() || m_layers.empty()) return;
     const Layer& L = m_layers[0];
     if ((int)prefix.size() >= L.in) return;      // nothing left for a suffix
-    m_prefix = prefix;
+    inf().prefix = prefix;
     // LANES partial sums per output, not one: the suffix continues each lane
     // where the prefix left it, see dotLanes. The bias joins at the fold.
-    m_prefixPartial.assign((size_t)L.out * LANES, 0.0f);
+    inf().prefixPartial.assign((size_t)L.out * LANES, 0.0f);
     const int p = (int)prefix.size();
     for (int o = 0; o < L.out; ++o)
-        dotLanes(&m_prefixPartial[(size_t)o * LANES], &L.w[(size_t)o * L.in], prefix.data(), 0, p);
-    m_prefixLen = p;
+        dotLanes(&inf().prefixPartial[(size_t)o * LANES], &L.w[(size_t)o * L.in], prefix.data(), 0, p);
+    inf().prefixLen = p;
 }
 
 const std::vector<float>& NeuralNet::forwardSuffix(const std::vector<float>& suffix) {
@@ -233,11 +253,11 @@ const std::vector<float>& NeuralNet::forwardSuffix(const std::vector<float>& suf
     // rather than returning an empty result -- which a caller reads as a score
     // of zero, so a width that changed somewhere else would quietly turn every
     // candidate into a tie instead of failing.
-    if (m_prefixLen <= 0 || m_prefixLen + (int)suffix.size() != L0.in) {
-        if (m_prefixLen <= 0) return bad;        // nothing to rebuild from
+    if (inf().prefixLen <= 0 || inf().prefixLen + (int)suffix.size() != L0.in) {
+        if (inf().prefixLen <= 0) return bad;        // nothing to rebuild from
         std::vector<float> whole;
-        whole.reserve(m_prefix.size() + suffix.size());
-        whole.insert(whole.end(), m_prefix.begin(), m_prefix.end());
+        whole.reserve(inf().prefix.size() + suffix.size());
+        whole.insert(whole.end(), inf().prefix.begin(), inf().prefix.end());
         whole.insert(whole.end(), suffix.begin(), suffix.end());
         return forward(whole);
     }
@@ -248,27 +268,27 @@ const std::vector<float>& NeuralNet::forwardSuffix(const std::vector<float>& suf
     // take the ordinary path. See the note in forward().
     std::vector<float> whole;
     whole.reserve(L0.in);
-    whole.insert(whole.end(), m_prefix.begin(), m_prefix.end());
+    whole.insert(whole.end(), inf().prefix.begin(), inf().prefix.end());
     whole.insert(whole.end(), suffix.begin(), suffix.end());
     return forward(whole);
 #else
-    // backprop reads m_acts[0], so it gets the whole input even though layer
+    // backprop reads inf().acts[0], so it gets the whole input even though layer
     // one no longer walks all of it.
-    std::vector<float>& x0 = m_acts[0];
+    std::vector<float>& x0 = inf().acts[0];
     x0.resize(L0.in);
-    std::copy(m_prefix.begin(), m_prefix.end(), x0.begin());
-    std::copy(suffix.begin(), suffix.end(), x0.begin() + m_prefixLen);
+    std::copy(inf().prefix.begin(), inf().prefix.end(), x0.begin());
+    std::copy(suffix.begin(), suffix.end(), x0.begin() + inf().prefixLen);
 
     // Layer one, continued from the shared partial.
     {
-        std::vector<float>& y = m_acts[1];
+        std::vector<float>& y = inf().acts[1];
         const bool hidden = (m_layers.size() > 1) || m_tanhOutput;
         for (int o = 0; o < L0.out; ++o) {
             float acc[LANES];
-            std::copy(&m_prefixPartial[(size_t)o * LANES], &m_prefixPartial[(size_t)o * LANES] + LANES, acc);
+            std::copy(&inf().prefixPartial[(size_t)o * LANES], &inf().prefixPartial[(size_t)o * LANES] + LANES, acc);
             // x0 holds the whole input, so the suffix is read at its global
             // index and lands in the lane the unsplit sum would put it in.
-            dotLanes(acc, &L0.w[(size_t)o * L0.in], x0.data(), m_prefixLen, L0.in);
+            dotLanes(acc, &L0.w[(size_t)o * L0.in], x0.data(), inf().prefixLen, L0.in);
             const float sum = foldLanes(L0.b[o], acc);
             y[o] = hidden ? std::tanh(sum) : sum;
         }
@@ -277,12 +297,12 @@ const std::vector<float>& NeuralNet::forwardSuffix(const std::vector<float>& suf
     // ...and the rest exactly as forward() runs them.
     for (size_t l = 1; l < m_layers.size(); ++l) {
         const Layer& L = m_layers[l];
-        const std::vector<float>& x = m_acts[l];
-        std::vector<float>& y = m_acts[l + 1];
+        const std::vector<float>& x = inf().acts[l];
+        std::vector<float>& y = inf().acts[l + 1];
         const bool hidden = (l + 1 < m_layers.size()) || m_tanhOutput;
         denseLayer(L.w.data(), L.b.data(), x.data(), y.data(), L.in, L.out, hidden);
     }
-    return m_acts.back();
+    return inf().acts.back();
 #endif
 }
 
@@ -297,7 +317,7 @@ void NeuralNet::backprop(const std::vector<float>& outputGrad, float lr) {
 
     for (int l = (int)m_layers.size() - 1; l >= 0; --l) {
         Layer& L = m_layers[l];
-        const std::vector<float>& x = m_acts[l];
+        const std::vector<float>& x = inf().acts[l];
         std::vector<float>& gy = m_grads[l + 1];
         std::vector<float>& gx = m_grads[l];
         std::fill(gx.begin(), gx.end(), 0.0f);
@@ -327,7 +347,7 @@ void NeuralNet::backprop(const std::vector<float>& outputGrad, float lr) {
         }
         // Through the tanh of the layer below (unless we've reached the input)
         if (l > 0) {
-            const std::vector<float>& a = m_acts[l];
+            const std::vector<float>& a = inf().acts[l];
             for (int i = 0; i < (int)gx.size(); ++i)
                 gx[i] *= (1.0f - a[i] * a[i]); // d/dx tanh = 1 - tanh^2
         }
@@ -339,7 +359,7 @@ void NeuralNet::policyGradientUpdate(int action, float advantage, float lr) {
     if (!valid() || action < 0 || action >= outputSize()) return;
     // grad of -advantage * log softmax(logits)[action] wrt logits is
     // advantage * (softmax - onehot). We DESCEND on that.
-    const std::vector<float>& logits = m_acts.back();
+    const std::vector<float>& logits = inf().acts.back();
     std::vector<float> probs;
     softmax(logits, 1.0f, probs);
     std::vector<float> g(probs.size());
@@ -351,7 +371,7 @@ void NeuralNet::policyGradientUpdate(int action, float advantage, float lr) {
 void NeuralNet::crossEntropyUpdate(int target, float lr,
                                    const std::vector<uint8_t>* validMask) {
     if (!valid() || target < 0 || target >= outputSize()) return;
-    const std::vector<float>& logits = m_acts.back();
+    const std::vector<float>& logits = inf().acts.back();
     std::vector<float> probs;
     if (validMask && !validMask->empty()) {
         std::vector<float> ml(logits);
@@ -382,7 +402,7 @@ void NeuralNet::backpropAccumulate(const std::vector<float>& outputGrad) {
     for (int l = (int)m_layers.size() - 1; l >= 0; --l) {
         Layer& L = m_layers[l];
         LayerGrad& G = m_batch[l];
-        const std::vector<float>& x = m_acts[l];
+        const std::vector<float>& x = inf().acts[l];
         std::vector<float>& gy = m_grads[l + 1];
         std::vector<float>& gx = m_grads[l];
         std::fill(gx.begin(), gx.end(), 0.0f);
@@ -399,7 +419,7 @@ void NeuralNet::backpropAccumulate(const std::vector<float>& outputGrad) {
             G.b[o] += g;
         }
         if (l > 0) {
-            const std::vector<float>& a = m_acts[l];
+            const std::vector<float>& a = inf().acts[l];
             for (int i = 0; i < (int)gx.size(); ++i)
                 gx[i] *= (1.0f - a[i] * a[i]);
         }
@@ -409,7 +429,7 @@ void NeuralNet::backpropAccumulate(const std::vector<float>& outputGrad) {
 
 void NeuralNet::accumulatePolicyGradient(int action, float advantage) {
     if (!valid() || action < 0 || action >= outputSize()) return;
-    const std::vector<float>& logits = m_acts.back();
+    const std::vector<float>& logits = inf().acts.back();
     std::vector<float> probs;
     softmax(logits, 1.0f, probs);
     std::vector<float> g(probs.size());
@@ -421,7 +441,7 @@ void NeuralNet::accumulatePolicyGradient(int action, float advantage) {
 void NeuralNet::accumulateValueGradient(float target) {
     if (!valid() || outputSize() < 1) return;
     std::vector<float> g(outputSize(), 0.0f);
-    g[0] = (m_acts.back()[0] - target);
+    g[0] = (inf().acts.back()[0] - target);
     backpropAccumulate(g);
 }
 
@@ -854,7 +874,7 @@ void NeuralNet::flushBatch(float lr) {
 void NeuralNet::valueUpdate(float target, float lr) {
     if (!valid() || outputSize() < 1) return;
     std::vector<float> g(outputSize(), 0.0f);
-    g[0] = (m_acts.back()[0] - target); // d/dy of 0.5*(y-target)^2
+    g[0] = (inf().acts.back()[0] - target); // d/dy of 0.5*(y-target)^2
     backprop(g, lr);
 }
 
