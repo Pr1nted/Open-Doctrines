@@ -440,6 +440,8 @@ void Runtime::drawElement(const Placed& p) {
         }
         if (f.a > 0) DrawRectangleRounded(b, radius, 6, f);
         if (o.a > 0 && bw > 0) DrawRectangleRoundedLinesEx(b, radius, 6, bw, o);
+        if (f.a > 150 && hooks.solid && (e.tmpl == Template::Panel || e.tmpl == Template::Button))
+            hooks.solid(e.id, b);
     };
 
     const int fs = (int)std::lround(*st.fontSize * scale);

@@ -2193,6 +2193,8 @@ set(GAME_SOURCES
     src/Game_Loading.cpp
     src/Game_MapEditor.cpp
     src/Game_Menus.cpp
+    src/Game_Weather.cpp
+    src/MenuWeather.cpp
     src/Game_Mods.cpp
     src/Game_Multiplayer.cpp
     $<$<BOOL:${OD_ODMCL_DEFS}>:src/Game_CrossPlay.cpp>
@@ -4974,6 +4976,10 @@ target_link_libraries(SaveSealTest odseal)
 # header of the test for the report that prompted it.
 add_executable(SplashTest EXCLUDE_FROM_ALL tests/splash_test.cpp)
 target_include_directories(SplashTest PRIVATE src tests)
+
+# Where the menu's snow, confetti and bats end up, and that the cursor moves them.
+add_executable(MenuWeatherTest EXCLUDE_FROM_ALL tests/menu_weather_test.cpp src/MenuWeather.cpp)
+target_include_directories(MenuWeatherTest PRIVATE src tests)
 
 add_executable(SafeFileNameTest EXCLUDE_FROM_ALL tests/safe_filename_test.cpp)
 target_include_directories(SafeFileNameTest PRIVATE src tests)

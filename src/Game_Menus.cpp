@@ -318,7 +318,7 @@ void Game::drawMenuBackground(bool dimmed) {
         // In front of the land and its explosions, behind the dimming: on a
         // dimmed menu the weather should dim with everything else rather than
         // floating over the top of a modal.
-        drawFallingParticles();
+        drawFallingParticles(false);
 
         if (dimmed) {
             DrawRectangle(0, 0, m_screenW, m_screenH, {0, 0, 0, 180});
@@ -327,7 +327,7 @@ void Game::drawMenuBackground(bool dimmed) {
 }
 
 // ────────────────────────────────────────────────────────────────────────────
-// loadSplashes / the falling weather
+// loadSplashes (the weather itself is Game_Weather.cpp)
 // ────────────────────────────────────────────────────────────────────────────
 
 void Game::loadSplashes() {
@@ -388,131 +388,7 @@ void Game::loadSplashes() {
     const uint32_t seed = (uint32_t)std::time(nullptr);
     m_splashLine = odsplash::pick(m_splashes, month, day, seed);
     m_splashFall = odsplash::fallFor(m_splashes, month, day);
-}
-
-void Game::updateFallingParticles() {
-    if (m_splashFall.empty()) return;
-    const float dt = GetFrameTime();
-
-    // ── ALREADY FALLING WHEN THE MENU OPENS ──
-    //
-    // Spawning only from the top means the first two seconds of every visit
-    // are an empty sky filling up, which reads as the effect starting rather
-    // than as weather. So the first update seeds a screenful at random
-    // heights and lets them continue from there.
-    //
-    // It is also what makes the effect photographable: the screenshot tour
-    // captures at frame 30, about half a second in, by which time nothing
-    // spawned from the top has travelled anywhere.
-    if (!m_fallPrimed) {
-        m_fallPrimed = true;
-        for (int i = 0; i < 70; ++i) {
-            spawnFallParticle();
-            if (!m_fallParticles.empty()) {
-                FallParticle& p = m_fallParticles.back();
-                p.y = (float)(rand() % std::max(1, m_screenH));
-                // Aged in proportion to how far down it already is, so the
-                // fade-in does not restart for particles that are halfway home.
-                p.age = 1.0f + (p.y / std::max(1, m_screenH)) * 4.0f;
-            }
-        }
-    }
-
-    for (auto it = m_fallParticles.begin(); it != m_fallParticles.end(); ) {
-        it->age += dt;
-        it->x += it->vx * dt;
-        it->y += it->vy * dt;
-        it->spin += it->spinRate * dt;
-        // Off the bottom, or spent. Not wrapped: a wrapped particle drifts
-        // into a column over time and the fall stops looking random.
-        if (it->age > it->life || it->y > (float)m_screenH + 20.0f)
-            it = m_fallParticles.erase(it);
-        else ++it;
-    }
-
-    // A ceiling, because this runs on the menu of a machine that may also be
-    // running four virtual machines.
-    const size_t cap = 140;
-    const float rate = (m_splashFall == "confetti") ? 34.0f : 22.0f;
-    static float carry = 0.0f;
-    carry += rate * dt;
-    while (carry >= 1.0f && m_fallParticles.size() < cap) {
-        carry -= 1.0f;
-        spawnFallParticle();
-    }
-}
-
-void Game::spawnFallParticle() {
-    {
-        FallParticle p{};
-        p.x = (float)(rand() % std::max(1, m_screenW));
-        p.y = -12.0f - (float)(rand() % 40);
-        p.age = 0.0f;
-        p.life = 14.0f;
-        p.spin = (float)(rand() % 628) / 100.0f;
-        if (m_splashFall == "snow") {
-            p.vx = -14.0f + (float)(rand() % 28);
-            p.vy = 26.0f + (float)(rand() % 34);
-            p.size = 1.6f + (float)(rand() % 22) / 10.0f;
-            p.spinRate = 0.0f;
-            p.r = 235; p.g = 243; p.b = 255;
-        } else if (m_splashFall == "confetti") {
-            // The accent colour and two neighbours, so it belongs to the game
-            // rather than looking like a stock party effect.
-            static const unsigned char pal[5][3] = {
-                {236, 199,  72}, {214,  92,  76}, { 92, 166, 214},
-                {126, 196, 122}, {232, 232, 232}};
-            const int k = rand() % 5;
-            p.vx = -34.0f + (float)(rand() % 68);
-            p.vy = 58.0f + (float)(rand() % 60);
-            p.size = 3.0f + (float)(rand() % 30) / 10.0f;
-            p.spinRate = -3.4f + (float)(rand() % 68) / 10.0f;
-            p.r = pal[k][0]; p.g = pal[k][1]; p.b = pal[k][2];
-        } else {                                    // bats
-            p.vx = -26.0f + (float)(rand() % 52);
-            p.vy = 34.0f + (float)(rand() % 40);
-            p.size = 4.0f + (float)(rand() % 26) / 10.0f;
-            p.spinRate = 0.0f;
-            // A DUSK SILHOUETTE, NOT A BLACK ONE. The first version was
-            // {24,20,32} -- the colour a bat actually is -- against a menu
-            // that is nearly black, and the screenshot showed an empty sky.
-            // Right instinct, wrong background.
-            p.r = 178; p.g = 152; p.b = 205;
-        }
-        m_fallParticles.push_back(p);
-    }
-}
-
-void Game::drawFallingParticles() {
-    if (m_splashFall.empty()) return;
-    for (const FallParticle& p : m_fallParticles) {
-        // Fade in over the first second and out over the last two, so nothing
-        // pops into or out of existence mid-screen.
-        float a = 1.0f;
-        if (p.age < 1.0f) a = p.age;
-        else if (p.life - p.age < 2.0f) a = std::max(0.0f, (p.life - p.age) / 2.0f);
-        const unsigned char alpha = (unsigned char)(a * 215.0f);
-        const Color c{p.r, p.g, p.b, alpha};
-
-        if (m_splashFall == "snow") {
-            DrawCircleV({p.x, p.y}, p.size, c);
-        } else if (m_splashFall == "confetti") {
-            // A spinning rectangle, which reads as a tumbling paper square and
-            // costs one draw call.
-            Rectangle r{p.x, p.y, p.size * 2.2f, p.size};
-            DrawRectanglePro(r, {r.width * 0.5f, r.height * 0.5f},
-                             p.spin * 57.2958f, c);
-        } else {
-            // A bat: two arcs and a body. Wings beat with age rather than with
-            // a global clock, so they are not all in step.
-            const float beat = sinf(p.age * 7.0f + p.spin);
-            const float w = p.size * 1.9f;
-            const float h = p.size * (0.42f + 0.34f * beat);
-            DrawTriangle({p.x, p.y}, {p.x - w, p.y - h}, {p.x - w * 0.45f, p.y + h * 0.5f}, c);
-            DrawTriangle({p.x, p.y}, {p.x + w * 0.45f, p.y + h * 0.5f}, {p.x + w, p.y - h}, c);
-            DrawCircleV({p.x, p.y}, p.size * 0.42f, c);
-        }
-    }
+    m_weather.setKind(m_splashFall);
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -954,6 +830,7 @@ void Game::drawMainMenu() {
         drawMainMenuParts(Rectangle{0, 0, (float)m_screenW, (float)m_screenH}, MMP_ALL);
     }
     m_mainMenuInputLive = false;
+    drawFallingParticles(true);     // what has settled on the menu, over it
     drawMainMenuOverlays();
 }
 
@@ -1171,6 +1048,8 @@ void Game::drawMainMenuParts(Rectangle area, unsigned parts) {
     DrawTextEx(logoFont, title,
                {(float)(hcx - titleW / 2 + titleDX), (float)titleY},
                (float)titleSize, titleSp, fade(hexToColor(m_config.accent())));
+    addWeatherWord("title", logoFont, title, {aoX + (float)(hcx - titleW / 2), aoY + (float)titleY},
+                   (float)titleSize, titleSp);
 
     // ── The splash, in the Minecraft tradition ──
     //
@@ -1365,6 +1244,14 @@ void Game::drawMainMenuParts(Rectangle area, unsigned parts) {
             offerUiTarget("menu." + std::to_string(ML.items[i]), Rectangle{r.x + aoX, r.y + aoY, r.width, r.height});
             drawSkinnedItem(m_mainItemSkin, r, T(MAIN_MENU_ITEMS[ML.items[i]]), fontSize,
                             i == m_menuIndex, i == hovered, a);
+            // Rows that touch are one block: snow on the first, bats under the last.
+            auto apart = [&](int o) {
+                if (o < 0 || o >= count) return true;
+                const Rectangle q = mainMenuItemRect(ML, o);
+                return std::max(q.y - (r.y + r.height), r.y - (q.y + q.height)) > 8.0f;
+            };
+            addWeatherLedge("item" + std::to_string(ML.items[i]), {r.x + aoX, r.y + aoY, r.width, r.height},
+                            apart(i - 1), apart(i + 1));
         }
     }
 
@@ -1384,6 +1271,9 @@ void Game::drawMainMenuParts(Rectangle area, unsigned parts) {
         offerUiTarget("menu." + std::to_string(ML.items[i]), Rectangle{rect.x + aoX, rect.y + aoY, rect.width, rect.height});
         DrawRectangleRounded(rect, 0.1f, 8, fade(bgColor));
         DrawText(T(MAIN_MENU_ITEMS[ML.items[i]]), centerX - tw / 2 + btnDX, y, fontSize, fade(textColor));
+        // No box here, so it lies on the words themselves.
+        addWeatherLedge("item" + std::to_string(ML.items[i]),
+                        {aoX + centerX - tw / 2, aoY + y + fontSize * 0.08f, (float)tw, fontSize * 0.86f});
 
         if (isSelected) {
             int underlineW = tw + 20;
@@ -1491,6 +1381,7 @@ void Game::drawMainMenuParts(Rectangle area, unsigned parts) {
         const Rectangle r = menuTutorialRect(m_screenW, m_screenH);
         const bool hover = CheckCollisionPointRec(mouse, r);
         const Color accent = hexToColor(m_config.accent());
+        addWeatherLedge("tutorial", {r.x + aoX + 5, r.y + aoY, r.width - 10, r.height});
         DrawRectangleRounded(r, 0.28f, 8, fade(Color{16, 18, 24, hover ? (unsigned char)235
                                                                       : (unsigned char)190}));
         DrawRectangleRoundedLines(r, 0.28f, 8, fade(ColorAlpha(accent, hover ? 0.95f : 0.55f)));

@@ -41,6 +41,8 @@ struct Hooks {
     std::function<bool(const std::string& cond)> condition;
     /// Tell the tutorial where an element is this frame.
     std::function<void(const std::string& id, Rectangle r)> offerTarget;
+    /// A panel or button was drawn with a body you cannot see through.
+    std::function<void(const std::string& id, Rectangle)> solid;
     /// Draw a native widget, and let it take its own input.
     std::function<void(const std::string& widget, Rectangle r, const Element& e, bool inputLive)> native;
     /// Settings a toggle, slider or dropdown is bound to by `value`.

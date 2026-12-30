@@ -128,6 +128,7 @@ public:
      * when you last looked at the flat map, however far in you zoomed.
      */
     float getZoom() const;
+    float globeZoom() const;
     // Fully-zoomed-out level, i.e. the whole map on screen. Depends on the map
     // and window size, so anything that wants "how far out are we, really"
     // has to measure against this rather than against a fixed number.
@@ -155,6 +156,7 @@ public:
 
     void drawCountryNames();
     void anchorSheetToFlat();
+    float morphEased() const { return m_morph * m_morph * (3.0f - 2.0f * m_morph); }
     /// The part of the map the composite needs to hold, and how big a target to
     /// hold it in. `full` means the whole map, which is what the far view wants.
     struct SurfaceWindow {
@@ -167,9 +169,13 @@ public:
     float faceCosine(float px, float py) const;
     void finishTransition();
     ViewMode viewMode() const { return m_view; }
-    /// True while the planet is mid-unroll. Overlays sit this out: see the note
-    /// on m_morph.
+    /// True while the map is turning into the globe or back. See m_morph.
     bool inTransition() const { return m_morphing; }
+    /// Stop a switch part way, 0 flat to 1 round, to photograph it.
+    void holdSwitch(float t) { if (m_morphing) { m_morph = t; m_morphHeld = true; } }
+    /// Where the switch is going, or the view itself when there is none. What a
+    /// toggle has to look at: viewMode() says Globe for the whole way back.
+    ViewMode headingFor() const { return m_flatPending ? ViewMode::Flat : m_view; }
 
     /// Turn and zoom the globe. No-ops in the flat view, so callers that handle
     /// input do not need to branch on the mode.
@@ -378,15 +384,13 @@ private:
     // m_view flips to Globe at the START of the animation in BOTH directions --
     // the flat renderer cannot draw a half-sphere, so the 3D path owns the whole
     // transition and the flat view is only restored once the sheet is flat
-    // again. Overlays (markers, labels, picking) sit the animation out entirely:
-    // mid-morph a point on the map is at neither of the two positions those
-    // paths know how to compute, and half a second of no counters reads as part
-    // of the move where half a second of counters in the wrong place reads as a
-    // bug.
+    // again. Markers and names stay on the ground throughout: pixelToScreen knows
+    // where every point is at each stage. Picking and shell flights wait.
     bool  m_morphing = false;
     float m_morph = 1.0f;      // 0 = flat sheet, 1 = sphere
     float m_morphTo = 1.0f;
     bool  m_flatPending = false;
+    bool  m_morphHeld = false;
     GlobeViewSky m_sky{};
     bool m_haveSky = false;
     GlobeView::Night m_night{};

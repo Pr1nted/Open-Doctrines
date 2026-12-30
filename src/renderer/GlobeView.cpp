@@ -412,35 +412,49 @@ bool onNearSide(Vector3 p, float lat, float lon, float dist) {
     return Vector3DotProduct(p, eye) > 1.0f;
 }
 
-Vector3 sheetFromPixel(float px, float py, int mapW, int mapH) {
-    const float u = px / (float)(mapW > 0 ? mapW : 1);
-    const float v = py / (float)(mapH > 0 ? mapH : 1);
-    return { (u - 0.5f) * GlobeView::kSheetW,
-             (0.5f - v) * GlobeView::kSheetH,
-             0.0f };
+namespace {
+// Offsets from the centre point, along east, north and straight up, and the
+// normal in the same three directions. Written with half-angle sines so that it
+// stays exact as k goes to nothing: (1 - cos x) / k is 0/0 in floats.
+struct Unrolled { Vector3 at, normal; };
+Unrolled unroll(float lat, float lon, float latC, float lonC, float k) {
+    k = std::max(k, 0.001f);
+    float d = lon - lonC;
+    while (d >  PI) d -= 2.0f * PI;
+    while (d < -PI) d += 2.0f * PI;
+    const float t = k * lat, tc = k * latC;
+    const float sl = sinf(k * d * 0.5f), st = sinf((t - tc) * 0.5f);
+    const float bend = 2.0f * sl * sl * cosf(t);
+    const float drop = 2.0f * st * st;
+    const Vector3 at{cosf(t) * sinf(k * d) / k,
+                     (sinf(t - tc) + sinf(tc) * bend) / k,
+                     -(drop + cosf(tc) * bend) / k};
+    return {at, {at.x * k, at.y * k, 1.0f + at.z * k}};
+}
+// From (east, north, up) at the centre to world directions.
+Vector3 outOf(Vector3 v, float latC, float lonC) {
+    const Vector3 east{-sinf(lonC), 0.0f, -cosf(lonC)};
+    const Vector3 up{cosf(latC) * cosf(lonC), sinf(latC), -cosf(latC) * sinf(lonC)};
+    const Vector3 north = Vector3CrossProduct(up, east);
+    return Vector3Add(Vector3Scale(east, v.x),
+                      Vector3Add(Vector3Scale(north, v.y), Vector3Scale(up, v.z)));
+}
+}  // namespace
+
+Vector3 unrolledPoint(float lat, float lon, float latC, float lonC, float k) {
+    Vector3 v = unroll(lat, lon, latC, lonC, k).at;
+    v.z += 1.0f;                       // the centre itself is on the unit sphere
+    return outOf(v, latC, lonC);
 }
 
-void sheetAnchor(float targetPxX, float targetPxY, float zoom,
-                 int mapW, int mapH, int screenW, int screenH,
-                 Vector3& eye, Vector3& at) {
-    // The map is equirectangular and the sheet is the same 2:1 rectangle, so one
-    // scale serves both axes.
-    const float pixelsPerUnit = (float)mapW / GlobeView::kSheetW;
+Vector3 unrolledNormal(float lat, float lon, float latC, float lonC, float k) {
+    return outOf(unroll(lat, lon, latC, lonC, k).normal, latC, lonC);
+}
+
+float sheetHeight(float zoom, int mapW, int screenH) {
     const float z = (zoom > 0.0001f) ? zoom : 1.0f;
-
-    // A 2D camera whose offset is the screen centre shows screenW/zoom map
-    // pixels across, centred on its target. Half of that, in world units, is
-    // what the 3D camera has to span at the plane.
-    const float halfW = (float)screenW * 0.5f / z / pixelsPerUnit;
-    const float halfH = (float)screenH * 0.5f / z / pixelsPerUnit;
-    const float tanHalf = tanf(kFovY * 0.5f * DEG2RAD);
-    const float aspect  = (float)screenW / (float)screenH;
-    // Whichever axis needs the camera further back is the one that fits; taking
-    // the smaller would crop the view the player is already looking at.
-    const float dist = std::max(halfW / (tanHalf * aspect), halfH / tanHalf);
-
-    at  = sheetFromPixel(targetPxX, targetPxY, mapW, mapH);
-    eye = { at.x, at.y, dist };
+    const float halfH = (float)screenH * 0.5f / z * 2.0f * PI / (float)(mapW > 0 ? mapW : 1);
+    return halfH / tanf(kFovY * 0.5f * DEG2RAD);
 }
 
 }  // namespace globe
@@ -469,30 +483,40 @@ attribute vec2 vertexTexCoord;
 attribute vec3 vertexNormal;
 uniform mat4 mvp;
 uniform mat4 matModel;
-// mediump, to match kFragmentEs: GLSL ES 1.00 requires a uniform used in both
-// stages to have one precision, and the vertex stage defaults to highp. WebGL
-// refuses to link the mismatch, and the globe drew unlit and starless on web.
-uniform mediump float morph;
+uniform vec4 unroll;
+uniform float drift;
 varying vec2 fragTexCoord;
 varying vec3 fragNormal;
 varying vec3 fragWorld;
 void main() {
-    fragTexCoord = vertexTexCoord;
-    fragNormal   = vertexNormal;
-    // ── Unrolling the planet ──
+    // -- From a sheet to a planet --
     //
-    // The same vertex has two homes: where it sits on the sphere, and where it
-    // would sit on a flat sheet laid out from the same UVs. Blending between
-    // them in the VERTEX stage is what makes the switch one continuous motion
-    // rather than a cut -- and it costs one mix, because both positions are
-    // already known here.
-    // NOT named 'flat': that is an interpolation qualifier in GLSL 330 and the
-    // shader will not compile, which shows up as a globe that quietly renders
-    // unlit rather than as an error.
-    vec3 sheet = vec3((vertexTexCoord.x - 0.5) * 3.30,
-                      (0.5 - vertexTexCoord.y) * 1.65,
-                      0.0);
-    vec3 p = mix(sheet, vertexPosition, morph);
+    // globe::unrolledPoint, on the GPU: unroll.x is the curvature, y and z the
+    // latitude and longitude of the point being looked at, w how far above the
+    // ground this shell is. The mesh is laid out AROUND that point, so the cut
+    // in the sheet is always at the back, wherever you are.
+    float k   = max(unroll.x, 0.001);
+    float lon = (vertexTexCoord.x - 0.5) * 6.28318531;
+    float lat = (0.5 - vertexTexCoord.y) * 3.14159265;
+    float t  = k * lat;
+    float tc = k * unroll.y;
+    float sl = sin(k * lon * 0.5);
+    float st = sin((t - tc) * 0.5);
+    float bend = 2.0 * sl * sl * cos(t);
+    vec3 q = vec3(cos(t) * sin(k * lon),
+                  sin(t - tc) + sin(tc) * bend,
+                  -(2.0 * st * st + cos(tc) * bend)) / k;
+    vec3 n = vec3(q.xy * k, 1.0 + q.z * k);
+    q += n * unroll.w;
+    q.z += 1.0;
+    vec3 east  = vec3(-sin(unroll.z), 0.0, -cos(unroll.z));
+    vec3 up    = vec3(cos(unroll.y) * cos(unroll.z), sin(unroll.y), -cos(unroll.y) * sin(unroll.z));
+    vec3 north = cross(up, east);
+    vec3 p = east * q.x + north * q.y + up * q.z;
+    // Lit as the planet it is a map of, not as the sheet it is drawn on.
+    float real = lon + unroll.z;
+    fragNormal   = vec3(cos(lat) * cos(real), sin(lat), -cos(lat) * sin(real));
+    fragTexCoord = vec2(vertexTexCoord.x + (unroll.z - drift) / 6.28318531, vertexTexCoord.y);
     fragWorld    = vec3(matModel * vec4(p, 1.0));
     gl_Position  = mvp * vec4(p, 1.0);
 })";
@@ -591,7 +615,7 @@ void main() {
     // circle to walk, and a window is never used near a pole.
     if (winSize.x > 0.999 && polarCap > 0.001) {
         float pv = min(fragTexCoord.y, 1.0 - fragTexCoord.y);
-        float polar = 1.0 - smoothstep(0.0, polarCap, pv);
+        float polar = (1.0 - smoothstep(0.0, polarCap, pv)) * morph;
         if (polar > 0.002) {
             vec4 acc = vec4(0.0);
             for (int i = 0; i < 8; i++) {
@@ -670,8 +694,11 @@ void main() {
     // as a stripe painted across the map rather than as light in the air,
     // which on a map full of flat saturated colour is what it becomes.
     float dusk = exp(-pow((lit - 0.34) * 4.6, 2.0)) * morph;
-    vec3 lm = mix(night, day, mix(1.0, lit, morph));
+    vec3 lm = mix(night, day, lit);
     lm += vec3(1.0, 0.45, 0.17) * dusk * 0.11 * sunStrength;
+    // The flat map is drawn with no light at all, so that is what a flat sheet
+    // has to look like: anything left on here is a flash at the end.
+    lm = mix(texel.rgb, lm, morph);
     gl_FragColor = vec4(lm, mix(texel.a, 1.0, coverageMode));
 })";
 
@@ -681,27 +708,40 @@ in vec2 vertexTexCoord;
 in vec3 vertexNormal;
 uniform mat4 mvp;
 uniform mat4 matModel;
-uniform float morph;
+uniform vec4 unroll;
+uniform float drift;
 out vec2 fragTexCoord;
 out vec3 fragNormal;
 out vec3 fragWorld;
 void main() {
-    fragTexCoord = vertexTexCoord;
-    fragNormal   = vertexNormal;
-    // ── Unrolling the planet ──
+    // -- From a sheet to a planet --
     //
-    // The same vertex has two homes: where it sits on the sphere, and where it
-    // would sit on a flat sheet laid out from the same UVs. Blending between
-    // them in the VERTEX stage is what makes the switch one continuous motion
-    // rather than a cut -- and it costs one mix, because both positions are
-    // already known here.
-    // NOT named 'flat': that is an interpolation qualifier in GLSL 330 and the
-    // shader will not compile, which shows up as a globe that quietly renders
-    // unlit rather than as an error.
-    vec3 sheet = vec3((vertexTexCoord.x - 0.5) * 3.30,
-                      (0.5 - vertexTexCoord.y) * 1.65,
-                      0.0);
-    vec3 p = mix(sheet, vertexPosition, morph);
+    // globe::unrolledPoint, on the GPU: unroll.x is the curvature, y and z the
+    // latitude and longitude of the point being looked at, w how far above the
+    // ground this shell is. The mesh is laid out AROUND that point, so the cut
+    // in the sheet is always at the back, wherever you are.
+    float k   = max(unroll.x, 0.001);
+    float lon = (vertexTexCoord.x - 0.5) * 6.28318531;
+    float lat = (0.5 - vertexTexCoord.y) * 3.14159265;
+    float t  = k * lat;
+    float tc = k * unroll.y;
+    float sl = sin(k * lon * 0.5);
+    float st = sin((t - tc) * 0.5);
+    float bend = 2.0 * sl * sl * cos(t);
+    vec3 q = vec3(cos(t) * sin(k * lon),
+                  sin(t - tc) + sin(tc) * bend,
+                  -(2.0 * st * st + cos(tc) * bend)) / k;
+    vec3 n = vec3(q.xy * k, 1.0 + q.z * k);
+    q += n * unroll.w;
+    q.z += 1.0;
+    vec3 east  = vec3(-sin(unroll.z), 0.0, -cos(unroll.z));
+    vec3 up    = vec3(cos(unroll.y) * cos(unroll.z), sin(unroll.y), -cos(unroll.y) * sin(unroll.z));
+    vec3 north = cross(up, east);
+    vec3 p = east * q.x + north * q.y + up * q.z;
+    // Lit as the planet it is a map of, not as the sheet it is drawn on.
+    float real = lon + unroll.z;
+    fragNormal   = vec3(cos(lat) * cos(real), sin(lat), -cos(lat) * sin(real));
+    fragTexCoord = vec2(vertexTexCoord.x + (unroll.z - drift) / 6.28318531, vertexTexCoord.y);
     fragWorld    = vec3(matModel * vec4(p, 1.0));
     gl_Position  = mvp * vec4(p, 1.0);
 })";
@@ -800,7 +840,7 @@ void main() {
     // circle to walk, and a window is never used near a pole.
     if (winSize.x > 0.999 && polarCap > 0.001) {
         float pv = min(fragTexCoord.y, 1.0 - fragTexCoord.y);
-        float polar = 1.0 - smoothstep(0.0, polarCap, pv);
+        float polar = (1.0 - smoothstep(0.0, polarCap, pv)) * morph;
         if (polar > 0.002) {
             vec4 acc = vec4(0.0);
             for (int i = 0; i < 8; i++) {
@@ -879,8 +919,11 @@ void main() {
     // as a stripe painted across the map rather than as light in the air,
     // which on a map full of flat saturated colour is what it becomes.
     float dusk = exp(-pow((lit - 0.34) * 4.6, 2.0)) * morph;
-    vec3 lm = mix(night, day, mix(1.0, lit, morph));
+    vec3 lm = mix(night, day, lit);
     lm += vec3(1.0, 0.45, 0.17) * dusk * 0.11 * sunStrength;
+    // The flat map is drawn with no light at all, so that is what a flat sheet
+    // has to look like: anything left on here is a flash at the end.
+    lm = mix(texel.rgb, lm, morph);
     finalColor = vec4(lm, mix(texel.a, 1.0, coverageMode));
 })";
 
@@ -983,6 +1026,8 @@ GlobeView::GlobeView(int mapW, int mapH)
         m_uCloudRot    = GetShaderLocation(m_shader, "cloudRot");
         m_uCloudAmt    = GetShaderLocation(m_shader, "cloudAmt");
         m_uMorph       = GetShaderLocation(m_shader, "morph");
+        m_uUnroll      = GetShaderLocation(m_shader, "unroll");
+        m_uDrift       = GetShaderLocation(m_shader, "drift");
         m_uWinOrigin   = GetShaderLocation(m_shader, "winOrigin");
         m_uWinSize     = GetShaderLocation(m_shader, "winSize");
         m_material.shader = m_shader;
@@ -1058,7 +1103,7 @@ void GlobeView::setMonth(int month) {
 
 bool GlobeView::moonOnScreen(int screenW, int screenH, Vector2& pos, float& radius) const {
     if (!m_ready || !m_sky.moon) return false;
-    const Camera3D cam = camera(screenW, screenH);
+    const Camera3D cam = camera();
     const Vector3 at = moonWorld();
     const Vector3 eye = cameraPosition();
 
@@ -1589,6 +1634,26 @@ void GlobeView::setWindowUniforms(bool on) const {
     SetShaderValue(m_shader, m_uWinSize,   &z, SHADER_UNIFORM_VEC2);
 }
 
+void GlobeView::setShapeUniforms(bool unrolled, float lift, float drift) const {
+    if (!m_haveShader) return;
+    float lat = 0.0f, lon = 0.0f;
+    const float k = unrolled ? m_morph : 1.0f;
+    if (k < 1.0f) morphCentre(lat, lon);   // a sphere is the same around any point
+    const float shape[4] = {k, lat, lon, lift};
+    SetShaderValue(m_shader, m_uUnroll, shape, SHADER_UNIFORM_VEC4);
+    SetShaderValue(m_shader, m_uDrift, &drift, SHADER_UNIFORM_FLOAT);
+    // The light fades with it. The moon is a ball throughout and stays lit.
+    SetShaderValue(m_shader, m_uMorph, &k, SHADER_UNIFORM_FLOAT);
+}
+
+void GlobeView::morphCentre(float& lat, float& lon) const {
+    float d = m_lon - m_sheetLon;
+    while (d >  PI) d -= 2.0f * PI;
+    while (d < -PI) d += 2.0f * PI;
+    lat = m_sheetLat + (m_lat - m_sheetLat) * m_morph;
+    lon = m_sheetLon + d * m_morph;
+}
+
 void GlobeView::drawSky(const Camera3D& cam) {
     // Asks for the bake and returns whether it has landed. Everything below
     // already checks its own texture for id 0, so a sky that is still being
@@ -1740,48 +1805,20 @@ GlobeView::~GlobeView() {
 }
 
 Vector3 GlobeView::cameraPosition() const {
-    const Vector3 orbit = globe::eyeFromOrbit(m_lat, m_lon, m_dist);
-    if (m_morph >= 0.999f) return orbit;
-
-    // Mid-unroll the camera is somewhere between two places: square on to the
-    // flat sheet, and out at the orbit it is heading for. Blended along the ARC
-    // rather than the straight line between them, because a straight line
-    // between two opposite sides of the planet passes through the middle of it,
-    // and the camera would briefly be inside the world.
-    const Vector3 headOn = m_sheetEye;
-    // Measured from the point being LOOKED AT, not from the origin: with an
-    // off-centre sheet the eye is nowhere near the origin, and arcing about the
-    // origin would swing it through the map.
-    const Vector3 pivot = Vector3Scale(m_sheetTarget, 1.0f - m_morph);
-    const Vector3 a0 = Vector3Subtract(headOn, m_sheetTarget);
-    const Vector3 b0 = orbit;
-    const float ra = Vector3Length(a0), rb = Vector3Length(b0);
-    if (ra < 1e-4f || rb < 1e-4f) return orbit;
-    const Vector3 na = Vector3Scale(a0, 1.0f / ra);
-    const Vector3 nb = Vector3Scale(b0, 1.0f / rb);
-    const float ang = acosf(std::clamp(Vector3DotProduct(na, nb), -1.0f, 1.0f));
-    Vector3 dir = nb;
-    if (ang > 1e-3f) {
-        Vector3 axis = Vector3CrossProduct(na, nb);
-        // Exactly antipodal: the cross product carries no direction, so any axis
-        // perpendicular to the pair will do. Going over the pole is the one that
-        // does not look like a stumble.
-        if (Vector3Length(axis) < 1e-4f) axis = Vector3{0.0f, 1.0f, 0.0f};
-        dir = Vector3RotateByAxisAngle(na, Vector3Normalize(axis), ang * m_morph);
-    }
-    return Vector3Add(pivot, Vector3Scale(dir, ra + (rb - ra) * m_morph));
+    if (m_morph >= 1.0f) return globe::eyeFromOrbit(m_lat, m_lon, m_dist);
+    // Straight above the point being looked at from start to finish: the world
+    // bends and the camera only rises or sinks. By ratio, not by difference, so
+    // a long pull-out does not spend all its speed in the first few frames.
+    float lat = 0.0f, lon = 0.0f;
+    morphCentre(lat, lon);
+    const float h = m_sheetHeight * powf((m_dist - 1.0f) / m_sheetHeight, m_morph);
+    return globe::eyeFromOrbit(lat, lon, 1.0f + h);
 }
 
-Camera3D GlobeView::camera(int screenW, int screenH) const {
-    (void)screenW; (void)screenH;
+Camera3D GlobeView::cameraAt(Vector3 eye) {
     Camera3D c{};
-    c.position   = cameraPosition();
-    // The sphere is at the origin and is always looked at directly; the flat
-    // sheet is looked at wherever the 2D view was pointed. Blended, so the eye
-    // travels from the one to the other instead of the picture jumping.
-    c.target     = (m_morph >= 0.999f)
-                 ? Vector3{0.0f, 0.0f, 0.0f}
-                 : Vector3Scale(m_sheetTarget, 1.0f - m_morph);
+    c.position   = eye;
+    c.target     = {0.0f, 0.0f, 0.0f};
     c.up         = { 0.0f, 1.0f, 0.0f };
     c.fovy       = kFovY;
     c.projection = CAMERA_PERSPECTIVE;
@@ -1820,13 +1857,9 @@ void GlobeView::draw(int screenW, int screenH) {
         setOccluder(moonWorld(), (m_sky.moon && m_lit) ? m_sky.moonSize : 0.0f);
     }
 
-    // Uploaded here rather than in the block above, because that block is
-    // conditional and this must not be: an unset uniform reads as zero, which
-    // is a permanently flat planet.
-    if (m_haveShader) SetShaderValue(m_shader, m_uMorph, &m_morph, SHADER_UNIFORM_FLOAT);
-
+    setShapeUniforms(false);  // the moon is a ball whatever the ground is doing
     m_screenH = screenH;      // the sky needs it, to size a star in pixels
-    const Camera3D cam = camera(screenW, screenH);
+    const Camera3D cam = camera();
     BeginMode3D(cam);
     drawSky(cam);
     // The window belongs to the GROUND alone. The moon and the cloud shell are
@@ -1834,6 +1867,7 @@ void GlobeView::draw(int screenW, int screenH) {
     // the map would remap those too -- printing a corner of the weather across
     // the whole sky.
     setWindowUniforms(true);
+    setShapeUniforms(true);
     DrawMesh(m_mesh, m_material, MatrixIdentity());
     setWindowUniforms(false);
 
@@ -1858,18 +1892,22 @@ void GlobeView::draw(int screenW, int screenH) {
         // multiplier, tied to camera distance, doing what the atmosphere would
         // do if this integrated one.
         const float t = std::clamp((kMaxDist - m_dist) / (kMaxDist - kMinDist), 0.0f, 1.0f);
-        // Held back until the planet is nearly round again. The shell is scaled
-        // about the origin AFTER the unroll, so mid-morph it is a slightly
-        // different shape from the ground beneath it and stands off it as a dark
-        // crescent -- and against a flat sheet it is coplanar and z-fights.
-        // Neither is worth solving for two tenths of a second of an animation.
-        const float shell = smoothstep(0.72f, 1.0f, m_morph);
+        // The shell bends with the ground, a little above it. Faded in late
+        // all the same: the flat map has no weather on it.
+        const float shell = smoothstep(0.45f, 1.0f, m_morph);
         const float thick = std::clamp(m_sky.cloudOpacity * (0.72f + 0.85f * t * t)
                                        * shell, 0.0f, 1.0f);
         cl.maps[MATERIAL_MAP_DIFFUSE].color = ColorAlpha(WHITE, thick);
         rlDisableDepthMask();     // transparent: depth-test, do not depth-write
-        DrawMesh(m_mesh, cl, MatrixMultiply(MatrixScale(r, r, r),
-                                            MatrixRotateY(m_cloudPhase)));
+        if (m_haveShader) {
+            // Turned by sliding the texture, so the light on the cloud stays
+            // with the sun instead of being carried round with the weather.
+            setShapeUniforms(true, r - 1.0f, m_cloudPhase);
+            DrawMesh(m_mesh, cl, MatrixIdentity());
+        } else {
+            DrawMesh(m_mesh, cl, MatrixMultiply(MatrixScale(r, r, r),
+                                                MatrixRotateY(m_cloudPhase)));
+        }
         rlEnableDepthMask();
         if (cl.maps) MemFree(cl.maps);
     }
@@ -1884,7 +1922,7 @@ void GlobeView::draw(int screenW, int screenH) {
         SetShaderValue(m_air, m_aViewPos, &eye, SHADER_UNIFORM_VEC3);
         SetShaderValue(m_air, m_aSunDir, &sd, SHADER_UNIFORM_VEC3);
         SetShaderValue(m_air, m_aColour, &col, SHADER_UNIFORM_VEC3);
-        const float airAmt = m_sky.airStrength * smoothstep(0.72f, 1.0f, m_morph);
+        const float airAmt = m_sky.airStrength * smoothstep(0.85f, 1.0f, m_morph);
         SetShaderValue(m_air, m_aStrength, &airAmt, SHADER_UNIFORM_FLOAT);
         SetShaderValue(m_air, m_aFalloff, &m_sky.airFalloff, SHADER_UNIFORM_FLOAT);
         Material air = LoadMaterialDefault();
@@ -1964,8 +2002,13 @@ void GlobeView::lookAt(float px, float py) {
 
 bool GlobeView::screenToPixel(float sx, float sy, int screenW, int screenH,
                               int& px, int& py) const {
+    return screenToPixelFrom(m_dist, sx, sy, screenW, screenH, px, py);
+}
+
+bool GlobeView::screenToPixelFrom(float dist, float sx, float sy, int screenW, int screenH,
+                                  int& px, int& py) const {
     if (!m_ready) return false;
-    const Camera3D cam = camera(screenW, screenH);
+    const Camera3D cam = cameraAt(globe::eyeFromOrbit(m_lat, m_lon, dist));
     // The Ex form, deliberately: the plain GetScreenToWorldRay reads
     // GetScreenWidth()/GetScreenHeight() internally, so it would silently
     // use the WINDOW rather than the viewport the map is drawn in, and
@@ -1994,6 +2037,17 @@ bool GlobeView::screenToPixel(float sx, float sy, int screenW, int screenH,
 
 float GlobeView::facing(float px, float py) const {
     if (m_dist <= 1.0f) return 1.0f;
+    if (m_morph < 1.0f) {
+        // The same measure on the bent sheet, which is a sphere of radius 1/k:
+        // flat ground is all square-on, and it tends to the answer below.
+        if (m_morph < 0.05f) return 1.0f;
+        float lat = 0.0f, lon = 0.0f;
+        morphCentre(lat, lon);
+        const Vector3 up = Vector3Normalize(cameraPosition());
+        const float c = Vector3DotProduct(up, globe::unrolledNormal(latOf(py), lonOf(px), lat, lon, m_morph));
+        const float h = 1.0f / (1.0f + m_morph * (Vector3Length(cameraPosition()) - 1.0f));
+        return std::clamp((c - h) / (1.0f - h), 0.0f, 1.0f);
+    }
     const Vector3 p = pixelToUnit(px, py);
     const Vector3 eye = Vector3Normalize(cameraPosition());
     // At the horizon dot(p, eyeDir) is 1/dist, not 0 -- the tangent point, not
@@ -2035,7 +2089,7 @@ bool GlobeView::arcPoint(float px0, float py0, float px1, float py1, float t,
     // rising over the limb before its target comes into view.
     if (Vector3DotProduct(q, cameraPosition()) <= 1.0f) return false;
 
-    const Camera3D cam = camera(screenW, screenH);
+    const Camera3D cam = camera();
     const Vector2 v = GetWorldToScreenEx(q, cam, screenW, screenH);
     sx = v.x;
     sy = v.y;
@@ -2045,6 +2099,18 @@ bool GlobeView::arcPoint(float px0, float py0, float px1, float py1, float t,
 bool GlobeView::pixelToScreen(float px, float py, int screenW, int screenH,
                               float& sx, float& sy) const {
     if (!m_ready) return false;
+    if (m_morph < 1.0f) {
+        float lat = 0.0f, lon = 0.0f;
+        morphCentre(lat, lon);
+        const Vector3 at = globe::unrolledPoint(latOf(py), lonOf(px), lat, lon, m_morph);
+        const Vector3 n  = globe::unrolledNormal(latOf(py), lonOf(px), lat, lon, m_morph);
+        const Camera3D c = camera();
+        if (Vector3DotProduct(n, Vector3Subtract(c.position, at)) <= 0.0f) return false;
+        const Vector2 v = GetWorldToScreenEx(at, c, screenW, screenH);
+        sx = v.x;
+        sy = v.y;
+        return true;
+    }
     const Vector3 p = pixelToUnit(px, py);
     const Vector3 eye = cameraPosition();
 
@@ -2058,7 +2124,7 @@ bool GlobeView::pixelToScreen(float px, float py, int screenW, int screenH,
     (void)eye;
     if (!globe::onNearSide(p, m_lat, m_lon, m_dist)) return false;
 
-    const Camera3D cam = camera(screenW, screenH);
+    const Camera3D cam = camera();
     const Vector2 v = GetWorldToScreenEx(p, cam, screenW, screenH);
     sx = v.x;
     sy = v.y;

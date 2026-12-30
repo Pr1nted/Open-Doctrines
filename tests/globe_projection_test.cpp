@@ -13,6 +13,7 @@
 #include "renderer/GlobeView.h"
 #include "raymath.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -150,56 +151,68 @@ int main() {
     }
 
 
-    section("the unroll starts where the flat camera already was");
+    // Latitude and longitude of a map pixel, as GlobeView reads one.
+    auto latOf = [](float py) { return PI * (0.5f - py / (float)MH); };
+    auto lonOf = [](float px) { return PI * (2.0f * px / (float)MW - 1.0f); };
+
+    section("the switch starts where the flat camera already was");
     {
-        // The claim: at morph 0 the sheet camera shows EXACTLY what a 2D map
-        // camera at (target, zoom) shows. Asserted rather than photographed
-        // because the animation is driven by real time -- a screenshot taken one
-        // frame after the switch is already a third of the way through it, and
-        // an image comparison there measures the middle of the move while
-        // looking like it measures the start. That mistake was made first.
+        // Flat, the 3D camera must show EXACTLY what a 2D map camera at
+        // (target, zoom) shows. Asserted rather than photographed: a screenshot
+        // taken one frame after the switch is already part of the way through.
         const int SW = 1600, SH = 900;
-        const float tx = MW * 0.52f, ty = MH * 0.32f;
         const float zoom = 1.0986f;
-
-        Vector3 eye{}, at{};
-        globe::sheetAnchor(tx, ty, zoom, MW, MH, SW, SH, eye, at);
-
-        Camera3D cam{};
-        cam.position = eye;
-        cam.target   = at;
-        cam.up       = {0.0f, 1.0f, 0.0f};
-        cam.fovy     = 45.0f;
-        cam.projection = CAMERA_PERSPECTIVE;
-
-        // The point under the middle of the 2D view is under the middle of this
-        // one.
-        const Vector2 c = GetWorldToScreenEx(globe::sheetFromPixel(tx, ty, MW, MH),
-                                             cam, SW, SH);
-        ok(fabsf(c.x - SW * 0.5f) < 1.0f, "the target is dead centre horizontally");
-        ok(fabsf(c.y - SH * 0.5f) < 1.0f, "and dead centre vertically");
-
-        // And the map pixels the 2D camera puts on each screen edge land on the
-        // same edges here. This is the part that catches a wrong FIELD OF VIEW:
-        // the centre is right for any distance, the edges only for one.
-        const float halfPxW = SW * 0.5f / zoom;
-        const float halfPxH = SH * 0.5f / zoom;
-        const Vector2 l = GetWorldToScreenEx(globe::sheetFromPixel(tx - halfPxW, ty, MW, MH), cam, SW, SH);
-        const Vector2 r = GetWorldToScreenEx(globe::sheetFromPixel(tx + halfPxW, ty, MW, MH), cam, SW, SH);
-        const Vector2 t = GetWorldToScreenEx(globe::sheetFromPixel(tx, ty - halfPxH, MW, MH), cam, SW, SH);
-        const Vector2 b = GetWorldToScreenEx(globe::sheetFromPixel(tx, ty + halfPxH, MW, MH), cam, SW, SH);
-        ok(fabsf(l.x) < 2.0f,            "the left edge of the 2D view is the left edge here");
-        ok(fabsf(r.x - (float)SW) < 2.0f, "and the right edge is the right edge");
-        ok(fabsf(t.y) < 2.0f,             "the top edge is the top edge");
-        ok(fabsf(b.y - (float)SH) < 2.0f, "and the bottom edge is the bottom edge");
-
-        // Zooming the 2D view in must move the sheet camera closer, or the
-        // anchor would be right in one place and wrong everywhere else.
-        Vector3 eye2{}, at2{};
-        globe::sheetAnchor(tx, ty, zoom * 2.0f, MW, MH, SW, SH, eye2, at2);
-        ok(eye2.z < eye.z * 0.55f, "twice the zoom halves the distance");
+        float worst = 0.0f;
+        // The second is beside the antimeridian: the sheet is cut behind the
+        // viewer, not at a fixed place on the map.
+        for (const Vector2 target : {Vector2{MW * 0.52f, MH * 0.32f}, Vector2{MW * 0.99f, MH * 0.6f}}) {
+            const float latC = latOf(target.y), lonC = lonOf(target.x);
+            Camera3D cam{};
+            cam.position = globe::eyeFromOrbit(latC, lonC, 1.0f + globe::sheetHeight(zoom, MW, SH));
+            cam.target = {0.0f, 0.0f, 0.0f};
+            cam.up = {0.0f, 1.0f, 0.0f};
+            cam.fovy = 45.0f;
+            cam.projection = CAMERA_PERSPECTIVE;
+            for (float sx : {0.0f, SW * 0.5f, (float)SW})
+                for (float sy : {0.0f, SH * 0.5f, (float)SH}) {
+                    const float px = target.x + (sx - SW * 0.5f) / zoom;
+                    const float py = target.y + (sy - SH * 0.5f) / zoom;
+                    const Vector2 v = GetWorldToScreenEx(
+                        globe::unrolledPoint(latOf(py), lonOf(px), latC, lonC, 0.0f), cam, SW, SH);
+                    worst = std::max({worst, fabsf(v.x - sx), fabsf(v.y - sy)});
+                }
+        }
+        ok(worst < 2.0f, "the corners, edges and middle of the 2D view all match (worst " +
+                         std::to_string(worst) + " px)");
     }
 
+    section("and the world never passes through itself on the way");
+    {
+        float round = 0.0f, ball = 0.0f, centre = 0.0f, facing = 0.0f;
+        for (float latC : {-1.3f, -0.4f, 0.0f, 0.7f}) for (float lonC : {-3.0f, 0.0f, 1.9f}) {
+            const Vector3 c = globe::eyeFromOrbit(latC, lonC, 1.0f);
+            for (float k : {0.1f, 0.3f, 0.5f, 0.8f, 1.0f}) {
+                centre = std::max(centre, Vector3Distance(c, globe::unrolledPoint(latC, lonC, latC, lonC, k)));
+                // Every point of it lies on one ball, of radius 1/k and touching
+                // the planet at the centre, so no part can be inside another.
+                const Vector3 mid = Vector3Scale(c, 1.0f - 1.0f / k);
+                for (float lat = -1.5f; lat < 1.55f; lat += 0.25f)
+                    for (float lon = -3.1f; lon < 3.14f; lon += 0.3f) {
+                        const Vector3 p = globe::unrolledPoint(lat, lon, latC, lonC, k);
+                        const Vector3 out = Vector3Subtract(p, mid);
+                        ball = std::max(ball, fabsf(Vector3Length(out) * k - 1.0f));
+                        facing = std::max(facing, Vector3Distance(Vector3Scale(out, k),
+                                     globe::unrolledNormal(lat, lon, latC, lonC, k)));
+                        if (k == 1.0f)
+                            round = std::max(round, Vector3Distance(p, globe::eyeFromOrbit(lat, lon, 1.0f)));
+                    }
+            }
+        }
+        ok(ball < 1e-3f,   "at every stage it is a piece of one ball");
+        ok(facing < 1e-3f, "and the ground faces outwards from it");
+        ok(centre < 1e-4f, "the place being looked at does not move");
+        ok(round < 1e-4f,  "and it ends as exactly the globe");
+    }
 
     section("a drag turns the globe the way the hand goes");
     {

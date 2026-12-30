@@ -297,9 +297,10 @@ void Game::update(float dt) {
     // game state, the orders or the turn changes, so this sits with the other
     // view keys rather than anywhere that could be mistaken for a rule.
     if (IsKeyPressed(KEY_F7) && m_renderer) {
-        const bool toGlobe = m_renderer->viewMode() == MapRenderer::ViewMode::Flat;
-        m_renderer->setViewMode(toGlobe ? MapRenderer::ViewMode::Globe
-                                        : MapRenderer::ViewMode::Flat);
+        const bool toGlobe = m_renderer->headingFor() == MapRenderer::ViewMode::Flat;
+        const auto to = toGlobe ? MapRenderer::ViewMode::Globe : MapRenderer::ViewMode::Flat;
+        if (m_config.reduceMotion) m_renderer->snapViewMode(to);
+        else                       m_renderer->setViewMode(to);
         Audio::get().playSfx("click_light");
     }
 

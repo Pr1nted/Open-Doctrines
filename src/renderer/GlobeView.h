@@ -66,18 +66,30 @@ Vector3 eyeFromOrbit(float lat, float lon, float dist);
  */
 bool onNearSide(Vector3 p, float lat, float lon, float dist);
 
-/// Where a map pixel sits on the FLAT sheet -- the layout the vertex shader
-/// blends away from. Kept here, beside the sphere's own mapping, so the two are
-/// read together; the shader carries the same two constants as literals.
-Vector3 sheetFromPixel(float px, float py, int mapW, int mapH);
+/**
+ * Where a point of the map sits while the world is part way between a flat
+ * sheet and a sphere.
+ *
+ * `k` is the CURVATURE of the sheet: 0 lies flat, 1 is the unit sphere. In
+ * between it is a piece of a sphere of radius 1/k, so the map bends like paper
+ * and closes up at the back; it never passes through itself, which is what
+ * sliding every point straight from its flat place to its round one did.
+ *
+ * (latC, lonC) is the point being looked at. It does not move and neither does
+ * the direction the ground there faces, so the switch keeps your place.
+ * At k = 1 the answer is the ordinary unit-sphere point, whatever the centre.
+ *
+ * The vertex shader in GlobeView.cpp does the same arithmetic.
+ */
+Vector3 unrolledPoint(float lat, float lon, float latC, float lonC, float k);
 
-/// The camera that frames the flat sheet exactly as a 2D map camera framed on
-/// (targetPx, zoom) frames the map. This is the whole of "start the unroll where
-/// the eye already is", and it is here rather than in MapRenderer so it can be
-/// asserted without a GPU: see tests/globe_projection_test.cpp.
-void sheetAnchor(float targetPxX, float targetPxY, float zoom,
-                 int mapW, int mapH, int screenW, int screenH,
-                 Vector3& eye, Vector3& at);
+/// Which way the ground faces there. Unit length.
+Vector3 unrolledNormal(float lat, float lon, float latC, float lonC, float k);
+
+/// How far above the flat sheet a camera has to be to show it at the size the
+/// 2D map shows it at `zoom`. The sheet is 2*PI wide, one radian of it to one
+/// radian of the planet, so ground under the camera is the same size on both.
+float sheetHeight(float zoom, int mapW, int screenH);
 
 }  // namespace globe
 
@@ -208,19 +220,18 @@ public:
      */
     bool moonOnScreen(int screenW, int screenH, Vector2& pos, float& radius) const;
 
-    /// The flat sheet's extent in world units, at morph 0. Declared here because
-    /// MapRenderer has to frame a camera onto the same rectangle the vertex
-    /// shader lays out -- the two numbers appear as literals in the shader
-    /// source, and any change has to be made in both places.
-    static constexpr float kSheetW = 3.30f;
-    static constexpr float kSheetH = 1.65f;
-
-    /// Where to view the flat sheet from at morph 0. The unroll blends between
-    /// this and the orbit camera, so setting it to whatever the 2D view was
-    /// framed on is what makes the switch begin exactly where the eye already
-    /// was rather than jumping to a whole-world shot first.
-    void setSheetAnchor(Vector3 eye, Vector3 target) {
-        m_sheetEye = eye; m_sheetTarget = target;
+    /// Where the 2D view was looking and from how high, for the switch between
+    /// the two. The camera only changes height during it; see unrolledPoint.
+    void setSheetView(float lat, float lon, float height) {
+        m_sheetLat = lat; m_sheetLon = lon; m_sheetHeight = height;
+    }
+    /// The higher of the two ends of the switch, as an orbit distance: from
+    /// there the camera sees at least as much ground as at any moment of it.
+    float nearestDistance() const {
+        return 1.0f + (m_sheetHeight < m_dist - 1.0f ? m_sheetHeight : m_dist - 1.0f);
+    }
+    float widestDistance() const {
+        return 1.0f + (m_sheetHeight > m_dist - 1.0f ? m_sheetHeight : m_dist - 1.0f);
     }
 
     /// 0 = laid out flat, 1 = a sphere. Anything between is the unroll.
@@ -235,6 +246,8 @@ public:
 
     void setMorph(float t) { m_morph = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t); }
     float morph() const { return m_morph; }
+    /// Without its shader the planet is only ever round.
+    bool canBend() const { return m_haveShader; }
 
     void setMonth(int month);
     int month() const { return m_month; }
@@ -266,6 +279,10 @@ public:
     /// is what a click on empty space is.
     bool screenToPixel(float sx, float sy, int screenW, int screenH,
                        int& px, int& py) const;
+    /// The same question of the finished sphere seen from `dist`, whatever the
+    /// switch is doing.
+    bool screenToPixelFrom(float dist, float sx, float sy, int screenW, int screenH,
+                           int& px, int& py) const;
 
     /**
      * Map pixel → screen.
@@ -310,10 +327,13 @@ public:
     void tickFly(float dt, float speed);
 
 private:
-    Camera3D camera(int screenW, int screenH) const;
+    Camera3D camera() const { return cameraAt(cameraPosition()); }
+    static Camera3D cameraAt(Vector3 eye);
     Vector3 cameraPosition() const;
     /// Unit-sphere position of a map pixel. The inverse of the mesh's UVs.
     Vector3 pixelToUnit(float px, float py) const;
+    float latOf(float py) const { return PI * (0.5f - py / (float)m_mapH); }
+    float lonOf(float px) const { return PI * (2.0f * px / (float)m_mapW - 1.0f); }
 
     int m_mapW = 1, m_mapH = 1;
     Mesh m_mesh{};
@@ -327,7 +347,7 @@ private:
     int m_uPolarCap = -1;
     int m_uMoonPos = -1, m_uMoonR = -1;
     int m_uCloudTex = -1, m_uCloudR = -1, m_uCloudRot = -1, m_uCloudAmt = -1;
-    int m_uMorph = -1;
+    int m_uMorph = -1, m_uUnroll = -1, m_uDrift = -1;
     int m_uWinOrigin = -1, m_uWinSize = -1;
     Sun m_sun{};
     Night m_night{};
@@ -360,8 +380,9 @@ private:
     float m_morph = 1.0f;
     Vector2 m_winOrigin{0.0f, 0.0f};
     Vector2 m_winSize{1.0f, 1.0f};
-    Vector3 m_sheetEye{0.0f, 0.0f, 2.55f};
-    Vector3 m_sheetTarget{0.0f, 0.0f, 0.0f};
+    float m_sheetLat = 0.0f, m_sheetLon = 0.0f, m_sheetHeight = 2.0f;
+    /// The point the sheet bends around: what is in the middle of the screen.
+    void morphCentre(float& lat, float& lon) const;
     int m_month = 5;                          ///< 0 = January
     Vector3 moonWorld() const;   ///< where the moon is; pure, no draw needed
     /// What stands between the next body drawn and the sun. Radius 0 = nothing.
@@ -371,6 +392,9 @@ private:
     void buildSkyTextures();
     void drawSky(const Camera3D& cam);
     void setWindowUniforms(bool on) const;
+    /// The shape the next mesh is drawn in: `lift` above the ground, its
+    /// texture turned by `drift` radians. shape(false) is a plain sphere.
+    void setShapeUniforms(bool unrolled, float lift = 0.0f, float drift = 0.0f) const;
 
     // Camera, in spherical coordinates about the origin.
     float m_lat = 0.35f;      ///< radians, + is north

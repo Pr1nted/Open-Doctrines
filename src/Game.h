@@ -18,6 +18,7 @@
 #include "AirMissions.h"
 #include "ai/ExileBrain.h"   // ExileBrain::View, the exile turn handed to the AI
 #include "Splash.h"
+#include "MenuWeather.h"
 #include "ReleaseRules.h"
 #include "net/Announcements.h"
 #include "achievements/Achievements.h"
@@ -5425,12 +5426,16 @@ public:
     odsplash::Splashes m_splashes;
     std::string m_splashLine;      // "" when there is nothing to say
     std::string m_splashFall;      // "snow" | "confetti" | "bats" | ""
-    std::vector<FallParticle> m_fallParticles;
-    bool m_fallPrimed = false;     // the sky starts full, not filling
+    odweather::Weather m_weather;  // Game_Weather.cpp
+    std::vector<odweather::Ledge> m_weatherLedges;   // named by what drew the menu, once a frame
     void loadSplashes();
     void updateFallingParticles();
-    void spawnFallParticle();
-    void drawFallingParticles();
+    void drawFallingParticles(bool front);
+    /// Something the weather can lie on or hang from. In window coordinates.
+    void addWeatherLedge(const std::string& name, Rectangle r, bool catches = true, bool hangs = true,
+                         float deepest = 13.0f);
+    void addWeatherWord(const std::string& name, const Font& font, const char* text,
+                        Vector2 at, float size, float spacing);
     float m_menuParticleTimer = 0.0f;
     std::vector<bool> m_menuBgLandPixels; // 1D bool array of land mask at rendered size
     std::vector<std::pair<int,int>> m_menuBgLandCoords; // list of (x,y) land pixels for fast spawning

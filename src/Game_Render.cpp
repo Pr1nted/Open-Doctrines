@@ -3908,7 +3908,7 @@ void Game::drawSidebarButtons() {
         // labelled with the current state reads as a status light and gets
         // pressed by people expecting it to confirm something.
         if (m_renderer) {
-            const bool onGlobe = m_renderer->viewMode() == MapRenderer::ViewMode::Globe;
+            const bool onGlobe = m_renderer->headingFor() == MapRenderer::ViewMode::Globe;
             Rectangle gr = {(float)startX, (float)setY, (float)halfW, (float)setH};
             offerUiTarget("btn.viewmode", gr);
             const bool ghov = !m_paused && CheckCollisionPointRec(getMouse(), gr);
@@ -3943,8 +3943,9 @@ void Game::drawSidebarButtons() {
 
             if (ghov && IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
                 Audio::get().playSfx("click_light");
-                m_renderer->setViewMode(onGlobe ? MapRenderer::ViewMode::Flat
-                                                : MapRenderer::ViewMode::Globe);
+                const auto to = onGlobe ? MapRenderer::ViewMode::Flat : MapRenderer::ViewMode::Globe;
+                if (m_config.reduceMotion) m_renderer->snapViewMode(to);
+                else                       m_renderer->setViewMode(to);
             }
         }
     }

@@ -1309,11 +1309,11 @@ void MapRenderer::snapTo(float x, float y, float zoom) {
 void MapRenderer::update(float dt) {
     bool userInteracted = false;
 
-    if (m_morphing) {
-        // ~0.7s each way. Eased at both ends rather than run at a constant rate:
+    if (m_morphing && !m_morphHeld) {
+        // 0.85s each way. Eased at both ends rather than run at a constant rate:
         // the sheet starts and stops without a jolt, which is most of what makes
         // the move read as one object turning rather than two frames spliced.
-        const float step = dt / 0.70f;
+        const float step = std::min(dt, 0.05f) / 0.85f;
         m_morph += (m_morphTo > m_morph) ? step : -step;
         if (m_morph >= 1.0f) { m_morph = 1.0f; m_morphing = false; }
         if (m_morph <= 0.0f) { m_morph = 0.0f; m_morphing = false; finishTransition(); }
@@ -1948,9 +1948,13 @@ MapRenderer::SurfaceWindow MapRenderer::surfaceWindow() const {
     for (int gy = 0; gy <= 8 && !anyMiss; ++gy) {
         for (int gx = 0; gx <= 8; ++gx) {
             int hx = 0, hy = 0;
-            if (!m_globe->screenToPixel((float)m_screenW * gx / 8.0f,
-                                        (float)m_screenH * gy / 8.0f,
-                                        m_screenW, m_screenH, hx, hy)) {
+            // During a switch, from the higher of its two ends: one window that
+            // holds everything seen on the way, built once.
+            if (!m_globe->screenToPixelFrom(m_morphing ? m_globe->widestDistance()
+                                                       : m_globe->distance(),
+                                            (float)m_screenW * gx / 8.0f,
+                                            (float)m_screenH * gy / 8.0f,
+                                            m_screenW, m_screenH, hx, hy)) {
                 anyMiss = true;
                 break;
             }
@@ -1970,7 +1974,8 @@ MapRenderer::SurfaceWindow MapRenderer::surfaceWindow() const {
         return w;
     }
 
-    const float dist = std::max(1.0001f, m_globe->distance());
+    const float dist = std::max(1.0001f, m_morphing ? m_globe->nearestDistance()
+                                                    : m_globe->distance());
     const float f = ((float)m_screenH * 0.5f) / tanf(45.0f * 0.5f * DEG2RAD);
 
     // A margin, because the near hemisphere is rasterised beyond what the
@@ -2572,12 +2577,9 @@ void MapRenderer::draw(const LandSeaMap& landSea, const ProvinceMap& provinces, 
         if (sig != m_surfaceSig) { m_surfaceSig = sig; m_surfaceDirty = true; }
         if (m_surfaceDirty || m_surface.id == 0) buildSurface(landSea);
         m_globe->setSurface(m_surface.texture);
-        // smoothstep: zero slope at both ends.
-        const float e = m_morph * m_morph * (3.0f - 2.0f * m_morph);
-        m_globe->setMorph(e);
+        m_globe->setMorph(morphEased());
         m_globe->draw(m_screenW, m_screenH);
-        // Labels ride on the sphere. Suppressed mid-unroll along with every
-        // other overlay, by the guard in pixelToScreen.
+        // Labels ride on the surface, whatever shape it is in at the moment.
         drawCountryNames();
         // NO early return. Everything below -- picking a province, the hover
         // tooltip, the selection -- used to sit past one, so on the globe a
@@ -2900,9 +2902,7 @@ MapRenderer::Facing MapRenderer::shellPoint(Vector2 from, Vector2 to, float t,
 MapRenderer::Facing MapRenderer::pixelToScreen(float px, float py,
                                               float& sx, float& sy) const {
     if (m_view == ViewMode::Globe && m_globe) {
-        // Mid-unroll every point is between its two homes and neither answer is
-        // right, so nothing is placed at all until the planet settles.
-        if (m_morphing) return Facing::Behind;
+        m_globe->setMorph(morphEased());   // update() moves it, draw() is later
         if (!m_globe->pixelToScreen(px, py, m_screenW, m_screenH, sx, sy))
             return Facing::Behind;
         // ── The last few degrees before the horizon ──
@@ -2934,6 +2934,16 @@ const Camera2D& MapRenderer::getCamera() const {
 
 float MapRenderer::getZoom() const {
     if (m_view != ViewMode::Globe || !m_globe) return m_camera.zoom;
+    if (m_morphing) {
+        // Between the two views' own numbers, so what is sized by it does not
+        // jump when the switch starts or when it ends.
+        const float e = morphEased();
+        return m_camera.zoom * powf(globeZoom() / m_camera.zoom, e);
+    }
+    return globeZoom();
+}
+
+float MapRenderer::globeZoom() const {
     // Pixels the planet's radius covers on screen, from the perspective
     // projection, divided by the map pixels one radius represents. That makes
     // the number mean the same thing in both views -- which is the only reason
@@ -2945,7 +2955,12 @@ float MapRenderer::getZoom() const {
 }
 
 void MapRenderer::setViewMode(ViewMode m) {
-    if (m == m_view) return;
+    if (m == headingFor()) return;
+    if (m_morphing) {                       // changed your mind half way
+        m_flatPending = (m == ViewMode::Flat);
+        m_morphTo = m_flatPending ? 0.0f : 1.0f;
+        return;
+    }
 
     // Carry the view across, BOTH WAYS. Switching is a change of projection,
     // not of place: whatever ground was in front of you stays in front of you.
@@ -2994,10 +3009,10 @@ void MapRenderer::setViewMode(ViewMode m) {
     } else {
         m_view = m;
     }
+    if (m_morphing && !m_globe->canBend()) snapViewMode(m);
 }
 
-// Frame a 3D camera onto the flat sheet so it reproduces, as closely as a
-// perspective camera can, exactly what the 2D view is showing right now. This
+// Frame a 3D camera onto the flat sheet so it reproduces exactly what the 2D view is showing right now. This
 // is what makes the unroll begin where the eye already is: without it the
 // animation opens on a whole-world shot and the first frame is a jump.
 void MapRenderer::anchorSheetToFlat() {
@@ -3008,13 +3023,13 @@ void MapRenderer::anchorSheetToFlat() {
     while (tpx < 0.0f) tpx += (float)m_mapW;
     while (tpx >= (float)m_mapW) tpx -= (float)m_mapW;
 
-    Vector3 eye{}, at{};
-    globe::sheetAnchor(tpx, m_camera.target.y, m_camera.zoom,
-                       m_mapW, m_mapH, m_screenW, m_screenH, eye, at);
-    m_globe->setSheetAnchor(eye, at);
+    m_globe->setSheetView(PI * (0.5f - m_camera.target.y / (float)m_mapH),
+                          PI * (2.0f * tpx / (float)m_mapW - 1.0f),
+                          globe::sheetHeight(m_camera.zoom, m_mapW, m_screenH));
 }
 
 void MapRenderer::snapViewMode(ViewMode m) {
+    m_morphHeld = false;
     setViewMode(m);
     if (!m_morphing) return;
     m_morph = m_morphTo;

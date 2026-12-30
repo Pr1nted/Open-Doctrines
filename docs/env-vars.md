@@ -143,6 +143,7 @@ The screenshot tour, benchmarks, the tutorial walk, data directories and test ha
 | `OD_SHOT_TOUR` | `src/Config.cpp:354` | screenshot tour running: config is not saved |
 | `OD_SHOT_ZOOM` | `src/Game_Screenshots.cpp:1589` | screenshot tour zoom |
 | `OD_SPLASH_DATE` | `src/Game_Menus.cpp:375` | force splash date MM-DD to see occasions |
+| `OD_SPLASH_WARMUP` | `src/Game_Weather.cpp:64` | seconds of menu weather to run before the first frame |
 | `OD_SPY_TEST` | `src/Game_Spy.cpp:141` | launch one spy operation on turn 1 for headless check |
 | `OD_STARS` | `tools/globe_preview.cpp:95` | globe_preview stars |
 | `OD_SUNOFF` | `tools/globe_preview.cpp:79` | globe_preview sun offset |

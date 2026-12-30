@@ -202,6 +202,10 @@ void Game::initMenuThemes() {
     h.runAction = [this](const std::string& a) { return runMenuAction(a); };
     h.actionEnabled = [this](const std::string& a) { return menuActionEnabled(a); };
     h.condition = [this](const std::string& c) { return menuCondition(c); };
+    h.solid = [this](const std::string& id, Rectangle r) {
+        // A small button often has a caption just above it: a dusting, no more.
+        addWeatherLedge("theme." + id, r, true, true, r.width < 240.0f ? 4.0f : 13.0f);
+    };
     h.offerTarget = [this](const std::string& id, Rectangle r) { offerUiTarget(id, r); };
     h.native = [this](const std::string& w, Rectangle r, const odmenu::Element& e, bool) {
         if (w == "menu_background") { drawMenuBackground(); return; }
@@ -244,7 +248,7 @@ void Game::initMenuThemes() {
             {"main_update_badge", MMP_UPDATE}, {"main_feedback", MMP_FEEDBACK}};
         for (const auto& [name, part] : kMain)
             if (w == name) { drawMainMenuParts(r, part); return; }
-        if (w == "main_continue") { drawContinueCard(r, e); return; }
+        if (w == "main_continue") { drawContinueCard(r, e); addWeatherLedge(w, r); return; }
         if (w == "main_news") { drawNewsCard(r); return; }
         if (w == "world_preview") { drawWorldPreview(r, e); return; }
         if (w == "settings_tabs") { drawSettingsTabs(r, e); return; }

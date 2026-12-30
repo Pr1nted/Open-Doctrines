@@ -108,10 +108,9 @@ const Shot SHOTS[] = {
     {"tutorial-world", 60, false},
     {"world-map",     45, true},
     // The globe, through the game's own UI rather than a preview harness: the
-    // same renderer, the same overlay code, the same labels. Three frames of the
-    // unroll are photographed BY LETTING IT RUN -- settleFrames is the clock, so
-    // what these show is the animation the player gets, not a still posed to
-    // look like one.
+    // same renderer, the same overlay code, the same labels. The three unroll
+    // shots hold the switch a quarter, half and three quarters of the way: the
+    // tour draws as fast as it can, so a frame count is not a time.
     {"globe",         60, true},
     // Every overlay, on the sphere. These exist because the overlays are the
     // half of the globe nobody looks at while building it, and a stack that
@@ -141,9 +140,9 @@ const Shot SHOTS[] = {
     {"globe-orders",     40, true},
     {"globe-orders-navy",40, true},
     {"globe-names",   60, true},
-    {"globe-unroll-a", 4, true},
-    {"globe-unroll-b", 9, true},
-    {"globe-unroll-c",16, true},
+    {"globe-unroll-a",20, true},
+    {"globe-unroll-b",20, true},
+    {"globe-unroll-c",20, true},
     // The same map with the names written the way another language writes
     // them: the proof that a generated name is transliterated rather than left
     // in Latin among Cyrillic.
@@ -1611,9 +1610,6 @@ bool Game::tickScreenshotTour() {
                             : (name == "globe-resources")  ? 7
                             : (name == "globe-names")      ? 8
                                                            : 0;
-            // The unroll shots start the switch and are captured a few frames
-            // in; the settled ones ask for the globe and are given 60 frames,
-            // which is comfortably past the ~42 the animation takes.
             // Start from flat every time, then make the ordinary switch: these
             // shots have to photograph the path the F7 key takes, and asking a
             // globe to become a globe is a no-op that would quietly produce five
@@ -1634,6 +1630,10 @@ bool Game::tickScreenshotTour() {
             // the same shot framed a different view run to run, and twice I read
             // that as a rendering fault.
             m_renderer->setGlobeDistance(2.6f);
+            if (name.rfind("globe-unroll-", 0) == 0)
+                m_renderer->holdSwitch(0.25f * (float)(name.back() - 'a' + 1));
+            else
+                m_renderer->snapViewMode(MapRenderer::ViewMode::Globe);
         } else if (name == "province") {
             m_activeViewTab = 2;          // industry: the busiest of the tabs
             // OD_SHOT_PID=<id> photographs that province instead; "fogged"
