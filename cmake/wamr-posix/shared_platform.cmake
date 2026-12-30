@@ -14,8 +14,9 @@ include_directories(${_od_wamr_platform_dir}/include)
 
 # NetBSD has an mremap, with a different signature and no MREMAP_MAYMOVE, which
 # WAMR's symbol check accepts and its call then does not compile against.
-# Deciding the answer first makes WAMR use its portable fallback instead.
-if (CMAKE_SYSTEM_NAME STREQUAL "NetBSD")
+# SerenityOS has one without that flag too. Deciding the answer first makes WAMR
+# use its portable fallback instead.
+if (CMAKE_SYSTEM_NAME STREQUAL "NetBSD" OR CMAKE_SYSTEM_NAME STREQUAL "SerenityOS")
     set (MREMAP_EXISTS 0 CACHE INTERNAL "")
 endif ()
 
