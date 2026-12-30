@@ -332,8 +332,10 @@ private:
     Vector3 cameraPosition() const;
     /// Unit-sphere position of a map pixel. The inverse of the mesh's UVs.
     Vector3 pixelToUnit(float px, float py) const;
-    float latOf(float py) const { return PI * (0.5f - py / (float)m_mapH); }
-    float lonOf(float px) const { return PI * (2.0f * px / (float)m_mapW - 1.0f); }
+    // Spelled out: on DOS, DosCompat.h drops DJGPP's PI and raylib's is not
+    // defined yet where this header is read.
+    float latOf(float py) const { return 3.14159265f * (0.5f - py / (float)m_mapH); }
+    float lonOf(float px) const { return 3.14159265f * (2.0f * px / (float)m_mapW - 1.0f); }
 
     int m_mapW = 1, m_mapH = 1;
     Mesh m_mesh{};
