@@ -22,6 +22,7 @@
 #include "../ai/AISystem.h"   // mergeModelFiles; see --merge-ai below
 #include "../llm/Runner.h"    // the advisor runner; see --llm-install
 #include "../util/PlatformInfo.h"
+#include "../map/ReducedMap.h"
 #include <filesystem>
 
 #include <algorithm>   // std::clamp, for --vs-exploit
@@ -229,6 +230,19 @@ int main(int argc, char** argv) {
     // smoke test (main.cpp), here as well, so a system with no screen to run
     // the game on -- RTEMS, a container -- still proves a build loads a map,
     // resolves turns and writes a save. The model is opened read-only, as there.
+    // --reduce-map <in.odmap> <out.odmap>: the map sampled down once, ahead of
+    // time, for worlds at this build's divisor (OD_MAP_DIVISOR). See
+    // map/ReducedMap.h; Linux on Scratch loads 1939 this way.
+    for (int i = 1; i < argc; ++i) {
+        if (strcmp(argv[i], "--reduce-map") != 0) continue;
+        if (i + 2 >= argc) { fprintf(stderr, "--reduce-map needs an input and an output map\n"); return 2; }
+        std::string why;
+        if (!odmap::writeReducedOdmap(argv[i + 1], argv[i + 2], &why)) {
+            fprintf(stderr, "--reduce-map: %s\n", why.c_str());
+            return 1;
+        }
+        return 0;
+    }
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--simulate") != 0) continue;
         if (i + 2 >= argc) {

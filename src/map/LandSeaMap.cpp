@@ -1,6 +1,7 @@
 #include "LandSeaMap.h"
 #include "RasterScale.h"
 #include "util/PngRows.h"
+#include <algorithm>
 #include <cstring>
 #include <cmath>
 
@@ -44,11 +45,12 @@ void LandSeaMap::rebuildMask() {
         if (pixels[i * 4] > 128) m_landMask[i >> 3] |= (unsigned char)(1u << (i & 7));
 }
 
-bool LandSeaMap::loadMaskFromMemory(const void* data, int size) {
+bool LandSeaMap::loadMaskFromMemory(const void* data, int size, int preReduced) {
     int w = 0, h = 0;
     // A reduced world samples every div-th pixel, as the province raster does
-    // (see RasterScale.h), so the two stay the same size.
-    const int div = odmap::rasterDivisor();
+    // (see RasterScale.h), so the two stay the same size. A raster stored
+    // already reduced (ReducedMap.h) is sampled only for what is left.
+    const int div = std::max(1, odmap::rasterDivisor() / std::max(1, preReduced));
     std::vector<unsigned char> mask, full;
     int fw = 0, fh = 0;
     const bool ok = pngForEachRow(static_cast<const uint8_t*>(data), (size_t)size,

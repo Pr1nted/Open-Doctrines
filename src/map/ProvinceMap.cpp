@@ -104,7 +104,7 @@ bool ProvinceMap::loadFromPixels(const Color* pixels, int w, int h,
 }
 
 bool ProvinceMap::loadCompactFromMemory(const void* imageData, int imageSize,
-                                        const std::string& jsonStr) {
+                                        const std::string& jsonStr, int preReduced) {
     bumpRaster();
     std::vector<uint16_t> index;
     std::vector<int> palette;
@@ -115,7 +115,9 @@ bool ProvinceMap::loadCompactFromMemory(const void* imageData, int imageSize,
     // A reduced world (see RasterScale.h): every div-th pixel of every div-th
     // row is kept. Each colour's first full-resolution pixel is remembered, and
     // whether sampling ever kept one, so none is lost below.
-    const int div = odmap::rasterDivisor();
+    // A raster stored already reduced by preReduced is sampled only for what
+    // is left (ReducedMap.h; the loader allows only an exact match, so 1).
+    const int div = std::max(1, odmap::rasterDivisor() / std::max(1, preReduced));
     std::vector<uint32_t> firstAt;      // per slot: (y/div)*w + x/div of its first pixel
     std::vector<uint8_t> kept;          // per slot: sampling put it in the index
     // Full-resolution neighbours (see fullResolutionAdjacency): each row's

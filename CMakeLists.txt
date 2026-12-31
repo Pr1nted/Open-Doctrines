@@ -2367,6 +2367,7 @@ set(GAME_SOURCES
     src/ai/ModelBlob.cpp
     src/map/LandSeaMap.cpp
     src/map/ProvinceMap.cpp
+    src/map/ReducedMap.cpp
     src/map/BorderDistance.cpp
     src/map/RasterScale.cpp
     src/util/PngRows.cpp

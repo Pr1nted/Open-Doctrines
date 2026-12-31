@@ -30,7 +30,10 @@ public:
      * (and then compacts) for a PNG the row decoder will not read.
      */
     bool loadCompactFromMemory(const void* imageData, int imageSize,
-                               const std::string& jsonStr);
+                               const std::string& jsonStr, int preReduced = 1);
+    /** For a map stored already reduced (map/ReducedMap.h): the full-resolution
+     *  neighbours it carries, since its rows no longer show them. */
+    void setFullResolutionAdjacency(std::vector<std::pair<int, int>> pairs) { m_fullAdjacency = std::move(pairs); }
 
     const Province* getProvince(int pixelX, int pixelY) const;
     const Province* getProvince(float lon, float lat) const;

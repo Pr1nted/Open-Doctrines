@@ -1,7 +1,7 @@
 #!/bin/sh
 # Download Open Doctrines into this machine, through the browser around it
 # (odget, and the project's OD Network extension). The server, the 1939 world
-# and the AI's model: all a game needs here, about 15 MB.
+# and the AI's model: all a game needs here, about 9 MB.
 #
 #   od-install [base URL]
 #
@@ -15,6 +15,8 @@ mkdir -p "$DIR/data/STDmaps" "$DIR/data/ai" "$DIR/data/saves"
 echo "Installing Open Doctrines from $BASE"
 odget "$BASE/packaging/scratch/OpenDoctrinesServer" "$DIR/OpenDoctrinesServer"
 chmod +x "$DIR/OpenDoctrinesServer"
-odget "$BASE/data/STDmaps/1939.odmap" "$DIR/data/STDmaps/1939.odmap"
+# 1939 sampled to 1/8 ahead of time (OpenDoctrinesServer --reduce-map): the
+# same world, without decoding 33 million pixels twice at Scratch speed.
+odget "$BASE/packaging/scratch/1939.odmap" "$DIR/data/STDmaps/1939.odmap"
 odget "$BASE/data/ai/model.bin" "$DIR/data/ai/model.bin"
 echo "Installed. Type od-play to watch 1939 play out (Ctrl-C stops it)."

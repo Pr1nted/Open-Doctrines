@@ -57,7 +57,13 @@ public:
      * Falls back to loadFromMemory + dropPixels for a PNG the row decoder
      * will not read.
      */
-    bool loadMaskFromMemory(const void* data, int size);
+    bool loadMaskFromMemory(const void* data, int size, int preReduced = 1);
+    /** The full-resolution mask a map stored already reduced carries
+     *  (map/ReducedMap.h), as fullMaskBits() gives it: bit i = pixel i, row-major. */
+    void setFullMask(std::vector<unsigned char> bits, int fullW, int fullH) {
+        m_fullMask = std::move(bits); m_fullWidth = fullW; m_fullHeight = fullH;
+    }
+    const std::vector<unsigned char>& fullMaskBits() const { return m_fullMask; }
 
     int getWidth() const { return m_width; }
     int getHeight() const { return m_height; }

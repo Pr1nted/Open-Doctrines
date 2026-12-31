@@ -26,6 +26,7 @@
 #include "util/WebAssets.h"
 #include "miniz.h"
 #include "util/ZipLimits.h"
+#include "map/ReducedMap.h"
 #include "miniz_zip.h"
 #include "raymath.h"
 #ifdef __EMSCRIPTEN__
@@ -2832,6 +2833,46 @@ bool Game::loadFromODM(const std::string& odmPath) {
         found++;
     }
 
+    // A map stored already reduced (map/ReducedMap.h) loads only into a world
+    // at its own divisor, and brings the full-resolution adjacency and land
+    // mask its rasters can no longer show. The mask is inflated straight into
+    // the vector that keeps it: on a machine with no MMU a second 4 MB block
+    // may not exist.
+    odmap::ReducedHeader reduced;
+    std::vector<unsigned char> reducedLandBits;
+    {
+        const int ri = mz_zip_reader_locate_file(&zip, odmap::kReducedEntry, nullptr, 0);
+        if (ri >= 0) {
+            std::string why;
+            size_t rsize = 0;
+            void* rdata = odZipExtract(&zip, (mz_uint)ri, &rsize);
+            const bool parsed = rdata && odmap::parseReduced(rdata, rsize, reduced, &why);
+            if (rdata) mz_free(rdata);
+            if (parsed && reduced.divisor != odmap::rasterDivisor())
+                why = "it was reduced for a 1/" + std::to_string(reduced.divisor) + " world and this one is 1/" +
+                      std::to_string(odmap::rasterDivisor());
+            const size_t want = ((size_t)reduced.fullWidth * (size_t)reduced.fullHeight + 7) / 8;
+            const int li = why.empty() ? mz_zip_reader_locate_file(&zip, odmap::kLandFullEntry, nullptr, 0) : -1;
+            mz_zip_archive_file_stat lst{};
+            if (why.empty() && (li < 0 || !mz_zip_reader_file_stat(&zip, (mz_uint)li, &lst) ||
+                                lst.m_uncomp_size != want))
+                why = "its full-resolution land mask is missing or the wrong size";
+            if (why.empty()) {
+                reducedLandBits.resize(want);
+                if (!mz_zip_reader_extract_to_mem(&zip, (mz_uint)li, reducedLandBits.data(), want, 0))
+                    why = "its full-resolution land mask did not inflate";
+            }
+            if (!why.empty()) {
+                if (parsed || rdata) LoadLog() << "  Reduced map refused: " << why << std::endl;
+                else LoadLog() << "  Reduced map refused: unreadable reduced.bin" << std::endl;
+                mz_zip_reader_end(&zip);
+                for (auto& e : entries) free(e.data);
+                return false;
+            }
+        }
+    }
+    const int preReduced = reduced.divisor > 0 ? reduced.divisor : 1;
+
     // Scan for scripts/ entries, licenses/, symbols/, and flags/ SVGs in the archive
     m_loadedMapHasScripts = false;
     {
@@ -2913,7 +2954,9 @@ bool Game::loadFromODM(const std::string& odmPath) {
             // ends in exactly the state dropPixels() did (mask only, no image,
             // no texture). The map editor owns a separate LandSeaMap and never
             // comes through here.
-            m_landSea.loadMaskFromMemory(e.data, (int)e.size);
+            m_landSea.loadMaskFromMemory(e.data, (int)e.size, preReduced);
+            if (preReduced > 1)
+                m_landSea.setFullMask(std::move(reducedLandBits), reduced.fullWidth, reduced.fullHeight);
             continue;
         }
         else if (e.name == "provinces.png" || e.name == "provinces.json") {
@@ -2938,8 +2981,9 @@ bool Game::loadFromODM(const std::string& odmPath) {
         // A reduced world (RasterScale.h) is sampled as the rows stream in,
         // so it always takes the compact path.
         if (m_compactRaster || odmap::rasterDivisor() > 1)
-            m_provinces.loadCompactFromMemory(pngData, (int)pngSize, jsonStr);
+            m_provinces.loadCompactFromMemory(pngData, (int)pngSize, jsonStr, preReduced);
         else                 m_provinces.loadFromMemory(pngData, (int)pngSize, jsonStr);
+        if (preReduced > 1) m_provinces.setFullResolutionAdjacency(std::move(reduced.adjacency));
     }
 
     // Load countries
@@ -3191,7 +3235,7 @@ bool Game::loadFromODM(const std::string& odmPath) {
     for (auto& e : entries) {
         const std::string& name = e.name;
         if (name == "land_sea.png" || name == "provinces.png" || name == "political.png" ||
-            name == "thumb.png") continue;
+            name == "thumb.png" || name == odmap::kReducedEntry) continue;
         m_odmJsonData[name] = std::string(static_cast<char*>(e.data), e.size);
     }
 
