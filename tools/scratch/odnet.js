@@ -245,6 +245,37 @@
   }
   requestAnimationFrame(screenTick);
 
+  // ── The M extension ──
+  //
+  // Operands arrive as the unsigned 32-bit values in REG. Products are built
+  // from 16-bit halves, so nothing passes 2^53 on the way.
+  function mulhu(a, b) {
+    const a0 = a & 0xffff, a1 = a >>> 16, b0 = b & 0xffff, b1 = b >>> 16;
+    const lo = a0 * b0, m1 = a1 * b0, m2 = a0 * b1;
+    const carry = ((lo >>> 16) + (m1 & 0xffff) + (m2 & 0xffff)) >>> 16;
+    return (a1 * b1 + (m1 >>> 16) + (m2 >>> 16) + carry) >>> 0;
+  }
+  function mulDiv(ir, a, b) {
+    a >>>= 0; b >>>= 0;
+    const sa = a | 0, sb = b | 0;
+    switch (Math.floor(ir / 4096) % 8) {
+      case 0: return Math.imul(a, b) >>> 0;
+      case 1: return (mulhu(a, b) - (sa < 0 ? b : 0) - (sb < 0 ? a : 0)) >>> 0;
+      case 2: return (mulhu(a, b) - (sa < 0 ? b : 0)) >>> 0;
+      case 3: return mulhu(a, b);
+      case 4:
+        if (b === 0) return 0xffffffff;
+        if (sa === -0x80000000 && sb === -1) return a;
+        return Math.trunc(sa / sb) >>> 0;
+      case 5: return b === 0 ? 0xffffffff : Math.floor(a / b);
+      case 6:
+        if (b === 0) return a;
+        if (sa === -0x80000000 && sb === -1) return 0;
+        return (sa % sb) >>> 0;
+      default: return b === 0 ? a : a % b;
+    }
+  }
+
   // ── The FPU ──
   //
   // RV32F and RV32D for the emulator, which has neither. Without them every
@@ -520,6 +551,16 @@
             text: "mstatus [VALUE] as read",
             arguments: { VALUE: { type: Scratch.ArgumentType.NUMBER, defaultValue: 0 } },
           },
+          {
+            opcode: "mulDiv",
+            blockType: Scratch.BlockType.REPORTER,
+            text: "M extension [IR] of [A] and [B]",
+            arguments: {
+              IR: { type: Scratch.ArgumentType.NUMBER, defaultValue: 0 },
+              A: { type: Scratch.ArgumentType.NUMBER, defaultValue: 0 },
+              B: { type: Scratch.ArgumentType.NUMBER, defaultValue: 0 },
+            },
+          },
           { opcode: "fpuSaveFS", blockType: Scratch.BlockType.COMMAND, text: "remember mstatus.FS" },
           { opcode: "fpuRestoreFS", blockType: Scratch.BlockType.COMMAND, text: "put back mstatus.FS" },
         ],
@@ -591,6 +632,13 @@
       const m = Scratch.Cast.toString(args.MODE);
       screen.forced = m === "always" ? true : m === "never" ? false : null;
     }
+    // MUL, MULH, MULHSU, MULHU, DIV, DIVU, REM, REMU, exactly. The project's
+    // own blocks multiplied in doubles (MUL lost its low bits past 2^53) and
+    // floored signed division where RISC-V truncates.
+    mulDiv(args) {
+      return mulDiv(Number(args.IR), Number(args.A), Number(args.B));
+    }
+
     // mstatus as an instruction reads it: SD (bit 31) says FS is dirty. On
     // hardware it is computed, and Linux tests it, not FS, when it decides
     // whether to save a task's FPU registers on a switch; with SD never set
@@ -611,7 +659,10 @@
   }
 
   // For tests/scratch_fpu_test.js: the same function the blocks call.
-  if (typeof globalThis !== "undefined" && globalThis.__odnetTest) globalThis.__odnetTest.fpu = { fpuExec, fpu, fW, fD };
+  if (typeof globalThis !== "undefined" && globalThis.__odnetTest) {
+    globalThis.__odnetTest.mulDiv = mulDiv;
+    globalThis.__odnetTest.fpu = { fpuExec, fpu, fW, fD };
+  }
 
   Scratch.extensions.register(new OdNet());
 })(Scratch);

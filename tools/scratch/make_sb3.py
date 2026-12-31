@@ -231,6 +231,59 @@ def arg_reporter(blocks, bid, name, parent):
     return bid
 
 
+def fix_muldiv(riscv):
+    """Replace the M extension with odnet_mulDiv, which gets it right.
+
+    The original multiplies in doubles, so MUL loses its low bits once a
+    product passes 2^53 and MULH its sign, and DIV and REM floor where RISC-V
+    truncates toward zero. Booting Linux never noticed; inflating a zip and
+    64-bit time arithmetic did.
+    """
+    B = riscv["blocks"]
+    var_id = {v[0]: k for k, v in riscv["variables"].items()}
+    op = proc_body(B, "OPCODE_OP")
+    hits = []
+    bid = op
+    while bid:
+        b = B[bid]
+        # funct7 bit 0, ir / 2^25: the M extension
+        if b["opcode"] == "control_if_else" and _mentions(B, b["inputs"]["CONDITION"][1], "33554432"):
+            hits.append(bid)
+        bid = b["next"]
+    if len(hits) != 1:
+        raise SystemExit(f"make_sb3: expected one M-extension branch in OPCODE_OP, found {len(hits)}")
+    branch = B[hits[0]]
+    old = branch["inputs"]["SUBSTACK"][1]
+    remove_script(B, old)
+    var = lambda name: [3, [12, name, var_id[name]], [10, ""]]
+    new_block(B, "odMulDiv", "odnet_mulDiv", {"IR": var("__ir"), "A": var("__rs1"), "B": var("__rs2")})
+    new_block(B, "odMulSet", "data_setvariableto", {"VALUE": [3, "odMulDiv", [10, ""]]},
+              {"VARIABLE": ["__rval", var_id["__rval"]]})
+    new_block(B, "odMulStop", "control_stop", {}, {"STOP_OPTION": ["this script", None]})
+    B["odMulStop"]["mutation"] = {"tagName": "mutation", "children": [], "hasnext": "false"}
+    B["odMulDiv"]["parent"] = "odMulSet"
+    B["odMulSet"]["parent"] = hits[0]
+    B["odMulSet"]["next"] = "odMulStop"
+    B["odMulStop"]["parent"] = "odMulSet"
+    branch["inputs"]["SUBSTACK"] = [2, "odMulSet"]
+
+
+def _mentions(blocks, bid, text):
+    """Whether a reporter, or anything inside it, has text as a literal."""
+    stack = [bid]
+    while stack:
+        b = blocks.get(stack.pop())
+        if not isinstance(b, dict):
+            continue
+        for value in b.get("inputs", {}).values():
+            for item in value[1:]:
+                if isinstance(item, str):
+                    stack.append(item)
+                elif isinstance(item, list) and len(item) > 1 and str(item[1]) == text:
+                    return True
+    return False
+
+
 def add_fpu(riscv):
     """Give the emulator F and D through odnet.js (see "The FPU" there)."""
     B = riscv["blocks"]
@@ -341,6 +394,7 @@ def main():
     if moved != 1:
         raise SystemExit(f"make_sb3: expected one place that sets dtb_ptr, found {moved}")
     add_fpu(targets["RISCV"])
+    fix_muldiv(targets["RISCV"])
 
     # The key hats.
     inp = targets["Input"]
