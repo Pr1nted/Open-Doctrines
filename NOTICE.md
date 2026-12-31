@@ -118,6 +118,13 @@ the same one and wonder why it is not here.
 | [Simple Icons](https://simpleicons.org/) | 16.33.0 | CC0-1.0 | The Apple, Linux, Android, FreeBSD and OpenBSD marks on the download page; the Discord, itch.io, GitHub and Ko-fi marks in the game's Community menu |
 | [Tabler Icons](https://tabler.io/icons) | 3.48.0 | MIT | The Windows mark on the download page; Simple Icons does not carry one |
 | [Lucide](https://lucide.dev/) | 1.50.0 | ISC | The church glyph standing in for TempleOS, which has no icon in any set |
+| [Linux 6.1.14-rv32ima On Scratch](https://scratch.mit.edu/projects/1201938491/) | scratch.mit.edu project 1201938491 | CC-BY-SA-2.0 | Scratch build only: the project the Scratch build is made from, by Tacodiva7729, on bilman66alt's RISC-V emulator in Scratch (the RISCV, Terminal and stage scripts). The modified project is shared under the same licence |
+| [mini-rv32ima](https://github.com/cnlohr/mini-rv32ima) | 3207287 | MIT | Scratch build only: the machine the Scratch emulator follows, and the kernel, BusyBox and Buildroot configurations the Scratch image is built from |
+| [Linux](https://www.kernel.org/) | 6.1.14 | GPL-2.0-only | Scratch build only: the kernel in the Scratch image, with the no-MMU patches of the Buildroot configuration and tools/scratch/patches/linux; tools/scratch/build_toolchain.sh rebuilds it from source |
+| [BusyBox](https://busybox.net/) | 1.36.0 | GPL-2.0-only | Scratch build only: the shell and commands in the Scratch image |
+| [uClibc-ng](https://uclibc-ng.org/) | 1.0.42 | LGPL-2.1-or-later | Scratch build only: the C library, linked statically into the Scratch server and odget; relink by building from source with tools/scratch |
+| [GCC runtime (libstdc++, libgcc)](https://gcc.gnu.org/) | 12.2.0 | GPL-3.0-or-later WITH GCC-exception-3.1 | Scratch build only: the C++ runtime linked into the Scratch server |
+| [elf2flt](https://github.com/uclinux-dev/elf2flt) | 2021.08 | GPL-2.0-or-later | Scratch build only: converts the Scratch server to bFLT; patched in tools/scratch/patches/elf2flt. A build tool, not shipped |
 
 ## Fonts
 

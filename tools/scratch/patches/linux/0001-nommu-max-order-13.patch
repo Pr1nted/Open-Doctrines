@@ -1,0 +1,17 @@
+--- a/include/linux/mmzone.h	2026-12-31 03:51:47.758405010 +0000
++++ b/include/linux/mmzone.h	2026-12-31 03:51:47.764405010 +0000
+@@ -24,7 +24,13 @@
+ #include <asm/page.h>
+ 
+ /* Free memory management - zoned buddy allocator.  */
+-#ifndef CONFIG_ARCH_FORCE_MAX_ORDER
++#if !defined(CONFIG_ARCH_FORCE_MAX_ORDER) && !defined(CONFIG_MMU)
++/*
++ * Open Doctrines on Scratch: with no MMU a program text is one physically
++ * contiguous allocation, and order 11 caps that at 4 MB. The game is 7 MB.
++ */
++#define MAX_ORDER 13
++#elif !defined(CONFIG_ARCH_FORCE_MAX_ORDER)
+ #define MAX_ORDER 11
+ #else
+ #define MAX_ORDER CONFIG_ARCH_FORCE_MAX_ORDER

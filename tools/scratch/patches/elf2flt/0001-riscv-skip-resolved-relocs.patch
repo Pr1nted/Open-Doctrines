@@ -1,0 +1,21 @@
+--- a/elf2flt.c	2026-12-31 03:28:49.576902011 +0000
++++ b/elf2flt.c	2026-12-31 03:28:49.592902011 +0000
+@@ -857,6 +857,18 @@
+ 				case R_RISCV_ADD64:
+ 				case R_RISCV_SUB32:
+ 				case R_RISCV_SUB64:
++				/* Also resolved by the linker: label differences in
++				   .eh_frame and .gcc_except_table, and padding. */
++				case R_RISCV_NONE:
++				case R_RISCV_ADD8:
++				case R_RISCV_ADD16:
++				case R_RISCV_SUB8:
++				case R_RISCV_SUB16:
++				case R_RISCV_SUB6:
++				case R_RISCV_SET6:
++				case R_RISCV_SET8:
++				case R_RISCV_SET16:
++				case R_RISCV_SET32:
+ 					continue;
+ 				case R_RISCV_32:
+ 				case R_RISCV_64:

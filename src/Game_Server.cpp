@@ -1324,7 +1324,7 @@ void Game::srvKeepSignedIn() {
     if (m_srv->refresher.joinable()) m_srv->refresher.join();
     m_srv->refreshing.store(true);
     ServerRuntime* rt = m_srv.get();
-    m_srv->refresher = std::thread([rt] {
+    auto refresh = [rt] {
         std::string why;
         if (!AccountClient::get().refreshSession(&why)) {
             // Logged rather than fatal: the open session does not need the
@@ -1337,7 +1337,12 @@ void Game::srvKeepSignedIn() {
             rt->lastRefreshAt -= 3.0 * 3600.0 - 600.0;   // retry in ten minutes
         }
         rt->refreshing.store(false);
-    });
+    };
+#if defined(OD_NO_THREADS) || defined(__EMSCRIPTEN__)
+    refresh();                       // one thread: in line
+#else
+    m_srv->refresher = std::thread(refresh);
+#endif
 }
 
 void Game::srvCheckpoint(bool force, bool wait) {
@@ -1365,13 +1370,18 @@ void Game::srvCheckpoint(bool force, bool wait) {
 #endif
     m_srv->checkpointing.store(true);
     ServerRuntime* rt = m_srv.get();
-    m_srv->checkpointer = std::thread([rt, cmd] {
+    auto run = [rt, cmd] {
         const int rc = std::system(cmd.c_str());
         if (rc != 0 && rt->console)
             rt->console->warn("checkpoint command exited with " + std::to_string(rc) +
                               ": " + cmd);
         rt->checkpointing.store(false);
-    });
+    };
+#if defined(OD_NO_THREADS) || defined(__EMSCRIPTEN__)
+    run();                           // one thread: in line
+#else
+    m_srv->checkpointer = std::thread(run);
+#endif
     if (wait && m_srv->checkpointer.joinable()) m_srv->checkpointer.join();
 }
 

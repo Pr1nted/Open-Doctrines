@@ -198,6 +198,55 @@
       "license": "ISC",
       "url": "https://lucide.dev/",
       "what": "The church glyph standing in for TempleOS, which has no icon in any set"
+    },
+    {
+      "name": "Linux 6.1.14-rv32ima On Scratch",
+      "version": "scratch.mit.edu project 1201938491",
+      "license": "CC-BY-SA-2.0",
+      "url": "https://scratch.mit.edu/projects/1201938491/",
+      "what": "Scratch build only: the project the Scratch build is made from, by Tacodiva7729, on bilman66alt's RISC-V emulator in Scratch (the RISCV, Terminal and stage scripts). The modified project is shared under the same licence"
+    },
+    {
+      "name": "mini-rv32ima",
+      "version": "3207287",
+      "license": "MIT",
+      "url": "https://github.com/cnlohr/mini-rv32ima",
+      "what": "Scratch build only: the machine the Scratch emulator follows, and the kernel, BusyBox and Buildroot configurations the Scratch image is built from"
+    },
+    {
+      "name": "Linux",
+      "version": "6.1.14",
+      "license": "GPL-2.0-only",
+      "url": "https://www.kernel.org/",
+      "what": "Scratch build only: the kernel in the Scratch image, with the no-MMU patches of the Buildroot configuration and tools/scratch/patches/linux; tools/scratch/build_toolchain.sh rebuilds it from source"
+    },
+    {
+      "name": "BusyBox",
+      "version": "1.36.0",
+      "license": "GPL-2.0-only",
+      "url": "https://busybox.net/",
+      "what": "Scratch build only: the shell and commands in the Scratch image"
+    },
+    {
+      "name": "uClibc-ng",
+      "version": "1.0.42",
+      "license": "LGPL-2.1-or-later",
+      "url": "https://uclibc-ng.org/",
+      "what": "Scratch build only: the C library, linked statically into the Scratch server and odget; relink by building from source with tools/scratch"
+    },
+    {
+      "name": "GCC runtime (libstdc++, libgcc)",
+      "version": "12.2.0",
+      "license": "GPL-3.0-or-later WITH GCC-exception-3.1",
+      "url": "https://gcc.gnu.org/",
+      "what": "Scratch build only: the C++ runtime linked into the Scratch server"
+    },
+    {
+      "name": "elf2flt",
+      "version": "2021.08",
+      "license": "GPL-2.0-or-later",
+      "url": "https://github.com/uclinux-dev/elf2flt",
+      "what": "Scratch build only: converts the Scratch server to bFLT; patched in tools/scratch/patches/elf2flt. A build tool, not shipped"
     }
   ],
   "fonts": [

@@ -53,8 +53,14 @@ ServerConsole::~ServerConsole() = default;
 
 void ServerConsole::startReading() {
     if (m_reading.exchange(true)) return;
+#if defined(OD_NO_THREADS) || defined(__EMSCRIPTEN__)
+    // One thread (Linux on Scratch): no reader, so no typed commands. A
+    // blocking getline on the only thread would stop the world.
+    return;
+#endif
     // Detached: see the header. A blocking getline cannot be cancelled, so the
     // process must be able to exit while this thread is still sitting in one.
+#if !defined(OD_NO_THREADS) && !defined(__EMSCRIPTEN__)
     std::thread([this] {
         std::string line;
         while (std::getline(std::cin, line)) {
@@ -68,6 +74,7 @@ void ServerConsole::startReading() {
         // terminal ends up here, and it is NOT a reason to stop: the server
         // should keep running with no console, exactly as it does in UI mode.
     }).detach();
+#endif
 }
 
 void ServerConsole::log(ServerLogLevel level, const std::string& text) {

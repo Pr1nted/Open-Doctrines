@@ -15528,10 +15528,9 @@ bool AISystem::resetModuleHead(const std::string& modelPath, int module) {
 // every time a net is added, and was not.
 size_t AISystem::serializedSize() const {
     size_t n = 6; // magic + version + net count
-    std::vector<uint8_t> b;
-    auto add = [&](const NeuralNet& net) {
-        b.clear(); const_cast<NeuralNet&>(net).serialize(b); n += 4 + b.size();
-    };
+    // Counted, not built: serializing each net to measure it took buffers of up
+    // to 4 MB at start-up only to print the model's size.
+    auto add = [&](const NeuralNet& net) { n += 4 + net.serializedBytes(); };
     add(m_trunk); add(m_stanceHead); add(m_relEncoder); add(m_relScore);
     for (int m = 0; m < MOD_COUNT; ++m) add(m_policy[m]);
     for (int m = 0; m < MOD_COUNT; ++m) add(m_value[m]);
@@ -15967,24 +15966,43 @@ bool AISystem::loadModel() {
     // odFile, not fopen: the shipped model is an APK asset on Android and only
     // AAssetManager can reach it. Writes still use fopen -- they go to internal
     // storage, which the training path wants anyway. See OdFile.h.
+    // Read as a stream wherever the file can be opened directly, so the model
+    // is never held whole: a plain buffer and an unpacked one were 13 MB of
+    // contiguous memory, which a machine with no MMU (Linux on Scratch) does
+    // not have. Elsewhere -- an APK asset only odFile can reach -- the bytes
+    // are read and unpacked in memory, as before. Both give the same bytes.
+    modelblob::Stream stream;
     std::vector<uint8_t> buf;
-    {
+    std::unique_ptr<MemSource> mem;
+    ByteSource* src = &stream;
+    if (!stream.open(m_modelPath)) {
         // Scoped: the file's bytes are dropped once copied, so they are not
         // still held while unpacking adds two model-sized buffers (on a Wii,
         // that peak is what has to fit).
-        const std::string bytes = odFile::readAll(m_modelPath);
-        if (bytes.empty()) return false;                   // no file: not an error
-        if (bytes.size() < 10) {
-            m_loadError = "file is " + std::to_string(bytes.size()) + " bytes, too small to be a model";
-            return false;
+        {
+            const std::string bytes = odFile::readAll(m_modelPath);
+            if (bytes.empty()) return false;                   // no file: not an error
+            if (bytes.size() < 10) {
+                m_loadError = "file is " + std::to_string(bytes.size()) + " bytes, too small to be a model";
+                return false;
+            }
+            buf.assign(bytes.begin(), bytes.end());
         }
-        buf.assign(bytes.begin(), bytes.end());
+        // ODAZ is the compressed container; a plain ODAI file passes through
+        // untouched, so a model written by an older build still loads.
+        if (!modelblob::unpack(buf)) { m_loadError = "compressed container is corrupt"; return false; }
+        mem.reset(new MemSource(buf.data(), buf.size()));
+        src = mem.get();
     }
-    // ODAZ is the compressed container; a plain ODAI file passes through
-    // untouched, so a model written by an older build still loads.
-    if (!modelblob::unpack(buf)) { m_loadError = "compressed container is corrupt"; return false; }
-    if (buf.size() < 10) { m_loadError = "unpacked to fewer than 10 bytes"; return false; }
-    if (memcmp(buf.data(), "ODAI", 4) != 0) {
+    auto get32 = [&](uint32_t& v) -> bool {
+        uint8_t b[4];
+        if (!src->read(b, 4)) return false;
+        v = b[0] | (b[1] << 8) | (b[2] << 16) | ((uint32_t)b[3] << 24);
+        return true;
+    };
+    uint8_t head[6];
+    if (!src->read(head, sizeof head)) { m_loadError = "unpacked to fewer than 10 bytes"; return false; }
+    if (memcmp(head, "ODAI", 4) != 0) {
         m_loadError = "not a model file: expected magic ODAI (league-N.bin "
                       "checkpoints are ODLG and are not full models)";
         return false;
@@ -15992,7 +16010,7 @@ bool AISystem::loadModel() {
     // v1 models load fine — they just carry no reward statistics, so those keep
     // their cold-start values. Refusing them would throw away every hour of
     // training already invested in the file on disk.
-    const int fileVersion = buf[4];
+    const int fileVersion = head[4];
     if (fileVersion < 1 || fileVersion > 9) {
         m_loadError = "format byte is " + std::to_string(fileVersion) +
                       "; this build reads 6 to 8";
@@ -16011,7 +16029,7 @@ bool AISystem::loadModel() {
                       "); this build needs v6 or later";
         return false;
     }
-    const int count = buf[5];
+    const int count = head[5];
     // v1/v2 carry no Q heads. Those files are every hour of training done
     // before this existed, so they load and simply leave Q at its initial
     // weights -- which Q_WARMUP_UPDATES then keeps out of the way until it has
@@ -16033,15 +16051,11 @@ bool AISystem::loadModel() {
     const bool hasTarget = hasDiploValue || (count == MOD_COUNT * 3 + 2);
     const bool hasQ = hasTarget || (count == MOD_COUNT * 3 + 1);
     if (!hasQ && count != MOD_COUNT * 2 + 1) return false;
-    size_t p = 6;
     auto readBlob = [&](NeuralNet& net) -> bool {
-        if (p + 4 > buf.size()) return false;
-        uint32_t len = buf[p] | (buf[p+1] << 8) | (buf[p+2] << 16) | ((uint32_t)buf[p+3] << 24);
-        p += 4;
-        if (p + len > buf.size()) return false;
-        bool ok = net.deserialize(buf.data() + p, len);
-        p += len;
-        return ok;
+        uint32_t len;
+        if (!get32(len)) return false;
+        LimitedSource blob(*src, len);
+        return net.deserialize(blob) && blob.drain();
     };
     if (!readBlob(m_trunk)) return false;
     m_trunk.setTanhOutput(!ai_linearTrunk());   // OD_LINEAR_TRUNK, see construction
@@ -16076,26 +16090,29 @@ bool AISystem::loadModel() {
     // pairs. The model then plays identically on every kind, and training
     // pulls them apart from there.
     {
-        if (p + 4 > buf.size()) return false;
-        const uint32_t len = buf[p] | (buf[p+1] << 8) | (buf[p+2] << 16) |
-                             ((uint32_t)buf[p+3] << 24);
-        const size_t body = p + 4;
-        if (body + len > buf.size()) return false;
-        auto at32 = [&](size_t off) -> uint32_t {
-            return buf[off] | (buf[off+1] << 8) | (buf[off+2] << 16) |
-                   ((uint32_t)buf[off+3] << 24);
-        };
+        uint32_t len;
+        if (!get32(len)) return false;
+        LimitedSource body(*src, len);
         // Peek the stored output width: magic, version, layer count, sizes.
+        // The bytes peeked are handed back in front of the rest.
+        uint8_t peek[12 + 16 * 4];
+        const size_t peekLen = std::min<size_t>(len, sizeof peek);
+        if (!body.read(peek, peekLen)) return false;
+        auto at32 = [&](size_t off) -> uint32_t {
+            return peek[off] | (peek[off+1] << 8) | (peek[off+2] << 16) |
+                   ((uint32_t)peek[off+3] << 24);
+        };
         uint32_t storedOut = 0;
-        if (len >= 12) {
-            const uint32_t n = at32(body + 8);
-            if (n >= 2 && n <= 16 && len >= 12 + n * 4)
-                storedOut = at32(body + 12 + (n - 1) * 4);
+        if (peekLen >= 12) {
+            const uint32_t n = at32(8);
+            if (n >= 2 && n <= 16 && peekLen >= 12 + n * 4)
+                storedOut = at32(12 + (n - 1) * 4);
         }
+        PrefixSource whole(peek, peekLen, body);
         bool ok;
         if (storedOut == (uint32_t)DIPLO_ACTIONS && DIPLO_OUTPUTS != DIPLO_ACTIONS) {
             NeuralNet narrow({TRUNK_OUT, DIPLO_ACTIONS}, 300);
-            ok = narrow.deserialize(buf.data() + body, len);
+            ok = narrow.deserialize(whole);
             if (ok) {
                 m_diplo = NeuralNet({TRUNK_OUT, DIPLO_OUTPUTS}, 300);
                 ok = m_diplo.replicateOutputBlocks(narrow, DIPLO_ACTIONS, OFFER_KINDS);
@@ -16104,10 +16121,9 @@ bool AISystem::loadModel() {
                                "all %d\n", OFFER_KINDS);
             }
         } else {
-            ok = m_diplo.deserialize(buf.data() + body, len);
+            ok = m_diplo.deserialize(whole);
         }
-        p = body + len;
-        if (!ok) return false;
+        if (!ok || !body.drain()) return false;
     }
     if (hasDiploValue && !readBlob(m_diploValue)) return false;
     if (hasAttack && !readBlob(m_attack)) return false;
@@ -16128,16 +16144,17 @@ bool AISystem::loadModel() {
             for (int a = 11; a >= 0; --a)
                 dn->moveInputColumn(base + m * 12 + a, base + m * MAX_MODULE_ACTIONS + a);
     }
-    if (fileVersion >= 2 && p + 4 <= buf.size()) {
-        uint32_t len = buf[p] | (buf[p+1] << 8) | (buf[p+2] << 16) | ((uint32_t)buf[p+3] << 24);
-        p += 4;
-        if (p + len <= buf.size() && len >= (uint32_t)(MOD_COUNT * 2 * 4)) {
+    // Reward statistics: optional, and only the first MOD_COUNT pairs are read.
+    uint32_t statsLen;
+    if (fileVersion >= 2 && get32(statsLen) && statsLen >= (uint32_t)(MOD_COUNT * 2 * 4)) {
+        uint8_t stats[MOD_COUNT * 2 * 4];
+        if (src->read(stats, sizeof stats)) {
             auto getf = [&](size_t off) {
-                uint32_t v = buf[off] | (buf[off+1] << 8) | (buf[off+2] << 16) |
-                             ((uint32_t)buf[off+3] << 24);
+                uint32_t v = stats[off] | (stats[off+1] << 8) | (stats[off+2] << 16) |
+                             ((uint32_t)stats[off+3] << 24);
                 float f; memcpy(&f, &v, 4); return f;
             };
-            size_t q = p;
+            size_t q = 0;
             for (int m = 0; m < MOD_COUNT; ++m) {
                 float mean = getf(q); q += 4;
                 float var  = getf(q); q += 4;

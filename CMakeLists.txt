@@ -350,9 +350,10 @@ endif()
 # failed on the same two symbols).
 od_contains_any(_od_cc_riscos "${CMAKE_C_COMPILER}" riscos)
 # Nor on RTEMS, whose GCC ships no ssp.h for _FORTIFY_SOURCE to include,
-# or UEFI, whose newlib is built without libssp (tools/uefi/build_toolchain.sh).
+# or UEFI, whose newlib is built without libssp (tools/uefi/build_toolchain.sh),
+# or Linux on Scratch, whose uClibc is built without SSP (tools/scratch).
 if(NOT MSVC AND NOT EMSCRIPTEN AND NOT DJGPP AND NOT OD_RTEMS_TARGET AND NOT OD_UEFI_TARGET AND
-   NOT (CMAKE_SYSTEM_NAME STREQUAL "RISCOS" OR _od_cc_riscos))
+   NOT OD_SCRATCH_TARGET AND NOT (CMAKE_SYSTEM_NAME STREQUAL "RISCOS" OR _od_cc_riscos))
     add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:-fstack-protector-strong>)
     add_compile_options($<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<NOT:$<CONFIG:Debug>>>:-U_FORTIFY_SOURCE>)
     add_compile_options($<$<AND:$<COMPILE_LANGUAGE:C,CXX>,$<NOT:$<CONFIG:Debug>>>:-D_FORTIFY_SOURCE=2>)
@@ -593,6 +594,34 @@ if(OD_RTEMS)
     message(STATUS "OD_RTEMS: the headless server only; build the OpenDoctrinesServer target")
 endif()
 
+# ── SCRATCH ──
+#
+# The headless server for the machine "Linux on Scratch" emulates in TurboWarp
+# (cmake/scratch/rv32.toolchain.cmake, tools/scratch/): cnlohr's mini-rv32ima,
+# RV32IMA with no MMU and no FPU, 64 MiB, Linux with uClibc-ng and bFLT
+# programs. The server, because the machine's screen is a text terminal; worlds
+# at 1/8 resolution, because the whole program and its heap share 64 MiB; one
+# thread, because that uClibc is built without them; offline, because the
+# emulated machine has no network card (the game reaches it through Scratch --
+# tools/scratch/odnet.js).
+if(OD_SCRATCH_TARGET)
+    set(od_scratch_default ON)
+else()
+    set(od_scratch_default OFF)
+endif()
+option(OD_SCRATCH "Build the headless server for Linux on Scratch (RV32IMA, no MMU, 64 MiB)" ${od_scratch_default})
+if(OD_SCRATCH)
+    if(NOT OD_SCRATCH_TARGET)
+        message(FATAL_ERROR "OD_SCRATCH needs the mini-rv32ima toolchain: -DCMAKE_TOOLCHAIN_FILE=cmake/scratch/rv32.toolchain.cmake")
+    endif()
+    set(OD_SOFTWARE_RENDER ON CACHE BOOL "" FORCE)
+    set(OD_DESKTOP_SDL OFF CACHE BOOL "" FORCE)
+    set(OD_ENABLE_NET OFF CACHE BOOL "" FORCE)
+    set(OD_ENABLE_MODS OFF CACHE BOOL "" FORCE)
+    set(OD_ENABLE_SHAPING OFF CACHE BOOL "" FORCE)
+    message(STATUS "OD_SCRATCH: the headless server only; build the OpenDoctrinesServer target")
+endif()
+
 # ── THE NINTENDO WII ──
 #
 # Homebrew, built with devkitPPC and libogc (devkitPro's Wii.cmake sets
@@ -774,7 +803,7 @@ set(OD_WEB_MAXIMUM_MEMORY "4GB" CACHE STRING
     # SDL's offscreen driver gives a GL 4.5 llvmpipe context on a Debian guest
     # with DISPLAY unset, and the game is pure raylib API, so its backend is a
     # build switch rather than a code change.
-    if(OD_DOS OR OD_UEFI OR OD_WII OR OD_3DS OR OD_RISCOS OR OD_RTEMS)
+    if(OD_DOS OR OD_UEFI OR OD_WII OR OD_3DS OR OD_RISCOS OR OD_RTEMS OR OD_SCRATCH)
         set(PLATFORM "Memory" CACHE STRING "raylib platform: memory framebuffer, replaced by the game's own layer" FORCE)
     endif()
     if(OD_HEADLESS_SDL)
@@ -2824,9 +2853,21 @@ if(NOT EMSCRIPTEN AND NOT ANDROID AND NOT OD_DOS AND NOT OD_UEFI AND NOT OD_WII 
     if(WIN32)
         target_link_libraries(OpenDoctrinesServer ws2_32 comdlg32)
     endif()
-    if(UNIX AND NOT APPLE)
+    if(UNIX AND NOT APPLE AND NOT OD_SCRATCH)
         find_package(Threads REQUIRED)
         target_link_libraries(OpenDoctrinesServer Threads::Threads)
+    endif()
+    if(OD_SCRATCH)
+        # See OD_SCRATCH above. The thread-less std::mutex DOS uses (this
+        # libstdc++ has no gthreads), worlds at 1/8 resolution, and AI nets
+        # that play but cannot train (no Adam moments: 6 of the model's 9 MB).
+        target_compile_definitions(OpenDoctrinesServer PRIVATE
+            OD_SCRATCH=1 OD_NO_THREADS=1 OD_MAP_DIVISOR=8 OD_NN_INFERENCE_ONLY=1)
+        target_compile_options(OpenDoctrinesServer PRIVATE
+            -include${CMAKE_CURRENT_SOURCE_DIR}/src/platform/scratch/ScratchCompat.h
+            $<$<COMPILE_LANGUAGE:CXX>:-include${CMAKE_CURRENT_SOURCE_DIR}/src/platform/dos/NoThreads.h>)
+        target_include_directories(OpenDoctrinesServer BEFORE PRIVATE src/platform/scratch/include)
+        target_sources(OpenDoctrinesServer PRIVATE src/platform/scratch/atomic.c)
     endif()
     if(OD_RTEMS)
         # See OD_RTEMS above: RTEMS's configuration and first thread, and the

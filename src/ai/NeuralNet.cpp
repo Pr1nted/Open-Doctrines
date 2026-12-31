@@ -152,10 +152,12 @@ NeuralNet::NeuralNet(const std::vector<int>& layerSizes, uint32_t seed) {
         L.w.resize((size_t)L.out * L.in);
         for (auto& v : L.w) v = d(rng);
         L.b.assign(L.out, 0.0f);
-        L.mw.assign(L.w.size(), 0.0f);
-        L.vw.assign(L.w.size(), 0.0f);
-        L.mb.assign(L.out, 0.0f);
-        L.vb.assign(L.out, 0.0f);
+        if (!kNNInferenceOnly) {
+            L.mw.assign(L.w.size(), 0.0f);
+            L.vw.assign(L.w.size(), 0.0f);
+            L.mb.assign(L.out, 0.0f);
+            L.vb.assign(L.out, 0.0f);
+        }
     }
     inf().acts.resize(m_sizes.size());
     m_grads.resize(m_sizes.size());
@@ -307,7 +309,7 @@ const std::vector<float>& NeuralNet::forwardSuffix(const std::vector<float>& suf
 }
 
 void NeuralNet::backprop(const std::vector<float>& outputGrad, float lr) {
-    if (!valid()) return;
+    if (kNNInferenceOnly || !valid()) return;
     m_grads.back() = outputGrad;
     m_adamT++;
     const float b1 = 0.9f, b2 = 0.999f, eps = 1e-8f;
@@ -833,7 +835,7 @@ void NeuralNet::mergeScratch(Scratch& s) {
 }
 
 void NeuralNet::flushBatch(float lr) {
-    if (!valid() || m_batchN <= 0 || m_batch.size() != m_layers.size()) {
+    if (kNNInferenceOnly || !valid() || m_batchN <= 0 || m_batch.size() != m_layers.size()) {
         m_batchN = 0;
         return;
     }
@@ -968,11 +970,24 @@ void NeuralNet::serialize(std::vector<uint8_t>& out) const {
     for (const Layer& L : m_layers) {
         for (float f : L.w) putf(f);
         for (float f : L.b) putf(f);
-        for (float f : L.mw) putf(f);
-        for (float f : L.vw) putf(f);
-        for (float f : L.mb) putf(f);
-        for (float f : L.vb) putf(f);
+        // An inference-only net has no moments; the format still carries them.
+        auto moments = [&](const std::vector<float>& v, size_t n) {
+            if (v.size() == n) for (float f : v) putf(f);
+            else for (size_t i = 0; i < n; ++i) putf(0.0f);
+        };
+        moments(L.mw, L.w.size());
+        moments(L.vw, L.w.size());
+        moments(L.mb, L.b.size());
+        moments(L.vb, L.b.size());
     }
+}
+
+size_t NeuralNet::serializedBytes() const {
+    // magic, version, layer count, the sizes, updates, Adam's step; then per
+    // layer w and b and their two moments each (written as zeros when absent).
+    size_t n = 4 * (3 + m_sizes.size() + 2);
+    for (const Layer& L : m_layers) n += 4 * 3 * (L.w.size() + L.b.size());
+    return n;
 }
 
 bool NeuralNet::replicateOutputBlocks(const NeuralNet& narrow,
@@ -1009,11 +1024,16 @@ bool NeuralNet::replicateOutputBlocks(const NeuralNet& narrow,
 }
 
 bool NeuralNet::deserialize(const uint8_t* data, size_t size) {
-    size_t p = 0;
+    MemSource src(data, size);
+    return deserialize(src);
+}
+
+bool NeuralNet::deserialize(ByteSource& src) {
     auto get32 = [&](uint32_t& v) -> bool {
-        if (p + 4 > size) return false;
-        v = data[p] | (data[p+1] << 8) | (data[p+2] << 16) | ((uint32_t)data[p+3] << 24);
-        p += 4; return true;
+        uint8_t b[4];
+        if (!src.read(b, 4)) return false;
+        v = b[0] | (b[1] << 8) | (b[2] << 16) | ((uint32_t)b[3] << 24);
+        return true;
     };
     auto getf = [&](float& f) -> bool {
         uint32_t v; if (!get32(v)) return false; memcpy(&f, &v, 4); return true;
@@ -1086,12 +1106,19 @@ bool NeuralNet::deserialize(const uint8_t* data, size_t size) {
             for (int o = 0; o < n; ++o) if (!getf(dst[o])) return false;
             return true;
         };
+        // Moments a net does not keep (inference-only) are read and dropped.
+        auto skip = [&](size_t n) -> bool {
+            float f;
+            for (size_t i = 0; i < n; ++i) if (!getf(f)) return false;
+            return true;
+        };
+        const size_t nw = (size_t)fileOut * fileIn;
         if (!readInto(L.w,  fileOut, fileIn)) return false;
         if (!readVec (L.b,  fileOut))         return false;
-        if (!readInto(L.mw, fileOut, fileIn)) return false;
-        if (!readInto(L.vw, fileOut, fileIn)) return false;
-        if (!readVec (L.mb, fileOut))         return false;
-        if (!readVec (L.vb, fileOut))         return false;
+        if (L.mw.empty() ? !skip(nw) : !readInto(L.mw, fileOut, fileIn)) return false;
+        if (L.vw.empty() ? !skip(nw) : !readInto(L.vw, fileOut, fileIn)) return false;
+        if (L.mb.empty() ? !skip(fileOut) : !readVec(L.mb, fileOut))   return false;
+        if (L.vb.empty() ? !skip(fileOut) : !readVec(L.vb, fileOut))   return false;
     }
     if (grewOutputs)
         printf("[AI] Policy head widened %d -> %d actions; existing weights kept\n",
@@ -1107,7 +1134,8 @@ bool NeuralNet::deserialize(const uint8_t* data, size_t size) {
         for (int o = 0; o < L0.out; ++o)
             for (int i = oldIn; i < L0.in; ++i) {
                 const size_t k = (size_t)o * L0.in + i;
-                L0.w[k] = 0.0f; L0.mw[k] = 0.0f; L0.vw[k] = 0.0f;
+                L0.w[k] = 0.0f;
+                if (!L0.mw.empty()) { L0.mw[k] = 0.0f; L0.vw[k] = 0.0f; }
             }
         printf("[AI] Input widened %d -> %d features; new inputs start ignored\n",
                oldIn, L0.in);

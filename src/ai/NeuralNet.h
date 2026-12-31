@@ -1,8 +1,20 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <random>
 #include <string>
 #include <vector>
+
+#include "ByteSource.h"
+
+/** Built with OD_NN_INFERENCE_ONLY, nets keep their weights and not Adam's
+ *  moments -- two thirds of a model -- and every training entry point returns
+ *  at once. For a machine that only plays (Linux on Scratch, 64 MB). */
+#ifdef OD_NN_INFERENCE_ONLY
+inline constexpr bool kNNInferenceOnly = true;
+#else
+inline constexpr bool kNNInferenceOnly = false;
+#endif
 
 // Minimal self-contained MLP for the country AI. Vendored (no deps) to match
 // the project's stb/miniz approach — the game must build anywhere.
@@ -378,7 +390,10 @@ public:
     bool save(const std::string& path) const;
     bool load(const std::string& path);
     void serialize(std::vector<uint8_t>& out) const;
+    /** serialize()'s output length, without building it. */
+    size_t serializedBytes() const;
     bool deserialize(const uint8_t* data, size_t size);
+    bool deserialize(ByteSource& src);
 
     const std::vector<int>& architecture() const { return m_sizes; }
     size_t paramCount() const {

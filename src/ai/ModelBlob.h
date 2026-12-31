@@ -1,7 +1,12 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <memory>
+#include <string>
 #include <vector>
+
+#include "ByteSource.h"
 
 /**
  * The container the AI model file is stored in: "ODAZ".
@@ -45,5 +50,36 @@ std::vector<uint8_t> pack(const std::vector<uint8_t>& plain, int level = SAVE_LE
  * False means the container is present but corrupt.
  */
 bool unpack(std::vector<uint8_t>& bytes);
+
+
+/**
+ * A model file read as plain ODAI bytes, in order, without ever holding it.
+ *
+ * A plain file is read as it is. An ODAZ file is four planes in one deflate
+ * stream, plane 0 first, and plain byte i is byte i/4 of plane i%4 -- so four
+ * decoders run side by side over the same file, decoder k having first read
+ * past k planes. That inflates the model two and a half times over, in a few
+ * hundred kilobytes, where unpack() needs two model-sized buffers. The bytes
+ * that come out are exactly the ones unpack() produces.
+ */
+class Stream : public ByteSource {
+public:
+    Stream();
+    ~Stream() override;
+    Stream(const Stream&) = delete;
+    Stream& operator=(const Stream&) = delete;
+
+    /** False if the file cannot be opened, or is neither ODAZ nor ODAI. */
+    bool open(const std::string& path);
+    bool read(void* dst, size_t n) override;
+    /** The plain length. */
+    uint64_t size() const { return m_raw; }
+
+private:
+    struct Plane;
+    std::FILE* m_plain = nullptr;
+    std::unique_ptr<Plane> m_planes[4];
+    uint64_t m_raw = 0, m_groups = 0, m_pos = 0;
+};
 
 }  // namespace modelblob

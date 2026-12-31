@@ -1,0 +1,9 @@
+#!/bin/sh
+# Watch a world play out: every country AI-driven, a few turns of 1939, a save
+# at the end. Ctrl-C stops it.
+#
+#   od-play [turns]
+DIR=/opt/od
+[ -x "$DIR/OpenDoctrinesServer" ] || { echo "Not installed yet: type od-install"; exit 1; }
+cd "$DIR"
+exec ./OpenDoctrinesServer --data data --simulate data/STDmaps/1939.odmap "${1:-3}" Scratch
