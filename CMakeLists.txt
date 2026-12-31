@@ -2868,7 +2868,8 @@ if(NOT EMSCRIPTEN AND NOT ANDROID AND NOT OD_DOS AND NOT OD_UEFI AND NOT OD_WII 
             -include${CMAKE_CURRENT_SOURCE_DIR}/src/platform/scratch/ScratchCompat.h
             $<$<COMPILE_LANGUAGE:CXX>:-include${CMAKE_CURRENT_SOURCE_DIR}/src/platform/dos/NoThreads.h>)
         target_include_directories(OpenDoctrinesServer BEFORE PRIVATE src/platform/scratch/include)
-        target_sources(OpenDoctrinesServer PRIVATE src/platform/scratch/atomic.c)
+        target_sources(OpenDoctrinesServer PRIVATE src/platform/scratch/atomic.c
+            src/platform/scratch/ScratchScreen.cpp src/Game_ScratchScreen.cpp)
     endif()
     if(OD_RTEMS)
         # See OD_RTEMS above: RTEMS's configuration and first thread, and the

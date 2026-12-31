@@ -68,6 +68,30 @@ setin buildroot/kernel_config CONFIG_BINFMT_ZFLAT y
 setopt BR2_TOOLCHAIN_BUILDROOT_CXX y
 setopt BR2_TOOLCHAIN_BUILDROOT_WCHAR y
 setopt BR2_ROOTFS_OVERLAY "\"$WORK/overlay\""
+# Floating point (F and D), unless OD_RV32_FPU=0. Without it every float
+# operation is a libgcc routine of 50 to 100 integer instructions, and the
+# game is mostly floats: a turn spent ~700x its host time against ~20x for
+# integer work. The Scratch emulator gets the instructions from odnet.js.
+# Hard-float ABI, since everything here is built from source anyway. The
+# kernel needs CONFIG_FPU to save and restore the registers across a task
+# switch, and "f" and "d" in the device tree's riscv,isa to turn it on.
+if [ "${OD_RV32_FPU:-1}" != 0 ]; then
+    setopt BR2_RISCV_ISA_CUSTOM_RVF y
+    setopt BR2_RISCV_ISA_CUSTOM_RVD y
+    setopt BR2_RISCV_ABI_ILP32D y
+    grep -v -F -x "BR2_RISCV_ABI_ILP32=y" buildroot/.config > buildroot/.config.new || true
+    echo "# BR2_RISCV_ABI_ILP32 is not set" >> buildroot/.config.new
+    mv buildroot/.config.new buildroot/.config
+    setin buildroot/kernel_config CONFIG_FPU y
+fi
+# A screen: make_sb3.py puts a simple-framebuffer in the device tree (480x360
+# r5g6b5, below the mailbox), Linux makes it /dev/fb0, and odnet.js paints it
+# onto the stage. No framebuffer console: the terminal stays on ttyS0, and
+# drawing text into the screen would cost the emulator more than the program.
+setin buildroot/kernel_config CONFIG_FB y
+setin buildroot/kernel_config CONFIG_FB_SIMPLE y
+setin buildroot/kernel_config CONFIG_FRAMEBUFFER_CONSOLE n
+setin buildroot/kernel_config CONFIG_LOGO n
 # Patches, in two folders. The configuration's own comes first and must stay:
 # it is what makes Linux build without an MMU on RV32 at all (stock 6.1 has
 # RV32I select MMU), and it changes a header uClibc is compiled against. Ours
@@ -98,10 +122,11 @@ make -C buildroot olddefconfig > /dev/null
 grep -F -e "BR2_TOOLCHAIN_BUILDROOT_CXX=" -e "BR2_TOOLCHAIN_BUILDROOT_WCHAR=" -e "BR2_ROOTFS_OVERLAY=" buildroot/.config
 make -C buildroot -j"$JOBS"
 
-# odget, built with the toolchain just made, into the image; then the image
+# odget and odfb, built with the toolchain just made, into the image; then the image
 # again, so its initramfs carries it.
 H=buildroot/output/host/bin/riscv32-buildroot-linux-uclibc-
 mkdir -p overlay/usr/bin
 "${H}gcc" -Os -Wall -fPIC -Wl,-elf2flt=-r -o overlay/usr/bin/odget "$SRC/tools/scratch/odget.c"
+"${H}gcc" -Os -Wall -fPIC -Wl,-elf2flt=-r -o overlay/usr/bin/odfb "$SRC/tools/scratch/odfb.c"
 make -C buildroot -j"$JOBS"
 ls -l buildroot/output/images/Image buildroot/output/host/bin/riscv32-buildroot-linux-uclibc-g++

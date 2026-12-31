@@ -1,8 +1,9 @@
 # Open Doctrines in Scratch: the headless server for the machine "Linux on
-# Scratch" emulates -- cnlohr's mini-rv32ima, RV32IMA with no MMU and no FPU,
-# 64 MiB -- built with the Buildroot toolchain tools/scratch/build_toolchain.sh
-# makes. Programs there are bFLT; the toolchain's gcc writes one when it links
-# with -Wl,-elf2flt (elf2flt converts the ELF it would have produced).
+# Scratch" emulates -- cnlohr's mini-rv32ima, RV32IMA with no MMU, 64 MiB,
+# plus the F and D that tools/scratch/odnet.js adds -- built with the
+# Buildroot toolchain tools/scratch/build_toolchain.sh makes. Programs there
+# are bFLT; the toolchain's gcc writes one when it links with -Wl,-elf2flt
+# (elf2flt converts the ELF it would have produced).
 #
 #   cmake -S . -B build-rv32 -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel \
 #         -DCMAKE_TOOLCHAIN_FILE=cmake/scratch/rv32.toolchain.cmake \
@@ -41,7 +42,10 @@ set(CMAKE_STRIP  "${_t}strip" CACHE FILEPATH "")
 # that turns uClibc start-up's PC-relative reference to the weak, undefined
 # _init into a literal 0. Without it the reference is "the start of the
 # program" once loaded, and start-up calls it.
-set(_flags "-fPIC -ffunction-sections -fdata-sections -msmall-data-limit=0")
+# No fused multiply-adds: the Scratch FPU (tools/scratch/odnet.js) has to do
+# them in JavaScript, which has no fma, and rounds twice. Unfused, every FP
+# instruction the game uses is exact there.
+set(_flags "-fPIC -ffunction-sections -fdata-sections -msmall-data-limit=0 -ffp-contract=off")
 set(CMAKE_C_FLAGS_INIT   "${_flags}")
 set(CMAKE_CXX_FLAGS_INIT "${_flags}")
 # A bFLT stack is fixed when the file is written (elf2flt -s); the default 4 KB

@@ -1,0 +1,17 @@
+--- a/fs/binfmt_flat.c	2026-12-31 15:02:22.327427012 +0000
++++ b/fs/binfmt_flat.c	2026-12-31 15:02:22.394427012 +0000
+@@ -880,7 +880,13 @@
+ 		return res;
+ 
+ 	/* Update data segment pointers for all libraries */
+-	for (i = 0; i < MAX_SHARED_LIBS; i++) {
++	/*
++	 * Open Doctrines on Scratch: the table lives in the words just below
++	 * each library's data. With NO_DATA_START_OFFSET there are no such
++	 * words, data follows the text directly, and this wrote the address of
++	 * the data over the last instruction of the program.
++	 */
++	for (i = 0; DATA_START_OFFSET_WORDS && i < MAX_SHARED_LIBS; i++) {
+ 		if (!libinfo.lib_list[i].loaded)
+ 			continue;
+ 		for (j = 0; j < MAX_SHARED_LIBS; j++) {

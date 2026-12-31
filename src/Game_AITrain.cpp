@@ -3157,6 +3157,9 @@ bool Game::runHeadlessSimulation(const std::string& mapPath, int turns,
     }
     printf("[SIM] save: %s\n", m_currentSavePath.c_str());
 
+#ifdef OD_SCRATCH
+    scratchScreenDraw();
+#endif
     auto start = std::chrono::steady_clock::now();
     int played = 0;
     for (int t = 0; t < turns; ++t) {
@@ -3166,6 +3169,9 @@ bool Game::runHeadlessSimulation(const std::string& mapPath, int turns,
         if (m_scriptOutcome != 0 && getenv("OD_SCRIPT_COVER")) break;
         processTurn();
         played++;
+#ifdef OD_SCRATCH
+        scratchScreenDraw();
+#endif
         // The window is never drawn to, but it still has to be pumped or the
         // compositor decides the process has hung and WindowShouldClose never
         // fires -- the same reason the training loop polls on skipped frames.
@@ -3189,6 +3195,9 @@ bool Game::runHeadlessSimulation(const std::string& mapPath, int turns,
     bool ok = played >= 2;
     if (!ok) fprintf(stderr, "[SIM] only %d turn(s) resolved; need at least 2\n", played);
 
+#ifdef OD_SCRATCH
+    scratchScreenRelease();
+#endif
     applyFpsTarget(m_config.fpsTarget);
     unloadGameData();
     return ok;

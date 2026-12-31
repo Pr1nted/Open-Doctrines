@@ -268,6 +268,11 @@ run "runtime"          "$bin/ModRuntimeTest" "$build/testmods"
 if command -v node >/dev/null 2>&1; then
     run "wasm meter (browser)" node "$root/tests/wasm_meter_test.mjs" "$build/testmods"
 fi
+# The FPU the Scratch build's emulator gets from tools/scratch/odnet.js,
+# against the C reference in tools/scratch/rvfd.h. node only, like the above.
+if command -v node >/dev/null 2>&1; then
+    run "scratch fpu" "$root/tests/scratch_fpu/run.sh"
+fi
 # Every capability, called. ModAbiTest proves the host's table matches
 # abi.json and the binding checks prove each SDK describes it; this is the
 # only thing that invokes them. It found gearbox:country set_number declared
