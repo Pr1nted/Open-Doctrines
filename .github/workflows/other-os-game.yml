@@ -1,7 +1,8 @@
 # The game, built for the systems that are neither a desktop runner's own nor
 # a BSD: OpenIndiana (illumos), Haiku, SerenityOS and DOS -- and the PS Vita
 # and the Nintendo Wii, consoles rather than computers, built and shipped the
-# same way (their jobs are at the end).
+# same way (their jobs are at the end). RTEMS and UEFI are booted in QEMU
+# and play three turns there.
 #
 # WHY ITS OWN WORKFLOW
 #
@@ -627,6 +628,105 @@ jobs:
           path: |
             rtems-sim.log
             build/OpenDoctrinesServer
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # ── UEFI ──
+  #
+  # The game with no operating system under it: an EFI application on the
+  # firmware's own services (src/platform/uefi) -- newlib over boot services,
+  # the GOP framebuffer through rlsw, files on the volume it was started from.
+  # Built with the cross toolchain tools/uefi/build_toolchain.sh makes (about
+  # 20 minutes, once, then cached) and booted in QEMU on OVMF, where the
+  # runtime's own smoke test runs first and then the game plays three turns
+  # of 1939 and writes the save (tools/uefi/play.sh).
+  uefi:
+    name: uefi-x86_64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: The odseal prebuilt for uefi-x86_64 is committed
+        run: |
+          lib="third_party/odseal/uefi-x86_64/libodseal.a"
+          if [ ! -f "$lib" ]; then
+            echo "::error title=No odseal for UEFI::$lib is not committed. \
+          Run the 'odseal prebuilts' workflow (Actions tab) and merge the branch it pushes. \
+          See docs/odseal.md."
+            exit 1
+          fi
+          ls -l "$lib"
+
+      # Ubuntu's OVMF has no UEFI Shell built in; efi-shell-x64 is the Shell
+      # as an application, which play.sh puts where firmware boots first.
+      - name: Host packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build qemu-system-x86 ovmf efi-shell-x64 \
+            dosfstools mtools rsync libgmp-dev libmpfr-dev libmpc-dev texinfo
+          echo "OVMF_CODE=$(ls /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd 2>/dev/null | head -1)" >> "$GITHUB_ENV"
+          echo "OD_UEFI_SHELL=$(dpkg -L efi-shell-x64 | grep -F -i shellx64.efi | head -1)" >> "$GITHUB_ENV"
+
+      - name: KVM for QEMU
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm || true
+          ls -l /dev/kvm || echo "no KVM: QEMU emulates, slower"
+
+      - name: The UEFI toolchain, cached
+        id: tc
+        uses: actions/cache@v4
+        with:
+          path: ~/opt/od-uefi
+          key: uefi-x86_64-elf-${{ runner.os }}-${{ hashFiles('tools/uefi/build_toolchain.sh', 'src/platform/uefi/sysroot-include/**') }}
+
+      - name: Build the UEFI toolchain
+        if: steps.tc.outputs.cache-hit != 'true'
+        run: OD_UEFI_TC_WORK="$RUNNER_TEMP/uefi-tc" bash tools/uefi/build_toolchain.sh "$HOME/opt/od-uefi"
+
+      - name: The runtime on its own, in QEMU
+        run: sh tools/uefi/smoke.sh "$HOME/opt/od-uefi" "$OVMF_CODE" build-uefi-smoke
+
+      - name: Build the game for UEFI
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/uefi/uefi.toolchain.cmake" \
+            -DOD_UEFI_PREFIX="$HOME/opt/od-uefi"
+          cmake --build build --target OpenDoctrines -j 4
+          ls -l build/OpenDoctrines.efi
+
+      # A PE32+ image for x86-64 (machine 0x8664) with the EFI application
+      # subsystem (10), not an ELF the cross compiler left behind.
+      - name: The binary is an EFI application
+        run: |
+          python3 - build/OpenDoctrines.efi <<'PY'
+          import struct, sys
+          b = open(sys.argv[1], 'rb').read()
+          assert b[:2] == b'MZ', 'not an MZ/PE image'
+          pe = struct.unpack_from('<I', b, 0x3c)[0]
+          assert b[pe:pe+4] == b'PE\0\0', 'no PE header'
+          machine = struct.unpack_from('<H', b, pe + 4)[0]
+          magic, = struct.unpack_from('<H', b, pe + 24)
+          subsystem, = struct.unpack_from('<H', b, pe + 24 + 68)
+          print(f'machine {machine:#x}, optional header {magic:#x}, subsystem {subsystem}')
+          assert machine == 0x8664 and magic == 0x20b and subsystem == 10
+          PY
+
+      - name: Play three turns on UEFI, in QEMU
+        run: sh tools/uefi/play.sh build/OpenDoctrines.efi "$OVMF_CODE" build-uefi-play 3
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: OpenDoctrines-uefi-x86_64
+          path: |
+            build/OpenDoctrines.efi
+            build-uefi-smoke/serial.log
+            build-uefi-play/serial.txt
+            build-uefi-play/od.log
           if-no-files-found: ignore
           retention-days: 14
 

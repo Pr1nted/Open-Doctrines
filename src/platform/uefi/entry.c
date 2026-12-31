@@ -26,6 +26,7 @@ int  od_uefi_heap_init(void);
 int  od_uefi_fs_init(EFI_LOADED_IMAGE_PROTOCOL* li);
 void od_uefi_clock_init(void);
 void od_uefi_console(const char* s);
+void od_uefi_log_close(void);
 int  od_uefi_utf16_to_utf8(const CHAR16* in, size_t n, char* out, size_t cap);
 
 /* crt0.S */
@@ -50,6 +51,7 @@ static char**  od_argv;
 
 void _exit(int status)
 {
+    od_uefi_log_close();
     if (status != 0) {
         /* Say so where someone is looking: the firmware console, then the
          * serial port's copy of it, before the boot manager takes over. */

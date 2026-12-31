@@ -174,6 +174,16 @@ static void od_log_flush_due(void)
     od_log->Flush(od_log);
 }
 
+/* At exit, after newlib has flushed stdout into it: the last second of the
+ * log is otherwise still in the FAT driver when the image returns. */
+void od_uefi_log_close(void)
+{
+    if (!od_log) return;
+    od_log->Flush(od_log);
+    od_log->Close(od_log);
+    od_log = 0;
+}
+
 static int64_t od_days_from_civil(int y, unsigned m, unsigned d)
 {
     y -= m <= 2;
