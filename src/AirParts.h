@@ -26,7 +26,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <mutex>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace odair {
@@ -115,9 +117,18 @@ inline const Part kParts[] = {
 };
 inline constexpr int kPartCount = (int)(sizeof(kParts) / sizeof(kParts[0]));
 
+// A table, not a scan. autoDesign rates hundreds of thousands of candidates
+// and every rating looks each part up by name several times; comparing the
+// name against the catalogue one entry at a time was more than half of a
+// world's load on a slow machine (on Scratch, most of half an hour).
 inline const Part* findPart(const std::string& id) {
-    for (const Part& p : kParts) if (id == p.id) return &p;
-    return nullptr;
+    static const std::unordered_map<std::string, const Part*> byId = [] {
+        std::unordered_map<std::string, const Part*> m;
+        for (const Part& p : kParts) m.emplace(p.id, &p);   // first entry wins, as the scan did
+        return m;
+    }();
+    auto it = byId.find(id);
+    return it == byId.end() ? nullptr : it->second;
 }
 
 /** Slower than this, km/h, and a design is refused as underpowered. */
@@ -329,9 +340,47 @@ inline const char* className(BodyClass c) {
 // most. Ties go to the cheaper design, then to the earlier catalogue entry,
 // so the same research always suggests the same aircraft. Returns false when
 // nothing researched can fill the role.
+namespace detail {
+// What autoDesign found, by role and by which parts were on offer. The search
+// depends on nothing else, so every country with the same research gets the
+// same answer -- and a map hands most countries the same research, which made
+// the starting air forces the same search run a few hundred times over.
+struct AutoDesignMemo {
+    std::mutex mu;
+    std::unordered_map<std::string, std::pair<bool, Design>> found;
+};
+inline AutoDesignMemo& autoDesignMemo() { static AutoDesignMemo m; return m; }
+}  // namespace detail
+
+template <typename Ok>
+inline bool autoDesignSearch(Role role, Ok ok, Design& out);
+
 template <typename HasResearch>
 inline bool autoDesign(Role role, HasResearch has, Design& out) {
     auto ok = [&](const Part& p) { return !*p.research || has(std::string(p.research)); };
+    std::string key(1, (char)('A' + (int)role));
+    for (const Part& p : kParts) key += ok(p) ? '1' : '0';
+    {
+        detail::AutoDesignMemo& m = detail::autoDesignMemo();
+        std::lock_guard<std::mutex> lock(m.mu);
+        if (auto it = m.found.find(key); it != m.found.end()) {
+            if (it->second.first) out = it->second.second;
+            return it->second.first;
+        }
+    }
+    Design best;
+    const bool any = autoDesignSearch(role, ok, best);
+    {
+        detail::AutoDesignMemo& m = detail::autoDesignMemo();
+        std::lock_guard<std::mutex> lock(m.mu);
+        m.found.emplace(std::move(key), std::make_pair(any, best));
+    }
+    if (any) out = best;
+    return any;
+}
+
+template <typename Ok>
+inline bool autoDesignSearch(Role role, Ok ok, Design& out) {
     std::vector<const Part*> bodies, engines, tanks, armours, weapons;
     for (const Part& p : kParts) {
         if (!ok(p)) continue;

@@ -8578,15 +8578,11 @@ void Game::buildNavGrid() {
     // Ladoga, so the plateau is wide and this sits at its near edge.
     const int STRAIT = 8;
 
+    std::vector<std::pair<int, int>> water;
     for (int y = 0; y < H; ++y) {
         auto& rs = rows[(size_t)y];
-        bool inRun = false;
-        for (int x = 0; x < W; ++x) {
-            const bool water = !m_landSea.isLandFull(x, y);
-            if (water && !inRun) { rs.push_back({x, x + 1, makeSet()}); inRun = true; }
-            else if (water)      { rs.back().x1 = x + 1; }
-            else                 { inRun = false; }
-        }
+        m_landSea.waterRunsFull(y, water);
+        for (const auto& [x0, x1] : water) rs.push_back({x0, x1, makeSet()});
         // A strait crossed left-to-right: two runs with only a neck between.
         for (size_t k = 1; k < rs.size(); ++k)
             if (rs[k].x0 - rs[k - 1].x1 <= STRAIT) unite(rs[k - 1].id, rs[k].id);
@@ -8651,7 +8647,16 @@ void Game::buildNavGrid() {
                     if (r.x0 >= x1) break;
                     const int root = find(r.id);
                     const long long size = bodySize[root];
-                    for (int x = std::max(r.x0, x0); x < std::min(r.x1, x1); ++x) {
+                    // Within one run the body is the same for every pixel, so
+                    // the scan left to right would settle on the run's first
+                    // pixel nearest the middle -- and distance along a row is
+                    // smallest at floor(mx) or ceil(mx), clamped into the run.
+                    // Trying those two, in x order, gives that pixel without
+                    // visiting the other thirty.
+                    const int lo = std::max(r.x0, x0), hi = std::min(r.x1, x1) - 1;
+                    const int cand[2] = {std::clamp((int)std::floor(mx), lo, hi),
+                                         std::clamp((int)std::ceil(mx), lo, hi)};
+                    for (int x : cand) {
                         const double d = (x - mx) * (x - mx) + (y - my) * (y - my);
                         if (size > bestBody || (size == bestBody && d < bestD)) {
                             bestBody = size; bestD = d; bx = x; by = y; broot = root;
@@ -8717,8 +8722,19 @@ void Game::buildNavGrid() {
         if (steps <= 0) return true;
         int run = 0;
         for (int k = 1; k < steps; ++k) {
-            int x = ax + (int)std::lround((double)dx * k / steps);
-            int y = ay + (int)std::lround((double)dy * k / steps);
+            // lround(dx * k / steps) in integers: half away from zero. |d| is
+            // at most steps and k below it, so under 32768 steps the sum fits
+            // 32 bits -- and a 64-bit divide is a library call on RV32, which
+            // made this the slowest line of the load on Scratch.
+            auto step = [&](int d) {
+                const uint32_t a = (uint32_t)std::abs(d);
+                const int q = steps < 32768
+                    ? (int)((a * (uint32_t)k * 2u + (uint32_t)steps) / (2u * (uint32_t)steps))
+                    : (int)(((long long)a * k * 2 + steps) / (2LL * steps));
+                return d < 0 ? -q : q;
+            };
+            int x = ax + step(dx);
+            int y = ay + step(dy);
             if (x < 0) x += W; else if (x >= W) x -= W;
             if (y < 0 || y >= H) continue;
             if (m_landSea.isLandFull(x, y)) { if (++run > LEGNECK) return false; }

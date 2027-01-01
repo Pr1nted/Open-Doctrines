@@ -253,6 +253,37 @@ bool LandSeaMap::isLandFull(int pixelX, int pixelY) const {
     return (m_fullMask[i >> 3] >> (i & 7)) & 1u;
 }
 
+void LandSeaMap::waterRunsFull(int pixelY, std::vector<std::pair<int, int>>& out) const {
+    out.clear();
+    const bool full = !m_fullMask.empty();
+    const int W = full ? m_fullWidth : m_width;
+    if (W <= 0) return;
+    const std::vector<unsigned char>& mask = full ? m_fullMask : m_landMask;
+    // Everything isLandFull calls water: outside the map, past the end of the
+    // mask, and the whole of a reduced world that never loaded.
+    if (pixelY < 0 || pixelY >= (full ? m_fullHeight : m_height) || (!full && !m_loaded)) {
+        out.emplace_back(0, W);
+        return;
+    }
+    const size_t row = (size_t)pixelY * (size_t)W, bytes = mask.size();
+    auto land = [&](size_t i) { return (i >> 3) < bytes && ((mask[i >> 3] >> (i & 7)) & 1u); };
+    int x = 0, start = -1;
+    while (x < W) {
+        const size_t i = row + (size_t)x;
+        // Eight pixels at once where they share a byte and agree, which on a
+        // world map is nearly everywhere: open ocean and inland.
+        if ((i & 7) == 0 && x + 8 <= W && (i >> 3) < bytes) {
+            const unsigned char b = mask[i >> 3];
+            if (b == 0x00) { if (start < 0) start = x; x += 8; continue; }
+            if (b == 0xFF) { if (start >= 0) { out.emplace_back(start, x); start = -1; } x += 8; continue; }
+        }
+        if (land(i)) { if (start >= 0) { out.emplace_back(start, x); start = -1; } }
+        else if (start < 0) start = x;
+        ++x;
+    }
+    if (start >= 0) out.emplace_back(start, W);
+}
+
 void LandSeaMap::lonLatToFullPixel(float lon, float lat, int& px, int& py) const {
     px = static_cast<int>(std::round((lon + 180.0f) / 360.0f * fullWidth()));
     py = static_cast<int>(std::round((90.0f - lat) / 180.0f * fullHeight()));

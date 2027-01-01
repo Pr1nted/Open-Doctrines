@@ -54,6 +54,7 @@
 #include <cerrno>
 #include <chrono>
 #include <cstdarg>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -260,16 +261,29 @@ void ImageResize(Image* image, int newWidth, int newHeight) {
     if (!image || !image->data || newWidth <= 0 || newHeight <= 0) return;
     ImageFormat(image, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
     const int ow = image->width, oh = image->height;
+    // To its own size every box is one pixel and the result is the image:
+    // the flags, pre-rendered at the size they are drawn, all ask for this.
+    if (newWidth == ow && newHeight == oh) return;
     auto* out = (unsigned char*)malloc((size_t)newWidth * newHeight * 4);
     if (!out) return;
+    // Each box's edges depend on its column or its row alone, so they are
+    // worked out once here rather than per pixel: two 64-bit divisions a
+    // pixel were most of a load on a machine without a divider (Scratch).
+    auto edges = [](int n, int o) {
+        std::vector<int> e((size_t)n * 2);
+        for (int i = 0; i < n; ++i) {
+            const int a = (int)((long long)i * o / n);
+            const int b = (int)(((long long)i + 1) * o / n);
+            e[(size_t)i * 2] = a;
+            e[(size_t)i * 2 + 1] = b > a ? b : a + 1;
+        }
+        return e;
+    };
+    const std::vector<int> xe = edges(newWidth, ow), ye = edges(newHeight, oh);
     for (int y = 0; y < newHeight; ++y) {
-        const int y0 = (int)((long long)y * oh / newHeight);
-        const int y1 = (int)(((long long)y + 1) * oh / newHeight) > y0
-                           ? (int)(((long long)y + 1) * oh / newHeight) : y0 + 1;
+        const int y0 = ye[(size_t)y * 2], y1 = ye[(size_t)y * 2 + 1];
         for (int x = 0; x < newWidth; ++x) {
-            const int x0 = (int)((long long)x * ow / newWidth);
-            const int x1 = (int)(((long long)x + 1) * ow / newWidth) > x0
-                               ? (int)(((long long)x + 1) * ow / newWidth) : x0 + 1;
+            const int x0 = xe[(size_t)x * 2], x1 = xe[(size_t)x * 2 + 1];
             unsigned long long acc[4] = {0, 0, 0, 0};
             unsigned long long n = 0;
             for (int sy = y0; sy < y1 && sy < oh; ++sy)
@@ -280,7 +294,12 @@ void ImageResize(Image* image, int newWidth, int newHeight) {
                     ++n;
                 }
             unsigned char* d = out + ((size_t)y * newWidth + x) * 4;
-            for (int c = 0; c < 4; ++c) d[c] = (unsigned char)(n ? acc[c] / n : 0);
+            // In 32 bits when it fits, which is every box short of 16 million
+            // pixels: the same quotient without the 64-bit division routine.
+            if (n && n < (1ull << 24))
+                for (int c = 0; c < 4; ++c) d[c] = (unsigned char)((uint32_t)acc[c] / (uint32_t)n);
+            else
+                for (int c = 0; c < 4; ++c) d[c] = (unsigned char)(n ? acc[c] / n : 0);
         }
     }
     free(image->data);

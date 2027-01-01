@@ -85,6 +85,9 @@ public:
     int fullHeight() const { return m_fullMask.empty() ? m_height : m_fullHeight; }
     int fullDivisor() const { return (m_fullMask.empty() || m_width <= 0) ? 1 : m_fullWidth / m_width; }
     bool isLandFull(int pixelX, int pixelY) const;
+    /** Row y of the full-resolution mask as runs of water, [x0, x1) in x
+     *  order: what isLandFull answers pixel by pixel, a byte at a time. */
+    void waterRunsFull(int pixelY, std::vector<std::pair<int, int>>& out) const;
     void lonLatToFullPixel(float lon, float lat, int& px, int& py) const;
 
     const Image& getImage() const { return m_image; }
