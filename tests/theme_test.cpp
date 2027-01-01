@@ -174,13 +174,16 @@ int main() {
                     const int m = std::max(r, std::max(g, b)), mo = std::max<int>(o.r, std::max<int>(o.g, o.b));
                     const int lo = std::min(r, std::min(g, b));
                     const bool saturated = m > 0 && (m - lo) * 4 >= m;
-                    brighter = brighter && (mo > m || m == 255 || !saturated) &&
-                               o.r >= c.r && o.g >= c.g && o.b >= c.b;
+                    const int loO = std::min<int>(o.r, std::min<int>(o.g, o.b));
+                    // Brighter at the top, and no less saturated: the spread
+                    // between top and bottom channel never shrinks.
+                    brighter = brighter && (mo > m || m == 255 || !saturated) && mo >= m &&
+                               (mo - loO) >= (m - lo);
                     if (lo == m) greysKept = greysKept && same(o, c);
                     // Same ordering of channels: the hue does not turn.
                     hueKept = hueKept && ((r < g) == (o.r < o.g) || r == g) && ((g < b) == (o.g < o.b) || g == b);
                 }
-        check("lifts every colour, never darkens a channel", brighter);
+        check("lifts every colour and never desaturates it", brighter);
         check("keeps the hue", hueKept);
         check("leaves greys alone", greysKept);
         odTheme::setBrightCountries(false);

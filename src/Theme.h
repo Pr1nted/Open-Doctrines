@@ -70,7 +70,21 @@ inline Color countryColour(Color c) {
     const float sat = (float)(m - lo) / (float)m;
     const float lift = 0.55f * std::min(1.0f, sat / 0.25f);
     const float k = (m + (255 - m) * lift) / (float)m;
-    auto ch = [&](unsigned char v) { return (unsigned char)std::min(255.0f, v * k + 0.5f); };
+    const float top = std::min(255.0f, m * k);
+    // Lifting alone keeps the ratios, and next to the brighter tops the map
+    // read washed out. So the other channels are also pushed away from the
+    // top, by the same ramp: greys have no distance to push and stay grey,
+    // and the order of the channels, so the hue, is kept.
+    float push = 1.0f + 0.45f * std::min(1.0f, sat / 0.25f);
+    // Capped so the lowest channel lands at 0 rather than past it: a clamp
+    // would merge two channels and turn the hue.
+    const float lowLifted = std::min(255.0f, lo * k);
+    if (top > lowLifted) push = std::min(push, top / (top - lowLifted));
+    auto ch = [&](unsigned char v) {
+        const float lifted = std::min(255.0f, v * k);
+        const float out = top - (top - lifted) * push;
+        return (unsigned char)std::max(0.0f, std::min(255.0f, out + 0.5f));
+    };
     return {ch(c.r), ch(c.g), ch(c.b), c.a};
 }
 

@@ -1,4 +1,5 @@
 #include "Game.h"
+#include "Theme.h"   // force-included in the client, not the server
 #include "menu/MenuRuntime.h"
 #include "menu/MenuEditorState.h"
 #include "Palette.h"

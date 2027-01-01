@@ -24,8 +24,9 @@ please open an issue. Name the setting, or the screen you couldn't use.
     every time the suite runs.
 - **Brighter countries**: *Settings → Accessibility → Brighter Countries*
   (also on with High Contrast).
-  - Each country's colour on the map is lifted toward full brightness, with
-    its hue kept, and the darkening toward a country's interior is softened.
+  - Each country's colour on the map is lifted toward full brightness and
+    made more saturated, with its hue kept, and the darkening toward a
+    country's interior is softened.
   - Greys (Antarctica, unclaimed land) are left alone.
   - The interface is not touched; this is the map only.
 - **Colour-blind palettes**: *Settings → Accessibility → Colourblind Colours*
