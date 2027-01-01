@@ -2,6 +2,7 @@
 #include <atomic>
 #include <mutex>
 #include <thread>
+#include <climits>
 #include <cstdlib>
 #include "util/OdEnv.h"
 #include "Game.h"
@@ -8628,25 +8629,43 @@ void Game::buildNavGrid() {
     // pond behind the dunes; letting the pond win would hand the cell the
     // pond's component and punch a hole in the coastal route for no reason
     // anyone could see on the map.
-    std::unordered_map<int, long long> bodySize;
+    // Every union is done, so each run's body is fixed: resolve it once here
+    // rather than once per cell that looks at the run.
+    std::vector<long long> bodySize(parent.size(), 0);
     for (int y = 0; y < H; ++y)
-        for (const Run& r : rows[(size_t)y]) bodySize[find(r.id)] += r.x1 - r.x0;
+        for (Run& r : rows[(size_t)y]) {
+            r.id = find(r.id);
+            bodySize[(size_t)r.id] += r.x1 - r.x0;
+        }
 
     std::unordered_map<int, int> denseLabel;
+    // Cells with no land pixel at all; see the leg walk below.
+    std::vector<uint8_t> allWater(n, 0);
+    // Per row, the first run not yet left of the current cell. Cells go left
+    // to right and runs are sorted, so it only moves forward.
+    std::vector<size_t> from((size_t)CELL, 0);
     for (int cy = 0; cy < m_nav.h; ++cy) {
+        std::fill(from.begin(), from.end(), 0);
         for (int cx = 0; cx < m_nav.w; ++cx) {
             const int x0 = cx * CELL, y0 = cy * CELL;
             const int x1 = std::min(x0 + CELL, W), y1 = std::min(y0 + CELL, H);
-            const double mx = (x0 + x1) * 0.5, my = (y0 + y1) * 0.5;
+            // Distances in twice-pixel units, as integers: (2x - (x0+x1))^2 +
+            // (2y - (y0+y1))^2 is four times the old double distance to the
+            // middle, exactly, so every comparison comes out the same.
+            const int mx2 = x0 + x1, my2 = y0 + y1;
             long long bestBody = -1;
-            double bestD = 1e18;
+            long long bestD = LLONG_MAX;
             int bx = -1, by = -1, broot = -1;
+            long long water = 0;
             for (int y = y0; y < y1; ++y) {
-                for (const Run& r : rows[(size_t)y]) {
-                    if (r.x1 <= x0) continue;
+                const auto& rs = rows[(size_t)y];
+                size_t& k = from[(size_t)(y - y0)];
+                while (k < rs.size() && rs[k].x1 <= x0) ++k;
+                for (size_t q = k; q < rs.size(); ++q) {
+                    const Run& r = rs[q];
                     if (r.x0 >= x1) break;
-                    const int root = find(r.id);
-                    const long long size = bodySize[root];
+                    const int root = r.id;
+                    const long long size = bodySize[(size_t)root];
                     // Within one run the body is the same for every pixel, so
                     // the scan left to right would settle on the run's first
                     // pixel nearest the middle -- and distance along a row is
@@ -8654,10 +8673,13 @@ void Game::buildNavGrid() {
                     // Trying those two, in x order, gives that pixel without
                     // visiting the other thirty.
                     const int lo = std::max(r.x0, x0), hi = std::min(r.x1, x1) - 1;
-                    const int cand[2] = {std::clamp((int)std::floor(mx), lo, hi),
-                                         std::clamp((int)std::ceil(mx), lo, hi)};
+                    water += hi - lo + 1;
+                    const int cand[2] = {std::clamp(mx2 >> 1, lo, hi),
+                                         std::clamp((mx2 + 1) >> 1, lo, hi)};
+                    const long long ddy = 2LL * y - my2;
                     for (int x : cand) {
-                        const double d = (x - mx) * (x - mx) + (y - my) * (y - my);
+                        const long long ddx = 2LL * x - mx2;
+                        const long long d = ddx * ddx + ddy * ddy;
                         if (size > bestBody || (size == bestBody && d < bestD)) {
                             bestBody = size; bestD = d; bx = x; by = y; broot = root;
                         }
@@ -8666,6 +8688,7 @@ void Game::buildNavGrid() {
             }
             if (bx >= 0) {
                 const size_t i = (size_t)cy * m_nav.w + cx;
+                allWater[i] = water == (long long)(x1 - x0) * (y1 - y0);
                 m_nav.navigable[i] = 1;
                 m_nav.px[i] = bx; m_nav.py[i] = by;
                 auto ins = denseLabel.emplace(broot, (int)denseLabel.size());
@@ -8720,21 +8743,23 @@ void Game::buildNavGrid() {
         const int dy = by - ay;
         const int steps = std::max(std::abs(dx), std::abs(dy));
         if (steps <= 0) return true;
+        if (steps - 1 <= LEGNECK) return true;   // too few pixels between to hold a neck
         int run = 0;
+        // Step k lands on ax + lround(dx * k / steps), half away from zero.
+        // That is sign(dx) * floor((2|dx|k + steps) / (2 steps)), and as k
+        // goes up by one the numerator goes up by 2|dx| <= 2 steps, so the
+        // quotient goes up by at most one: kept as a running quotient and
+        // remainder, there is no divide in the loop. (A divide is a library
+        // call on RV32, and this was the slowest line of the load on Scratch.)
+        const uint32_t ux = (uint32_t)std::abs(dx), uy = (uint32_t)std::abs(dy);
+        const uint32_t s2 = 2u * (uint32_t)steps;
+        uint32_t rx = (uint32_t)steps, ry = (uint32_t)steps;   // k = 0: floor(s / 2s) = 0
+        int qx = 0, qy = 0;
         for (int k = 1; k < steps; ++k) {
-            // lround(dx * k / steps) in integers: half away from zero. |d| is
-            // at most steps and k below it, so under 32768 steps the sum fits
-            // 32 bits -- and a 64-bit divide is a library call on RV32, which
-            // made this the slowest line of the load on Scratch.
-            auto step = [&](int d) {
-                const uint32_t a = (uint32_t)std::abs(d);
-                const int q = steps < 32768
-                    ? (int)((a * (uint32_t)k * 2u + (uint32_t)steps) / (2u * (uint32_t)steps))
-                    : (int)(((long long)a * k * 2 + steps) / (2LL * steps));
-                return d < 0 ? -q : q;
-            };
-            int x = ax + step(dx);
-            int y = ay + step(dy);
+            rx += 2u * ux; if (rx >= s2) { rx -= s2; ++qx; }
+            ry += 2u * uy; if (ry >= s2) { ry -= s2; ++qy; }
+            int x = ax + (dx < 0 ? -qx : qx);
+            int y = ay + (dy < 0 ? -qy : qy);
             if (x < 0) x += W; else if (x >= W) x -= W;
             if (y < 0 || y >= H) continue;
             if (m_landSea.isLandFull(x, y)) { if (++run > LEGNECK) return false; }
@@ -8754,7 +8779,14 @@ void Game::buildNavGrid() {
                     if (nx < 0) nx += m_nav.w; else if (nx >= m_nav.w) nx -= m_nav.w;
                     const size_t ni = (size_t)ny * m_nav.w + nx;
                     if (!m_nav.navigable[ni]) continue;
-                    if (sailable(m_nav.px[i], m_nav.py[i], m_nav.px[ni], m_nav.py[ni]))
+                    // Every pixel a leg visits lies between its two ends, so in
+                    // these two cells -- or, on a diagonal, the 2x2 block they
+                    // share a corner of. With no land in any of them there is
+                    // nothing to walk: it is open water, and sailable.
+                    const bool open = allWater[i] && allWater[ni] &&
+                        (!dx || !dy || (allWater[(size_t)cy * m_nav.w + nx] &&
+                                        allWater[(size_t)ny * m_nav.w + cx]));
+                    if (open || sailable(m_nav.px[i], m_nav.py[i], m_nav.px[ni], m_nav.py[ni]))
                         m_nav.link[i] |= (uint16_t)(1u << ((dy + 1) * 3 + (dx + 1)));
                 }
         }

@@ -2,6 +2,7 @@
 
 #include "miniz.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
@@ -121,23 +122,51 @@ bool pngForEachRow(const uint8_t* data, size_t size,
 
     auto emitRow = [&]() {
         // Undo the filter; byte 0 of `cur` is the filter type, as in `prev`.
+        // One loop per filter type, the first `bpp` bytes (no left neighbour)
+        // apart: the same arithmetic as a per-byte switch, without the switch.
         uint8_t* c = cur.data() + 1;
         const uint8_t* p = prev.data() + 1;
         const uint8_t f = cur[0];
-        for (size_t i = 0; i < stride; ++i) {
-            const int a = i >= bpp ? c[i - bpp] : 0;
-            const int b = p[i];
-            const int d = i >= bpp ? p[i - bpp] : 0;
-            switch (f) {
-                case 0: break;
-                case 1: c[i] = (uint8_t)(c[i] + a); break;
-                case 2: c[i] = (uint8_t)(c[i] + b); break;
-                case 3: c[i] = (uint8_t)(c[i] + ((a + b) >> 1)); break;
-                case 4: c[i] = (uint8_t)(c[i] + paeth(a, b, d)); break;
-                default: return false;
-            }
+        const size_t head = std::min(bpp, stride);
+        switch (f) {
+            case 0: break;
+            case 1:
+                for (size_t i = bpp; i < stride; ++i) c[i] = (uint8_t)(c[i] + c[i - bpp]);
+                break;
+            case 2:
+                for (size_t i = 0; i < stride; ++i) c[i] = (uint8_t)(c[i] + p[i]);
+                break;
+            case 3:
+                for (size_t i = 0; i < head; ++i) c[i] = (uint8_t)(c[i] + (p[i] >> 1));
+                for (size_t i = bpp; i < stride; ++i)
+                    c[i] = (uint8_t)(c[i] + (((int)c[i - bpp] + (int)p[i]) >> 1));
+                break;
+            case 4:
+                // paeth(0, b, 0) is b.
+                for (size_t i = 0; i < head; ++i) c[i] = (uint8_t)(c[i] + p[i]);
+                for (size_t i = bpp; i < stride; ++i)
+                    c[i] = (uint8_t)(c[i] + paeth(c[i - bpp], p[i], p[i - bpp]));
+                break;
+            default: return false;
         }
         // To RGBA8, the way stb_image converts with four channels requested.
+        // The 8-bit forms the maps are stored in first; the general loop
+        // below gives the same bytes for them.
+        uint8_t* o8 = rgba.data();
+        if (depth == 8 && colorType == 2 && !haveTrnsKey) {
+            for (uint32_t x = 0; x < width; ++x, o8 += 4, c += 3) {
+                o8[0] = c[0]; o8[1] = c[1]; o8[2] = c[2]; o8[3] = 255;
+            }
+            c = cur.data() + 1;
+        } else if (depth == 8 && colorType == 0 && !haveTrnsKey) {
+            for (uint32_t x = 0; x < width; ++x, o8 += 4)
+                o8[0] = o8[1] = o8[2] = c[x], o8[3] = 255;
+        } else if (depth == 8 && colorType == 6) {
+            std::memcpy(o8, c, (size_t)width * 4);
+        } else if (depth == 8 && colorType == 3) {
+            for (uint32_t x = 0; x < width; ++x)
+                std::memcpy(o8 + (size_t)x * 4, &palette[(size_t)c[x] * 4], 4);
+        } else
         for (uint32_t x = 0; x < width; ++x) {
             uint8_t* o = &rgba[(size_t)x * 4];
             if (depth < 8) {
@@ -207,8 +236,11 @@ bool pngForEachRow(const uint8_t* data, size_t size,
                                   window.data(), window.data() + windowAt, &outLeft, flags);
         inAt += inLeft;
         // Move what came out into scanlines.
-        for (size_t i = 0; i < outLeft && y < height; ++i) {
-            cur[filled++] = window[windowAt + i];
+        for (size_t i = 0; i < outLeft && y < height;) {
+            const size_t take = std::min(outLeft - i, stride + 1 - filled);
+            std::memcpy(cur.data() + filled, window.data() + windowAt + i, take);
+            filled += take;
+            i += take;
             if (filled == stride + 1 && !emitRow()) return fail(why, "bad filter type");
         }
         windowAt = (windowAt + outLeft) & (window.size() - 1);

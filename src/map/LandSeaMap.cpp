@@ -2,6 +2,7 @@
 #include "RasterScale.h"
 #include "util/PngRows.h"
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
 #include <cmath>
 
@@ -270,8 +271,14 @@ void LandSeaMap::waterRunsFull(int pixelY, std::vector<std::pair<int, int>>& out
     int x = 0, start = -1;
     while (x < W) {
         const size_t i = row + (size_t)x;
-        // Eight pixels at once where they share a byte and agree, which on a
+        // Thirty-two, then eight, pixels at once where they agree, which on a
         // world map is nearly everywhere: open ocean and inland.
+        if ((i & 31) == 0 && x + 32 <= W && (i >> 3) + 4 <= bytes) {
+            uint32_t w;
+            std::memcpy(&w, &mask[i >> 3], 4);
+            if (w == 0u) { if (start < 0) start = x; x += 32; continue; }
+            if (w == ~0u) { if (start >= 0) { out.emplace_back(start, x); start = -1; } x += 32; continue; }
+        }
         if ((i & 7) == 0 && x + 8 <= W && (i >> 3) < bytes) {
             const unsigned char b = mask[i >> 3];
             if (b == 0x00) { if (start < 0) start = x; x += 8; continue; }
