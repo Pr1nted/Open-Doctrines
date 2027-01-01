@@ -460,6 +460,8 @@ void Game::update(float dt) {
         m_renderer->setShowPopulation(m_activeViewTab == 1);
         m_renderer->setShowIndustry(m_activeViewTab == 2);
         m_renderer->setShowRelations(m_activeViewTab == 4);
+        // A goods map view left selected from a goods world has nothing to show here.
+        if (!m_goodsEconomy && m_activeResourceIdx >= 5) m_activeResourceIdx = 0;
         m_renderer->setShowResource(m_activeViewTab == 7 ? m_activeResourceIdx : -1);
     }
 
@@ -493,6 +495,10 @@ void Game::update(float dt) {
             lastResTab = isRes;
             lastResIdx = resIdx;
             if (isRes) generateResourceTexture();
+        } else if (isRes && resIdx >= 5) {
+            // The goods map view changes every turn, not only when switched:
+            // updateGoodsMarket drops the cached table, and this rebuilds it.
+            generateResourceTexture();
         }
     }
 
@@ -831,7 +837,7 @@ void Game::update(float dt) {
             int dateH2 = 20 + 6 * 2;
             int btnY2 = barY2 - dateH2 - 4;
             if (mp.y >= btnY2 && mp.y < btnY2 + dateH2) {
-                int btnW2 = 80;
+                int btnW2 = resourceButtonW();
                 int btnStartX2 = barX2 + 8;
                 int relX = (int)mp.x - btnStartX2;
                 int idx = relX / (btnW2 + 4);
@@ -839,6 +845,15 @@ void Game::update(float dt) {
                     int bx = btnStartX2 + idx * (btnW2 + 4);
                     if (mp.x >= bx && mp.x < bx + btnW2 && idx != m_activeResourceIdx) {
                         m_activeResourceIdx = idx;
+                    }
+                }
+                // The four goods, after a gap, in a goods world. Same geometry
+                // as Game_Render.cpp draws them.
+                if (m_goodsEconomy) {
+                    const int gx0 = btnStartX2 + 5 * (btnW2 + 4) + 8;
+                    for (int g = 0; g < GOOD_COUNT; ++g) {
+                        const int gx = gx0 + g * (kGoodsMapBtnW + 4);
+                        if (mp.x >= gx && mp.x < gx + kGoodsMapBtnW) m_activeResourceIdx = 5 + g;
                     }
                 }
             }
@@ -953,6 +968,12 @@ void Game::update(float dt) {
                 if (IsKeyPressed(KEY_THREE)) m_activeResourceIdx = 2;
                 if (IsKeyPressed(KEY_FOUR)) m_activeResourceIdx = 3;
                 if (IsKeyPressed(KEY_FIVE)) m_activeResourceIdx = 4;
+                if (m_goodsEconomy) {
+                    if (IsKeyPressed(KEY_SIX))   m_activeResourceIdx = 5;
+                    if (IsKeyPressed(KEY_SEVEN)) m_activeResourceIdx = 6;
+                    if (IsKeyPressed(KEY_EIGHT)) m_activeResourceIdx = 7;
+                    if (IsKeyPressed(KEY_NINE))  m_activeResourceIdx = 8;
+                }
             }
         }
 

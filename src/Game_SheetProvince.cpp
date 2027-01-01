@@ -3,6 +3,7 @@
 // (Game_Render.cpp); the air and monument pages are in Game_SheetGround.cpp.
 
 #include "Game.h"
+#include "GoodsIcons.h"
 #include "Sheet.h"
 #include "Theme.h"   // force-included in the client, not the server
 #include "GameInternals.h"
@@ -256,7 +257,12 @@ void Game::drawProvinceFacts(Rectangle b, int pid, int cid) {
             const bool some = all[i]->amount > 0.05f;
             right(TextFormat("+%.1f%%", all[i]->boost), x + w, y + 9, 16, some ? good : kDim);
             right(TextFormat("%.1f", all[i]->amount), x + w - 84, y + 9, 16, some ? kInk : kDim);
-            fitted(T(RESOURCE_NAMES[i]), x, y + 9, w - 150, 16, on ? accent : some ? kInk : kDim, 10);
+            // The deposit's icon (GoodsIcons.h), in RESOURCE_NAMES order.
+            static const int kResIcon[5] = {odicons::ICON_OIL, odicons::ICON_GOLD, odicons::ICON_RUBBER,
+                                            odicons::ICON_GEMSTONES, odicons::ICON_METAL};
+            const odicons::Rgb t = odicons::tint((odicons::Id)kResIcon[i]);
+            drawGoodsIcon(kResIcon[i], x, y + 7, 20, Color{t.r, t.g, t.b, (unsigned char)(some ? 255 : 110)});
+            fitted(T(RESOURCE_NAMES[i]), x + 26, y + 9, w - 176, 16, on ? accent : some ? kInk : kDim, 10);
             DrawRectangleRec({x, y + 35, w, 1}, kRule);
             y += 36;
         }

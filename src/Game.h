@@ -4310,6 +4310,68 @@ public:
      */
     bool setStockpile(int cid, bool raw, int index, double amount);
 
+    // ── THE MARKET, THE PRIORITY DIAL AND WHAT A SHORTAGE COSTS ──────
+    //
+    // Game_Goods.cpp, with the numbers in GoodsMarket.h. All of it is inert
+    // outside a goods world: no order is taken, the dial is not read, and the
+    // combat multiplier is exactly 1, so a money-economy game is untouched.
+    //
+    // THE MARKET IS AN ORDER BOOK, NOT A SHOP. A player's buy or sell is queued
+    // and settles when the turn ends, inside processProduction, after the
+    // factories and before the population eats -- so consumer goods bought
+    // this turn feed people this turn. Queued rather than instant because the
+    // multiplayer host resolves the turn and a client may only send orders;
+    // an instant trade would be one the host never heard of.
+    struct MarketOrder { int countryId = 0; int item = 0; float qty = 0.0f; };  // qty > 0 buys
+    std::vector<MarketOrder> m_marketOrders;            ///< this turn's one-off orders
+    std::unordered_map<int, int> m_marketAutoFill;      ///< cid -> goods bought up to need, a bitmask
+    std::unordered_map<int, int> m_goodsPriority;       ///< cid -> 0..100; absent is 50
+    float m_goodsPrice[8] = {};                         ///< this turn's price per market item
+    bool  m_goodsPriceSet = false;
+    std::vector<std::array<float, 8>> m_goodsPriceHist; ///< a price per item, oldest first
+    std::unordered_map<int, std::vector<std::array<float, 4>>> m_goodsStockHist;  ///< cid -> stock per good
+    static constexpr size_t kGoodsHistTurns = 24;
+
+    /** Prices from last turn's world production. After every country's. */
+    void updateGoodsMarket();
+    /** Sets prices from m_countryProduction if no turn has set them yet. */
+    void ensureGoodsPrices();
+    /** One country's orders and standing auto-buys, inside processProduction. */
+    void settleMarketOrders(int cid, CountryStockpile& pool, CountryProduction& prod);
+    /** What one unit costs (buying) or fetches (selling) this turn. */
+    float marketUnitPrice(int item, bool buying) const;
+    /** Adds to this turn's order for an item; a net of zero removes it. */
+    bool queueMarketOrder(int cid, int item, float qty);
+    float pendingMarketQty(int cid, int item) const;
+    /** This turn's orders, settled at today's prices: money out minus money in. */
+    float pendingMarketCost(int cid) const;
+    int  goodsPriority(int cid) const;
+    void setGoodsPriority(int cid, int priority);
+    bool marketAutoFill(int cid, int good) const;
+    void setMarketAutoFill(int cid, int good, bool on);
+    /** 1 outside a goods world; below 1 while munitions or fuel are short. */
+    double goodsShortageCombatMul(int cid, bool attacking) const;
+    /** The munitions reserve's cover (0..1) and the share of fuel gone without. */
+    void goodsShortageState(int cid, float& munitionsCover, float& unfuelled) const;
+    /** One line per shortage in effect, worded for the player. Empty when none. */
+    std::vector<std::string> goodsShortageEffects(int cid) const;
+    /** Orders, auto-buys, the dial and directed factories, for the host. */
+    void mpWriteGoodsOrders(int cid, nlohmann::json& j) const;
+    void mpReadGoodsOrders(int cid, const nlohmann::json& j);
+    void saveGoodsState(nlohmann::json& j) const;
+    void loadGoodsState(const nlohmann::json& j);
+
+    // The screens (Game_Goods.cpp). Icons are made once, on first use.
+    Texture2D m_goodsIconTex[9] = {};
+    void drawGoodsIcon(int icon, float x, float y, float size, Color tint);
+    void unloadGoodsIcons();
+    void drawEconomyMarket(Rectangle c);
+    void drawEconomyFactories(Rectangle c);
+    void drawGoodsShortageChip();
+    void generateGoodsMapTable(int good);
+    int  m_goodsFactoryScroll = 0;
+    int  m_goodsMarketQty = 10;      ///< the step the market's buttons trade in
+
     // ── WHO RUNS THE ECONOMY, AND HOW MUCH OF IT ────────────────────
     //
     // The answer is the economic compass, not a separate setting, and that is
@@ -4984,7 +5046,11 @@ public:
     int m_lastRelationsCountryId = -1;
     std::vector<Color> m_countryRelationColors;
     std::unordered_map<int, ProvinceResources>& m_provinceResources = m_world.provinceResources;  // item 4
-    int m_activeResourceIdx = 0;   // 0=oil, 1=gold, 2=rubber, 3=gemstones, 4=metal
+    int m_activeResourceIdx = 0;   // 0=oil, 1=gold, 2=rubber, 3=gemstones, 4=metal; 5-8 the goods (goods map view)
+    static constexpr int kGoodsMapBtnW = 36;   ///< the goods map view's icon buttons
+    /// The resource view's deposit buttons: 80 wide, 70 in a goods world so
+    /// the goods buttons after them stop short of the date.
+    int resourceButtonW() const { return m_goodsEconomy ? 70 : 80; }
     // ONE resource layer in memory, not five.
     // The resource view's colour table and which resource it holds (-1: none).
     // Rebuilt by generateResourceTexture() when the player switches resource.
@@ -8255,6 +8321,7 @@ private:
     std::string m_ceasefireOurProvsTo;
     std::string m_ceasefireTheirProvsTo;
     bool        m_ceasefirePopExchange = false;   // the deal includes a population exchange
+    float       m_dealGoods[2][4] = {};           // goods given [0] and asked for [1], in a goods world
     int   m_dealRecipientPick = 0;      ///< 1 or 2 while choosing the recipient for our / their provinces
     float m_dealRecipientScroll = 0.0f;
     std::string m_dealRecipientQuery;   ///< typed into the chooser's search box

@@ -582,6 +582,8 @@ void Game::resolveTurnCore(const std::function<void(float, const char*)>& progre
     // surplus flows to friendly neighbours short of it. Inert unless the goods
     // economy and OD_GOODS_AUTOFLOW are both on. See Game::processGoodsAutoFlow.
     processGoodsAutoFlow();
+    // Then the market reads what the world made, for next turn's prices.
+    updateGoodsMarket();
     auto t2 = std::chrono::steady_clock::now();
     drawFrame(0.50f, "Processing upgrades...");
     processUpgrades();
@@ -7482,6 +7484,10 @@ Game::AssaultPowers Game::weighAssault(int attackerCid, int pid, const ForceComp
     // to a front rather than parking at home: it is an area, not a side.
     w.atkMod *= 1.0 + monumentEffectAt(attackerCid, pid,
                                        (int)odmon::Kind::DefenceCorporation);
+    // Short of munitions or fuel, in a goods world (Game_Goods.cpp). In atkMod
+    // rather than on atkPower so carriedSurvivors divides it back out with the
+    // rest. Exactly 1 outside a goods world.
+    w.atkMod *= goodsShortageCombatMul(attackerCid, true);
 
     auto armIt = m_provinceArmies.find(pid);
     static const std::vector<ArmyUnit> kNone;
@@ -7526,7 +7532,8 @@ Game::AssaultPowers Game::weighAssault(int attackerCid, int pid, const ForceComp
         if (!isHostile(u)) continue;
         const double defMod = (1.0 + getTotalEffect("armyDefPct", u.countryId) / 100.0) *
                               (1.0 + monumentEffectAt(u.countryId, pid,
-                                                      (int)odmon::Kind::DefenceCorporation));
+                                                      (int)odmon::Kind::DefenceCorporation)) *
+                              goodsShortageCombatMul(u.countryId, false);
         const double defSupply = (double)supplyFactor(u.countryId, pid);
         ++m_supplyDefChecks;
         if (defSupply < 1.0f - 1e-6) ++m_supplyPenalisedDefender;

@@ -3,6 +3,7 @@
 // (Game_Claims.cpp) and drawCeasefireScreen (Game_UI.cpp).
 
 #include "Game.h"
+#include "GoodsIcons.h"
 #include "Sheet.h"
 #include "Theme.h"   // force-included in the client, not the server
 #include "GameInternals.h"
@@ -309,6 +310,7 @@ void Game::openDeal(const std::string& iso, bool trade) {
     m_ceasefireOurProvsTo.clear();
     m_ceasefireTheirProvsTo.clear();
     m_ceasefirePopExchange = false;
+    for (auto& sideGoods : m_dealGoods) for (float& v : sideGoods) v = 0.0f;
     m_dealRecipientPick = 0;
     m_ceasefireSelectMode = 0;
     m_ceasefireOverlayDirty = true;
@@ -354,6 +356,13 @@ void Game::sendDeal() {
     if (!terms.ourProvs.empty()) terms.ourProvsTo = m_ceasefireOurProvsTo;
     if (!terms.theirProvs.empty()) terms.theirProvsTo = m_ceasefireTheirProvsTo;
     terms.popExchange = m_ceasefirePopExchange;
+    // Goods, in a goods world: stockpile to stockpile when it is applied
+    // (applyCeasefireTerms), clamped to what the giver holds by submitDealOffer.
+    if (m_goodsEconomy)
+        for (int g = 0; g < GOOD_COUNT; ++g) {
+            terms.ourGoods[g] = m_dealGoods[0][g];
+            terms.theirGoods[g] = m_dealGoods[1][g];
+        }
     // Only if it is actually a nation. A half-picked release -- one
     // province, or a set the player left in two pieces -- is not sent to fail
     // at resolution, where the other side would have agreed to something
@@ -630,10 +639,11 @@ void Game::drawDealSheet() {
         if (!ok) broken = true;
         const float whyH = ok ? 0 : odText::measureWrapped(why.c_str(), (int)cw, 14) + 12.0f;
         float all = 10;
+        if (m_goodsEconomy) all += headH + GOOD_COUNT * rowH + 8;   // the goods section
         for (const auto* v : {provs[k], drops[k], frees[k]}) if (!v->empty()) all += headH + v->size() * rowH;
         if (!provs[k]->empty()) all += 44;   // the "Goes to" row
         all += whyH;
-        const bool nothing = provs[k]->empty() && drops[k]->empty() && !nation;
+        const bool nothing = provs[k]->empty() && drops[k]->empty() && !nation && !m_goodsEconomy;
         if (nothing) DrawText(T("No land or claims yet"), (int)x, (int)list.y + 18, 16, kFaint);
         sheetScroll(list, nothing ? 0 : all, m_sheetScroll[k]);
         BeginScissorMode((int)list.x, (int)list.y, (int)list.width, (int)list.height);
@@ -666,6 +676,42 @@ void Game::drawDealSheet() {
                 }
             }
         };
+        // ── GOODS ── a goods world's stockpiles change hands too. Capped at
+        // what the giver holds; under fog the other side's pile is not ours
+        // to read, so theirs is capped only by what the offer will carry.
+        if (m_goodsEconomy) {
+            fitted(T("Goods"), x, y + 16, cw - 40, 16, WHITE, 10);
+            DrawRectangleRec({x, y + headH - 2, cw, 1}, kEdge);
+            y += headH;
+            const auto spIt = m_countryStockpiles.find(side[k]->id);
+            const bool showHeld = !m_fogOfWar || k == 0;
+            for (int g = 0; g < GOOD_COUNT; ++g) {
+                float& amt = m_dealGoods[k][g];
+                const float held = spIt == m_countryStockpiles.end() ? 0.0f : spIt->second.goods[g];
+                const float most = showHeld ? std::floor(held) : 100000.0f;
+                amt = std::clamp(amt, 0.0f, std::max(0.0f, most));
+                const float ry = y;
+                y += rowH;
+                if (ry + rowH < list.y || ry > list.y + list.height) continue;
+                const int icon = odicons::forGood(g);
+                const odicons::Rgb t = odicons::tint((odicons::Id)icon);
+                drawGoodsIcon(icon, x, ry + 6, 22, Color{t.r, t.g, t.b, 255});
+                fitted(goodName(g), x + 28, ry + 8, cw - 28 - 140, 15, kInk, 10);
+                const std::string v = showHeld ? TextFormat("%.0f / %.0f", amt, held) : TextFormat("%.0f", amt);
+                right(v.c_str(), x + cw - 66, ry + 9, 14, amt > 0 ? way[k] : kDim);
+                const float step = std::max(1.0f, std::floor(std::max(most, 10.0f) / 10.0f));
+                if (sheetButton({x + cw - 60, ry + 4, 28, rowH - 8}, "-", amt > 0, false, 16, &list)) {
+                    amt = std::max(0.0f, amt - step);
+                    Audio::get().playSfx("click_light");
+                }
+                if (sheetButton({x + cw - 28, ry + 4, 28, rowH - 8}, "+", amt < most, false, 16, &list)) {
+                    amt = std::min(most, amt + step);
+                    Audio::get().playSfx("click_light");
+                }
+                DrawRectangleRec({x, ry + rowH - 1, cw, 1}, kRule);
+            }
+            y += 8;
+        }
         section(T("Provinces"), *provs[k], k ? 3 : 1, WHITE);
         // ── WHO GETS THEM ──
         // The other side, unless the deal names a third country -- the way a
@@ -720,9 +766,12 @@ void Game::drawDealSheet() {
     DrawRectangleRec({0, fy, w, 2}, kEdge);
     const char* send = m_tradeMode ? T("Send Trade Offer") : T("Send Ceasefire Offer");
     const float sw = std::clamp(MeasureText(send, 19) + 48.0f, 200.0f, 320.0f), bx = w - 40 - sw;
+    bool anyGoods = false;
+    if (m_goodsEconomy)
+        for (const auto& sideGoods : m_dealGoods) for (float v : sideGoods) anyGoods = anyGoods || v > 0.0f;
     const bool nothing = !m_ceasefireOurMoney && !m_ceasefireTheirMoney && provs[0]->empty() && provs[1]->empty() &&
                          drops[0]->empty() && drops[1]->empty() && frees[0]->empty() && frees[1]->empty() &&
-                         !m_ceasefirePopExchange;
+                         !m_ceasefirePopExchange && !anyGoods;
     const bool can = !broken && !(m_tradeMode && nothing);   // peace on no terms is an offer; a trade of nothing is not
     if (sheetButton({bx, fy + 17, sw, 46}, send, can, can, 19)) { Audio::get().playSfx("confirm"); sendDeal(); return; }
     if (sheetButton({bx - 122, fy + 17, 110, 46}, T("Cancel"), true, false, 18)) { Audio::get().playSfx("back"); closeDeal(); return; }
@@ -747,6 +796,17 @@ void Game::drawDealSheet() {
     } else {
         fact(T("Money"), TextFormat("%s$%lld", dm < 0 ? "-" : dm > 0 ? "+" : "", std::llabs(dm)), tone(dm));
         fact(T("Provinces"), TextFormat("%+lld", dn), tone(dn));
+        if (anyGoods) {
+            // At the market's prices: what arrives at what it would fetch,
+            // what leaves at what it would cost to buy back -- how the AI
+            // weighs it too.
+            float gv = 0.0f;
+            for (int g = 0; g < GOOD_COUNT; ++g)
+                gv += m_dealGoods[1][g] * marketUnitPrice(RAW_COUNT + g, false) -
+                      m_dealGoods[0][g] * marketUnitPrice(RAW_COUNT + g, true);
+            fact(T("Goods, at market"), TextFormat("%s$%.0f", gv < 0 ? "-" : gv > 0 ? "+" : "", std::fabs(gv)),
+                 tone((long long)std::lround(gv)));
+        }
         if (!m_fogOfWar || provs[1]->empty()) {
             const long long dp = people[1] - people[0];
             fact(T("Population"), (dp < 0 ? "-" : dp > 0 ? "+" : "") + formatPop(std::llabs(dp)), tone(dp));

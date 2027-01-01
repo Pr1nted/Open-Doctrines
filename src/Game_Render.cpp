@@ -1,6 +1,7 @@
 #include "ArmyIcon.h"
 #include "Access.h"   // reduce motion: odAccess::wave
 #include "Game.h"
+#include "GoodsIcons.h"
 #include "DateSystems.h"
 #include "util/LoadLog.h"
 #include "Palette.h"
@@ -6545,7 +6546,7 @@ void Game::drawInner() {
         int dateH = fontDate + padY * 2;
         int dateY = mainBarY - dateH - 4;
         int btnCount = 5;
-        int btnW = 80;
+        int btnW = resourceButtonW();   // narrower in a goods world, to leave room for the goods
         int btnH = dateH;
         int totalW = btnCount * btnW + (btnCount - 1) * 4;
         int btnStartX = mainBarX + 8;
@@ -6569,12 +6570,55 @@ void Game::drawInner() {
             // other fitted labels in this file pass T(...) in for that reason;
             // these two tables are raw because the extractor reads them as
             // tables, so the T() belongs here.
+            // The deposit's icon, then its name in what is left of the button.
+            // RESOURCE_NAMES is oil, gold, rubber, gemstones, metal.
+            static const int kResIcon[5] = {odicons::ICON_OIL, odicons::ICON_GOLD, odicons::ICON_RUBBER,
+                                            odicons::ICON_GEMSTONES, odicons::ICON_METAL};
+            const int ic = 18;
+            const odicons::Rgb tint = odicons::tint((odicons::Id)kResIcon[i]);
+            drawGoodsIcon(kResIcon[i], (float)bx + 4, (float)btnY + (btnH - ic) / 2.0f, (float)ic,
+                          Color{tint.r, tint.g, tint.b, 255});
             int rfs = 16;
             const std::string rlabel =
-                odText::fitToWidth(T(RESOURCE_NAMES[i]), btnW - 6, rfs, 10);
-            DrawText(rlabel.c_str(), bx + (btnW - MeasureText(rlabel.c_str(), rfs)) / 2,
+                odText::fitToWidth(T(RESOURCE_NAMES[i]), btnW - ic - 10, rfs, 10);
+            DrawText(rlabel.c_str(), bx + ic + 6 + (btnW - ic - 8 - MeasureText(rlabel.c_str(), rfs)) / 2,
                      btnY + (btnH - rfs) / 2, rfs,
                      i == m_activeResourceIdx ? WHITE : (hovered ? WHITE : LIGHTGRAY));
+        }
+        // ── THE GOODS MAP VIEW ──
+        // In a goods world, the four goods after the deposits: each shades
+        // every country by how it stands on that good (Game_Goods.cpp).
+        // Clicks are taken in Game_Update.cpp on the same geometry.
+        if (m_goodsEconomy) {
+            const int gx0 = btnStartX + btnCount * (btnW + 4) + 8;
+            const int gW = kGoodsMapBtnW;
+            DrawRectangleGradientH(gx0, btnY, GOOD_COUNT * (gW + 4), btnH, {0, 0, 0, 0}, {0, 0, 0, 180});
+            for (int g = 0; g < GOOD_COUNT; ++g) {
+                const int gx = gx0 + g * (gW + 4);
+                const Rectangle r{(float)gx, (float)btnY, (float)gW, (float)btnH};
+                const bool hov = !m_paused && CheckCollisionPointRec(getMouse(), r);
+                const bool on = m_activeResourceIdx == 5 + g;
+                DrawRectangleRec(r, on ? Color{60, 120, 60, 200} : (hov ? Color{60, 60, 70, 200} : Color{40, 40, 50, 200}));
+                DrawRectangleLines(gx, btnY, gW, btnH, {100, 100, 120, 150});
+                const odicons::Rgb t = odicons::tint(odicons::forGood(g));
+                const int ic = btnH - 10;
+                drawGoodsIcon(odicons::forGood(g), (float)gx + (gW - ic) / 2.0f, (float)btnY + 5, (float)ic,
+                              Color{t.r, t.g, t.b, (unsigned char)(on || hov ? 255 : 190)});
+                if (hov) m_uiHint = TextFormat(T("%s: who is short, who has plenty"), goodName(g));
+            }
+            if (m_activeResourceIdx >= 5) {
+                // The key, above the buttons: red short, grey covered, green plenty.
+                const int ky = btnY - 22;
+                const char* k[3] = {T("Short"), T("Covered"), T("Plenty")};
+                const Color kc[3] = {{210, 60, 50, 255}, {120, 120, 125, 255}, {70, 190, 90, 255}};
+                int kx = gx0;
+                DrawRectangle(kx - 4, ky - 3, GOOD_COUNT * (gW + 4) + 60, 20, {0, 0, 0, 150});
+                for (int i2 = 0; i2 < 3; ++i2) {
+                    DrawRectangle(kx, ky + 3, 10, 10, kc[i2]);
+                    DrawText(k[i2], kx + 14, ky + 1, 13, LIGHTGRAY);
+                    kx += 14 + MeasureText(k[i2], 13) + 10;
+                }
+            }
         }
     }
     // ─── Navy filter buttons (multiselect, same toolbar area) ──
@@ -6669,6 +6713,8 @@ void Game::drawInner() {
                 DrawText(TextFormat("$%.2f", treasury), 12, 44, 14, balCol);
             }
         }
+        // Beside the banner, while a good is short (Game_Goods.cpp).
+        drawGoodsShortageChip();
     }
 
     // The phase draws over everything the map put down, and before the panels,

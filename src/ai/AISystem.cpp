@@ -11928,6 +11928,18 @@ bool AISystem::decideDiplomacy(int targetCid, const std::string& action,
                         + TRADE_PRICE_PER_CLAIM * ((double)t.ourDropClaims.size() -
                                                    (double)t.theirDropClaims.size()));
                 netMoney = (float)t.ourMoney - (float)t.theirMoney;
+                // GOODS ARE MONEY AT THE MARKET'S PRICE, in a goods world: what
+                // arrives is worth what it would fetch, what leaves what it
+                // would cost to buy back. The spread between the two is the
+                // margin a country wants for parting with stock. Nothing is
+                // added outside a goods world, where both sides are zero.
+                if (m_g->m_goodsEconomy) {
+                    for (int g = 0; g < GOOD_COUNT; ++g) {
+                        const int item = RAW_COUNT + g;
+                        netMoney += std::max(0.0f, t.ourGoods[g]) * m_g->marketUnitPrice(item, false)
+                                  - std::max(0.0f, t.theirGoods[g]) * m_g->marketUnitPrice(item, true);
+                    }
+                }
                 // A population exchange is priced as the workers it moves: the
                 // country's income per head, over the same payback the land is
                 // priced on. Who leaves is the other side's people, who come

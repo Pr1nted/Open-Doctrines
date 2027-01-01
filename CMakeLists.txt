@@ -2219,6 +2219,8 @@ set(GAME_SOURCES
     src/util/NativeDialog.cpp
     src/Game_Claims.cpp
     src/Game_Economy.cpp
+    src/Game_Goods.cpp
+    src/GoodsIcons.cpp
     src/Game_Loading.cpp
     src/Game_MapEditor.cpp
     src/Game_Menus.cpp
@@ -4959,6 +4961,12 @@ target_include_directories(BorderDistanceTest PRIVATE src)
 
 add_executable(GoodsRecipeTest EXCLUDE_FROM_ALL tests/goods_recipe_test.cpp)
 target_include_directories(GoodsRecipeTest PRIVATE src
+    $<TARGET_PROPERTY:raylib,INTERFACE_INCLUDE_DIRECTORIES>)
+
+# The goods market's prices, the priority dial, shortage penalties and the
+# goods icons (src/GoodsMarket.h, src/GoodsIcons.cpp). No Game.
+add_executable(GoodsMarketTest EXCLUDE_FROM_ALL tests/goods_market_test.cpp src/GoodsIcons.cpp)
+target_include_directories(GoodsMarketTest PRIVATE src
     $<TARGET_PROPERTY:raylib,INTERFACE_INCLUDE_DIRECTORIES>)
 
 add_executable(LocaleTest EXCLUDE_FROM_ALL

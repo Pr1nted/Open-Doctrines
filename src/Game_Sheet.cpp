@@ -316,7 +316,11 @@ void Game::closeEconomy() {
 
 void Game::drawEconomySheet() {
     std::vector<const char*> tabs = {"Global Economy", "Local Economy", "Sector Taxes"};
-    if (m_goodsEconomy) tabs.push_back("Goods");
+    if (m_goodsEconomy) {
+        tabs.push_back("Goods");
+        tabs.push_back("Market");
+        tabs.push_back("Factories");
+    }
     if (m_economyTab >= (int)tabs.size()) m_economyTab = 0;
     const GameSheet s = drawGameSheet("Economy", tabs, m_economyTab);
     if (s.closed) { Audio::get().playSfx("back"); closeEconomy(); return; }
@@ -324,6 +328,8 @@ void Game::drawEconomySheet() {
     const Rectangle c = s.content;
     if (m_economyTab == 0) { drawEconomyRanking(c); return; }
     if (m_economyTab == 1) { drawEconomyBooks(c); return; }
+    if (m_economyTab == 4) { drawEconomyMarket(c); return; }
+    if (m_economyTab == 5) { drawEconomyFactories(c); return; }
     // These two are the old panel's own drawing, with the sheet's width to
     // spread over and, where there is the room, larger type.
     const int wide = std::min(1400, (int)c.width);

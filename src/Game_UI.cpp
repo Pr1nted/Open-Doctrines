@@ -2239,6 +2239,9 @@ std::string Game::saveStateJson() {
             for (int g = 0; g < GOOD_COUNT; ++g) node["goods"][goodKey(g)] = sp.goods[g];
         }
     }
+    // The priority dial, standing auto-buys, prices and last turn's production
+    // record (Game_Goods.cpp). Goods worlds only, like the stockpiles above.
+    saveGoodsState(j);
 
     return j.dump();
 }
@@ -2939,6 +2942,7 @@ void Game::loadStateJsonBody(const std::string& json) {
             m_countryStockpiles[std::stoi(key)] = sp;
         }
     }
+    loadGoodsState(j);
 
     // War weariness (see saveStateJson)
     if (j.contains("warWeariness")) {

@@ -2004,6 +2004,8 @@ void Game::generateClaimsTexture() {
 
 void Game::generateResourceTextureFor(int resIdx) {
     m_resourceTableIdx = resIdx;
+    // 5..8 are the goods map view: countries by how they stand on one good.
+    if (resIdx >= 5) { generateGoodsMapTable(resIdx - 5); return; }
     float maxAmount = 1.0f;
     auto getAmount = [&](int pid) -> float {
         auto it = m_provinceResources.find(pid);
@@ -3342,6 +3344,7 @@ void Game::unloadGameData() {
     unload(m_iconEconomy);
     unload(m_iconClaims);
     unload(m_iconResearch);
+    unloadGoodsIcons();
     unload(m_ceasefireOverlayTex);
     unload(m_popupTermsMapTex);
     // Province ids belong to the map being torn down, so the cached shading is
@@ -4577,6 +4580,13 @@ void Game::applyEconomyEnvironment() {
     }
     m_countryStockpiles.clear();
     m_countryProduction.clear();
+    // The market's state is the world's too (Game_Goods.cpp).
+    m_marketOrders.clear();
+    m_marketAutoFill.clear();
+    m_goodsPriority.clear();
+    m_goodsPriceSet = false;
+    m_goodsPriceHist.clear();
+    m_goodsStockHist.clear();
 }
 
 void Game::chooseWorldSeed() {
@@ -4835,6 +4845,7 @@ void Game::startNewGameWithName(const std::string& mapName, const std::string& w
     m_ceasefireOurProvsTo.clear();
     m_ceasefireTheirProvsTo.clear();
     m_ceasefirePopExchange = false;
+    for (auto& side : m_dealGoods) for (float& v : side) v = 0.0f;
     m_dealRecipientPick = 0;
     m_popProgrammes.clear();
     m_popOrders.clear();

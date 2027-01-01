@@ -786,6 +786,9 @@ struct CountryProduction {
     float fuelBought = 0.0f;     ///< fuel the army needed and the country had to buy in
     float rawBought = 0.0f;      ///< fixed raw bought from the world market for factories
     float rawBoughtCost = 0.0f;  ///< what that raw cost the treasury this turn
+    float fuelUnpaid = 0.0f;     ///< fuel the army needed and the treasury could not buy
+    float marketSpent = 0.0f;    ///< paid for the player's market orders and auto-buys
+    float marketEarned = 0.0f;   ///< taken for market sales
     float livingStandards = 1.0f;///< consumer supply / demand, 0..1+
     int   factoriesIdle = 0;     ///< assigned nothing, or starved of inputs
     int   factoriesTotal = 0;

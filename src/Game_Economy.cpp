@@ -1,4 +1,5 @@
 #include "Game.h"
+#include "GoodsMarket.h"
 #include <mutex>
 #include "Theme.h"   // chromeLedger (force-included in the client, not the server)
 #include "util/OdEnv.h"
@@ -977,6 +978,12 @@ void Game::autoAssignOutputs(int countryId, const CountryStockpile& pool) {
         stock[g]    = pool.goods[g];
         feasible[g] = (recipeFeasibleWithMarket(pool, g, treasuryNow, countryId) > 0.0f);
     }
+    // THE PRIORITY DIAL: civilian against war production, the government's
+    // steer on what this allocator is told each good is needed for. At the
+    // default every weight is exactly 1 and this loop is skipped, so a country
+    // nobody has touched allocates as it always did. See odmarket::priorityWeight.
+    if (const int pri = goodsPriority(countryId); pri != odmarket::PRIORITY_DEFAULT)
+        for (int g = 0; g < GOOD_COUNT; ++g) need[g] *= odmarket::priorityWeight(g, pri);
 
     // A factory its government has taken charge of is not the economy's to
     // reallocate. Undirected ones are, every turn -- that is what makes a
@@ -1103,6 +1110,13 @@ void Game::processProduction(int countryId) {
         prod.produced[good] += feasible;
     }
 
+    // ── 2b. THE MARKET ──
+    // Orders and standing auto-buys settle here: after the factories, so a
+    // sale can only sell what exists, and before the population eats, so
+    // consumer goods bought this turn feed people this turn. No-op outside a
+    // goods world and for any country with nothing queued. Game_Goods.cpp.
+    settleMarketOrders(countryId, pool, prod);
+
     // ── 3. FEED ──
     // The population eats before anything is sold. See the ordering note on
     // processProduction: a country must not sell the bread it needed.
@@ -1145,7 +1159,6 @@ void Game::processProduction(int countryId) {
             prod.consumed[GOOD_FUEL] += have;
             const float shortfall = want - have;
             if (shortfall > 0.0f) {
-                prod.fuelBought = shortfall;
                 auto c = m_countries.getAll().find(countryId);
                 // ── GRAND EXCHANGE, on the buying side ──
                 //
@@ -1155,9 +1168,21 @@ void Game::processProduction(int countryId) {
                 // that a shortage hurts less, not that it stops hurting.
                 const float discount = std::min(
                     0.8f, monumentEffect(countryId, (int)odmon::Kind::GrandExchange));
-                if (c != m_countries.getAll().end())
-                    c->second.treasury -=
-                        (double)shortfall * FUEL_SHORTFALL_PRICE * (1.0 - (double)discount);
+                // ONLY WHAT THE TREASURY CAN PAY FOR. It used to be the whole
+                // shortfall whatever the balance, so an empty treasury bought
+                // fuel on credit for ever and the shortage cost nothing but a
+                // number going more negative. What cannot be bought now goes
+                // unbought, and that share of the army is unfuelled until next
+                // turn: see odmarket::fuelAttackMul, which is what it costs.
+                const double unit = (double)FUEL_SHORTFALL_PRICE * (1.0 - (double)discount);
+                float bought = shortfall;
+                if (c != m_countries.getAll().end() && unit > 0.0) {
+                    const double can = std::max(0.0, c->second.treasury) / unit;
+                    bought = (float)std::min((double)shortfall, can);
+                    c->second.treasury -= (double)bought * unit;
+                }
+                prod.fuelBought = bought;
+                prod.fuelUnpaid = shortfall - bought;
             }
         }
     }
@@ -1922,8 +1947,8 @@ void Game::updateEconomy() {
             printf("[DIAG] Economy X button clicked\n");
             return;
         }
-        const char* tabs[] = {"Global Economy", "Local Economy", "Sector Taxes", "Goods"};
-        int visibleTabs = m_goodsEconomy ? 4 : 3;  // Goods tab only when the economy is on
+        const char* tabs[] = {"Global Economy", "Local Economy", "Sector Taxes", "Goods", "Market", "Factories"};
+        int visibleTabs = m_goodsEconomy ? 6 : 3;  // the goods tabs only when the economy is on
         int tabStartX = centerX - (visibleTabs * tabSpacing) / 2 + tabSpacing / 2;
         for (int t = 0; t < visibleTabs; ++t) {
             int tx = tabStartX + t * tabSpacing;
@@ -1979,8 +2004,8 @@ void Game::drawEconomy() {
     int tabY = 100;
     int tabSpacing = 200;
 
-    const char* tabs[] = {"Global Economy", "Local Economy", "Sector Taxes", "Goods"};
-    int visibleTabs = m_goodsEconomy ? 4 : 3;  // Goods tab only when the economy is on
+    const char* tabs[] = {"Global Economy", "Local Economy", "Sector Taxes", "Goods", "Market", "Factories"};
+    int visibleTabs = m_goodsEconomy ? 6 : 3;  // the goods tabs only when the economy is on
     int tabStartX = centerX - (visibleTabs * tabSpacing) / 2 + tabSpacing / 2;
     for (int t = 0; t < visibleTabs; ++t) {
         int tx = tabStartX + t * tabSpacing;
@@ -2006,7 +2031,7 @@ void Game::drawEconomy() {
 
     // The Goods tab exists only in a goods world; a save carried over from one
     // must not strand the view on a tab that now draws nothing.
-    if (m_economyTab == 3 && !m_goodsEconomy) m_economyTab = 0;
+    if (m_economyTab >= 3 && !m_goodsEconomy) m_economyTab = 0;
 
     int startY = tabY + 70;
     if (m_economyTab == 0) {
@@ -2015,143 +2040,16 @@ void Game::drawEconomy() {
         drawEconomyLocal(centerX, startY);
     } else if (m_economyTab == 2) {
         drawEconomySectors(centerX, startY);
-    } else if (m_goodsEconomy) {
+    } else if (m_goodsEconomy && m_economyTab == 3) {
         drawEconomyGoods(centerX, startY);
+    } else if (m_goodsEconomy) {
+        const Rectangle body{0, (float)startY - 20, (float)m_screenW, (float)(m_screenH - startY)};
+        if (m_economyTab == 4) drawEconomyMarket(body);
+        else drawEconomyFactories(body);
     }
 }
 
-// ─── Goods (Economy > Goods) ─────────────────────────────────────────────
-//
-// The one screen that answers "am I keeping up, and on what?" in a goods
-// world. Everything here is read straight from the same CountryProduction and
-// CountryStockpile the turn logic writes -- no second copy that could drift --
-// so what the player reads is what the economy did. Cover is the honest number:
-// not a one-turn flow dressed up as a surplus, but how many turns the pile
-// lasts at the current draw. It is the number the tutorial points at.
-void Game::drawEconomyGoods(int centerX, int startY, int maxW) {
-    const int cid = m_playerCountryId;
-    if (cid <= 0 || !m_countries.getCountry(cid)) return;
-    const Color dim{150, 150, 165, 255};
-    const Color warn{255, 210, 160, 255};
-    const Color good = odPalette::of(odPalette::Role::Good);
-    const Color bad  = odPalette::of(odPalette::Role::Bad);
-
-    const int panelW = std::min(maxW, m_screenW - 40);
-    const float f = panelW / 980.0f;   // the columns, spread over the width given
-    const int x0 = centerX - panelW / 2;
-    int y = startY - 30;
-
-    DrawText(T("Deposits make raw materials; your factories turn them into goods. Goods feed your people and let you build."),
-             x0, y, 16, LIGHTGRAY);
-    y += 22;
-    DrawText(T("Cover is how many turns a pile lasts at your current use. Below two turns is a warning; empty is a shortage."),
-             x0, y, 16, dim);
-    y += 32;
-
-    auto prodIt = m_countryProduction.find(cid);
-    auto spIt   = m_countryStockpiles.find(cid);
-    if (prodIt == m_countryProduction.end() || spIt == m_countryStockpiles.end()) {
-        DrawText(T("No production recorded yet — end a turn to see goods flow."), x0, y, 18, dim);
-        return;
-    }
-    const CountryProduction& pr = prodIt->second;
-    const CountryStockpile&  sp = spIt->second;
-
-    // Living standards banner -- the consumer good, in one line, because it is
-    // the one good that is also a political fact.
-    const float fed = pr.livingStandards;
-    const Color fedCol = fed >= 0.999f ? good : (fed >= 0.75f ? warn : bad);
-    DrawText(TextFormat(T("Living standards: %.0f%%  (consumer goods eaten vs wanted) — low feeds unrest, full feeds growth."),
-                        fed * 100.0f), x0, y, 18, fedCol);
-    y += 34;
-
-    // Column headers.
-    const int cName = x0, cHeld = x0 + (int)(230 * f), cNet = x0 + (int)(360 * f),
-              cCover = x0 + (int)(500 * f), cUse = x0 + (int)(620 * f);
-    DrawText(T("Good"),     cName,  y, 15, dim);
-    DrawText(T("Held"),     cHeld,  y, 15, dim);
-    DrawText(T("Net/turn"), cNet,   y, 15, dim);
-    DrawText(T("Cover"),    cCover, y, 15, dim);
-    DrawText(T("Feeds"),    cUse,   y, 15, dim);
-    y += 24;
-    DrawRectangle(x0, y - 4, panelW, 1, Color{80, 80, 100, 150});
-
-    const char* useOf[GOOD_COUNT] = {
-        T("your population"),
-        T("building industry, forts, ports"),
-        T("moving ships and armies"),
-        T("recruiting and firing artillery"),
-    };
-
-    for (int g = 0; g < GOOD_COUNT; ++g) {
-        const float held = sp.goods[g];
-        const float made = pr.produced[g];
-        const float need = goodNeed(cid, g);          // what this turn wants
-        const float net  = made - need;               // pile grows if positive
-        DrawText(goodName(g), cName, y, 18, WHITE);
-        DrawText(TextFormat("%.0f", held), cHeld, y, 18, WHITE);
-        DrawText(TextFormat("%+.1f", net), cNet, y, 18, net >= -0.05f ? good : bad);
-        // Cover: turns the pile lasts at the current draw. No draw and a pile
-        // means "stocked, not consuming"; no draw and no pile means "unused".
-        if (need > 0.5f) {
-            const float cover = held / need;
-            const Color cc = cover >= 5.0f ? good : (cover >= 2.0f ? warn : bad);
-            DrawText(cover >= 99.0f ? "99+ t" : TextFormat("%.1f t", cover), cCover, y, 18, cc);
-        } else {
-            DrawText(held > 0.5f ? T("stocked") : T("unused"), cCover, y, 16, dim);
-        }
-        DrawText(useOf[g], cUse, y, 15, dim);
-        y += 28;
-    }
-    y += 16;
-
-    // Where goods come from -- the raw -> good chain, so a shortage points at a
-    // deposit to take or a factory to redirect rather than at nothing.
-    DrawText(T("Raw materials into goods:"), x0, y, 15, dim);
-    y += 22;
-    DrawText(T("  Rubber + gemstones  ->  consumer goods        Metal  ->  machinery & munitions"),
-             x0, y, 15, LIGHTGRAY);
-    y += 20;
-    DrawText(T("  Oil  ->  fuel        Gold stays money. Direct a province's factories on its panel, or let the AI."),
-             x0, y, 15, LIGHTGRAY);
-    y += 30;
-
-    // Auto-trade status -- the opt-in, shown here because this is where a player
-    // reads whether their surplus is leaving the country.
-    DrawText(TextFormat(T("Trade surplus with allies: %s"),
-                        m_autoTradeSurplus ? T("ON") : T("OFF")),
-             x0, y, 17, m_autoTradeSurplus ? good : dim);
-    y += 22;
-    DrawText(m_autoTradeSurplus
-                 ? T("On: spare goods go to an ally who is short — often none are, so it may sit idle. Set in Settings > Experimental.")
-                 : T("Off: your goods stay home. Turn it on in Settings > Experimental to supply an ally who runs short."),
-             x0, y, 14, dim);
-    y += 30;
-
-    // Fixable bills, named rather than left to be inferred from a low number.
-    if (pr.factoriesTotal > 0 && pr.factoriesIdle > 0) {
-        DrawText(TextFormat(T("%d of %d factories idle — give them a good to make, or supply their inputs."),
-                            pr.factoriesIdle, pr.factoriesTotal), x0, y, 15, warn);
-        y += 22;
-    }
-    if (pr.fuelBought > 0.005f) {
-        DrawText(TextFormat(T("Short of fuel: buying in %.1f/turn at a premium (-%.1f). Build refineries or take oil."),
-                            pr.fuelBought, pr.fuelBought * FUEL_SHORTFALL_PRICE), x0, y, 15, bad);
-        y += 22;
-    }
-    if (pr.rawSold > 0.05f) {
-        DrawText(T("Surplus sold"), x0, y, 15, dim);
-        DrawText(TextFormat("+%.1f", pr.rawSold), x0 + 200, y, 15, good);
-        y += 22;
-    }
-    if (pr.rawBought > 0.005f) {
-        // The factories ran on bought-in ore. Named so the treasury drain has a
-        // cause the player can act on — take the deposit and stop paying for it.
-        DrawText(TextFormat(T("Factories buying raw in: %.1f/turn (-%.0f). Take the deposits to make it at home."),
-                            pr.rawBought, pr.rawBoughtCost), x0, y, 15, warn);
-        y += 22;
-    }
-}
+// Economy > Goods is drawn in Game_Goods.cpp, with the Market and Factories tabs.
 
 // ─── Sector taxes (Economy > Sector Taxes) ───────────────────────────────
 //

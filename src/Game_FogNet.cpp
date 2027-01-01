@@ -237,7 +237,8 @@ std::string Game::fogStateJsonFor(int cid) {
                           "countryResearchInvested", "countryResearchPoints", "warWeariness",
                           "stockpiles", "pacification", "politicalCapital", "alignmentDriftByCountry",
                           "ethnicPolicies", "districts", "countryResearchPlan",
-                          "countryResearchExtra", "militaryBudget", "airDesigns"})
+                          "countryResearchExtra", "militaryBudget", "airDesigns",
+                          "goodsPriority", "marketAutoFill", "goodsProduction"})
         cidKeyed(k, allowed);
     cidKeyed("treasuryLastTurn", [&](int c) { return allowed(c) || discloses(c, DISCLOSE_TREASURY); });
     // Province-keyed facts: only where the seat can see.

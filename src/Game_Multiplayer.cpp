@@ -4333,6 +4333,9 @@ std::vector<uint8_t> Game::mpSerializeOrders(int countryId) const {
     // budgets, research, doctrines, diplomacy and the rest. See
     // Game_MpChoices.cpp for the keys and the rules they are read by.
     mpSerializeChoices(countryId, j);
+    // Market orders, auto-buys, the priority dial and directed factories
+    // (Game_Goods.cpp). Goods worlds only.
+    mpWriteGoodsOrders(countryId, j);
 
     // Still guarded: with no orders and no seal to add, `j` is null, and
     // dumping that gives "null" -- which mpApplyOrders discards as not an
@@ -4844,6 +4847,7 @@ void Game::mpApplyOrders(int countryId, const std::vector<uint8_t>& payload) {
     // missed type check away from dying on somebody else's bytes.
     try {
         mpApplyChoices(countryId, j, kMaxEntries);
+        mpReadGoodsOrders(countryId, j);
     } catch (const std::exception& ex) {
         printf("  Rejected the rest of country %d's choices: %s\n", countryId, ex.what());
     }
@@ -5376,6 +5380,9 @@ void Game::mpApplyDelta(uint32_t turnNumber, const std::vector<uint8_t>& payload
     m_pendingShipEngageOrders.clear();
     m_pendingShipBombardOrders.clear();
     m_pendingScrapShips.clear();
+    // Market orders settled on the host with the turn; auto-buys and the dial
+    // stay, and come back in the state behind this.
+    m_marketOrders.clear();
     // And the choices that went with them: doctrines, diplomacy, claims and
     // answers. Whatever the host made of them is in the TurnState behind this.
     mpClearSentChoices();

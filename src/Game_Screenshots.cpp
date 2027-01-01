@@ -1,5 +1,6 @@
 #include "Game.h"
 #include "Theme.h"   // force-included in the client, not the server
+#include "GoodsMarket.h"
 #include "menu/MenuRuntime.h"
 #include "menu/MenuEditorState.h"
 #include "Palette.h"
@@ -325,6 +326,12 @@ const Shot SHOTS[] = {
     // see "goods" below. Leaves nothing behind, so placement does not matter.
     {"goods",         20, true},
     {"goods-factory", 20, true},
+    // Economy > Market and > Factories, and the goods map view.
+    {"goods-market",    20, true},
+    {"goods-factories", 20, true},
+    {"goods-map",       30, true},
+    // The trade table in a goods world: stockpiles on both sides.
+    {"goods-deal",      60, true},
     // The multiplayer lobby as a host sees it with players seated and a voice
     // link offered, and the country picker over it: search, list and the
     // host's own map. A NetHost that is never opened -- no socket, no account --
@@ -752,28 +759,49 @@ bool Game::tickScreenshotTour() {
         // different world, with a different balance in its corner.
         static bool goodsLent = false;
         static bool savedGoods = false;
-        static double savedTreasury = 0.0;
+        static int savedResIdx = 0;
+        static std::unordered_map<int, double> savedTreasuries;
         static std::decay_t<decltype(m_provinceIndustry)> savedIndustry;
         static std::decay_t<decltype(m_countryStockpiles)> savedStockpiles;
         static std::decay_t<decltype(m_countryProduction)> savedProduction;
+        static std::decay_t<decltype(m_goodsPriority)> savedPriority;
+        static std::decay_t<decltype(m_marketAutoFill)> savedAutoFill;
         const bool goodsShot = std::string(shot.name).rfind("goods", 0) == 0 && shot.needsWorld;
         if (goodsShot && !goodsLent && m_countries.getCountry(m_playerCountryId)) {
             savedGoods = m_goodsEconomy;
-            savedTreasury = m_countries.getAll()[m_playerCountryId].treasury;
+            savedResIdx = m_activeResourceIdx;
+            savedTreasuries.clear();
+            for (const auto& [cid, c] : m_countries.getAll()) savedTreasuries[cid] = c.treasury;
             savedIndustry = m_provinceIndustry;
             savedStockpiles = m_countryStockpiles;
             savedProduction = m_countryProduction;
+            savedPriority = m_goodsPriority;
+            savedAutoFill = m_marketAutoFill;
             m_goodsEconomy = true;
-            // Three passes, so the piles hold something and Cover reads as a
-            // number rather than every row at zero.
-            for (int i = 0; i < 3; ++i) processProduction(m_playerCountryId);
+            // Three passes for every country, so the piles hold something,
+            // Cover reads as a number, and the market has a world to price
+            // and a trend to draw.
+            for (int i = 0; i < 3; ++i) {
+                for (const auto& [cid, c] : m_countries.getAll())
+                    if (cid != UNC_CID && cid != BLC_CID && cid != SPC_CID) processProduction(cid);
+                updateGoodsMarket();
+            }
             goodsLent = true;
         } else if (!goodsShot && goodsLent) {
             m_goodsEconomy = savedGoods;
-            m_countries.getAll()[m_playerCountryId].treasury = savedTreasury;
+            m_activeResourceIdx = savedResIdx;
+            for (const auto& [cid, t] : savedTreasuries)
+                if (Country* c = m_countries.getCountry(cid)) c->treasury = t;
             m_provinceIndustry = std::move(savedIndustry);
             m_countryStockpiles = std::move(savedStockpiles);
             m_countryProduction = std::move(savedProduction);
+            m_goodsPriority = std::move(savedPriority);
+            m_marketAutoFill = std::move(savedAutoFill);
+            m_marketOrders.clear();
+            m_goodsPriceSet = false;
+            m_goodsPriceHist.clear();
+            m_goodsStockHist.clear();
+            m_resourceTableIdx = -1;
             goodsLent = false;
         }
 
@@ -1538,7 +1566,7 @@ bool Game::tickScreenshotTour() {
             if (m_dialogOpen) endDialogue();
             pushPopup(PopupType::HISTORY, T(historicalEventTitle("holocaust1941")),
                       T(historicalEventText("holocaust1941")), m_playerCountryId, "holocaust1941");
-        } else if (name == "ceasefire") {
+        } else if (name == "ceasefire" || name == "goods-deal") {
             if (m_dialogOpen) endDialogue();
             m_pendingDiplomaticActions.clear();
             m_activeSidebarTab = 0;
@@ -1559,6 +1587,13 @@ bool Game::tickScreenshotTour() {
                 // is offered whether or not the two are at war, and it is the
                 // same table.
                 openDeal(tc->isoA3, true);
+                if (name == "goods-deal") {
+                    // Machinery for munitions, within what each holds.
+                    const auto& mine = m_countryStockpiles[m_playerCountryId];
+                    const auto& theirs = m_countryStockpiles[tcid];
+                    m_dealGoods[0][GOOD_MACHINERY] = std::floor(mine.goods[GOOD_MACHINERY] * 0.5f);
+                    m_dealGoods[1][GOOD_MUNITIONS] = std::floor(theirs.goods[GOOD_MUNITIONS]);
+                }
                 // An offer half made: the land either side of the border.
                 for (int pid : provincesOf(m_playerCountryId)) {
                     auto nb = m_provinceNeighbors.find(pid);
@@ -2121,6 +2156,29 @@ bool Game::tickScreenshotTour() {
             m_activeSidebarTab = 2;
             m_inEconomy = true;
             m_economyTab = 3;   // Goods
+            m_turnState = TURN_NORMAL;
+        } else if (name == "goods-market") {
+            // A buy, a sale and a standing auto-buy, so every column has
+            // something in it. The orders are cleared with the loan.
+            m_activeSidebarTab = 2;
+            m_inEconomy = true;
+            m_economyTab = 4;   // Market
+            m_turnState = TURN_NORMAL;
+            m_marketOrders.clear();
+            queueMarketOrder(m_playerCountryId, odmarket::itemOfGood(GOOD_FUEL), 20.0f);
+            queueMarketOrder(m_playerCountryId, RAW_METAL, -10.0f);
+            setMarketAutoFill(m_playerCountryId, GOOD_CONSUMER, true);
+        } else if (name == "goods-factories") {
+            m_activeSidebarTab = 2;
+            m_inEconomy = true;
+            m_economyTab = 5;   // Factories
+            m_goodsFactoryScroll = 0;
+            m_turnState = TURN_NORMAL;
+        } else if (name == "goods-map") {
+            // Resources view, consumer goods: who is short, who has plenty.
+            m_activeViewTab = 7;
+            m_activeResourceIdx = 5;
+            m_resourceTableIdx = -1;
             m_turnState = TURN_NORMAL;
         } else if (name == "goods-factory") {
             // The Industry view of the player's most industrial province, where
