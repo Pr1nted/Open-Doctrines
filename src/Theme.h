@@ -2,6 +2,7 @@
 // <math.h>, not <cmath>: this header is force-included everywhere, and on
 // NetBSD <cmath> first would hide the global isnan() that C sources expect.
 #include <math.h>
+#include <algorithm>
 #include "raylib.h"
 
 /**
@@ -42,6 +43,36 @@ namespace odTheme {
 inline bool g_highContrast = false;
 inline bool highContrast() { return g_highContrast; }
 inline void setHighContrast(bool on) { g_highContrast = on; }
+
+/**
+ * Brighter Countries (Settings -> Accessibility), and part of high contrast.
+ *
+ * Many country colours are dark or muddy -- deep greens, browns, navy -- and
+ * the map then darkens every country further toward its interior. This lifts
+ * the brightest channel of a country's colour 55% of the way to full and
+ * scales the other two with it, so the hue and saturation are kept: the map
+ * still says who is who, it is just easier to tell apart and to read labels
+ * against. Only the map's country fills go through it, never the interface.
+ *
+ * Greys are left alone, and near-greys lifted only partly (full lift from a
+ * saturation of 0.25): a grey has no hue to tell apart, and lifting the grey
+ * of Antarctica or unclaimed land to near white put white behind the
+ * translucent toolbar and washed its labels out.
+ */
+inline bool g_brightCountries = false;
+inline void setBrightCountries(bool on) { g_brightCountries = on; }
+inline bool brightCountries() { return g_brightCountries || g_highContrast; }
+inline Color countryColour(Color c) {
+    if (!brightCountries()) return c;
+    const int m = std::max<int>(c.r, std::max<int>(c.g, c.b));
+    const int lo = std::min<int>(c.r, std::min<int>(c.g, c.b));
+    if (m == 0) return c;
+    const float sat = (float)(m - lo) / (float)m;
+    const float lift = 0.55f * std::min(1.0f, sat / 0.25f);
+    const float k = (m + (255 - m) * lift) / (float)m;
+    auto ch = [&](unsigned char v) { return (unsigned char)std::min(255.0f, v * k + 0.5f); };
+    return {ch(c.r), ch(c.g), ch(c.b), c.a};
+}
 
 namespace detail {
 inline float lin(unsigned char c) {

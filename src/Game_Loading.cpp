@@ -1,4 +1,5 @@
 #include "Game.h"
+#include "Theme.h"   // force-included in the client, not the server
 #include "menu/MenuRuntime.h"
 #include "ai/AirBrain.h"
 #include "map/RasterScale.h"
@@ -1702,10 +1703,13 @@ void Game::generatePoliticalTexture() {
         const uint16_t owner = (uint16_t)(rowKey[(size_t)r] & 0xFFFF);
         const uint32_t level = rowKey[(size_t)r] >> 16;
         const Country* ctry = m_countries.getCountry(owner);
-        const Color base = ctry ? ctry->color : Color{80, 80, 80, 255};
+        const Color base = odTheme::countryColour(ctry ? ctry->color : Color{80, 80, 80, 255});
+        // Brighter Countries also keeps the interior light: the inward
+        // darkening drops from 40% at most to 15%.
+        const float shade = odTheme::brightCountries() ? 0.375f : 1.0f;
         Color* row = &colours[(size_t)r * C];
         for (int d = 0; d < 64; ++d) {
-            const Color c = fogShade(blendColor(base, std::min(1.0f, d / 60.0f)), level);
+            const Color c = fogShade(blendColor(base, std::min(1.0f, d / 60.0f) * shade), level);
             row[d] = c;
             row[64 + d] = {(uint8_t)(c.r / 3), (uint8_t)(c.g / 3), (uint8_t)(c.b / 3), 255};
         }

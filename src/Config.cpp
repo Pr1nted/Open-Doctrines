@@ -187,6 +187,7 @@ bool Config::load(const std::string& path) {
     colourBlindMode = findInt(json, "colourBlindMode", 0);
     if (colourBlindMode < 0 || colourBlindMode > 3) colourBlindMode = 0;
     highContrast  = findBool(json, "highContrast", false);
+    brightCountries = findBool(json, "brightCountries", false);
     reduceMotion  = findBool(json, "reduceMotion", false);
     // New key wins; a save from before the two-click option only has the old
     // bool, which maps true -> hold (1), false -> off (0).
@@ -380,6 +381,7 @@ bool Config::save(const std::string& path) {
     file << "  \"modScreenEffects\": " << (modScreenEffects ? "true" : "false") << ",\n";
     file << "  \"colourBlindMode\": " << colourBlindMode << ",\n";
     file << "  \"highContrast\": " << (highContrast ? "true" : "false") << ",\n";
+    file << "  \"brightCountries\": " << (brightCountries ? "true" : "false") << ",\n";
     file << "  \"reduceMotion\": " << (reduceMotion ? "true" : "false") << ",\n";
     file << "  \"confirmMode\": " << confirmMode << ",\n";
     // Kept in sync so a downgrade to a build without confirmMode still honours

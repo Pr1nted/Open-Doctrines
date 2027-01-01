@@ -32,6 +32,9 @@ struct Config {
     /// Settings -> Accessibility. All off by default; see ACCESSIBILITY.md and
     /// src/Theme.h (high contrast) and src/Access.h (the rest).
     bool highContrast = false;
+    /// Country colours on the map lifted toward full brightness. High
+    /// contrast implies it; see odTheme::countryColour.
+    bool brightCountries = false;
     bool reduceMotion = false;
     /// How destructive buttons confirm: 0 off, 1 hold, 2 a second click.
     /// See src/Access.h. Migrated from the old bool "holdToConfirm".

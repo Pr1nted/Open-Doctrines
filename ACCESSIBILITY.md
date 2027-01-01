@@ -18,9 +18,16 @@ please open an issue. Name the setting, or the screen you couldn't use.
     white labels read at 7:1 or better.
   - Colours keep their meaning: war stays red and alliances stay green, so
     high contrast works together with the colour-blind palettes.
-  - The map, flags and portraits are left as they are.
+  - Flags and portraits are left as they are. The map's country colours are
+    brightened, as with *Brighter Countries* below.
   - `tests/theme_test.cpp` checks these numbers across the whole colour range
     every time the suite runs.
+- **Brighter countries**: *Settings → Accessibility → Brighter Countries*
+  (also on with High Contrast).
+  - Each country's colour on the map is lifted toward full brightness, with
+    its hue kept, and the darkening toward a country's interior is softened.
+  - Greys (Antarctica, unclaimed land) are left alone.
+  - The interface is not touched; this is the map only.
 - **Colour-blind palettes**: *Settings → Accessibility → Colourblind Colours*
   (also under *Settings → Display*).
   - One palette each for deuteranopia, protanopia and tritanopia.

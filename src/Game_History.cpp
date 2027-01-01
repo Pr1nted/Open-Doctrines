@@ -299,7 +299,7 @@ void Game::renderHistoryFrame(const TurnSnapshot& a, const TurnSnapshot& b, floa
         auto cc = colorCache.find(cid);
         if (cc != colorCache.end()) return cc->second;
         const Country* c = m_countries.getCountry(cid);
-        Color col = c ? c->color : Color{80, 80, 80, 255};
+        Color col = odTheme::countryColour(c ? c->color : Color{80, 80, 80, 255});
         colorCache[cid] = col;
         return col;
     };

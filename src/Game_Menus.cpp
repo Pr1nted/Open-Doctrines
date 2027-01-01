@@ -3458,6 +3458,7 @@ static const int   UI_SCALE_STEPS  = (int)(sizeof(UI_SCALE_VALS) / sizeof(UI_SCA
 
 void Game::applyAccessibility() {
     odTheme::setHighContrast(m_config.highContrast);
+    odTheme::setBrightCountries(m_config.brightCountries);
     odAccess::g_reduceMotion  = m_config.reduceMotion;
     odAccess::g_confirmMode   = m_config.confirmMode;
     odAccess::g_longMessages  = m_config.longMessages;
@@ -3472,6 +3473,7 @@ bool Game::activateAccessibilityRow(const char* label) {
         Audio::get().playSfx(v ? "toggle_on" : "toggle_off");
     };
     if      (strcmp(label, "High Contrast") == 0)   toggle(m_config.highContrast);
+    else if (strcmp(label, "Brighter Countries") == 0) toggle(m_config.brightCountries);
     else if (strcmp(label, "Reduce Motion") == 0)   toggle(m_config.reduceMotion);
     else if (strcmp(label, "Confirm Actions") == 0) {
         // Off -> Hold -> Click twice -> Off. One click advances it, like the
@@ -3501,7 +3503,10 @@ bool Game::activateAccessibilityRow(const char* label) {
     } else {
         return false;
     }
+    const bool brightBefore = odTheme::brightCountries();
     applyAccessibility();
+    // Either row can change the map's country colours: repaint it now.
+    if (odTheme::brightCountries() != brightBefore) generatePoliticalTexture();
     m_config.save(m_configPath);
     return true;
 }

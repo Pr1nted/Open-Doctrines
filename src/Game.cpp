@@ -443,8 +443,8 @@ const int LANGUAGE_COUNT = 0;
 const Setting ACCESSIBILITY_ITEMS[] = {
     {"High Contrast", false, -1}, {"Text Size", false, -1}, {"Reduce Motion", false, -1},
     {"Confirm Actions", false, -1}, {"Longer Messages", false, -1}, {"Sound Cues", false, -1},
-    {"Colourblind Colours", false, -1}, {"Back", false, -1}};
-const int ACCESSIBILITY_COUNT = 8;
+    {"Colourblind Colours", false, -1}, {"Brighter Countries", false, -1}, {"Back", false, -1}};
+const int ACCESSIBILITY_COUNT = 9;
 
 const Setting* TAB_ITEMS[] = {DISPLAY_ITEMS, CONTROLS_ITEMS, AUDIO_ITEMS, KEYBINDS_ITEMS, ADVANCED_ITEMS, EXPERIMENTAL_ITEMS, LANGUAGE_ITEMS, ACCESSIBILITY_ITEMS};
 const int TAB_ITEM_COUNTS[] = {DISPLAY_COUNT, CONTROLS_COUNT, AUDIO_COUNT, KEYBINDS_COUNT, ADVANCED_COUNT, EXPERIMENTAL_COUNT, LANGUAGE_COUNT, ACCESSIBILITY_COUNT};
@@ -719,6 +719,12 @@ std::string makeSettingLabel(int tab, int index, const Config& cfg) {
             case 6: return label + ": " + od::i18n::tr(COLOURBLIND_NAMES[
                         (cfg.colourBlindMode < 0 || cfg.colourBlindMode >= COLOURBLIND_COUNT)
                             ? 0 : cfg.colourBlindMode]);
+            case 7:
+                // High contrast includes it, so say so rather than show Off
+                // for a setting that is in effect.
+                if (!cfg.brightCountries && cfg.highContrast)
+                    return label + ": " + od::i18n::tr("On (High Contrast)");
+                return label + onOff(cfg.brightCountries);
             default: return label;
         }
     }

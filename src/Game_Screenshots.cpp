@@ -107,6 +107,9 @@ const Shot SHOTS[] = {
     // different map from the tour's, so it is loaded on its own.
     {"tutorial-world", 60, false},
     {"world-map",     45, true},
+    // The same map with Brighter Countries on (Settings -> Accessibility,
+    // and part of High Contrast): side by side with the one above.
+    {"world-map-bright", 45, true},
     // The globe, through the game's own UI rather than a preview harness: the
     // same renderer, the same overlay code, the same labels. The three unroll
     // shots hold the switch a quarter, half and three quarters of the way: the
@@ -588,6 +591,12 @@ bool Game::tickScreenshotTour() {
                                    std::string(shot.name).size() == 7);
         if (!ownsLanguage && od::i18n::language() != m_shotBaseLang)
             applyLanguageForShot(m_shotBaseLang.c_str());
+        // Likewise the map colours: only world-map-bright changes them.
+        if (shot.name != std::string("world-map-bright") &&
+            odTheme::g_brightCountries != m_config.brightCountries) {
+            odTheme::setBrightCountries(m_config.brightCountries);
+            generatePoliticalTexture();
+        }
         // A world shot means the MAP is on screen, every time -- not merely
         // the first time one is asked for.
         //
@@ -775,7 +784,7 @@ bool Game::tickScreenshotTour() {
         // alone is undone before anything is drawn.
         if (shot.needsWorld) {
             const std::string sn = shot.name;
-            const int pid = (sn == "world-map") ? 0
+            const int pid = (sn == "world-map" || sn == "world-map-bright") ? 0
                           : (sn.rfind("diplo-", 0) == 0) ? m_shotForeignProvince
                           : m_shotProvince;
             if (m_renderer) m_renderer->setSelectedProvince(pid);
@@ -1571,8 +1580,12 @@ bool Game::tickScreenshotTour() {
                 m_ceasefirePopExchange = std::getenv("OD_SHOT_DEAL_EXCHANGE") != nullptr;
                 if (std::getenv("OD_SHOT_DEAL_PICK")) m_dealRecipientPick = 2;
             }
-        } else if (name == "world-map") {
+        } else if (name == "world-map" || name == "world-map-bright") {
             m_activeViewTab = 0;          // no panel: this shot is the map itself
+            if (name == "world-map-bright") {
+                odTheme::setBrightCountries(true);
+                generatePoliticalTexture();
+            }
         } else if (name == "campaign-live") {
             m_activeViewTab = 0;
             // Framed on the player's country: the middle of its provinces.

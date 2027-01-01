@@ -155,6 +155,37 @@ int main() {
     }
     odTheme::g_chrome = odTheme::ChromeParams{};
 
+    std::printf("=== brighter countries ===\n");
+    {
+        const Color muddy{40, 90, 35, 255};
+        odTheme::setHighContrast(false);
+        odTheme::setBrightCountries(false);
+        check("off leaves a country colour alone", same(odTheme::countryColour(muddy), muddy));
+        odTheme::setHighContrast(true);
+        check("high contrast turns it on", !same(odTheme::countryColour(muddy), muddy));
+        odTheme::setHighContrast(false);
+        odTheme::setBrightCountries(true);
+        bool brighter = true, hueKept = true, greysKept = true;
+        for (int r = 0; r < 256; r += 15)
+            for (int g = 0; g < 256; g += 15)
+                for (int b = 0; b < 256; b += 15) {
+                    const Color c{(unsigned char)r, (unsigned char)g, (unsigned char)b, 255};
+                    const Color o = odTheme::countryColour(c);
+                    const int m = std::max(r, std::max(g, b)), mo = std::max<int>(o.r, std::max<int>(o.g, o.b));
+                    const int lo = std::min(r, std::min(g, b));
+                    const bool saturated = m > 0 && (m - lo) * 4 >= m;
+                    brighter = brighter && (mo > m || m == 255 || !saturated) &&
+                               o.r >= c.r && o.g >= c.g && o.b >= c.b;
+                    if (lo == m) greysKept = greysKept && same(o, c);
+                    // Same ordering of channels: the hue does not turn.
+                    hueKept = hueKept && ((r < g) == (o.r < o.g) || r == g) && ((g < b) == (o.g < o.b) || g == b);
+                }
+        check("lifts every colour, never darkens a channel", brighter);
+        check("keeps the hue", hueKept);
+        check("leaves greys alone", greysKept);
+        odTheme::setBrightCountries(false);
+    }
+
     std::printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
