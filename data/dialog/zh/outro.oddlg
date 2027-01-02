@@ -3,14 +3,14 @@
 :: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
 
 @Signals Officer
-:: act=to_menu point=menu.1
+:: act=to_menu point=menu.singleplayer
 那就上去吧。有两样东西不在任何地图上。
 
 §**存档。**§真正的世界会在你游玩时把自己记下来，在那儿等着你。我们这个不会：你
 刚才做的一切都没有留下，而这正是练习岛的意义。
 ---
 @Signals Officer
-:: point=menu.2
+:: point=menu.multiplayer
 §**多人游戏。**§一台机器做主机，其余的加入它。等每个玩家都说准备好了，回合才会
 结算，所以一局游戏是按最慢那个人的速度走的。
 

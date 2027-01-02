@@ -259,6 +259,8 @@ public:
      * drawTutorialPointer.
      */
     void offerUiTarget(const std::string& name, Rectangle r);
+    /// A main-menu row, offered as "menu.<index>" and "menu.<name>".
+    void offerMenuItemTarget(int item, Rectangle r);
 
     /**
      * Cap this run at `budget` (0..1) of the machine, without persisting it.
@@ -3511,7 +3513,12 @@ public:
     /// the one language nobody reads.
     // 84, not 100: six tabs since the Army panel, and a 100 px column of six
     // did not fit a 900-point window above the bottom bar.
-    static constexpr int kSidebarBtnSize = 84;
+    static constexpr int kSidebarBtnMax = 84;
+    /// The tab buttons' size: 84 wherever the column fits, smaller on a short
+    /// window. At 720 rows Find country, six tabs and the Settings row need
+    /// 654 points and there are 612 above the view bar, so the column was
+    /// pushed up until Find sat off the top edge, over the country plate.
+    int sidebarBtnSize() const;
     /// How many tabs the column holds. drawSidebarButtons has drawn FIVE since
     /// Monuments was added, and three separate pieces of arithmetic went on
     /// sizing the column for four: the vertical centring, the clearance that
@@ -3525,7 +3532,10 @@ public:
     static constexpr int kSidebarTabCount = 6;
     /// The Settings/globe row under the tabs: its own height plus the gap.
     static constexpr int kSidebarFooterH = 10 + 46;
-    int sidebarLeftX() const { return m_screenW - kSidebarBtnSize - 12; }
+    int sidebarLeftX() const { return m_screenW - sidebarBtnSize() - 12; }
+    /// The province / country panel down the left edge (Game_Update.cpp's
+    /// block rect, drawProvincePanel): the tutorial's textbox stops short of it.
+    static constexpr int kProvincePanelW = 360;
     /// The column's top, and the whole column including the row beneath it.
     /// Lifted out of drawSidebarButtons because the HUD around it has to be
     /// able to ASK: the column is drawn last, so anything that guesses where it
@@ -3543,8 +3553,8 @@ public:
     /// bar, which is why that one answers through viewTabRect().
     Rectangle sidebarTabRect(int slot) const {
         return {(float)sidebarLeftX(),
-                (float)(sidebarStartY() + slot * (kSidebarBtnSize + 8)),
-                (float)kSidebarBtnSize, (float)kSidebarBtnSize};
+                (float)(sidebarStartY() + slot * (sidebarBtnSize() + 8)),
+                (float)sidebarBtnSize(), (float)sidebarBtnSize()};
     }
     /// How many of those tabs are on screen. The middle state shows Claims
     /// alone, and a column of one is 432 points shorter than a column of five.

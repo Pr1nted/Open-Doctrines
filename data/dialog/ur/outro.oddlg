@@ -3,7 +3,7 @@
 :: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
 
 @Signals Officer
-:: act=to_menu point=menu.1
+:: act=to_menu point=menu.singleplayer
 تو اوپر چلیے۔ دو چیزیں جو کسی نقشے پر نہیں ہیں۔
 
 §**محفوظ کرنا۔**§ اصل دنیا کھیلتے ہوئے خود کو لکھتی رہتی ہے اور وہیں آپ کا انتظار کرتی
@@ -11,7 +11,7 @@
 مقصد یہی ہے۔
 ---
 @Signals Officer
-:: point=menu.2
+:: point=menu.multiplayer
 §**کئی کھلاڑی۔**§ ایک مشین میزبانی کرتی ہے اور باقی اس سے جڑتے ہیں۔ چال تب طے ہوتی ہے جب
 ہر کھلاڑی تیار کہہ دے، اس لیے کھیل سب سے سست کھلاڑی کی رفتار سے چلتا ہے۔
 

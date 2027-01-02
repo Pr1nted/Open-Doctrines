@@ -3,7 +3,7 @@
 :: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
 
 @Signals Officer
-:: act=to_menu point=menu.1
+:: act=to_menu point=menu.singleplayer
 Dann nach oben. Zwei Dinge, die auf keiner Karte stehen.
 
 §**Spielstände.**§ Eine echte Welt schreibt sich mit, während Sie spielen, und
@@ -11,7 +11,7 @@ wartet dort auf Sie. Unsere nicht - nichts von dem, was Sie eben getan haben,
 wurde behalten, und genau darum geht es bei einer Übungsinsel.
 ---
 @Signals Officer
-:: point=menu.2
+:: point=menu.multiplayer
 §**Mehrspieler.**§ Ein Rechner richtet aus, alle anderen treten bei. Eine Runde
 wird abgerechnet, wenn jeder Spieler bereit gemeldet hat, also läuft die Partie
 im Tempo des Langsamsten.

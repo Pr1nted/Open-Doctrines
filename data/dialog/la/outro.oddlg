@@ -3,7 +3,7 @@
 :: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
 
 @Signals Officer
-:: act=to_menu point=menu.1
+:: act=to_menu point=menu.singleplayer
 Huc sursum ergo. Duae res quae in nulla tabula sunt.
 
 §**Ludi servati.**§ Mundus verus se ipse conscribit dum ludis et ibi te
@@ -11,7 +11,7 @@ exspectat. Noster non -- nihil eorum quae modo fecisti servatum est, quod est
 fere propositum insulae exercitationis.
 ---
 @Signals Officer
-:: point=menu.2
+:: point=menu.multiplayer
 §**Plures lusores.**§ Una machina hospitium praebet et ceteri omnes se
 adiungunt. Vicis dirimitur cum omnes lusores se paratos dixerunt, itaque ludus
 gradu tardissimi procedit.

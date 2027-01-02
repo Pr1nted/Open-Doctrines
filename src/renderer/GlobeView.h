@@ -372,6 +372,16 @@ private:
     bool m_haveAir = false;
     int m_aViewPos = -1, m_aSunDir = -1, m_aColour = -1, m_aStrength = -1, m_aFalloff = -1;
     bool m_skyBuilt = false;
+    /// When the baked sky was uploaded. The bake starts when the GlobeView is
+    /// made, which is the first switch to the globe, so it usually lands in
+    /// the middle of that switch's animation -- and cloud, cloud shadow and
+    /// the moon's face used to appear on that one frame. They fade in from
+    /// here instead (weatherFade).
+    double m_skyShownAt = 0.0;
+    /// 0..1: how much of the weather to draw. Late in the morph only, so the
+    /// curling sheet stays a clean map in both directions, and eased in after
+    /// a late bake.
+    float weatherFade() const;
     /// Storage the worker writes into. Held by shared_ptr so the bake outliving
     /// this object writes somewhere valid instead of into freed memory.
     struct Bake;

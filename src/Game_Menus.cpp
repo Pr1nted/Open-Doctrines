@@ -1241,7 +1241,7 @@ void Game::drawMainMenuParts(Rectangle area, unsigned parts) {
         for (int i = 0; i < count; ++i) {
             Rectangle r = mainMenuItemRect(ML, i);
             r.x += (float)btnDX;
-            offerUiTarget("menu." + std::to_string(ML.items[i]), Rectangle{r.x + aoX, r.y + aoY, r.width, r.height});
+            offerMenuItemTarget(ML.items[i], Rectangle{r.x + aoX, r.y + aoY, r.width, r.height});
             drawSkinnedItem(m_mainItemSkin, r, T(MAIN_MENU_ITEMS[ML.items[i]]), fontSize,
                             i == m_menuIndex, i == hovered, a);
             // Rows that touch are one block: snow on the first, bats under the last.
@@ -1268,7 +1268,7 @@ void Game::drawMainMenuParts(Rectangle area, unsigned parts) {
         // Offered to the tutorial by INDEX, not by label: the words are what
         // the player reads and may be translated, the position is what the
         // entry is. "menu.1" is Load/Singleplayer wherever it says that.
-        offerUiTarget("menu." + std::to_string(ML.items[i]), Rectangle{rect.x + aoX, rect.y + aoY, rect.width, rect.height});
+        offerMenuItemTarget(ML.items[i], Rectangle{rect.x + aoX, rect.y + aoY, rect.width, rect.height});
         DrawRectangleRounded(rect, 0.1f, 8, fade(bgColor));
         DrawText(T(MAIN_MENU_ITEMS[ML.items[i]]), centerX - tw / 2 + btnDX, y, fontSize, fade(textColor));
         // No box here, so it lies on the words themselves.

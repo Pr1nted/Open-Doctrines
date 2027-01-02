@@ -3,7 +3,7 @@
 :: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
 
 @Signals Officer
-:: act=to_menu point=menu.1
+:: act=to_menu point=menu.singleplayer
 Tak nahoru. Dvě věci, které nejsou na žádné mapě.
 
 §**Uložené hry.**§ Skutečný svět se zapisuje sám, zatímco hrajete, a čeká tam
@@ -11,7 +11,7 @@ na vás. Náš ne: nic z toho, co jste právě udělal, se neuchovalo, a přesn�
 u cvičného ostrova jde.
 ---
 @Signals Officer
-:: point=menu.2
+:: point=menu.multiplayer
 §**Hra více hráčů.**§ Jeden stroj hostí a ostatní se připojí. Tah se vyhodnotí,
 až se všichni hráči ohlásí připraveni, takže hra jde rychlostí toho
 nejpomalejšího.

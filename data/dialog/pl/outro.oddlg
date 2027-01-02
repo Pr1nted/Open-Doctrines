@@ -3,7 +3,7 @@
 :: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
 
 @Signals Officer
-:: act=to_menu point=menu.1
+:: act=to_menu point=menu.singleplayer
 No to na górę. Dwie rzeczy, których nie ma na żadnej mapie.
 
 §**Zapisy.**§ Prawdziwy świat zapisuje się, kiedy grasz, i czeka tam na ciebie.
@@ -11,7 +11,7 @@ Nasz nie: nic z tego, co przed chwilą zrobiłeś, nie zostało zachowane, i o t
 w wyspie treningowej właśnie chodzi.
 ---
 @Signals Officer
-:: point=menu.2
+:: point=menu.multiplayer
 §**Gra wieloosobowa.**§ Jedna maszyna prowadzi grę, reszta się do niej
 podłącza. Tura kończy się, gdy wszyscy gracze zgłoszą gotowość, więc gra idzie
 w tempie najwolniejszego.

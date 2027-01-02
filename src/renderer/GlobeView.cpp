@@ -1614,6 +1614,16 @@ void GlobeView::buildSkyTextures() {
     UnloadImage(ready.moon);
     UnloadImage(ready.glow);
     m_skyBuilt = true;
+    m_skyShownAt = GetTime();
+}
+
+float GlobeView::weatherFade() const {
+    if (!m_skyBuilt) return 0.0f;
+    const float arrived = std::clamp((float)(GetTime() - m_skyShownAt) / 0.5f, 0.0f, 1.0f);
+    // The last quarter of the morph. From 0.45, as it was, the weather and its
+    // shadows bent across a sheet still half flat: grey smears over the map on
+    // the way out, and the first thing to look wrong on the way in.
+    return smoothstep(0.75f, 1.0f, m_morph) * arrived * arrived * (3.0f - 2.0f * arrived);
 }
 
 void GlobeView::setWindowUniforms(bool on) const {
@@ -1715,7 +1725,9 @@ void GlobeView::drawSky(const Camera3D& cam) {
         const float cr = (m_sky.cloud && m_cloudTex.id > 0 && m_lit)
                        ? 1.0f + m_sky.airHeight * std::clamp(m_sky.cloudHeight, 0.0f, 1.0f)
                        : 0.0f;
-        const float camt = std::clamp(m_sky.cloudOpacity, 0.0f, 1.0f);
+        // Shadows go with the cloud that casts them. Unfaded, they were the
+        // dark blotches left on the map while it unrolled.
+        const float camt = std::clamp(m_sky.cloudOpacity, 0.0f, 1.0f) * weatherFade();
         SetShaderValue(m_shader, m_uCloudR, &cr, SHADER_UNIFORM_FLOAT);
         SetShaderValue(m_shader, m_uCloudRot, &m_cloudPhase, SHADER_UNIFORM_FLOAT);
         SetShaderValue(m_shader, m_uCloudAmt, &camt, SHADER_UNIFORM_FLOAT);
@@ -1894,7 +1906,7 @@ void GlobeView::draw(int screenW, int screenH) {
         const float t = std::clamp((kMaxDist - m_dist) / (kMaxDist - kMinDist), 0.0f, 1.0f);
         // The shell bends with the ground, a little above it. Faded in late
         // all the same: the flat map has no weather on it.
-        const float shell = smoothstep(0.45f, 1.0f, m_morph);
+        const float shell = weatherFade();
         const float thick = std::clamp(m_sky.cloudOpacity * (0.72f + 0.85f * t * t)
                                        * shell, 0.0f, 1.0f);
         cl.maps[MATERIAL_MAP_DIFFUSE].color = ColorAlpha(WHITE, thick);

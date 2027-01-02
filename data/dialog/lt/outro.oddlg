@@ -3,7 +3,7 @@
 :: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
 
 @Signals Officer
-:: act=to_menu point=menu.1
+:: act=to_menu point=menu.singleplayer
 Na, čia viršuje. Du dalykai, kurių nėra jokiame žemėlapyje.
 
 §**Išsaugojimai.**§ Tikras pasaulis pats save užrašo, kol žaidžiate, ir laukia
@@ -11,7 +11,7 @@ jūsų ten. Mūsiškis ne -- niekas iš to, ką ką tik darėte, nebuvo išsaugo
 būtent tam treniruočių sala ir skirta.
 ---
 @Signals Officer
-:: point=menu.2
+:: point=menu.multiplayer
 §**Kelių žaidėjų žaidimas.**§ Vienas kompiuteris priima žaidimą, o visi kiti
 prie jo prisijungia. Ėjimas išsisprendžia, kai kiekvienas žaidėjas pasako, kad
 yra pasiruošęs, todėl žaidimas juda lėčiausiojo tempu.

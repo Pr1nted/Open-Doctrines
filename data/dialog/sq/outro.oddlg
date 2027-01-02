@@ -3,7 +3,7 @@
 :: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
 
 @Signals Officer
-:: act=to_menu point=menu.1
+:: act=to_menu point=menu.singleplayer
 Këtu lart, pra. Dy gjëra që nuk janë në asnjë hartë.
 
 §**Ruajtjet.**§ Një botë e vërtetë e shkruan veten ndërsa luani dhe ju pret
@@ -11,7 +11,7 @@ aty brenda. E jona jo -- asgjë nga ato që sapo bëtë nuk u ruajt, që është
 pak a shumë qëllimi i një ishulli stërvitjeje.
 ---
 @Signals Officer
-:: point=menu.2
+:: point=menu.multiplayer
 §**Shumë lojtarë.**§ Një kompjuter pret lojën dhe të gjithë të tjerët
 lidhen me të. Një radhë zgjidhet kur çdo lojtar ka thënë që është gati, ndaj
 një lojë ecën me shpejtësinë e më të ngadaltit.

@@ -3,7 +3,7 @@
 :: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
 
 @Signals Officer
-:: act=to_menu point=menu.1
+:: act=to_menu point=menu.singleplayer
 Tātad šeit augšā. Divas lietas, kas nav nevienā kartē.
 
 §**Saglabājumi.**§ Īsta pasaule pierakstās pati, kamēr spēlējat, un gaida jūs
@@ -11,7 +11,7 @@ tur. Mūsējā ne -- nekas no tā, ko tikko darījāt, netika saglabāts, un tre
 salai tā arī jābūt.
 ---
 @Signals Officer
-:: point=menu.2
+:: point=menu.multiplayer
 §**Vairāku spēlētāju spēle.**§ Viens dators uztur spēli, un visi pārējie tam
 pievienojas. Gājiens atrisinās, kad katrs spēlētājs ir paziņojis, ka ir gatavs,
 tāpēc spēle virzās lēnākā spēlētāja tempā.

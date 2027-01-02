@@ -3,7 +3,7 @@
 :: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
 
 @Signals Officer
-:: act=to_menu point=menu.1
+:: act=to_menu point=menu.singleplayer
 Gor torej. Dve stvari, ki nista na nobenem zemljevidu.
 
 §**Shranjene igre.**§ Pravi svet se zapisuje sam, medtem ko igrate, in vas tam
@@ -11,7 +11,7 @@ Gor torej. Dve stvari, ki nista na nobenem zemljevidu.
 v tem je smisel vadbenega otoka.
 ---
 @Signals Officer
-:: point=menu.2
+:: point=menu.multiplayer
 §**Igra za več igralcev.**§ En stroj gosti, vsi drugi se mu pridružijo. Poteza
 se razreši, ko se vsi igralci javijo pripravljene, zato igra teče s hitrostjo
 najpočasnejšega.

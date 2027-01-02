@@ -571,6 +571,18 @@ Rectangle Game::dialogueBounds() const {
         if (!page->choices.empty())
             h += page->choices.size() * std::max(12, page->style.size - 2) * 1.9f;
 
+    // ── ON THE MAP, BETWEEN THE PANELS ──
+    // Spanning the screen, the box sat over the province panel on the left
+    // and the lower half of the tab column on the right -- on a laptop that
+    // is most of both, and a page waiting for the player to embark an army,
+    // build a ship or open a tab covered the very buttons it was asking for.
+    // In a world it takes the map between them instead, and only falls back
+    // to the full width where that gap is too narrow to read in.
+    if (m_currentScreen == SCREEN_PLAYING && !compactHud()) {
+        const float left = kProvincePanelW + 16.0f;
+        const float right = (float)sidebarLeftX() - 12.0f;
+        if (right - left >= 480.0f) return {left, m_screenH - h - 96.0f, right - left, h};
+    }
     return {margin, m_screenH - h - 96.0f, m_screenW - margin * 2.0f, h};
 }
 
@@ -691,6 +703,21 @@ void Game::offerUiTarget(const std::string& name, Rectangle r) {
     r.x += m_inputOrigin.x;
     r.y += m_inputOrigin.y;
     m_uiTargets[name] = {r, m_uiFrame};
+}
+
+void Game::offerMenuItemTarget(int item, Rectangle r) {
+    if (!m_dialogOpen) return;
+    // By index, as before, AND by name. The outro pointed at "menu.2" for
+    // Multiplayer and "menu.1" for the saves; Campaigns went in at 2 and the
+    // pointer has ringed Campaigns under the word Multiplayer ever since. A
+    // name does not move when the menu grows. Order must match MAIN_MENU_ITEMS.
+    static const char* kNames[] = {"quickstart", "singleplayer", "campaigns", "multiplayer",
+                                   "lfg", "editor", "mods", "community", "account", "credits",
+                                   "pledges", "save_state", "load_state", "admin"};
+    static_assert(sizeof(kNames) / sizeof(*kNames) == 14, "one name per MAIN_MENU_ITEMS entry");
+    offerUiTarget("menu." + std::to_string(item), r);
+    if (item >= 0 && item < (int)(sizeof(kNames) / sizeof(*kNames)))
+        offerUiTarget(std::string("menu.") + kNames[item], r);
 }
 
 bool Game::tutorialFocus(Rectangle& out, bool& round) const {

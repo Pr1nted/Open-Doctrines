@@ -3,7 +3,7 @@
 :: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
 
 @Signals Officer
-:: act=to_menu point=menu.1
+:: act=to_menu point=menu.singleplayer
 では上へ。どの地図にも載っていないものが二つあります。
 
 §**セーブ**§。本物の世界は遊んでいる間に自分を書き留め、そこであなたを待って
@@ -11,7 +11,7 @@
 練習用の島という趣旨です。
 ---
 @Signals Officer
-:: point=menu.2
+:: point=menu.multiplayer
 §**マルチプレイ**§。一台がホストになり、ほかは全員そこへ参加します。ターンは
 全員が準備完了と告げたときに解決されるので、進行は一番遅い人の速度になります。
 

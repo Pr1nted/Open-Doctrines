@@ -3,7 +3,7 @@
 :: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
 
 @Signals Officer
-:: act=to_menu point=menu.1
+:: act=to_menu point=menu.singleplayer
 Lên đây nào. Hai thứ không nằm trên bất kỳ bản đồ nào.
 
 §**Bản lưu.**§ Một thế giới thật tự ghi lại chính nó khi bạn chơi và chờ bạn ở
@@ -11,7 +11,7 @@ trong đó. Thế giới của ta thì không — không gì bạn vừa làm đ
 cũng chính là ý nghĩa của một hòn đảo tập luyện.
 ---
 @Signals Officer
-:: point=menu.2
+:: point=menu.multiplayer
 §**Nhiều người chơi.**§ Một máy làm chủ và mọi người khác tham gia vào. Một lượt
 được giải quyết khi mọi người chơi đều báo đã sẵn sàng, nên ván đấu đi với tốc
 độ của người chậm nhất.

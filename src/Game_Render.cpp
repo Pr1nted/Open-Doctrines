@@ -3505,8 +3505,21 @@ int Game::sidebarVisibleTabs() const {
     return (m_turnState == TURN_VIEWING_ORDERS) ? 1 : kSidebarTabCount;
 }
 
+int Game::sidebarBtnSize() const {
+    // Everything the column stacks, top to bottom: Find country (46 + 10),
+    // Mail when it is there (a full button + 8), the tabs, then the Settings
+    // row -- all between 12 from the top and the top of the view bar.
+    const int tabs = std::max(1, sidebarVisibleTabs());
+    const int barTop = m_screenH - bottomBarH() - 16;
+    const int fixed = 12 + 46 + 10 + kSidebarFooterH + (tabs - 1) * 8;
+    const int units = tabs + (mailAvailable() ? 1 : 0);
+    const int extra = mailAvailable() ? 8 : 0;
+    const int fit = (barTop - fixed - extra) / units;
+    return std::clamp(fit, 60, (int)kSidebarBtnMax);
+}
+
 int Game::sidebarStartY() const {
-    const int btnSize = kSidebarBtnSize;
+    const int btnSize = sidebarBtnSize();
     const int btnSpacing = 8;
     // AS MANY BUTTONS AS ARE DRAWN. This said four while five were drawn; see
     // kSidebarTabCount for what that cost.
@@ -3525,6 +3538,8 @@ int Game::sidebarStartY() const {
         const int mailTop = startY - 10 - btnSize;         // Mail, above the tabs
         const int findTop = mailTop - btnSpacing - 46;     // and Find above Mail
         if (findTop < 12) startY += (12 - findTop);
+    } else if (startY - 10 - 46 < 12) {
+        startY = 12 + 46 + 10;                             // Find, directly above
     }
 
     // ── AND ROOM AT THE BOTTOM, FOR WHAT HANGS BELOW THE TABS ──
@@ -3555,14 +3570,14 @@ Rectangle Game::sidebarColumnRect() const {
     // The tabs, plus the Settings row that hangs under them. Anything in the
     // HUD that right-aligns into this corner is asking about the whole thing.
     const int tabs = sidebarVisibleTabs();
-    const int stackH = tabs * kSidebarBtnSize + (tabs - 1) * 8;
+    const int stackH = tabs * sidebarBtnSize() + (tabs - 1) * 8;
     return {(float)sidebarLeftX(), (float)sidebarStartY(),
-            (float)kSidebarBtnSize, (float)(stackH + kSidebarFooterH)};
+            (float)sidebarBtnSize(), (float)(stackH + kSidebarFooterH)};
 }
 
 void Game::drawSidebarButtons() {
     bool isSpectator = (m_playerCountryId == SPC_CID);
-    const int btnSize = kSidebarBtnSize;
+    const int btnSize = sidebarBtnSize();
     const int btnSpacing = 8;
     const int startX = sidebarLeftX();
     const int startY = sidebarStartY();
@@ -3679,7 +3694,9 @@ void Game::drawSidebarButtons() {
                       : alert ? accent
                       : hovered ? WHITE : LIGHTGRAY;
 
-        int iconDrawSize = 48;
+        // 48 on a full-size button, less on a short window's smaller one, so
+        // the label under it keeps its room.
+        int iconDrawSize = 48 - (kSidebarBtnMax - btnSize) * 3 / 4;
         int iconX = startX + (btnSize - iconDrawSize) / 2;
         int iconY2 = y + 4;
         Texture2D iconTex = (i == 3) ? m_iconResearch

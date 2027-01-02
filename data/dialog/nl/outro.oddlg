@@ -3,7 +3,7 @@
 :: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
 
 @Signals Officer
-:: act=to_menu point=menu.1
+:: act=to_menu point=menu.singleplayer
 Hierboven dus. Twee dingen die op geen enkele kaart staan.
 
 §**Opgeslagen spellen.**§ Een echte wereld schrijft zichzelf op terwijl je
@@ -11,7 +11,7 @@ speelt en wacht daar op je. De onze niet: niets van wat je net deed is
 bewaard, en dat is nu juist het punt van een oefeneiland.
 ---
 @Signals Officer
-:: point=menu.2
+:: point=menu.multiplayer
 §**Multiplayer.**§ Eén machine host en alle anderen sluiten zich aan. Een
 beurt wordt afgehandeld als elke speler heeft gemeld dat hij klaar is, dus
 een spel gaat zo snel als de traagste.

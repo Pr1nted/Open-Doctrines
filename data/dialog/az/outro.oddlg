@@ -3,7 +3,7 @@
 :: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
 
 @Signals Officer
-:: act=to_menu point=menu.1
+:: act=to_menu point=menu.singleplayer
 Deməli, bura qalxırıq. Heç bir xəritədə olmayan iki şey.
 
 §**Saxlanmış oyunlar.**§ Əsl dünya siz oynadıqca özünü yazır və sizi burada
@@ -11,7 +11,7 @@ gözləyir. Bizimki yox — indicə etdiyiniz heç nə saxlanmadı, məşq adas�
 bütün mənası elə budur.
 ---
 @Signals Officer
-:: point=menu.2
+:: point=menu.multiplayer
 §**Çoxnəfərlik.**§ Bir kompüter oyunu yaradır, qalanları ona qoşulur. Hər oyunçu
 hazır olduğunu deyəndə gediş həll olunur, yəni oyun ən yavaş olanın sürəti ilə
 irəliləyir.

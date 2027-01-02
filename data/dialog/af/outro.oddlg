@@ -3,7 +3,7 @@
 :: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
 
 @Signals Officer
-:: act=to_menu point=menu.1
+:: act=to_menu point=menu.singleplayer
 Op dan. Twee dinge wat op geen kaart staan nie.
 
 §**Stoorlêers.**§ 'n Regte wêreld skryf homself neer terwyl jy speel en wag daar
@@ -11,7 +11,7 @@ vir jou. Ons s'n nie: niks van wat jy nou net gedoen het, is behou nie, en dit i
 juis die punt van 'n oefeneiland.
 ---
 @Signals Officer
-:: point=menu.2
+:: point=menu.multiplayer
 §**Veelspeler.**§ Een masjien is gasheer en al die ander sluit aan. 'n Beurt word
 afgehandel wanneer elke speler gereed gemeld het, so 'n spel beweeg teen die spoed
 van die stadigste.

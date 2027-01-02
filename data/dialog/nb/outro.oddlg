@@ -3,7 +3,7 @@
 :: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
 
 @Signals Officer
-:: act=to_menu point=menu.1
+:: act=to_menu point=menu.singleplayer
 Hit opp, altså. To ting som ikke står på noe kart.
 
 §**Lagrede spill.**§ En ekte verden skriver seg selv ned mens du spiller, og
@@ -11,7 +11,7 @@ venter på deg her inne. Vår gjorde ikke det -- ingenting av det du nettopp
 gjorde ble tatt vare på, og det er litt av poenget med en øvingsøy.
 ---
 @Signals Officer
-:: point=menu.2
+:: point=menu.multiplayer
 §**Flerspiller.**§ Én maskin er vert, og alle andre kobler seg til den. Et
 trekk avgjøres når hver spiller har sagt at de er klare, så et spill går i
 takt med den tregeste.

@@ -3,7 +3,7 @@
 :: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
 
 @Signals Officer
-:: act=to_menu point=menu.1
+:: act=to_menu point=menu.singleplayer
 Yukarı çıkalım o hâlde. Hiçbir haritada olmayan iki şey.
 
 §**Kayıtlar.**§ Gerçek bir dünya siz oynarken kendini yazar ve orada sizi bekler.
@@ -11,7 +11,7 @@ Bizimki beklemez: az önce yaptığınız hiçbir şey saklanmadı, ki bir alı�
 adasının bütün mesele de budur.
 ---
 @Signals Officer
-:: point=menu.2
+:: point=menu.multiplayer
 §**Çok oyunculu.**§ Bir makine sunuculuk yapar, diğerleri ona katılır. Bir tur,
 her oyuncu hazırım dediğinde çözülür, yani oyun en yavaş olanın hızıyla ilerler.
 

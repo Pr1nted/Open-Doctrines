@@ -3,7 +3,7 @@
 :: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
 
 @Signals Officer
-:: act=to_menu point=menu.1
+:: act=to_menu point=menu.singleplayer
 Siin üleval siis. Kaks asja, mida pole üheski kaardil.
 
 §**Salvestused.**§ Päris maailm kirjutab end mängu ajal ise üles ja ootab teid
@@ -11,7 +11,7 @@ seal. Meie oma mitte -- midagi sellest, mida te just tegite, ei säilitatud, ja
 harjutussaare puhul ongi see mõte.
 ---
 @Signals Officer
-:: point=menu.2
+:: point=menu.multiplayer
 §**Mitmikmäng.**§ Üks masin on host ja kõik teised liituvad sellega. Käik
 laheneb, kui iga mängija on öelnud, et on valmis, nii et mäng liigub kõige
 aeglasema tempos.

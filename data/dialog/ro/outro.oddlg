@@ -3,7 +3,7 @@
 :: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
 
 @Signals Officer
-:: act=to_menu point=menu.1
+:: act=to_menu point=menu.singleplayer
 Aici sus, deci. Două lucruri care nu sunt pe nicio hartă.
 
 §**Salvările.**§ O lume adevărată se înregistrează singură în timp ce jucați și
@@ -11,7 +11,7 @@ vă așteaptă acolo înăuntru. A noastră nu -- nimic din ce tocmai ați făcu
 fost păstrat, ceea ce e cam rostul unei insule de antrenament.
 ---
 @Signals Officer
-:: point=menu.2
+:: point=menu.multiplayer
 §**Multiplayer.**§ Un calculator găzduiește și toți ceilalți se conectează la
 el. O tură se rezolvă când fiecare jucător a spus că e gata, așa că un joc
 merge în ritmul celui mai lent.

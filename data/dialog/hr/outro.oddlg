@@ -3,7 +3,7 @@
 :: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
 
 @Signals Officer
-:: act=to_menu point=menu.1
+:: act=to_menu point=menu.singleplayer
 Dakle, ovdje gore. Dvije stvari kojih nema ni na jednoj karti.
 
 §**Spremljene igre.**§ Pravi svijet sam se zapisuje dok igrate i čeka vas
@@ -11,7 +11,7 @@ ondje. Naš nije -- ništa od onoga što ste upravo učinili nije sačuvano, št
 otprilike i smisao otoka za vježbu.
 ---
 @Signals Officer
-:: point=menu.2
+:: point=menu.multiplayer
 §**Više igrača.**§ Jedno računalo je domaćin, a svi ostali mu se pridružuju.
 Potez se razrješava kad svaki igrač javi da je spreman, pa se igra kreće
 brzinom najsporijeg.

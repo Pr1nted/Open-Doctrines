@@ -3,7 +3,7 @@
 :: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
 
 @Signals Officer
-:: act=to_menu point=menu.1
+:: act=to_menu point=menu.singleplayer
 Akkor ide fel. Két dolog, ami egyik térképen sincs rajta.
 
 §**Mentések.**§ Egy igazi világ játék közben leírja magát, és ott vár rád.
@@ -11,7 +11,7 @@ A miénk nem -- semmi sem maradt meg abból, amit az imént csináltál, és pon
 a lényege egy gyakorlószigetnek.
 ---
 @Signals Officer
-:: point=menu.2
+:: point=menu.multiplayer
 §**Többjátékos.**§ Egy gép a házigazda, mindenki más csatlakozik hozzá. Egy kör
 akkor zajlik le, amikor minden játékos jelezte, hogy kész, így a játék a
 leglassabb tempójában halad.

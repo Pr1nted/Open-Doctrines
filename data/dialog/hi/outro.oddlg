@@ -3,7 +3,7 @@
 :: anchor=left size=20 pad=26 enter=type speed=44 line=1.4
 
 @Signals Officer
-:: act=to_menu point=menu.1
+:: act=to_menu point=menu.singleplayer
 तो ऊपर चलिए। दो चीज़ें जो किसी नक्शे पर नहीं हैं।
 
 §**सहेजना।**§ असली दुनिया खेलते समय खुद को लिखती रहती है और वहाँ आपका इंतज़ार करती है।
@@ -11,7 +11,7 @@
 ही यही है।
 ---
 @Signals Officer
-:: point=menu.2
+:: point=menu.multiplayer
 §**बहु-खिलाड़ी।**§ एक मशीन मेज़बानी करती है और बाकी उससे जुड़ते हैं। चाल तब तय होती है
 जब हर खिलाड़ी तैयार कह देता है, इसलिए खेल सबसे धीमे की रफ़्तार से चलता है।
 
